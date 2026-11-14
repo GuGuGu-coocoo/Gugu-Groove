@@ -1,0 +1,3129 @@
+# English interface catalog. Chinese source messages are the default locale.
+# Keep printf placeholders and their order when adding a translation.
+msgid ""
+msgstr ""
+"Project-Id-Version: Gugu Groove\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "乐谱预览"
+msgstr "Sheet Music"
+
+msgid "谱面显示"
+msgstr "Notation Display"
+
+msgid "显示方式"
+msgstr "Display mode"
+
+msgid "仅六线谱"
+msgstr "Tablature only"
+
+msgid "仅五线谱"
+msgstr "Staff only"
+
+msgid "同时显示"
+msgstr "Both"
+
+msgid "上下顺序"
+msgstr "Vertical order"
+
+msgid "五线谱在上"
+msgstr "Staff on top"
+
+msgid "六线谱在上"
+msgstr "Tablature on top"
+
+msgid "音轨混音"
+msgstr "Track Mixer"
+
+msgid "全部恢复"
+msgstr "Reset"
+
+msgid "全部选中"
+msgstr "Select all"
+
+msgid "恢复默认"
+msgstr "Reset"
+
+msgid "全选联动"
+msgstr "Link all"
+
+msgid "恢复全部音轨默认音量 50%，保留音轨开关"
+msgstr "Reset all track volumes to 50%, keep track switches unchanged"
+
+msgid "勾选全部音轨的联动，不改音量和开关"
+msgstr "Link all tracks without changing volume or switches"
+
+msgid "取消全选"
+msgstr "Deselect all"
+
+msgid "取消全部音轨的联动，不改音量和开关"
+msgstr "Unlink all tracks without changing volume or switches"
+
+msgid "选中全部音轨，音量保持不变"
+msgstr "Enable all tracks; volumes stay unchanged"
+
+msgid "恢复音量为 50%，保留音轨开关"
+msgstr "Reset volume to 50% and keep track switches unchanged"
+
+msgid "试听此音轨"
+msgstr "Preview this track"
+
+msgid "停止试听"
+msgstr "Stop preview"
+
+msgid "联动"
+msgstr "Link"
+
+msgid "选中的音轨按相同比例调节；0% 音轨保持为 0%"
+msgstr "Adjust linked tracks by the same ratio; tracks at 0% stay at 0%"
+
+msgid "和弦指法表"
+msgstr "Chord Dictionary"
+
+msgid "上一页"
+msgstr "Previous page"
+
+msgid "下一页"
+msgstr "Next page"
+
+msgid "缩小乐谱"
+msgstr "Zoom out"
+
+msgid "放大乐谱"
+msgstr "Zoom in"
+
+msgid "区分大小写，如 CM7 或 Cm7"
+msgstr "Case-sensitive, e.g. CM7 or Cm7"
+
+msgid "查找"
+msgstr "Find"
+
+msgid "选择和弦"
+msgstr "Select chord"
+
+msgid "根音"
+msgstr "Root"
+
+msgid "没有找到这个和弦"
+msgstr "Chord not found"
+
+msgid "根音在"
+msgstr "Root on"
+
+msgid "第 %s 弦"
+msgid_plural "第 %s 弦"
+msgstr[0] "string %s"
+msgstr[1] "strings %s"
+
+msgctxt "chord strings"
+msgid "、"
+msgstr ", "
+
+msgid "标准调弦 · O 空弦 · X 不弹"
+msgstr "Standard tuning · O open · X mute"
+
+msgid "双指捏合缩放，双指滑动浏览"
+msgstr "Pinch to zoom, slide with two fingers to scroll"
+
+msgid "此轨道没有可预览的乐谱"
+msgstr "No sheet music available for this track"
+
+msgid "界面风格"
+msgstr "Interface style"
+
+msgid "界面语言"
+msgstr "Language"
+
+msgid "A · 音乐戏票"
+msgstr "A · Concert ticket"
+
+msgid "B · 黑胶弧幕"
+msgstr "B · Vinyl arc"
+
+msgid "C · 开放谱线"
+msgstr "C · Open staff"
+
+msgid "字体名称"
+msgstr "Font family"
+
+msgid "留空使用默认字体"
+msgstr "Leave blank for default"
+
+msgid "应用字体"
+msgstr "Apply font"
+
+msgid "文字颜色"
+msgstr "Text color"
+
+msgid "强调颜色"
+msgstr "Accent color"
+
+msgid "面板颜色"
+msgstr "Panel color"
+
+msgid "恢复默认颜色"
+msgstr "Reset colors"
+
+msgid " · %d 个文件无法读取\n%s"
+msgstr " · %d unreadable files\n%s"
+
+msgid " · 放入 MIDI 后点击刷新曲库"
+msgstr " · Add MIDI files, then refresh songs"
+
+msgid " · 通道 %d"
+msgstr " · Channel %d"
+
+msgid "%.1f BPM%s · %d/4 拍 · %d 个音符\n约 %d 秒 · %.1f 小节"
+msgstr "%.1f BPM%s · %d/4 time · %d notes\nAbout %d seconds · %.1f bars"
+
+msgid "%d 分"
+msgstr "%d pts"
+
+msgid "%d 小节"
+msgstr "Bar %d"
+
+msgid "%d 连击"
+msgstr "%d combo"
+
+msgid "%d 采样点 · %.2f ms"
+msgstr "%d samples · %.2f ms"
+
+msgid "%d 首 MIDI 曲目"
+msgstr "%d MIDI songs"
+
+msgid "%d 首 MIDI 曲目%s"
+msgstr "%d MIDI songs%s"
+
+msgid "%d弦"
+msgstr "String %d"
+
+msgid "%d弦 · "
+msgstr "String %d · "
+
+msgid "%d弦 · %s"
+msgstr "String %d · %s"
+
+msgid "%s    命中 %d / 漏弹 %d / 音高不符 %d"
+msgstr "%s    Hits %d / Misses %d / Wrong pitch %d"
+
+msgid "%s    得分 %d · 连击 %d · 命中 %d / 漏弹 %d"
+msgstr "%s    Score %d · Combo %d · Hits %d / Misses %d"
+
+msgid "%s 不支持请求的 %s Hz，将按设备实际采样率分析。"
+msgstr "%s does not support the requested %s Hz; analysis will use the actual device sample rate."
+
+msgid "%s 实际使用 %s 帧缓冲。"
+msgstr "%s is using a buffer of %s samples per channel."
+
+msgid "%s 实际采样率 %s Hz。"
+msgstr "%s actual sample rate: %s Hz."
+
+msgid "%s 已断开、采样率或缓冲被更改，或未提供输入。采集已停止，请刷新设备后重试。"
+msgstr "%s disconnected, changed its sample rate or buffer, or stopped providing input. Capture stopped. Refresh devices and try again."
+
+msgid "%s 拒绝更改采样率（%s），将读取实际值。"
+msgstr "%s rejected the sample rate change (%s); the actual value will be used."
+
+msgid "%s 采样率切换未确认，将读取实际值。"
+msgstr "%s sample rate change was not confirmed; the actual value will be used."
+
+msgid "%s%s\n%d 条可用旋律轨"
+msgstr "%s%s\n%d playable melody tracks"
+
+msgid "%s：%s"
+msgstr "%s: %s"
+
+msgid "0 分"
+msgstr "0 pts"
+
+msgid "0 连击"
+msgstr "0 combo"
+
+msgid "1 弦 E4"
+msgstr "1 · E4"
+
+msgid "1024 · 高音"
+msgstr "1024 · High notes"
+
+msgid "1弦 · 开始游戏"
+msgstr "String 1 · PLAY"
+
+msgid "2 弦 B3"
+msgstr "2 · B3"
+
+msgid "2048 · 均衡"
+msgstr "2048 · Balanced"
+
+msgid "2弦 · 音频实验室"
+msgstr "String 2 · Audio Lab"
+
+msgid "3 弦 G3"
+msgstr "3 · G3"
+
+msgid "3弦 · 延迟校准"
+msgstr "String 3 · CALIBRATION"
+
+msgid "4 弦 D3"
+msgstr "4 · D3"
+
+msgid "4096 · 稳定"
+msgstr "4096 · Stable"
+
+msgid "4弦 · 设置"
+msgstr "String 4 · Settings"
+
+msgid "5 弦 A2"
+msgstr "5 · A2"
+
+msgid "6 弦 E2"
+msgstr "6 · E2"
+
+msgid "60 BPM · 4/4 · 每小节固定一根空弦 · 一弦 → 六弦"
+msgstr "60 BPM · 4/4 · One open string per bar · Strings 1 → 6"
+
+msgid "A · 吉他声卡（默认）"
+msgstr "A · Guitar interface (default)"
+
+msgid "A 和 B 不能选择同一设备的同一通道；单设备测试请关闭 B。"
+msgstr "A and B cannot use the same device channel; disable B for a single-device test."
+
+msgid "B · 电脑麦克风"
+msgstr "B · Computer microphone"
+
+msgid "B 比 A %s %.1f ms · %d 次拨弦"
+msgstr "B is %s than A by %.1f ms · %d plucks"
+
+msgid "End of Track 事件长度无效。"
+msgstr "Invalid End of Track event length."
+
+msgid "Gugu Groove"
+msgstr "Gugu Groove"
+
+msgid "MIDI 可变长度数值超过四字节。"
+msgstr "A MIDI variable-length value exceeds four bytes."
+
+msgid "MIDI 文件头长度无效。"
+msgstr "Invalid MIDI header length."
+
+msgid "MIDI 每四分音符的 tick 数不能为零。"
+msgstr "MIDI ticks per quarter note cannot be zero."
+
+msgid "MIDI 通道事件的数据字节无效。"
+msgstr "Invalid data byte in a MIDI channel event."
+
+msgid "MIDI 速度不能为零。"
+msgstr "MIDI tempo cannot be zero."
+
+msgid "MIDI 音轨数量与文件类型不符。"
+msgstr "The MIDI track count does not match the file type."
+
+msgid "PERFECT · GOOD · EARLY 偏早 · LATE 偏晚 · MISS"
+msgstr "PERFECT · GOOD · EARLY · LATE · MISS"
+
+msgid "Set Tempo 事件长度必须为三字节。"
+msgstr "A Set Tempo event must contain three bytes."
+
+msgid "Time Signature 事件长度必须为四字节。"
+msgstr "A Time Signature event must contain four bytes."
+
+msgid "‹ 返回上一页"
+msgstr "‹ Back"
+
+msgid "‹ 返回上一页 · 4弦"
+msgstr "‹ Back · String 4"
+
+msgid "一弦空弦 E4 · %s · 第 %d / 2 小节"
+msgstr "Open string 1 E4 · %s · Bar %d / 2"
+
+msgid "不是标准 MIDI 文件（缺少 MThd 文件头）。"
+msgstr "Not a Standard MIDI File (missing MThd header)."
+
+msgid "中文"
+msgstr "中文"
+
+msgid "事件数量过多，请拆分曲谱。"
+msgstr "Too many events. Please split the chart."
+
+msgid "事件无效"
+msgstr "Invalid event"
+
+msgid "仅一弦空弦 E4"
+msgstr "Open string 1 only · E4"
+
+msgid "仅支持同步的 MIDI Type 0 / Type 1，暂不支持 Type 2。"
+msgstr "Only synchronous MIDI Type 0 / Type 1 is supported; Type 2 is not supported."
+
+msgid "仪表数据发送失败，采集已停止。请检查本机通信或重启游戏。"
+msgstr "Failed to send meter data; capture stopped. Check local communication or restart the game."
+
+msgid "低于开启线"
+msgstr "Below open threshold"
+
+msgid "余量 +"
+msgstr "Margin +"
+
+msgid "停止采集"
+msgstr "Stop input"
+
+msgid "八分音符"
+msgstr "Eighth notes"
+
+msgid "再来一次 · 3弦"
+msgstr "Play again · String 3"
+
+msgid "准备中…"
+msgstr "Preparing…"
+
+msgid "准备开始"
+msgstr "Ready to start"
+
+msgid "判定宽容度（近似）"
+msgstr "Timing tolerance (approximate)"
+
+msgid "刷新曲库"
+msgstr "Refresh songs"
+
+msgid "刷新设备"
+msgstr "Refresh devices"
+
+msgid "包含不支持的系统状态 0x%02X。"
+msgstr "Unsupported system status 0x%02X."
+
+msgid "包含标准调弦 0–12 品以外的音高（MIDI %d）；不会自动移调。"
+msgstr "A pitch is outside frets 0–12 in standard tuning (MIDI %d); no automatic transposition is applied."
+
+msgid "单音识别延迟 %.1f ms"
+msgstr "Pitch recognition latency %.1f ms"
+
+msgid "单音识别延迟 — ms"
+msgstr "Pitch recognition latency — ms"
+
+msgid "可重新开始，或返回上一页选择曲目。"
+msgstr "Restart, or return to choose another song."
+
+msgid "合成演示正在运行 · 未测量硬件"
+msgstr "Synthetic demo running · Hardware is not being measured"
+
+msgid "合成演示：B 比 A 晚 25 ms，所有结果来自生成的测试信号，未测量硬件。"
+msgstr "Synthetic demo: B is 25 ms later than A. All results use generated test signals; hardware is not being measured."
+
+
+msgid "同步跟拍平均偏差 %+.1f ms · %d 次有效拨弦"
+msgstr "Mean synchronized timing offset %+.1f ms · %d valid plucks"
+
+msgid "周期性不足"
+msgstr "Insufficient periodicity"
+
+msgid "和弦 %s"
+msgstr "Chord %s"
+
+msgid "和弦候选 %s"
+msgstr "Chord candidate %s"
+
+msgid "候选不唯一 · 分析窗 %.0f ms"
+msgstr "Ambiguous chord · Analysis window %.0f ms"
+
+msgid "和弦 —"
+msgstr "Chord —"
+
+msgid "和弦使用较长的分析窗；这是窗口时长，不是实测识别延迟。频谱匹配分数也不是准确率。"
+msgstr "Chord detection uses a longer analysis window. This is the window duration, not measured recognition latency. Spectral match scores are not accuracy percentages."
+
+msgid "和弦识别默认开启"
+msgstr "Chord recognition is on"
+
+msgid "和弦识别默认开启 · 等待输入"
+msgstr "Chord recognition is on · Waiting for input"
+
+msgid "噪声门设置与当前输入数量不一致。"
+msgstr "The noise gate settings do not match the number of active inputs."
+
+msgid "噪声门限或自动余量无效。"
+msgstr "Invalid noise gate threshold or automatic margin."
+
+msgid "四分音符"
+msgstr "Quarter notes"
+
+msgid "四拍预备使用设定的节拍器音量。关闭此开关后，演奏中只显示节拍灯。"
+msgstr "The four-beat count-in uses the metronome volume. Turn this off to use only beat lights during the song."
+
+msgid "存在没有 Note Off 的音符，请重新导出完整 MIDI。"
+msgstr "A note has no Note Off event. Export the complete MIDI file again."
+
+msgid "存在零时长音符，请在 MIDI 中设置音符结束时间。"
+msgstr "A note has zero duration. Set its end time in the MIDI file."
+
+msgid "实验性识别 · 分析窗 %.0f ms"
+msgstr "Experimental recognition · Analysis window %.0f ms"
+
+msgid "小星星"
+msgstr "Twinkle, Twinkle, Little Star"
+
+msgid "尚未采集"
+msgstr "Input is stopped"
+
+msgid "尾音识别中"
+msgstr "Recognizing sustain"
+
+msgid "已应用游戏校准：%+.1f ms"
+msgstr "Game calibration applied: %+.1f ms"
+
+msgid "已应用（%+.1f ms）"
+msgstr "Applied (%+.1f ms)"
+
+msgid "已暂停"
+msgstr "Paused"
+
+msgid "应用校准"
+msgstr "Apply calibration"
+
+msgid "应用校准（%+.1f ms）· 3弦"
+msgstr "Apply (%+.1f ms) · String 3"
+
+msgid "应用校准（等待有效结果）"
+msgstr "Apply calibration (waiting for valid results)"
+
+msgid "底噪 %.1f · 开启 %.1f · 尾音关闭 %.1f dBFS"
+msgstr "Noise %.1f · Open %.1f · Sustain close %.1f dBFS"
+
+msgid "延迟校准 · 一弦空弦"
+msgstr "Latency calibration · Open string 1"
+
+msgid "开启"
+msgstr "Open"
+
+msgid "开启 %.1f · 尾音关闭 %.1f dBFS · 底噪尚未校准"
+msgstr "Open %.1f · Sustain close %.1f dBFS · Noise floor not calibrated"
+
+msgid "开始跟弹 · 3弦"
+msgstr "Start playing · String 3"
+
+msgid "当前 %.1f dBFS · %s\n实际缓冲 %d 采样点 / %.2f ms"
+msgstr "Level %.1f dBFS · %s\nActual buffer %d samples / %.2f ms"
+
+msgid "当前原生采集模块支持 macOS 和 Windows。Godot 界面和组件源码可以复用到其他平台。"
+msgstr "The native capture module currently supports macOS and Windows. The Godot interface and component source can be reused on other platforms."
+
+msgid "当前输入尚未应用游戏校准"
+msgstr "No game calibration applied to this input"
+
+msgid "得分 %d / %d · 最高连击 %d"
+msgstr "Score %d / %d · Best combo %d"
+
+msgid "得分 %d · 连击 %d"
+msgstr "Score %d · Combo %d"
+
+msgid "所选输入设备已断开或通道无效，请刷新设备。"
+msgstr "The selected input device is disconnected or its channel is invalid. Refresh devices."
+
+msgid "打开曲谱文件夹"
+msgstr "Open song folder"
+
+msgid "把 .mid / .midi 放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
+msgstr "Put .mid / .midi files in the songs folder, with optional subfolders. Select a song, review its details, then start."
+
+msgid "按音符上的品位跟弹，音符头到线时拨弦"
+msgstr "Follow the fret numbers; pluck when the note head reaches the line"
+
+msgid "操作等待超时。请完成系统麦克风权限提示后重试。"
+msgstr "Operation timed out. Respond to the system microphone permission prompt, then try again."
+
+msgid "文件截断，事件或区块长度超出文件。"
+msgstr "Truncated file: an event or chunk exceeds the file length."
+
+msgid "文件无法打开。"
+msgstr "Cannot open the file."
+
+msgid "新音低于开启线"
+msgstr "New note below open threshold"
+
+msgid "旋律"
+msgstr "Melody"
+
+msgid "无法创建本机通信端口。"
+msgstr "Cannot create the local communication port."
+
+msgid "无法打开 %s 的通道 %s（Core Audio %s）。请检查权限、连接和设备占用。"
+msgstr "Cannot open %s channel %s (Core Audio %s). Check permissions, connection, and whether the device is in use."
+
+msgid "无法演奏此轨道"
+msgstr "This track is not playable"
+
+msgid "无法绑定本机通信端口。"
+msgstr "Cannot bind the local communication port."
+
+msgid "无法解析"
+msgstr "Cannot parse"
+
+msgid "无法读取曲谱文件夹："
+msgstr "Cannot read the chart folder: "
+
+msgid "早"
+msgstr "earlier"
+
+msgid "晚"
+msgstr "later"
+
+msgid "暂不支持 SMPTE 时间码，请导出为 PPQN 拍点格式。"
+msgstr "SMPTE time code is not supported. Export using PPQN beat timing."
+
+msgid "暂不支持中途变拍号，请导出固定的 3/4 或 4/4 拍曲谱。"
+msgstr "Time-signature changes are not supported. Export a chart in a fixed 3/4 or 4/4 meter."
+
+msgid "暂停 · 空格"
+msgstr "Pause · Space"
+
+msgid "暂只支持固定的 3/4 或 4/4 拍曲谱。"
+msgstr "Only charts in a fixed 3/4 or 4/4 meter are supported."
+
+msgid "曲目信息"
+msgstr "Song details"
+
+msgid "曲谱无法开始，请返回选曲检查旋律轨。"
+msgstr "The chart could not start. Return to song selection and check the melody track."
+
+msgid "未知命令。"
+msgstr "Unknown command."
+
+msgid "未知设备"
+msgstr "Unknown device"
+
+msgid "本机通信端口无法打开（%s）。"
+msgstr "Cannot open the local communication port (%s)."
+
+msgid "本次运行已清除校准，但保存失败。"
+msgstr "Calibration is cleared for this session, but the change could not be saved."
+
+msgid "本轮时钟未同步，请重新校准后应用。"
+msgstr "The clock was not synchronized. Recalibrate before applying."
+
+msgid "本轮没有有效命中，请点击“重新校准”再试。"
+msgstr "No valid hits in this attempt. Choose Recalibrate to try again."
+
+msgid "标准调弦 E A D G B E · 自动分配 0–12 品\n四拍视觉预备后跟弹；已应用的输入校准继续生效。当前只读谱和判定，保持静音。"
+msgstr "Standard tuning E A D G B E · Automatic frets 0–12\nPlay after the four-beat count-in. Applied input calibration stays active. MIDI backing audio is not played."
+
+msgid "校准完成 · 四小节"
+msgstr "Calibration complete · Four bars"
+
+msgid "校准已在本次运行中应用，但保存失败；重启后需重新应用。"
+msgstr "Calibration is applied for this session, but could not be saved. Apply it again after restarting."
+
+msgid "校准顺序：两小节四分音符 → 两小节八分音符"
+msgstr "Calibration: two bars of quarter notes → two bars of eighth notes"
+
+msgid "欢乐颂 · 慢速换把练习（0–12品）"
+msgstr "Ode to Joy · Slow position practice (frets 0–12)"
+
+msgid "正在停止采集…"
+msgstr "Stopping capture…"
+
+msgid "正在准备输入…"
+msgstr "Preparing input…"
+
+msgid "正在同时分析输入"
+msgstr "Analyzing both inputs"
+
+msgid "正在打开设备 · 首次使用请允许麦克风权限…"
+msgstr "Opening devices · Allow microphone access on first use…"
+
+msgid "正在校准底噪"
+msgstr "Learning noise floor"
+
+msgid "正在生成测试信号…"
+msgstr "Generating test signals…"
+
+msgid "正在等待麦克风权限，请先完成系统提示。"
+msgstr "Waiting for microphone permission. Respond to the system prompt first."
+
+msgid "正在识别"
+msgstr "Recognizing"
+
+msgid "正在连接本机音频引擎…"
+msgstr "Connecting to the local audio engine…"
+
+msgid "此音轨含同时起奏的不同音高（和弦）；当前测试只判定单音，请选择旋律音轨。"
+msgstr "This track contains simultaneous pitches (chords). This test scores single notes; select a melody track."
+
+msgid "每弦 4 个四分音符，一小节换弦"
+msgstr "Four quarter notes per string; change strings each bar"
+
+msgid "每弦弹四拍，一小节换下一根弦"
+msgstr "Play four beats per string, then change strings"
+
+msgid "每通道采样点数（Samples）。设备实际采用值见采集时的输入提示。"
+msgstr "Samples per channel. The actual device buffer is shown during capture."
+
+msgid "没有旋律音轨（空文件或只有打击乐通道）。"
+msgstr "No melody tracks found (the file is empty or contains only percussion channels)."
+
+msgid "音频实验室"
+msgstr "Audio Lab"
+
+msgid "无法打开音频实验室。"
+msgstr "Could not open the audio lab."
+
+msgid "清除当前输入的游戏校准"
+msgstr "Clear calibration for this input"
+
+msgid "清除校准"
+msgstr "Clear calibration"
+
+msgid "游戏 / 校准使用"
+msgstr "Game / calibration input"
+
+msgid "游戏校准：已应用当前输入"
+msgstr "Game calibration: applied to this input"
+
+msgid "游戏校准：未应用"
+msgstr "Game calibration: not applied"
+
+msgid "演奏完成"
+msgstr "Song complete"
+
+msgid "演奏完成 · %d 分 · 最高连击 %d"
+msgstr "Song complete · %d points · Best combo %d"
+
+msgid "演奏手感"
+msgstr "Playing feel"
+
+msgid "演奏轨道"
+msgstr "Melody track"
+
+msgid "用本轮同步输入的平均偏差修正游戏判定。正数抵消偏晚，负数抵消偏早。"
+msgstr "Use the mean offset from this synchronized input test for game judgement. Positive offsets compensate for late input; negative offsets compensate for early input."
+
+msgid "界面语言 / Language"
+msgstr "Language"
+
+msgid "启动采集并校准"
+msgstr "Start capture and calibrate"
+
+msgid "空弦练习\n60 BPM · 每弦一小节 · 一弦 → 六弦"
+msgstr "Open-string practice\n60 BPM · One bar per string · Strings 1 → 6"
+
+msgid "空弦跟弹"
+msgstr "Open-string practice"
+
+msgid "第 %d / %d 小节 · %s"
+msgstr "Bar %d / %d · %s"
+
+msgid "第 %d 弦空弦 · %s · 每小节四拍"
+msgstr "Open string %d · %s · Four beats per bar"
+
+msgid "等待两个输入收到同一次拨弦。"
+msgstr "Waiting for both inputs to hear the same pluck."
+
+msgid "等待设备"
+msgstr "Waiting for device"
+
+msgid "等待输入"
+msgstr "Waiting for input"
+
+msgid "— dBFS"
+msgstr "— dBFS"
+
+msgid "%.1f dBFS"
+msgstr "%.1f dBFS"
+
+msgid "结束"
+msgstr "End"
+
+msgid "绝对门限，越接近 0 越严格。−3 dBFS 会挡住大多数麦克风琴声；这不是音量。"
+msgstr "Absolute gate threshold: closer to 0 is stricter. −3 dBFS blocks most guitar sound through a microphone. This is not a volume control."
+
+msgid "继续 · 3弦"
+msgstr "Continue · String 3"
+
+msgid "缺少音频引擎。请先运行 scripts/build_native.sh，再重新打开项目。"
+msgstr "Audio engine missing. Run scripts/build_native.sh, then reopen the project."
+
+msgid "自动开启线 = 底噪 + 余量；尾音使用较低关闭线。"
+msgstr "Auto open threshold = noise floor + margin; sustain uses a lower close threshold."
+
+msgid "自动识别底噪（安静 2 秒）"
+msgstr "Auto noise floor (stay quiet for 2 s)"
+
+msgid "节拍器音量"
+msgstr "Metronome volume"
+
+msgid "菜单提示音量"
+msgstr "Menu cue volume"
+
+msgid "节拍器声音"
+msgstr "Metronome sound"
+
+msgid "补偿 %+.1f ms；按设备、通道、采样率、缓冲和识别窗口分别保存。"
+msgstr "Offset %+.1f ms; saved separately by device, channel, sample rate, buffer and analysis window."
+
+msgid "让两个输入同时收到同一次拨弦。"
+msgstr "Let both inputs hear the same pluck."
+
+msgid "设备在初始化时断开，请重新连接。"
+msgstr "The device disconnected during initialization. Reconnect it."
+
+msgid "设置"
+msgstr "Settings"
+
+msgid "设置 · 5弦"
+msgstr "Settings · String 5"
+
+msgid "识别中位数 %.1f ms"
+msgstr "Median recognition latency %.1f ms"
+
+msgid "识别延迟 %.1f ms"
+msgstr "Recognition latency %.1f ms"
+
+msgid "识别延迟 — ms"
+msgstr "Recognition latency — ms"
+
+msgid "识别延迟：起音块可用到首个稳定音高判定；节奏偏差另按该起音块的时间和谱面拍点比较。两者都不是物理端到端声卡延迟。"
+msgstr "Recognition latency runs from onset block availability to the first stable pitch decision. Timing offset compares that onset with the chart beat. Neither is physical end-to-end audio-interface latency."
+
+msgid "识别窗口"
+msgstr "Analysis window"
+
+msgid "请先完成系统麦克风权限提示，再停止或重新开始。"
+msgstr "Respond to the system microphone permission prompt before stopping or restarting."
+
+msgid "请在设置中选择输入 A 和输入 B。"
+msgstr "Select input A and input B in Settings."
+
+msgid "请安静 2 秒，正在识别两路底噪…"
+msgstr "Stay quiet for 2 seconds while both noise floors are measured…"
+
+msgid "越大越宽松，重新开始后生效。此数值是试手感用的近似窗口。"
+msgstr "Higher values are more forgiving. Applies on restart. These approximate windows are for trying the playing feel."
+
+msgid "跟拍偏差包含人的演奏误差，单独显示识别耗时；点击“应用校准”后用于当前输入的游戏判定。"
+msgstr "Timing offset includes performance error. Recognition time is shown separately. Apply calibration to use this offset for the current game input."
+
+msgid "输入 %s · %s"
+msgstr "Input %s · %s"
+
+msgid "输入 A"
+msgstr "Input A"
+
+msgid "输入 A · 吉他声卡"
+msgstr "Input A · Guitar interface"
+
+msgid "输入 A/B 当前是同一设备通道。请连接 Spark MINI USB，或在设置中选择两路不同输入。"
+msgstr "Inputs A and B use the same device channel. Connect Spark MINI USB or choose two different inputs in Settings."
+
+msgid "输入 B"
+msgstr "Input B"
+
+msgid "输入 B · 麦克风"
+msgstr "Input B · Microphone"
+
+msgid "输入 —"
+msgstr "Input —"
+
+msgid "输入参数无效。"
+msgstr "Invalid input parameters."
+
+msgid "输入噪声门参数无效。"
+msgstr "Invalid input noise gate parameters."
+
+msgid "输入时间差  B − A"
+msgstr "Input time difference  B − A"
+
+msgid "输入设置"
+msgstr "Input settings"
+
+msgid "输入设置已更改，本轮将重新开始。"
+msgstr "Input settings changed. This attempt will restart."
+
+msgid "近似窗口：PERFECT ±%.0f ms，GOOD ±%.0f ms，最外层接受 ±%.0f ms。不是 Rocksmith 官方判定数据。"
+msgstr "Approximate windows: PERFECT ±%.0f ms, GOOD ±%.0f ms, outer limit ±%.0f ms. These are not official Rocksmith values."
+
+msgid "返回上一页"
+msgstr "Back"
+
+msgid "下一个 · 1弦"
+msgstr "Next · String 1"
+
+msgid "上一个 · 2弦"
+msgstr "Previous · String 2"
+
+msgid "确定 · 3弦"
+msgstr "Confirm · String 3"
+
+msgid "%s\n%d 条可用旋律轨"
+msgstr "%s\n%d playable melody tracks"
+
+msgid "%.2f Hz · %+.0f 音分"
+msgstr "%.2f Hz · %+.0f cents"
+
+msgid "%.2f Hz · %+.1f 音分"
+msgstr "%.2f Hz · %+.1f cents"
+
+msgid "返回上一页 · 4弦"
+msgstr "Back · String 4"
+
+msgid "返回主菜单"
+msgstr "Main menu"
+
+msgid "返回主菜单 · 6弦"
+msgstr "Main menu · String 6"
+
+msgid "这个文件没有可用旋律轨。"
+msgstr "This file has no playable melody track."
+
+msgid "选择曲谱"
+msgstr "Choose a song"
+
+msgid "通道 %d"
+msgstr "Channel %d"
+
+msgid "通道 1"
+msgstr "Channel 1"
+
+msgid "遇到没有前置状态的 running status 数据。"
+msgstr "Encountered running-status data with no preceding status."
+
+msgid "采样率"
+msgstr "Sample rate"
+
+msgid "采集已停止 · 保留本次结果供导出"
+msgstr "Capture stopped · Results retained for export"
+
+msgid "重新开始"
+msgstr "Restart"
+
+msgid "重新开始 · 3弦"
+msgstr "Restart · String 3"
+
+msgid "重新开始 · 2弦"
+msgstr "Restart · String 2"
+
+msgid "重新校准 · 2弦"
+msgstr "Recalibrate · String 2"
+
+msgid "恢复默认 BPM · 1弦"
+msgstr "Reset BPM · String 1"
+
+msgid "重新开始 · 空格 / 3弦"
+msgstr "Restart · Space / String 3"
+
+msgid "重新校准"
+msgstr "Recalibrate"
+
+msgid "重新校准此输入"
+msgstr "Recalibrate this input"
+
+msgid "重新计数"
+msgstr "Reset measurements"
+
+msgid "音轨 %d"
+msgstr "Track %d"
+
+msgid "音轨 %d 缺少 MTrk 区块。"
+msgstr "Track %d is missing its MTrk chunk."
+
+msgid "音轨 %d：%s"
+msgstr "Track %d: %s"
+
+msgid "音频引擎尚未连接。"
+msgstr "The audio engine is not connected yet."
+
+msgid "音频引擎已就绪 · 尚未开启输入"
+msgstr "Audio engine ready · Input not started"
+
+msgid "音频引擎无响应。请检查是否已构建，或重新打开游戏。"
+msgstr "The audio engine is not responding. Check that it is built, or reopen the game."
+
+msgid "音频引擎未能启动，请重新构建原生模块。"
+msgstr "The audio engine could not start. Rebuild the native module."
+
+msgid "音频引擎连接中断。请重新打开游戏。"
+msgstr "Audio engine connection lost. Reopen the game."
+
+msgid "音频引擎错误。"
+msgstr "Audio engine error."
+
+msgid "吉他输入设备读取失败，采集已停止。请重新打开游戏。"
+msgstr "The guitar input device could not be read; capture stopped. Reopen the game."
+
+msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
+msgstr "Continuity of the guitar input samples or timing could not be verified; capture stopped. Reopen the game."
+
+msgid "音频缓冲"
+msgstr "Audio buffer"
+
+msgid "预备  %d / 4"
+msgstr "Count-in  %d / 4"
+
+msgid "麦克风访问未获允许。请到 系统设置 → 隐私与安全性 → 麦克风，允许 Gugu Groove（开发运行时可能显示 Godot 或终端），然后重新打开游戏。"
+msgstr "Microphone access was denied. Open System Settings → Privacy & Security → Microphone, allow Gugu Groove (Godot or Terminal during development), then reopen the game."
+
+msgid "（含变速）"
+msgstr " (tempo changes)"
+
+msgid "（暂不支持）"
+msgstr " (unsupported)"
+
+# Single-input calibration, recording, tuner and explicit guitar fingering.
+msgid "%s · 有效 %d / 24 · 漏弹 %d"
+msgstr "%s · Valid %d / 24 · Missed %d"
+
+msgid "5弦 · 调音器"
+msgstr "String 5 · Tuner"
+
+msgid "仅在延迟校准时保存声卡原始输入、识别与判定事件。暂停或离开时结束录音。"
+msgstr "Save raw interface audio, detection and judgment events only during latency calibration. Pausing or leaving ends the recording."
+
+msgid "偏低"
+msgstr "Flat"
+
+msgid "偏高"
+msgstr "Sharp"
+
+msgid "允许保存校准录音"
+msgstr "Allow calibration recordings"
+
+msgid "开发录音"
+msgstr "Development recordings"
+
+msgid "4弦 · 调音器"
+msgstr "String 4 · TUNER"
+
+msgid "5弦 · 设置"
+msgstr "String 5 · SETTINGS"
+
+msgid "6弦 · 退出游戏"
+msgstr "String 6 · EXIT"
+
+msgid "退出游戏？"
+msgstr "Exit game?"
+
+msgid "1弦 · 确定退出"
+msgstr "String 1 · Confirm exit"
+
+msgid "6弦 · 取消"
+msgstr "String 6 · Cancel"
+
+msgid "录音命令未收到确认，请重新开始。"
+msgstr "The recording command was not acknowledged. Please restart the session."
+
+msgid "录音命令发送失败（%s）。"
+msgstr "Could not send the recording command (%s)."
+
+msgid "本机命令发送失败（%s）。"
+msgstr "Could not send the local command (%s)."
+
+msgid "指定录音尚未启动或已不存在。"
+msgstr "The specified recording has not started or no longer exists."
+
+msgid "自动录制歌曲与校准"
+msgstr "Record songs and calibration automatically"
+
+msgid "每次开始按时间与曲名保存原始输入、曲谱、识别和判定。暂停后分段续录，结束后自动分析。"
+msgstr "Save raw input, chart, detection and judgments by start time and song. Resume into another take after a pause; analyze automatically when finished."
+
+msgid "开发阶段默认录音，文件保留供复查"
+msgstr "Recording is on by default during development. Files are kept for review."
+
+msgid "分析未完成，请检查录音文件夹"
+msgstr "Analysis incomplete. Check the recordings folder."
+
+msgid "参考音 A4 = 440 Hz"
+msgstr "Reference A4 = 440 Hz"
+
+msgid "合成吉他 · A"
+msgstr "Synthetic guitar · A"
+
+msgid "合成麦克风 · B（+25 ms）"
+msgstr "Synthetic microphone · B (+25 ms)"
+
+msgid "吉他指法与 MIDI 音高不一致，无法按指定弦位演奏。"
+msgstr "Guitar fingering does not match the MIDI pitch."
+
+msgid "吉他指法标记必须紧接同拍点、同通道的 Note On。"
+msgstr "A guitar fingering tag must precede a Note On at the same tick and channel."
+
+msgid "吉他指法标记无效：需要 GIL1、通道、弦号和 0–12 品。"
+msgstr "Invalid guitar fingering tag: expected GIL1, channel, string and fret 0–12."
+
+msgid "同一通道的吉他指法标记重复，缺少对应的 Note On。"
+msgstr "Duplicate guitar fingering tags on one channel without a matching Note On."
+
+msgid "均值 %+.1f ms"
+msgstr "Mean %+.1f ms"
+
+msgid "均值 — ms"
+msgstr "Mean — ms"
+
+msgid "已应用校准"
+msgstr "Calibration applied"
+
+msgid "已忽略旧录音的停止请求。"
+msgstr "Ignored a stop request for an older recording."
+
+msgid "已有诊断录音正在进行。"
+msgstr "A diagnostic recording is already running."
+
+msgid "应用校准 · 3弦"
+msgstr "Apply calibration · String 3"
+
+msgid "当前输入"
+msgstr "Current input"
+
+msgid "录音已保存，正在分析…"
+msgstr "Recording saved. Analysing…"
+
+msgid "录音已保存：%s"
+msgstr "Recording saved: %s"
+
+msgid "录音未保存：%s"
+msgstr "Recording not saved: %s"
+
+msgid "录音路径或实际采样率无效。"
+msgstr "Invalid recording path or actual sample rate."
+
+msgid "录音默认关闭"
+msgstr "Recording is off by default"
+
+msgid "打开录音文件夹"
+msgstr "Open recordings folder"
+
+msgid "无法创建判定诊断文件"
+msgstr "Could not create the judgment log"
+
+msgid "无法创建录音文件夹"
+msgstr "Could not create the recordings folder"
+
+msgid "无法创建录音文件，或同名文件已存在。"
+msgstr "Could not create the recording, or a file with that name already exists."
+
+msgid "无法创建录音诊断文件，或同名文件已存在。"
+msgstr "Could not create the recording log, or a file with that name already exists."
+
+msgid "本次 %+.1f ms"
+msgstr "Latest %+.1f ms"
+
+msgid "本次 — ms"
+msgstr "Latest — ms"
+
+msgid "校准诊断"
+msgstr "Calibration diagnostics"
+
+msgid "正在保存诊断录音…"
+msgstr "Saving diagnostic recording…"
+
+msgid "正在准备诊断录音…"
+msgstr "Preparing diagnostic recording…"
+
+msgid "爬格子 · 全指板（1–12品）"
+msgstr "Chromatic exercise · Full fretboard (frets 1–12)"
+
+msgid "爬格子 · 1–12把位往返"
+msgstr "Chromatic exercise · Positions 1–12, out and back"
+
+msgid "爬格子 · 1234组合（1–12把位）"
+msgstr "Chromatic exercise · 1234 patterns (positions 1–12)"
+
+msgid "吉他指法标记无效：需要 GIL1、通道、弦号和 0–15 品。"
+msgstr "Invalid guitar fingering tag: expected GIL1, channel, string and fret 0–15."
+
+msgid "空弦练习"
+msgstr "Open-string practice"
+
+msgid "空弦练习\n24 个音符 · 6 小节 · 一弦 → 六弦"
+msgstr "Open-string practice\n24 notes · 6 bars · string 1 → 6"
+
+msgid "标准调弦 E A D G B E · 四拍预备"
+msgstr "Standard tuning E A D G B E · four count-in beats"
+
+msgid "等待拨弦"
+msgstr "Play a note"
+
+msgid "识别 %.1f ms"
+msgstr "Detection %.1f ms"
+
+msgid "识别 — ms"
+msgstr "Detection — ms"
+
+msgid "诊断已生成：%s"
+msgstr "Diagnostics ready: %s"
+
+msgid "诊断录音中"
+msgstr "Recording diagnostics"
+
+msgid "诊断录音超过 WAV 文件大小限制。"
+msgstr "Diagnostic recording exceeds the WAV file size limit."
+
+msgid "请先开启输入，再开始诊断录音。"
+msgstr "Start the input before starting a diagnostic recording."
+
+msgid "请在设置中选择输入设备。"
+msgstr "Select an input device in Settings."
+
+msgid "请安静 2 秒，正在识别底噪…"
+msgstr "Stay quiet for 2 seconds while the noise floor is measured…"
+
+msgid "调音器"
+msgstr "Tuner"
+
+msgid "输入设备"
+msgstr "Input device"
+
+msgid "返回校准 · 3弦"
+msgstr "Back to calibration · String 3"
+
+msgid "重新校准 · 5弦"
+msgstr "Recalibrate · String 5"
+
+msgid "音准正确"
+msgstr "In tune"
+
+msgid "识别到的音 —"
+msgstr "Detected notes —"
+
+msgid "识别到的音 %s"
+msgstr "Detected notes %s"
+
+msgid "判定评分"
+msgstr "Judgment score"
+
+msgid "全 Good = 100%；Perfect 可超过 100%。"
+msgstr "All Good = 100%; Perfect can exceed 100%."
+
+msgid "%.1f%%"
+msgstr "%.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 %.1f%%"
+msgstr "Hits %.1f%% · Sustain %.1f%%"
+
+msgid "曲目进度"
+msgstr "Song progress"
+
+msgid "演奏评分"
+msgstr "Performance score"
+
+msgid "全 Good、延音完整且技巧全部完成 = 100%；Perfect 可超过 100%。"
+msgstr "All Good with full sustain and every technique completed = 100%; Perfect can exceed 100%."
+
+msgid "错音"
+msgstr "WRONG"
+
+msgid "音高不符"
+msgstr "Wrong pitch"
+
+msgid "尚未读取设备采样率，请刷新设备。"
+msgstr "The device sample rate is not available yet. Refresh devices."
+
+msgid "%d 采样点"
+msgstr "%d samples"
+
+msgid "声音输出设备"
+msgstr "Audio output device"
+
+msgid "刷新输出设备"
+msgstr "Refresh outputs"
+
+msgid "系统默认输出"
+msgstr "System default output"
+
+msgid "输出设备已切换，但设置保存失败。"
+msgstr "Output changed, but the preference could not be saved."
+
+msgid "无法读取输出设备设置，暂用系统默认。"
+msgstr "Unable to read output settings; using the system default."
+
+msgid "所选输出设备不可用，暂用系统默认：%s"
+msgstr "Selected output unavailable; using system default: %s"
+
+msgid "无法使用所选输出设备，暂用系统默认：%s"
+msgstr "Unable to use selected output; using system default: %s"
+
+msgid "校准完成"
+msgstr "Calibration complete"
+
+msgid "建议总补偿"
+msgstr "Suggested total offset"
+
+msgid "原补偿 %+.1f ms · 剩余偏差 %+.1f ms"
+msgstr "Prior offset %+.1f ms · Residual %+.1f ms"
+
+msgid "原补偿 %+.1f ms · 剩余偏差 — ms"
+msgstr "Prior offset %+.1f ms · Residual — ms"
+
+msgid "最近未补偿偏差 %+.1f ms"
+msgstr "Last raw deviation %+.1f ms"
+
+msgid "最近未补偿偏差 — ms"
+msgstr "Last raw deviation — ms"
+
+msgid "本音剩余 %+.1f ms"
+msgstr "Note residual %+.1f ms"
+
+msgid "本音剩余 — ms"
+msgstr "Note residual — ms"
+
+msgid "总补偿 %+.1f ms"
+msgstr "Total offset %+.1f ms"
+
+msgid "总补偿 — ms"
+msgstr "Total offset — ms"
+
+msgid "平均跟拍偏差 %+.1f ms"
+msgstr "Mean timing offset %+.1f ms"
+
+msgid "平均跟拍偏差 — ms"
+msgstr "Mean timing offset — ms"
+
+msgid "最近有效偏差 %+.1f ms"
+msgstr "Last valid offset %+.1f ms"
+
+msgid "最近有效偏差 — ms"
+msgstr "Last valid offset — ms"
+
+msgid "识别耗时中位数 %.1f ms"
+msgstr "Median recognition time %.1f ms"
+
+msgid "识别耗时中位数 — ms"
+msgstr "Median recognition time — ms"
+
+msgid "有效样本 %d / %d"
+msgstr "Valid samples %d / %d"
+
+msgid "平均跟拍偏差"
+msgstr "Mean timing offset"
+
+msgid "当前输入或分析模式参数无效。"
+msgstr "The input or analysis mode settings are invalid."
+
+msgid "伴奏音轨"
+msgstr "Backing tracks"
+
+msgid "小星星 · 多轨示例"
+msgstr "Twinkle, Twinkle, Little Star · Multitrack demo"
+
+msgid "吉他旋律"
+msgstr "Guitar melody"
+
+msgid "和弦伴奏"
+msgstr "Chord backing"
+
+msgid "贝斯伴奏"
+msgstr "Bass backing"
+
+msgid "音轨音量"
+msgstr "Track volume"
+
+msgid "音频伴奏"
+msgstr "Audio backing"
+
+msgid "音频文件"
+msgstr "Audio file"
+
+msgid "无法保存伴奏关联。"
+msgstr "Could not save the audio backing association."
+
+msgid "伴奏已就绪"
+msgstr "Backing ready"
+
+msgid "正在准备伴奏，首次可能需要一点时间…"
+msgstr "Preparing backing audio. The first preparation may take a moment…"
+
+msgid "无法启动伴奏准备程序，请检查 Python 和 C 编译器配置。"
+msgstr "Could not start backing preparation. Check the Python and C compiler setup."
+
+msgid "伴奏准备失败，请检查本地组件和曲谱文件。"
+msgstr "Backing preparation failed. Check the local components and score file."
+
+msgid "把 MIDI 或 Guitar Pro 曲谱放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
+msgstr "Put MIDI or Guitar Pro scores in the songs folder, optionally in song subfolders. Select a song to view its details before starting."
+
+msgid " · 放入曲谱后点击刷新曲库"
+msgstr " · Add scores, then refresh the library"
+
+msgid "%d 首曲目%s"
+msgstr "%d songs%s"
+
+msgid "目录层级过深："
+msgstr "Folder nesting is too deep: "
+
+msgid "此音轨有多个谱表，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Multiple staves are not supported for gameplay yet; backing playback is available."
+
+msgid "打击乐音轨仅用于伴奏。"
+msgstr "Percussion tracks are available as backing only."
+
+msgid "此音轨使用非标准六弦调弦、变调夹或移调，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Nonstandard tuning, capo or transposition is not supported for gameplay yet; backing playback is available."
+
+msgid "此音轨含重复小节记号，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Simile bars are not supported for gameplay yet; backing playback is available."
+
+msgid "此音轨没有可用的吉他弦品信息，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "This track has no usable guitar string and fret data; backing playback is available."
+
+msgid "此音轨超出当前六弦、0–15 品范围，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "This track exceeds six strings or frets 0–15; backing playback is available."
+
+msgid "此音轨含尚未支持判定的吉他技巧；伴奏仍可播放。"
+msgstr "This track uses guitar techniques not yet supported for gameplay; backing playback is available."
+
+msgid "此音轨使用变拍或非 3/4、4/4 拍，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Changing or unsupported time signatures are not supported for gameplay yet; backing playback is available."
+
+msgid "此音轨包含和弦或重叠多音，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Chords or overlapping notes are not supported for gameplay yet; backing playback is available."
+
+msgid "此音轨没有可演奏的音符。"
+msgstr "This track has no playable notes."
+
+msgid "不支持此 Guitar Pro 文件扩展名。"
+msgstr "This Guitar Pro file extension is not supported."
+
+msgid "文件超过 16 MB，请拆分曲谱。"
+msgstr "This file exceeds 16 MB. Please split the score."
+
+msgid "尚未安装 Guitar Pro 导入组件，请按项目说明安装本地依赖。"
+msgstr "The Guitar Pro importer is not installed. Follow the project setup instructions."
+
+msgid "未找到 Node.js，请安装 Node.js 或设置 GUGU_GROOVE_NODE。"
+msgstr "Node.js was not found. Install it or configure GUGU_GROOVE_NODE."
+
+msgid "Guitar Pro 曲谱无法解析，文件可能损坏或版本不受支持。"
+msgstr "The Guitar Pro score could not be read. It may be damaged or use an unsupported version."
+
+msgid "Guitar Pro 导入未生成有效曲谱。"
+msgstr "The Guitar Pro importer did not produce a valid score."
+
+msgid "原声大钢琴"
+msgstr "Acoustic Grand Piano"
+
+msgid "明亮钢琴"
+msgstr "Bright Acoustic Piano"
+
+msgid "电声大钢琴"
+msgstr "Electric Grand Piano"
+
+msgid "酒吧钢琴"
+msgstr "Honky-tonk Piano"
+
+msgid "电钢琴一"
+msgstr "Electric Piano 1"
+
+msgid "电钢琴二"
+msgstr "Electric Piano 2"
+
+msgid "羽管键琴"
+msgstr "Harpsichord"
+
+msgid "击弦古钢琴"
+msgstr "Clavinet"
+
+msgid "钢片琴"
+msgstr "Celesta"
+
+msgid "钟琴"
+msgstr "Glockenspiel"
+
+msgid "八音盒"
+msgstr "Music Box"
+
+msgid "颤音琴"
+msgstr "Vibraphone"
+
+msgid "马林巴"
+msgstr "Marimba"
+
+msgid "木琴"
+msgstr "Xylophone"
+
+msgid "管钟"
+msgstr "Tubular Bells"
+
+msgid "扬琴"
+msgstr "Dulcimer"
+
+msgid "拉杆风琴"
+msgstr "Drawbar Organ"
+
+msgid "打击式风琴"
+msgstr "Percussive Organ"
+
+msgid "摇滚风琴"
+msgstr "Rock Organ"
+
+msgid "管风琴"
+msgstr "Church Organ"
+
+msgid "簧风琴"
+msgstr "Reed Organ"
+
+msgid "手风琴"
+msgstr "Accordion"
+
+msgid "口琴"
+msgstr "Harmonica"
+
+msgid "探戈手风琴"
+msgstr "Tango Accordion"
+
+msgid "吉他"
+msgstr "Guitar"
+
+msgid "原声吉他"
+msgstr "Acoustic Guitar"
+
+msgid "电吉他"
+msgstr "Electric Guitar"
+
+msgid "主奏吉他"
+msgstr "Lead Guitar"
+
+msgid "节奏吉他"
+msgstr "Rhythm Guitar"
+
+msgid "钢琴"
+msgstr "Piano"
+
+msgid "贝斯"
+msgstr "Bass"
+
+msgid "尼龙弦原声吉他"
+msgstr "Nylon-string Acoustic Guitar"
+
+msgid "钢弦原声吉他"
+msgstr "Steel-string Acoustic Guitar"
+
+msgid "爵士电吉他"
+msgstr "Jazz Electric Guitar"
+
+msgid "清音电吉他"
+msgstr "Clean Electric Guitar"
+
+msgid "闷音电吉他"
+msgstr "Muted Electric Guitar"
+
+msgid "过载电吉他"
+msgstr "Overdriven Guitar"
+
+msgid "失真电吉他"
+msgstr "Distortion Guitar"
+
+msgid "吉他泛音"
+msgstr "Guitar Harmonics"
+
+msgid "原声贝斯"
+msgstr "Acoustic Bass"
+
+msgid "指弹电贝斯"
+msgstr "Fingered Electric Bass"
+
+msgid "拨片电贝斯"
+msgstr "Picked Electric Bass"
+
+msgid "无品贝斯"
+msgstr "Fretless Bass"
+
+msgid "击弦贝斯一"
+msgstr "Slap Bass 1"
+
+msgid "击弦贝斯二"
+msgstr "Slap Bass 2"
+
+msgid "合成贝斯一"
+msgstr "Synth Bass 1"
+
+msgid "合成贝斯二"
+msgstr "Synth Bass 2"
+
+msgid "小提琴"
+msgstr "Violin"
+
+msgid "中提琴"
+msgstr "Viola"
+
+msgid "大提琴"
+msgstr "Cello"
+
+msgid "低音提琴"
+msgstr "Contrabass"
+
+msgid "颤音弦乐"
+msgstr "Tremolo Strings"
+
+msgid "拨奏弦乐"
+msgstr "Pizzicato Strings"
+
+msgid "竖琴"
+msgstr "Orchestral Harp"
+
+msgid "定音鼓"
+msgstr "Timpani"
+
+msgid "弦乐合奏一"
+msgstr "String Ensemble 1"
+
+msgid "弦乐合奏二"
+msgstr "String Ensemble 2"
+
+msgid "合成弦乐一"
+msgstr "Synth Strings 1"
+
+msgid "合成弦乐二"
+msgstr "Synth Strings 2"
+
+msgid "合唱人声"
+msgstr "Choir Aahs"
+
+msgid "柔声人声"
+msgstr "Voice Oohs"
+
+msgid "合成人声"
+msgstr "Synth Voice"
+
+msgid "管弦乐打击"
+msgstr "Orchestra Hit"
+
+msgid "小号"
+msgstr "Trumpet"
+
+msgid "长号"
+msgstr "Trombone"
+
+msgid "大号"
+msgstr "Tuba"
+
+msgid "弱音小号"
+msgstr "Muted Trumpet"
+
+msgid "圆号"
+msgstr "French Horn"
+
+msgid "铜管合奏"
+msgstr "Brass Section"
+
+msgid "合成铜管一"
+msgstr "Synth Brass 1"
+
+msgid "合成铜管二"
+msgstr "Synth Brass 2"
+
+msgid "高音萨克斯"
+msgstr "Soprano Sax"
+
+msgid "中音萨克斯"
+msgstr "Alto Sax"
+
+msgid "次中音萨克斯"
+msgstr "Tenor Sax"
+
+msgid "上低音萨克斯"
+msgstr "Baritone Sax"
+
+msgid "双簧管"
+msgstr "Oboe"
+
+msgid "英国管"
+msgstr "English Horn"
+
+msgid "巴松管"
+msgstr "Bassoon"
+
+msgid "单簧管"
+msgstr "Clarinet"
+
+msgid "短笛"
+msgstr "Piccolo"
+
+msgid "长笛"
+msgstr "Flute"
+
+msgid "竖笛"
+msgstr "Recorder"
+
+msgid "排箫"
+msgstr "Pan Flute"
+
+msgid "吹瓶音"
+msgstr "Blown Bottle"
+
+msgid "尺八"
+msgstr "Shakuhachi"
+
+msgid "哨笛"
+msgstr "Whistle"
+
+msgid "陶笛"
+msgstr "Ocarina"
+
+msgid "方波主奏合成器"
+msgstr "Square Lead"
+
+msgid "锯齿波主奏合成器"
+msgstr "Sawtooth Lead"
+
+msgid "汽笛主奏合成器"
+msgstr "Calliope Lead"
+
+msgid "吹管主奏合成器"
+msgstr "Chiff Lead"
+
+msgid "弦乐主奏合成器"
+msgstr "Charang Lead"
+
+msgid "人声主奏合成器"
+msgstr "Voice Lead"
+
+msgid "五度主奏合成器"
+msgstr "Fifths Lead"
+
+msgid "低音与主奏合成器"
+msgstr "Bass and Lead"
+
+msgid "新时代铺底合成器"
+msgstr "New Age Pad"
+
+msgid "温暖铺底合成器"
+msgstr "Warm Pad"
+
+msgid "复音铺底合成器"
+msgstr "Polysynth Pad"
+
+msgid "合唱铺底合成器"
+msgstr "Choir Pad"
+
+msgid "弓弦铺底合成器"
+msgstr "Bowed Pad"
+
+msgid "金属铺底合成器"
+msgstr "Metallic Pad"
+
+msgid "光环铺底合成器"
+msgstr "Halo Pad"
+
+msgid "扫频铺底合成器"
+msgstr "Sweep Pad"
+
+msgid "雨滴音效"
+msgstr "Rain FX"
+
+msgid "原声音效"
+msgstr "Soundtrack FX"
+
+msgid "水晶音效"
+msgstr "Crystal FX"
+
+msgid "氛围音效"
+msgstr "Atmosphere FX"
+
+msgid "明亮音效"
+msgstr "Brightness FX"
+
+msgid "精灵音效"
+msgstr "Goblins FX"
+
+msgid "回声音效"
+msgstr "Echoes FX"
+
+msgid "科幻音效"
+msgstr "Sci-fi FX"
+
+msgid "西塔琴"
+msgstr "Sitar"
+
+msgid "班卓琴"
+msgstr "Banjo"
+
+msgid "三味线"
+msgstr "Shamisen"
+
+msgid "日本筝"
+msgstr "Koto"
+
+msgid "卡林巴"
+msgstr "Kalimba"
+
+msgid "风笛"
+msgstr "Bagpipe"
+
+msgid "民乐小提琴"
+msgstr "Fiddle"
+
+msgid "唢呐"
+msgstr "Shanai"
+
+msgid "叮当铃"
+msgstr "Tinkle Bell"
+
+msgid "阿果果钟"
+msgstr "Agogo"
+
+msgid "钢鼓"
+msgstr "Steel Drums"
+
+msgid "木鱼"
+msgstr "Woodblock"
+
+msgid "太鼓"
+msgstr "Taiko Drum"
+
+msgid "旋律通鼓"
+msgstr "Melodic Tom"
+
+msgid "合成鼓"
+msgstr "Synth Drum"
+
+msgid "反向镲"
+msgstr "Reverse Cymbal"
+
+msgid "吉他品丝噪声"
+msgstr "Guitar Fret Noise"
+
+msgid "呼吸音"
+msgstr "Breath Noise"
+
+msgid "海浪声"
+msgstr "Seashore"
+
+msgid "鸟鸣声"
+msgstr "Bird Tweet"
+
+msgid "电话铃声"
+msgstr "Telephone Ring"
+
+msgid "直升机声"
+msgstr "Helicopter"
+
+msgid "掌声"
+msgstr "Applause"
+
+msgid "枪声"
+msgstr "Gunshot"
+
+msgid "打击乐"
+msgstr "Percussion"
+
+msgid "未指定乐器"
+msgstr "Unspecified instrument"
+
+msgid "打击乐伴奏音轨。"
+msgstr "Percussion backing track."
+
+msgid "此音轨没有吉他弦品信息，作为伴奏保留。"
+msgstr "This track has no guitar fingering data and remains available as backing."
+
+msgid "此音轨没有可练习的弦品音符，完整伴奏仍保留。"
+msgstr "This track has no playable fretted notes; its complete backing is retained."
+
+msgid "%s\n%d 条演奏轨"
+msgstr "%s\n%d practice tracks"
+
+msgid "%s · %s"
+msgstr "%s · %s"
+
+msgid "这首曲目只有伴奏音轨。"
+msgstr "This song has backing tracks only."
+
+msgid "%.1f BPM%s · %s 拍 · %d 个音符\n练习约 %d 秒"
+msgstr "%.1f BPM%s · %s time · %d notes\nAbout %d seconds"
+
+msgid "调弦（低 → 高）：%s · 变调夹 %d 品 · 四拍预备"
+msgstr "Tuning (low → high): %s · Capo %d · Four count-in beats"
+
+msgid "伴奏时间配置无效。"
+msgstr "The backing timing configuration is invalid."
+
+msgid "%s\n曲集 · %d 首曲目"
+msgstr "%s\nCollection · %d songs"
+
+msgid "曲集 · %d 首曲目"
+msgstr "Collection · %d songs"
+
+msgid "曲集"
+msgstr "Collection"
+
+msgid "放入曲谱后将自动显示。"
+msgstr "Added scores appear here automatically."
+
+msgid "读取曲谱…"
+msgstr "Reading score…"
+
+msgid "无法读取曲谱"
+msgstr "Could not read score"
+
+msgid "%d 条音轨 · %d 个音符\n\n%s"
+msgstr "%d tracks · %d notes\n\n%s"
+
+msgid "导入音频…"
+msgstr "Importing audio…"
+
+msgid "%d 个项目%s"
+msgstr "%d items%s"
+
+msgid "1 条音轨"
+msgstr "1 track"
+
+msgid "%d 条音轨"
+msgstr "%d tracks"
+
+msgid "乐谱"
+msgstr "Score"
+
+msgid "混音"
+msgstr "Mixer"
+
+msgid "歌曲信息"
+msgstr "Song info"
+
+msgid "原谱"
+msgstr "Original score"
+
+msgid "原谱 · %s"
+msgstr "Original score · %s"
+
+msgid "时长"
+msgstr "Length"
+
+msgid "音符数"
+msgstr "Notes"
+
+msgid "简介"
+msgstr "About"
+
+msgid "艺人 · %s"
+msgstr "Artist · %s"
+
+msgid "专辑 · %s"
+msgstr "Album · %s"
+
+msgid "风格 · %s"
+msgstr "Genre · %s"
+
+msgid "调弦（低 → 高） · %s"
+msgstr "Tuning (low to high) · %s"
+
+msgid "%s · %.0f BPM"
+msgstr "%s · %.0f BPM"
+
+msgid "文件已存在："
+msgstr "File already exists: "
+
+msgid "无法复制文件："
+msgstr "Could not copy file: "
+
+msgid "伴奏已就绪 · 无法确认录音起点"
+msgstr "Backing ready · Recording start could not be confirmed"
+
+msgid "文字大小"
+msgstr "Text size"
+
+msgid "标准 · 100%"
+msgstr "Standard · 100%"
+
+msgid "大号 · 125%"
+msgstr "Large · 125%"
+
+msgid "远距 · 150%"
+msgstr "Distant viewing · 150%"
+
+msgid "用于曲库与曲目详情；电视或较远观看时可调大。"
+msgstr "Applies to the song library and song details. Increase it for TV or distant viewing."
+
+msgid "此 Windows 版本尚未接通吉他输入，暂时无法开始演奏。"
+msgstr "Guitar input is not yet connected in this Windows version. Playing cannot start yet."
+
+msgid "缺少 Windows 音频引擎。请先运行 scripts/build_native_windows.ps1，再重新打开项目。"
+msgstr "The Windows audio engine is missing. Run scripts/build_native_windows.ps1, then reopen the project."
+
+msgid "校准准备"
+msgstr "Calibration setup"
+
+msgid "延迟校准"
+msgstr "Latency calibration"
+
+msgid "一弦空弦 E4 · 24 个音符"
+msgstr "Open string 1 E4 · 24 notes"
+
+msgid "先 8 个四分音符，再 16 个八分音符 · 四拍预备"
+msgstr "8 quarter notes, then 16 eighth notes · Four-beat count-in"
+
+msgid "开始校准 · 3弦"
+msgstr "Start calibration · String 3"
+
+msgid "玩家 1"
+msgstr "Player 1"
+
+msgid "选择玩家"
+msgstr "Choose Player"
+
+msgid "尚未创建玩家"
+msgstr "No player profiles yet"
+
+msgid "成绩记录"
+msgstr "Results"
+
+msgid "玩家名称"
+msgstr "Player Name"
+
+msgid "输入玩家名称"
+msgstr "Enter player name"
+
+msgid "新增玩家"
+msgstr "New Player"
+
+msgid "改名"
+msgstr "Rename"
+
+msgid "删除玩家"
+msgstr "Delete Player"
+
+msgid "导入存档"
+msgstr "Import Save"
+
+msgid "导出存档"
+msgstr "Export Save"
+
+msgid "更换头像"
+msgstr "Change Avatar"
+
+msgid "恢复默认头像"
+msgstr "Reset Avatar"
+
+msgid "选择玩家头像"
+msgstr "Choose Player Avatar"
+
+msgid "导入玩家存档"
+msgstr "Import Player Save"
+
+msgid "导出玩家存档"
+msgstr "Export Player Save"
+
+msgid "玩家存档已存在"
+msgstr "Player Save Already Exists"
+
+msgid "覆盖当前存档"
+msgstr "Replace Existing Save"
+
+msgid "另存新玩家"
+msgstr "Save as New Player"
+
+msgid "已存在同一玩家的存档。覆盖会替换该玩家当前数据；另存会建立独立玩家。"
+msgstr "A save for this player already exists. Replace overwrites their current data; save as new creates an independent player."
+
+msgid "得分 %d · 最长连击 %d · 演奏评分 %.1f%%"
+msgstr "Score %d · Best combo %d · Performance %.1f%%"
+
+msgid "变速 %.1f → %.1f BPM"
+msgstr "Variable tempo %.1f → %.1f BPM"
+
+msgid "普通演奏"
+msgstr "Normal Play"
+
+msgid "循环练习"
+msgstr "Loop Practice"
+
+msgid "等待模式"
+msgstr "Wait Mode"
+
+msgid "删除玩家“%s”及其本地生涯记录？此操作不能撤销。"
+msgstr "Delete player “%s” and their local career records? This cannot be undone."
+
+msgid "最长连击 %d"
+msgstr "Best combo: %d"
+
+msgid "请先创建或选择玩家。"
+msgstr "Create or select a player first."
+
+msgid "上一轮成绩尚未保存，请先处理存档错误。"
+msgstr "The previous result has not been saved. Resolve the save error first."
+
+msgid "无法保存当前玩家选择。"
+msgstr "Could not save the current player selection."
+
+msgid "玩家存档已导入。"
+msgstr "Player save imported."
+
+msgid "玩家存档已导出，可复制到其他电脑导入。"
+msgstr "Player save exported. Copy it to another computer to import."
+
+msgid "头像请选择 PNG、JPEG 或 WebP 图片。"
+msgstr "Choose a PNG, JPEG or WebP image for your avatar."
+
+msgid "头像图片无法读取或超过 16 MB。"
+msgstr "The avatar image could not be read or exceeds 16 MB."
+
+msgid "头像图片无效或尺寸过大。"
+msgstr "The avatar image is invalid or too large."
+
+msgid "玩家头像已更新。"
+msgstr "Player avatar updated."
+
+msgid "玩家存档：%s"
+msgstr "Player save: %s"
+
+msgid "无法读取玩家存档文件夹。"
+msgstr "Could not read the player save folder."
+
+msgid "部分玩家存档无法读取，请查看存档提示。"
+msgstr "Some player saves could not be read. Check the save notices."
+
+msgid "玩家名称须为 1–40 个字符，不能包含换行或控制字符。"
+msgstr "Player names must contain 1–40 characters without line breaks or control characters."
+
+msgid "头像须为有效 PNG，最大 512×512 像素、1 MiB。"
+msgstr "Avatars must be valid PNG images, up to 512×512 pixels and 1 MiB."
+
+msgid "无法删除玩家存档，原有记录仍保留。"
+msgstr "Could not delete the player save. Existing records remain."
+
+msgid "演奏记录格式无效，未写入玩家存档。"
+msgstr "The result format is invalid. The player save was not changed."
+
+msgid "请选择完整的存档导出路径。"
+msgstr "Choose a complete file path for the exported save."
+
+msgid "请导出到玩家存档文件夹以外的位置。"
+msgstr "Export outside the managed player save folder."
+
+msgid "未知的存档导入方式。"
+msgstr "Unknown save import action."
+
+msgid "无法读取存档文件。"
+msgstr "Could not read the save file."
+
+msgid "玩家存档文件夹路径无效。"
+msgstr "The player save folder path is invalid."
+
+msgid "无法创建玩家存档文件夹。"
+msgstr "Could not create the player save folder."
+
+msgid "无法创建玩家身份，请重试。"
+msgstr "Could not create a player identity. Try again."
+
+msgid "玩家身份重复，请重试。"
+msgstr "The player identity is already in use. Try again."
+
+msgid "玩家档案不存在，请重新选择。"
+msgstr "This player profile does not exist. Select another player."
+
+msgid "现有存档无法读取，未覆盖原文件。"
+msgstr "The existing save could not be read. The original was not replaced."
+
+msgid "无法写入存档，请检查目标位置是否可写。"
+msgstr "Could not write the save. Check that the destination is writable."
+
+msgid "存档保存失败，现有记录未被替换。"
+msgstr "Saving failed. Existing records were not replaced."
+
+msgid "无法保留损坏存档，未替换原文件。"
+msgstr "Could not preserve the damaged save. The original was not replaced."
+
+msgid "玩家存档格式无效，未保存。"
+msgstr "The player save format is invalid. Nothing was saved."
+
+msgid "玩家存档超过当前版本支持的大小，未保存。"
+msgstr "The player save exceeds this version’s size limit. Nothing was saved."
+
+msgid "无法加密玩家存档。"
+msgstr "Could not encrypt the player save."
+
+msgid "存档大小无效或超过当前版本限制。"
+msgstr "The save size is invalid or exceeds this version’s limit."
+
+msgid "存档读取不完整。"
+msgstr "The save could not be read completely."
+
+msgid "存档版本不受当前游戏支持。"
+msgstr "This save version is not supported by the current game."
+
+msgid "这不是当前版本支持的玩家存档。"
+msgstr "This file is not a supported player save."
+
+msgid "存档完整性检查失败，文件可能已损坏或被修改。"
+msgstr "The save integrity check failed. The file may be damaged or modified."
+
+msgid "存档加密数据无效。"
+msgstr "The save’s encrypted data is invalid."
+
+msgid "无法解密玩家存档。"
+msgstr "Could not decrypt the player save."
+
+msgid "存档内容为空。"
+msgstr "The save contains no data."
+
+msgid "存档内容无法解析。"
+msgstr "The save contents could not be parsed."
+
+msgid "玩家存档数据格式无效。"
+msgstr "The player save data format is invalid."
+
+msgid "存档头像无效，原文件未修改。"
+msgstr "The save contains an invalid avatar. The original file was not changed."
+
+msgid "已保留无法识别的存档文件：%s"
+msgstr "Unrecognized save file preserved: %s"
+
+msgid "存档版本较新，已保留原文件：%s"
+msgstr "Newer save version; original preserved: %s"
+
+msgid "存档无法读取且没有有效备份，已保留原文件：%s"
+msgstr "Unreadable save without a valid backup; original preserved: %s"
+
+msgid "无法恢复存档备份，原文件仍保留：%s"
+msgstr "Backup recovery failed; original preserved: %s"
+
+msgid "已恢复上一份有效备份；损坏原件已另存：%s"
+msgstr "Recovered the previous valid backup; damaged original preserved separately: %s"
+
+msgid "存档名称与玩家身份不一致，已保留原文件：%s"
+msgstr "Save filename and player identity do not match; original preserved: %s"
+
+msgid "关闭"
+msgstr "Close"
+
+msgid "玩家生涯"
+msgstr "Player career"
+
+msgid "管理玩家"
+msgstr "Manage player"
+
+msgid "当前玩家"
+msgstr "Current player"
+
+msgid "切换到此玩家"
+msgstr "Use this player"
+
+msgid "创建"
+msgstr "Create"
+
+msgid "保存"
+msgstr "Save"
+
+msgid "歌曲"
+msgstr "Songs"
+
+msgid "最长连击"
+msgstr "Longest combo"
+
+msgid "%d 首"
+msgstr "%d"
+
+msgid "%d 次"
+msgstr "%d"
+
+msgid "生涯歌曲 %d 首"
+msgstr "Career songs  %d"
+
+msgid "生涯演奏 %d 次"
+msgstr "Performances  %d"
+
+msgid "最长连击 %d 次"
+msgstr "Longest combo  %d"
+
+msgid "暂无演奏记录"
+msgstr "No performances yet"
+
+msgid "生涯歌曲"
+msgstr "Career songs"
+
+msgid "生涯演奏"
+msgstr "Performances"
+
+msgid "完成"
+msgstr "Completed"
+
+msgid "未完成"
+msgstr "Unfinished"
+
+msgid "生涯最高评分"
+msgstr "Career best rating"
+
+msgid "生涯最高评分 %.1f%%"
+msgstr "Career best rating  %.1f%%"
+
+msgid "生涯最高评分 —"
+msgstr "Career best rating  —"
+
+msgid "我的歌曲"
+msgstr "My songs"
+
+msgid "返回生涯"
+msgstr "Back to career"
+
+msgid "最高成绩 %.1f%%"
+msgstr "Best rating  %.1f%%"
+
+msgid "最高成绩 —"
+msgstr "Best rating  —"
+
+msgid "完整演奏 %d 次 · 最长连击 %d 次"
+msgstr "Completed plays %d · Longest combo %d"
+
+msgid "创建玩家"
+msgstr "Create player"
+
+msgid "调整头像"
+msgstr "Adjust avatar"
+
+msgid "缩放"
+msgstr "Zoom"
+
+msgid "重置"
+msgstr "Reset"
+
+msgid "保存头像"
+msgstr "Save avatar"
+
+msgid "拖动图片调整位置，滚轮缩放"
+msgstr "Drag to reposition; use the wheel to zoom"
+
+msgid "取消"
+msgstr "Cancel"
+
+msgid "吉他监听"
+msgstr "Guitar monitor"
+
+msgid "监听音量"
+msgstr "Monitor volume"
+
+msgid "正在等待监听音频…"
+msgstr "Waiting for monitor audio…"
+
+msgid "监听未收到音频，请检查设备或重新构建音频引擎。"
+msgstr "No monitor audio received. Check the device or rebuild the audio engine."
+
+msgid "监听输出未就绪，请检查声音输出设备。"
+msgstr "Monitor output is unavailable. Check the audio output device."
+
+msgid "监听连接失败，请重新构建音频引擎后再试。"
+msgstr "Monitor connection failed. Rebuild the audio engine and try again."
+
+msgid "当前 Windows 音频引擎版本过旧，不支持监听。请运行 scripts/build_native_windows.ps1 后重新打开游戏。"
+msgstr "This Windows audio engine is too old for guitar monitoring. Run scripts/build_native_windows.ps1 and reopen the game."
+
+msgid "监听连接中断，请检查声音输出设备。"
+msgstr "Guitar monitor disconnected. Check your audio output device."
+
+msgid "监听未收到音频，请检查输入设备。"
+msgstr "No guitar monitor audio received. Check your input device."
+
+msgid "正在重新连接吉他监听…"
+msgstr "Reconnecting guitar monitor…"
+
+msgid "监听音频不连续"
+msgstr "Monitor audio interrupted"
+
+msgid "练习方式"
+msgstr "Practice mode"
+
+msgid "共 %d 小节"
+msgstr "%d bars"
+
+msgid "逐音符"
+msgstr "Note by note"
+
+msgid "逐音符模式会在当前音符停下，弹对后继续。"
+msgstr "Note by note waits until you play the target."
+
+msgid "小节循环"
+msgstr "Loop bars"
+
+msgid "起始"
+msgstr "From"
+
+msgid "起始小节"
+msgstr "First bar"
+
+msgid "结束小节"
+msgstr "Last bar"
+
+msgid "轮间预备四拍"
+msgstr "Four beats between loops"
+
+msgid "跳过当前音符"
+msgstr "Skip this note"
+
+msgid "第 %d 轮 · 演奏评分"
+msgstr "Round %d · Performance"
+
+msgid "第 %d 轮 · 流畅度"
+msgstr "Round %d · Fluency"
+
+msgid "流畅度"
+msgstr "Fluency"
+
+msgid "根据额外等待、错音与延音计算。"
+msgstr "Based on extra wait time, wrong notes and sustain."
+
+msgid "得分 %d · 最高连击 %d"
+msgstr "Score %d · Best combo %d"
+
+msgid "得分 %d · 最高连击 %d\n额外等待 %.1f 秒 · 错音 %d · 跳过 %d"
+msgstr "Score %d · Best combo %d\nWait %.1f s · Wrong %d · Skipped %d"
+
+msgid "正确率 %.1f%% · 延音不适用"
+msgstr "Accuracy %.1f%% · Sustain N/A"
+
+msgid "正确率 %.1f%% · 延音正确率 %.1f%%"
+msgstr "Accuracy %.1f%% · Sustain %.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 %.1f%%\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Hits %.1f%% · Sustain %.1f%%\nTechniques %d / %d · Bonus %d points"
+
+msgid "正确率 %.1f%% · 延音不适用\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Accuracy %.1f%% · Sustain N/A\nTechniques %d / %d · Bonus %d points"
+
+msgid "正确率 %.1f%% · 延音正确率 %.1f%%\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Accuracy %.1f%% · Sustain %.1f%%\nTechniques %d / %d · Bonus %d points"
+
+msgid "本轮练习结果"
+msgstr "Practice result"
+
+msgid "第 %d 轮 · 第 %d–%d 小节"
+msgstr "Round %d · Bars %d–%d"
+
+msgid "流畅度 %.1f%% · 正确率 %.1f%%"
+msgstr "Fluency %.1f%% · Accuracy %.1f%%"
+
+msgid "%.1f BPM%s · %d/4 拍 · %d 个音符\n约 %d 秒 · %d 小节"
+msgstr "%.1f BPM%s · %d/4 time · %d notes\nAbout %d s · %d bars"
+
+msgid "至"
+msgstr "To"
+
+msgid "片段完成"
+msgstr "Section complete"
+
+msgid "%d BPM · %s 拍 · %d 个音符\n时长 %s"
+msgstr "%d BPM · %s time · %d notes\nLength %s"
+
+msgid "变调夹 · %d 品"
+msgstr "Capo · fret %d"
+
+msgid "一弦空弦 E4"
+msgstr "1st-string open E4"
+
+msgid "指法由游戏分配"
+msgstr "Fingering assigned by the game"
+
+msgid "%d 个音无法安排弦品，仅保留伴奏"
+msgstr "%d notes cannot be assigned to strings and remain in the backing"
+
+msgid "此文件不是 MusicXML 曲谱。"
+msgstr "This file is not a MusicXML score."
+
+msgid "伴奏已静音"
+msgstr "Backing muted"
+
+msgid "MIDI 拍号超出支持范围。"
+msgstr "The MIDI time signature is outside the supported range."
+
+msgid "此音轨包含无法在标准六弦吉他上同时演奏的音符，作为伴奏保留。"
+msgstr "This track contains notes that cannot be played together on a standard six-string guitar and is kept as backing."
+
+msgid "噪声门"
+msgstr "Noise Gate"
+
+msgid "踏板板"
+msgstr "Pedalboard"
+
+msgid "音箱设计"
+msgstr "Amp Designer"
+
+msgid "通道均衡"
+msgstr "Channel EQ"
+
+msgid "效果器"
+msgstr "Effects"
+
+msgid "音量"
+msgstr "Volume"
+
+msgid "压缩"
+msgstr "Compressor"
+
+msgid "过载"
+msgstr "Overdrive"
+
+msgid "失真"
+msgstr "Distortion"
+
+msgid "法兹"
+msgstr "Fuzz"
+
+msgid "延迟"
+msgstr "Delay"
+
+msgid "混响"
+msgstr "Reverb"
+
+msgid "合唱"
+msgstr "Chorus"
+
+msgid "门限"
+msgstr "Threshold"
+
+msgid "开启时间"
+msgstr "Attack"
+
+msgid "释放时间"
+msgstr "Release"
+
+msgid "增益"
+msgstr "Gain"
+
+msgid "阈值"
+msgstr "Threshold"
+
+msgid "压缩比"
+msgstr "Ratio"
+
+msgid "启动时间"
+msgstr "Attack"
+
+msgid "补偿增益"
+msgstr "Makeup"
+
+msgid "时间"
+msgstr "Time"
+
+msgid "反馈"
+msgstr "Feedback"
+
+msgid "混合"
+msgstr "Mix"
+
+msgid "空间"
+msgstr "Room"
+
+msgid "阻尼"
+msgstr "Damping"
+
+msgid "速率"
+msgstr "Rate"
+
+msgid "深度"
+msgstr "Depth"
+
+msgid "前级增益"
+msgstr "Preamp Gain"
+
+msgid "低音"
+msgstr "Bass"
+
+msgid "中音"
+msgstr "Mid"
+
+msgid "高音"
+msgstr "Treble"
+
+msgid "主音量"
+msgstr "Master"
+
+msgid "箱体"
+msgstr "Cabinet"
+
+msgid "开放式"
+msgstr "Open-back"
+
+msgid "封闭式"
+msgstr "Closed-back"
+
+msgid "低频"
+msgstr "Low"
+
+msgid "中频"
+msgstr "Mid"
+
+msgid "高频"
+msgstr "High"
+
+msgid "中频频率"
+msgstr "Mid Frequency"
+
+msgid "低切"
+msgstr "High-pass"
+
+msgid "高切"
+msgstr "Low-pass"
+
+msgid "驱动"
+msgstr "Drive"
+
+msgid "音色"
+msgstr "Tone"
+
+msgid "输出"
+msgstr "Output"
+
+msgid "清音"
+msgstr "Clean"
+
+msgid "爵士清音"
+msgstr "Jazz Clean"
+
+msgid "轻过载"
+msgstr "Light Crunch"
+
+msgid "另存为"
+msgstr "Save As"
+
+msgid "导入"
+msgstr "Import"
+
+msgid "导出"
+msgstr "Export"
+
+msgid "启用"
+msgstr "Enabled"
+
+msgid "删除"
+msgstr "Remove"
+
+msgid "覆盖"
+msgstr "Overwrite"
+
+msgid "不保存"
+msgstr "Discard"
+
+msgid "旁通"
+msgstr "Bypass"
+
+msgid "从上方拖入效果器"
+msgstr "Drag an effect from the library above"
+
+msgid "拖入踏板板，或双击添加"
+msgstr "Drag onto the pedalboard, or double-click to add"
+
+msgid "效果器预设"
+msgstr "Effects Presets"
+
+msgid "预设名称"
+msgstr "Preset name"
+
+msgid "另存为预设"
+msgstr "Save Preset As"
+
+msgid "未保存的修改"
+msgstr "Unsaved Changes"
+
+msgid "要先保存当前效果器链吗？"
+msgstr "Save the current effects chain first?"
+
+msgid "覆盖预设？"
+msgstr "Overwrite Preset?"
+
+msgid "保存会覆盖这个预设。"
+msgstr "Saving will replace this preset."
+
+msgid "选择预设"
+msgstr "Choose a preset"
+
+msgid "未保存预设"
+msgstr "Unsaved preset"
+
+msgid "导入效果器预设"
+msgstr "Import Effects Preset"
+
+msgid "导出效果器预设"
+msgstr "Export Effects Preset"
+
+msgid "前移效果器"
+msgstr "Move effect left"
+
+msgid "后移效果器"
+msgstr "Move effect right"
+
+msgid "最多添加 %d 个踏板"
+msgstr "Up to %d pedals"
+
+msgid "跳过整条效果器链"
+msgstr "Bypass the entire effects chain"
+
+msgid "开关效果器"
+msgstr "Toggle effect"
+
+msgid "音频实验室 · 1弦"
+msgstr "Audio Lab · String 1"
+
+msgid "正在应用效果器…"
+msgstr "Applying effects…"
+
+msgid "当前音频引擎不支持效果器，请重新构建音频引擎后重新打开游戏。"
+msgstr "This audio engine does not support effects. Rebuild the audio engine, then reopen the game."
+
+msgid "效果器未能应用，请检查参数。"
+msgstr "Effects could not be applied. Check the parameters."
+
+msgid "效果器设置未收到确认，请重试。"
+msgstr "Effects settings were not confirmed. Please try again."
+
+msgid "已保存的效果器预设文件无效，未覆盖原文件。"
+msgstr "The saved effects preset file is invalid. The original file was left unchanged."
+
+msgid "已有同名预设，请确认是否覆盖。"
+msgstr "A preset with this name exists. Confirm before overwriting it."
+
+msgid "找不到这个效果器预设。"
+msgstr "This effects preset could not be found."
+
+msgid "效果器参数超出允许范围。"
+msgstr "An effect parameter is outside its allowed range."
+
+msgid "效果器预设中有重复模块。"
+msgstr "The effects preset contains duplicate modules."
+
+msgid "效果器预设中的模块无效。"
+msgstr "The effects preset contains an invalid module."
+
+msgid "效果器预设中的模块标识无效。"
+msgstr "The effects preset contains an invalid module ID."
+
+msgid "效果器预设包含不支持的参数。"
+msgstr "The effects preset contains an unsupported parameter."
+
+msgid "效果器预设包含不支持的效果类型。"
+msgstr "The effects preset contains an unsupported effect type."
+
+msgid "效果器预设文件不是有效的 JSON。"
+msgstr "The effects preset file is not valid JSON."
+
+msgid "效果器预设文件超过 1 MB。"
+msgstr "The effects preset file exceeds 1 MB."
+
+msgid "效果器预设最多允许 13 个踏板。"
+msgstr "An effects preset supports up to 13 pedals."
+
+msgid "效果器预设版本或结构无效。"
+msgstr "The effects preset version or structure is invalid."
+
+msgid "无法保存效果器预设。"
+msgstr "Unable to save the effects preset."
+
+msgid "无法读取效果器预设文件。"
+msgstr "Unable to read the effects preset file."
+
+msgid "自带预设不可覆盖，请另存为。"
+msgstr "Built-in presets are read-only. Use Save As."
+
+msgid "这个文件不是受支持的效果器预设。"
+msgstr "This file is not a supported effects preset."
+
+msgid "预设名称需为 1–80 个字符。"
+msgstr "Preset names must contain 1–80 characters."
+
+msgid "Gugu Groove 效果器预设"
+msgstr "Gugu Groove effects preset"
+
+msgid "长指针旋钮"
+msgstr "Pointer knob"
+
+msgid "横脊旋钮"
+msgstr "Bar knob"
+
+msgid "指示灯"
+msgstr "Indicator lights"
+
+msgid "拨杆开关"
+msgstr "Toggle switch"
+
+msgid "滑动开关"
+msgstr "Slide switch"
+
+msgid "脚踏开关"
+msgstr "Footswitch"
+
+msgid "决定多响的声音能通过。\n调高（靠近 0 dB）能挡住更多底噪，轻拨也可能被挡住。\n调低能保留更轻的音，底噪也更容易通过。"
+msgstr "Sets how loud the input must be to open the gate.\nHigher (closer to 0 dB) blocks more noise and may cut soft notes.\nLower lets quieter notes through, along with more noise."
+
+msgid "琴声超过门限后，决定开门有多快。\n时间短，拨弦开头更清楚。\n时间长，起音更柔和，也可能削弱快速拨弦的开头。"
+msgstr "Sets how quickly the gate opens above the threshold.\nShorter keeps the start of each pluck clear.\nLonger softens the attack and can soften the start of fast notes."
+
+msgid "琴声降到门限以下后，决定关门有多快。\n时间短，停音干净，但尾音可能被截短。\n时间长，尾音更自然，底噪也会多留一会儿。"
+msgstr "Sets how quickly the gate closes below the threshold.\nShorter cuts noise sooner but can cut off a fading note.\nLonger preserves the tail and lets noise linger a little longer."
+
+msgid "正在准备谱面…"
+msgstr "Preparing the chart…"
+
+msgid "无法启动谱面加载。"
+msgstr "Could not start loading the chart."
+
+msgid "无法加载谱面数据，请重新导入这首曲目。"
+msgstr "Could not load the chart data. Re-import this song."
+
+msgid "8-bit 合成"
+msgstr "8-bit Synth"
+
+msgid "波形"
+msgstr "Waveform"
+
+msgid "八度"
+msgstr "Octave"
+
+msgid "方波 50%"
+msgstr "50% pulse"
+
+msgid "方波 25%"
+msgstr "25% pulse"
+
+msgid "三角波"
+msgstr "Triangle"
+
+msgid "将吉他输入转换为芯片合成音色，可同时保留最多六个不同音高。\n选择 50% 方波、较细亮的 25% 方波或柔和的三角波。\n每个音独立合成；清晰琴声更利于分离和弦，较弱音和强泛音仍可能有歧义。"
+msgstr "Convert guitar input into a chiptune voice, preserving up to six different pitches at once.\nChoose a 50% pulse, a thinner 25% pulse, or a soft triangle.\nEach note is synthesized independently. Clear guitar makes chords easier to separate; weak notes and strong overtones can remain ambiguous."
+
+msgid "改变合成音的音区。\n−1 比输入低一个八度，0 保持原音高，+1 高一个八度。"
+msgstr "Shift the synth register.\n−1 is one octave below the input, 0 keeps the original pitch, and +1 is one octave above."
+
+msgid "调整原始琴声与芯片音的比例。\n0 只有原始琴声，1 只有芯片合成音。"
+msgstr "Blend the original guitar with the chiptune voice.\n0 is dry guitar only; 1 is synth only."
+
+msgid "设备已打开，正在等待输入音频…"
+msgstr "Device opened. Waiting for input audio…"
+
+msgid "吉他输入设备已断开或不可用。请重新连接，在设置中刷新设备并重试采集。"
+msgstr "The guitar input device was disconnected or is unavailable. Reconnect it, refresh devices in Settings, and retry capture."
+
+msgid "吉他输入缓冲区溢出，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "The guitar input buffer overflowed and capture stopped. Refresh devices in Settings and retry capture."
+
+msgid "吉他输入设备配置已改变。请在设置中刷新设备并重试采集。"
+msgstr "The guitar input device configuration changed. Refresh devices in Settings and retry capture."
+
+msgid "吉他输入读取失败，采集已停止。请检查设备连接或占用，在设置中刷新并重试。"
+msgstr "Guitar input could not be read and capture stopped. Check the connection or whether another app is using the device, then refresh and retry in Settings."
+
+msgid "吉他输入的样本或时间信息不连续，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "The guitar input samples or timing were discontinuous and capture stopped. Refresh devices in Settings and retry capture."
+
+msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "The guitar input samples or timing could not be verified as continuous, so capture stopped. Refresh devices in Settings and retry capture."
+
+msgid "吉他输入设备读取失败，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "The guitar input device could not be read and capture stopped. Refresh devices in Settings and retry capture."
+
+msgid "原吉他输入设备尚未找到。请重新连接后刷新；若设备标识已改变，请手动选择。"
+msgstr "The original guitar input device was not found. Reconnect it and refresh. If its device ID changed, select it manually."
+
+msgid "重新连接"
+msgstr "Reconnect"
+
+msgid "伴奏文件配置无效，请将 backing_audio 设为曲包内的相对文件名。"
+msgstr "Invalid backing audio setting. Set backing_audio to a relative file name within this song folder."
+
+msgid "伴奏文件必须位于当前曲包内，请使用相对路径。"
+msgstr "The backing audio file must be inside this song folder. Use a relative path."
+
+msgid "伴奏文件格式不受支持，请使用 WAV、OGG、MP3、FLAC 或 M4A。"
+msgstr "Unsupported backing audio format. Use WAV, OGG, MP3, FLAC, or M4A."
+
+msgid "指定的伴奏文件不存在：%s"
+msgstr "The specified backing audio file does not exist: %s"
+
+msgid "当前输入配置无法开启原生监听。"
+msgstr "Native monitoring is unavailable for this input configuration."
+
+msgid "请先开启输入，再开始监听。"
+msgstr "Start audio input before enabling monitoring."
+
+msgid "监听参数无效。"
+msgstr "Invalid monitoring settings."
+
+msgid "监听输出中断，请检查声音输出设备。"
+msgstr "Monitoring stopped. Check the audio output device."
+
+msgid "无法打开监听输出（%s），请检查声音输出设备。"
+msgstr "Unable to open monitor output (%s). Check the audio output device."
+
+msgid "无法打开声音输出设备（Core Audio %s）。"
+msgstr "Unable to open the audio output device (Core Audio %s)."
+
+msgid "声音输出设备不可用。"
+msgstr "Audio output device is unavailable."
+
+msgid "所选声音输出设备不可用。"
+msgstr "The selected audio output device is unavailable."
+
+msgid "无法准备原生监听。"
+msgstr "Unable to prepare native monitoring."
+
+msgid "请先开启输入，并检查监听设备和音量。"
+msgstr "Start audio input and check the monitoring device and volume."
+
+msgid "恢复全部音轨的原谱音量，保留音轨开关"
+msgstr "Restore the original score levels for all tracks, keeping their on/off states"
+
+msgid "恢复原谱音量，保留音轨开关"
+msgstr "Restore the original score level, keeping this track on or off"
+
+msgid "启动采集"
+msgstr "Start capture"
+
+msgid "采集底噪"
+msgstr "Learn noise floor"
+
+msgid "安静 2 秒，采集一次当前底噪并更新门限。"
+msgstr "Stay quiet for 2 seconds to measure the noise floor once and update the threshold."
+
+msgid "自动跟踪底噪"
+msgstr "Auto noise tracking"
+
+msgid "勾选后先安静采集 2 秒，随后持续跟踪底噪变化。"
+msgstr "When checked, stay quiet for a 2-second measurement, then track changes in the noise floor."
+
+msgid "自动门限在底噪上增加的余量。调高会更严格，调低会保留轻拨和尾音。"
+msgstr "Margin above the measured noise floor. Higher values reject more noise; lower values preserve softer notes and tails."
+
+msgid "底噪 — dBFS"
+msgstr "Noise floor — dBFS"
+
+msgid "实际门限 — dBFS"
+msgstr "Threshold — dBFS"
+
+msgid "请安静 · 剩余 %.1f 秒"
+msgstr "Quiet · %.1f s left"
+
+msgid "底噪 %.1f dBFS"
+msgstr "Noise floor %.1f dBFS"
+
+msgid "实际门限 %.1f dBFS"
+msgstr "Threshold %.1f dBFS"
+
+msgid "输入端音量"
+msgstr "Input level"
+
+msgid "降噪"
+msgstr "Noise reduction"
+
+msgid "降噪量"
+msgstr "Reduction"
+
+msgid "灵敏度"
+msgstr "Sensitivity"
+
+msgid "音色保护"
+msgstr "Tone protection"
+
+msgid "降低噪声样本中识别出的频率成分，弹奏期间也会处理。\n数值越大，底噪越低，但过高可能损失细节。\n此踏板增加约 11 毫秒算法延迟；旁通可跳过。"
+msgstr "Reduce frequency components identified in the noise sample, including while playing.\nHigher values remove more noise but can lose detail.\nThis pedal adds about 11 ms of algorithmic latency; bypass skips it."
+
+msgid "调整采集噪声谱的判断门槛。\n调高会更积极降噪，也更容易影响轻音。\n调低更保守，保留较多原声细节。"
+msgstr "Adjust the decision threshold of the captured noise spectrum.\nHigher values suppress more aggressively and can affect soft notes.\nLower values preserve more original detail."
+
+msgid "保护拨弦开头和能够掩盖底噪的音乐成分。\n调高更偏向保留音色，可能留下较多噪声。\n调低会加强处理，但可能让声音不够自然。"
+msgstr "Protect pick attacks and musical components that mask the noise.\nHigher values favor natural tone and may leave more noise.\nLower values apply stronger processing but can sound less natural."
+
+msgid "采集底噪（2秒）"
+msgstr "Learn noise (2 s)"
+
+msgid "保持安静 2 秒，采集噪声特征；采集时不要弹奏。"
+msgstr "Stay quiet for 2 seconds to capture the noise; do not play during capture."
+
+msgid "只在接近已采底噪的安静片段更新。需要先采集底噪；突增的噪声请重新采集。"
+msgstr "Update only during quiet periods near the captured noise floor. Capture noise first; capture again if the noise rises sharply."
+
+msgid "先采集底噪，再开始弹奏。"
+msgstr "Capture the noise before playing."
+
+msgid "拍号"
+msgstr "Meter"
+
+msgid "细分"
+msgstr "Subdivision"
+
+msgid "重音"
+msgstr "Accents"
+
+msgid "轻点测速"
+msgstr "Tap tempo"
+
+msgid "每拍"
+msgstr "On beat"
+
+msgid "二等分"
+msgstr "Duplets"
+
+msgid "三连音"
+msgstr "Triplets"
+
+msgid "四等分"
+msgstr "Quadruplets"
+
+msgid "摇摆 2:1"
+msgstr "Swing 2:1"
+
+msgid "静音"
+msgstr "Rest"
+
+msgid "弱"
+msgstr "Weak"
+
+msgid "次强"
+msgstr "Secondary"
+
+msgid "强"
+msgstr "Strong"
+
+msgid "重置重音"
+msgstr "Reset accents"
+
+msgid "速度按四分音符计"
+msgstr "Tempo is measured in quarter notes"
+
+msgid "试听"
+msgstr "Preview"
+
+msgid "停止"
+msgstr "Stop"
+
+msgid "按四分音符连续轻点至少五次，测得速度。"
+msgstr "Tap quarter notes at least five times to set the tempo."
+
+msgid "恢复当前拍号的默认重音"
+msgstr "Restore the default accents for this meter"
+
+msgid "第 %d 拍：%s。点击切换重音。"
+msgstr "Beat %d: %s. Click to change the accent."
+
+msgid "开发版 · %s"
+msgstr "Development build · %s"
+
+msgid "开发版"
+msgstr "Development build"
+
+msgid "谁在做这个游戏"
+msgstr "Who’s making the game"
+
+msgid "需求、架构和功能设计、测试反馈，还有反复打磨细节，主要由我来做。代码和素材主要通过 AI 辅助开发完成，使用最多的是 ChatGPT，DeepSeek 也参与了极少量的轻量开发。现成素材和开源组件的来源列在下面。"
+msgstr "I mainly handle requirements, architecture and feature design, testing feedback, and refining the details. Code and assets are created with AI assistance, mainly using ChatGPT, with a very small amount of light development assisted by DeepSeek. Existing assets and open-source components are credited below."
+
+msgid "以后怎么发布"
+msgstr "Future releases and support"
+
+msgid "我计划把整理好的、有权授权的项目代码以 MIT 许可证公开，并提供免费版本。目前游戏尚未开源；之后会从现在的私有开发仓库里分离出一个单独的公开仓库。"
+msgstr "I plan to release the project code I have the right to license under MIT and provide a free version. The game is not open source yet. Later, I’ll separate that release into a new public repository, keeping the current development repository private."
+
+msgid "我也计划在 Steam 上销售这个游戏，支持我继续开发，也尽量分担一些开发成本。同一个版本在免费渠道和 Steam 上的游戏功能会完全相同。GitHub 会跟着平时的开发更新，可能更早，但不一定稳定；Steam 则会在我觉得适合发布时更新一个小版本，进度可能稍晚一些。"
+msgstr "I also plan to sell the game on Steam to help support development and cover some of its costs. The same version will have exactly the same game features on the free channel and Steam. GitHub will follow day-to-day development and may update earlier, but it may be less stable. I’ll update Steam with smaller releases when I feel they’re ready, so it may be a little behind."
+
+msgid "如果你用这个项目做出了商业产品，也欢迎自愿回馈，帮我分担一些开发成本。支持完全自愿，不影响你按许可证使用代码。第三方素材和组件仍按各自的许可使用。"
+msgstr "If you use this project to make a commercial product, voluntary support is welcome and would help with development costs. Support is entirely optional and does not affect your rights under the license. Third-party assets and components keep their own licenses."
+
+msgid "问题反馈 · GitHub Issues"
+msgstr "Feedback · GitHub Issues"
+
+msgid "公开仓库准备中"
+msgstr "Public repository in preparation"
+
+msgid "素材与开源致谢"
+msgstr "Assets and open-source credits"
+
+msgid "感谢这些作者与项目。第三方内容保留各自许可；来源与发行范围仍在逐步整理。"
+msgstr "Thank you to these creators and projects. Third-party content retains its own licenses; source and release details are still being compiled."
+
+msgid "引擎与组件"
+msgstr "Engine and components"
+
+msgid "声音与效果"
+msgstr "Sound and effects"
+
+msgid "舞台与美术"
+msgstr "Stage and artwork"
+
+msgid "许可与来源"
+msgstr "Licenses and sources"
+
+msgid "舞台来源记录"
+msgstr "Stage source records"
+
+msgid "此版本未包含该许可文件。"
+msgstr "This build does not include this license file."
+
+msgid "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\n游戏引擎。[url=source:godot]项目来源[/url] · [url=license:godot]许可正文[/url] · [url=license:godot_third_party]引擎第三方声明[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\n用于曲谱导入。[url=source:alphatab]项目来源[/url] · [url=license:alphatab]许可正文[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\n音频降噪，包含本项目的低延迟修改。[url=source:specbleach]项目来源[/url] · [url=license:specbleach]许可与修改说明[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\n吉他音高识别。[url=source:jit_mpe]项目来源[/url] · [url=license:jit_mpe]许可与来源记录[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]项目来源[/url] · [url=license:cjson]许可正文[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling；TinySoundFont 基于 Steve Folta 的 SFZero\n歌曲伴奏与 MIDI 读取；分别采用 MIT 与 zlib 许可。[url=source:tinysoundfont]项目来源[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\n随 libspecbleach 使用，保留其独立版权与许可。[url=license:pffft]许可正文[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\n乐谱符号字体。[url=source:bravura]项目来源[/url] · [url=license:bravura]许可正文[/url]"
+msgstr "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\nGame engine. [url=source:godot]Source[/url] · [url=license:godot]License[/url] · [url=license:godot_third_party]Engine third-party notices[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\nUsed for score import. [url=source:alphatab]Source[/url] · [url=license:alphatab]License[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\nAudio noise reduction, including low-latency changes for this game. [url=source:specbleach]Source[/url] · [url=license:specbleach]License and changes[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\nGuitar pitch recognition. [url=source:jit_mpe]Source[/url] · [url=license:jit_mpe]License and provenance[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]Source[/url] · [url=license:cjson]License[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling; TinySoundFont is based on SFZero by Steve Folta\nSong accompaniment and MIDI reading; MIT and zlib respectively. [url=source:tinysoundfont]Source[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\nUsed with libspecbleach; retains its own copyright and license. [url=license:pffft]License[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\nMusic notation font. [url=source:bravura]Source[/url] · [url=license:bravura]License[/url]"
+
+msgid "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\n轻量伴奏音源，取自 alphaTab 1.8.4，音源文件未修改。[url=source:sonivox]来源[/url] · [url=license:sonivox]许可与声明[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\n六根弦的真实录音用于菜单提示音；已裁剪、调整电平并加入淡入淡出。[url=source:menu_strings]采样来源[/url] · [url=license:menu_strings]许可正文[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\n箱体音色，采用并调整了两组静态响应。[url=source:airwindows]项目来源[/url] · [url=license:airwindows]许可与修改说明[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\n混响音色，改编自原始混响网络。[url=source:freeverb]原始实现镜像[/url] · [url=license:freeverb]作者声明与改编记录[/url]"
+msgstr "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\nLightweight accompaniment sound bank from alphaTab 1.8.4, used without modifying the sound bank file. [url=source:sonivox]Source[/url] · [url=license:sonivox]License and notices[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\nRecordings of all six strings provide menu cues, with trimming, level adjustment and fades. [url=source:menu_strings]Sample source[/url] · [url=license:menu_strings]License[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\nCabinet sound, using two adapted static responses. [url=source:airwindows]Source[/url] · [url=license:airwindows]License and changes[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\nReverb sound, adapted from the original reverb network. [url=source:freeverb]Original implementation mirror[/url] · [url=license:freeverb]Author’s notice and adaptation notes[/url]"
+
+msgid "爵士酒吧背景由本项目布景、调整材质灯光并渲染为视频。下面列出其中使用的模型、贴图和美术来源。\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\n导入后调整为红色漆面并修改摆位。[url=source:es335]模型来源[/url] · [url=source:ccby]CC BY 4.0[/url] · [url=license:es335]署名记录[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\n本地来源记录为 CC0；场景中调整部分材质与摆位。[url=source:piano]钢琴[/url] · [url=source:drums]鼓组[/url] · [url=source:table_lamp]桌灯[/url]\n\n[b]Double Bass[/b] · Grab3D\n本地来源记录为 CC0。[url=source:bass]模型来源[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet：Rico Cilliers、colormass；Plank Flooring 与 Dark Wood：Dario Barresi、Dimitrios Savva、Rico Cilliers。另使用 Red Brick 与 Dining Chair 02，现有记录未列个人作者。\n[url=source:velvet]绒布[/url] · [url=source:flooring]地板[/url] · [url=source:dark_wood]深色木纹[/url] · [url=source:brick]砖墙[/url] · [url=source:chair]座椅[/url] · [url=source:polyhaven_license]许可[/url]\n\n[b]效果器美术[/b]\n生图模型：GPT Image 2。外壳、字标、旋钮与开关分层制作。"
+msgstr "The jazz-bar background was staged, relit and rendered into video for this project. The models, textures and artwork used in it are credited below.\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\nAdjusted to a red lacquer finish and repositioned after import. [url=source:es335]Model source[/url] · [url=source:ccby]CC BY 4.0[/url] · [url=license:es335]Attribution record[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\nLocal source records identify these as CC0; some materials and positions were adjusted for the scene. [url=source:piano]Piano[/url] · [url=source:drums]Drums[/url] · [url=source:table_lamp]Table lamp[/url]\n\n[b]Double Bass[/b] · Grab3D\nLocal source records identify this as CC0. [url=source:bass]Model source[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet: Rico Cilliers and colormass. Plank Flooring and Dark Wood: Dario Barresi, Dimitrios Savva and Rico Cilliers. Red Brick and Dining Chair 02 are also used; the existing records do not name individual authors for these two assets.\n[url=source:velvet]Velvet[/url] · [url=source:flooring]Flooring[/url] · [url=source:dark_wood]Dark wood[/url] · [url=source:brick]Brick[/url] · [url=source:chair]Chair[/url] · [url=source:polyhaven_license]License[/url]\n\n[b]Effects artwork[/b]\nImage generation model: GPT Image 2. Layered enclosure, wordmark, knob and switch assets."
+
+msgid "声音与设备"
+msgstr "Audio"
+
+msgid "游戏"
+msgstr "Gameplay"
+
+msgid "界面"
+msgstr "Appearance"
+
+msgid "高级"
+msgstr "Advanced"
+
+msgid "关于"
+msgstr "About"
+
+msgid "输入通道"
+msgstr "Input channel"
+
+msgid "输入格式"
+msgstr "Audio format"
+
+msgid "输入校准"
+msgstr "Input calibration"
+
+msgid "声音输出"
+msgstr "Audio output"
+
+msgid "界面颜色"
+msgstr "Interface colors"
+
+msgid "输入分析"
+msgstr "Input analysis"
+
+msgid "节拍器"
+msgstr "Metronome"
+
+msgid "越大越宽松，重新开始后生效。\n近似窗口：PERFECT ±%.0f ms，GOOD ±%.0f ms，最外层接受 ±%.0f ms。不是 Rocksmith 官方判定数据。"
+msgstr "Higher values are more forgiving. Takes effect when you restart.\nApproximate windows: PERFECT ±%.0f ms, GOOD ±%.0f ms, outer acceptance ±%.0f ms. These are not official Rocksmith timings."
+
+msgid "作者 · %s"
+msgstr "Author · %s"
+
+msgid "制作人员"
+msgstr "Credits"
+
+msgid "游戏设计"
+msgstr "Game design"
+
+msgid "程序"
+msgstr "Programming"
+
+msgid "美术"
+msgstr "Art"
+
+msgid "测试"
+msgstr "Testing"
+
+msgid "%s（少量辅助）"
+msgstr "%s (minor contributions)"
+
+msgid "素材来源"
+msgstr "Sources"
+
+msgid "显示模式"
+msgstr "Display mode"
+
+msgid "窗口模式"
+msgstr "Windowed"
+
+msgid "全屏模式"
+msgstr "Fullscreen"
+
+msgid "吉他1"
+msgstr "Guitar 1"
+
+msgid "吉他2"
+msgstr "Guitar 2"

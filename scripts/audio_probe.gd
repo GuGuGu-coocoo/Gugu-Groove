@@ -1,0 +1,659 @@
+class_name GuitarAudioProbe
+extends Node
+## Reusable event source. No game/UI dependencies. Timestamps use the native monotonic clock.
+signal devices_updated(devices: Array)
+signal frame_received(frame: Dictionary)
+signal state_changed(state: String, detail: String)
+signal problem(message: String)
+## Emitted at native 256-sample hops; independent of the 30 Hz diagnostic UI.
+signal pitch_received(lane: int, pitch: Dictionary)
+signal onset_received(lane: int, onset: Dictionary)
+signal score_points_received(lane: int, evidence: Dictionary)
+signal public_onset_voice_received(lane: int, evidence: Dictionary)
+signal recording_updated(status: Dictionary)
+signal monitor_status_changed
+signal effects_status_changed
+
+const MonitorOutput = preload("res://scripts/guitar_monitor_output.gd")
+const DEFAULT_MONITOR_VOLUME := 0.5
+var monitor_status := ""
+var effects_status := ""
+var _effects_config: Dictionary = {"bypass": false, "nodes": []}
+var _effects_request := -1
+var _effects_send_at := 0
+var _monitor_wanted := false
+var _monitor_volume := DEFAULT_MONITOR_VOLUME
+var _monitor: MonitorOutput
+var _native_monitor_stream := 0
+var _native_monitor_serial := 0
+var _native_monitor_stats: Dictionary = {}
+var _monitor_request := -1
+var _monitor_started_usec := 0
+var _monitor_device := ""
+var _monitor_mix_rate := 0.0
+const WINDOWS_MONITOR_RETRY_MSEC := [250, 750, 2000]
+var _monitor_retry_at := 0
+var _monitor_retry_count := 0
+
+var devices: Array = []
+var last_frame: Dictionary = {}
+var state := "offline"
+var state_detail := ""
+var simulation := false
+var permission := "not_determined"
+var _peer := PacketPeerUDP.new()
+var _pid := -1
+var _port := 0
+var _token := ""
+var _request_id := 0
+var _pending: Dictionary = {}
+var _public_onset_request := -1
+var _score_point_request := -1
+var _score_point_serial := 0
+var _heartbeat := 0.0
+var _boot_age := 0.0
+var _last_receive := 0.0
+var _last_receive_usec := 0
+var _connected := false
+var clock_offset_seconds := 0.0
+var clock_rtt_ms := INF
+var clock_ready := false
+var recording_status: Dictionary = {}
+var failure_diagnostics: Dictionary = {}
+var _retryable_capture := false
+var _capture_session := ""
+const RECORDING_COMMAND_TIMEOUT_SECONDS := 5.0
+
+
+func _init() -> void:
+	# Drain already received evidence before consumers expire this frame's notes.
+	# Main creates Feel before this node; default tree order would judge first.
+	process_priority = -100
+
+
+func _ready() -> void:
+	var windows := OS.get_name() == "Windows"
+	if not windows and OS.get_name() != "macOS":
+		_fail(TranslationServer.translate("当前原生采集模块支持 macOS 和 Windows。Godot 界面和组件源码可以复用到其他平台。"))
+		return
+	var result := _peer.bind(0, "127.0.0.1", 1048576)
+	if result != OK:
+		_fail(TranslationServer.translate("本机通信端口无法打开（%s）。") % error_string(result))
+		return
+	_token = OS.get_entropy(24).hex_encode()
+	var helper := _native_engine_path()
+	if not FileAccess.file_exists(helper):
+		_fail(TranslationServer.translate("缺少 Windows 音频引擎。请先运行 scripts/build_native_windows.ps1，再重新打开项目。") if windows else TranslationServer.translate("缺少音频引擎。请先运行 scripts/build_native.sh，再重新打开项目。"))
+		return
+	_pid = OS.create_process(helper, PackedStringArray([
+		"--client-port", str(_peer.get_local_port()), "--token", _token,
+		"--parent-pid", str(OS.get_process_id())]))
+	if _pid <= 0:
+		_fail(TranslationServer.translate("音频引擎未能启动，请重新构建原生模块。"))
+		return
+	_set_state("connecting", TranslationServer.translate("正在连接本机音频引擎…"))
+
+
+# Source-level backend selection. An adapter implements the same control events
+# and raw PCM route; game pages do not select or open capture devices themselves.
+func _native_engine_path() -> String:
+	if OS.get_name() == "Windows":
+		return ProjectSettings.globalize_path("res://bin/guitar-audio-engine.exe")
+	var bundled := OS.get_executable_path().get_base_dir().path_join("../Helpers/guitar-audio-engine").simplify_path()
+	return bundled if FileAccess.file_exists(bundled) else ProjectSettings.globalize_path("res://bin/guitar-audio-engine")
+
+
+func _process(delta: float) -> void:
+	_boot_age += delta
+	_heartbeat += delta
+	var newest: Dictionary = {}
+	for unused in range(mini(_peer.get_available_packet_count(), 120)):
+		var bytes := _peer.get_packet()
+		if _peer.get_packet_ip() != "127.0.0.1":
+			continue
+		var parsed: Variant = JSON.parse_string(bytes.get_string_from_utf8())
+		if not parsed is Dictionary or parsed.get("token", "") != _token:
+			continue
+		_last_receive = _boot_age
+		_last_receive_usec = Time.get_ticks_usec()
+		if _port == 0:
+			_port = _peer.get_packet_port()
+			_peer.set_dest_address("127.0.0.1", _port)
+		if not _connected:
+			_connected = true
+			_send_effects_config()
+			_set_state("idle", TranslationServer.translate("音频引擎已就绪 · 尚未开启输入"))
+		var message: Dictionary = parsed
+		var ack := int(message.get("request_id", -1))
+		var acknowledged: Dictionary = _pending.get(ack, {}).get("message", {})
+		_pending.erase(ack)
+		if acknowledged.get("command") == "set_score_points":
+			if message.get("type") == "error": push_warning(str(message.get("message", "Score point observer unavailable")))
+			continue
+		if acknowledged.get("command") == "observe_public_onsets":
+			if str(message.get("type", "")) == "error": push_warning(str(message.get("message", "Optional public onset head unavailable")))
+			continue
+		if acknowledged.get("command") == "effects":
+			if ack == _effects_request and _effects_send_at == 0:
+				if bool(message.get("ok", false)):
+					_set_effects_status("")
+				elif str(message.get("type", "")) == "error":
+					_set_effects_status("当前音频引擎不支持效果器，请重新构建音频引擎后重新打开游戏。")
+				else:
+					_set_effects_status("效果器未能应用，请检查参数。")
+					push_warning(str(message.get("message", "Effects configuration failed")))
+			continue
+		if acknowledged.get("command") == "monitor":
+			if ack == _monitor_request: _on_monitor_reply(message)
+			continue
+		match str(message.get("type", "")):
+			"devices":
+				devices = message.get("devices", [])
+				permission = str(message.get("permission", "not_determined"))
+				devices_updated.emit(devices)
+			"started":
+				if ack > 0 and acknowledged.is_empty(): continue
+				simulation = bool(message.get("simulation", false))
+				_capture_session = str(message.get("session_id", ""))
+				last_frame = {}
+				_send({"command": "ping", "client_usec": Time.get_ticks_usec()})
+				_set_state("starting", tr("设备已打开，正在等待输入音频…"))
+			"stopped":
+				if ack > 0 and acknowledged.is_empty(): continue
+				_capture_session = ""
+				simulation = false
+				_set_state("idle", TranslationServer.translate("采集已停止 · 保留本次结果供导出"))
+			"frame":
+				if not _current_capture_event(message): continue
+				newest = message
+				# Establish readiness before dispatching the next attack in this
+				# same receive batch; display coalescing must not drop that attack.
+				if state == "starting" and bool(message.get("active", false)):
+					var lanes: Array = message.get("lanes", [])
+					var has_samples := not lanes.is_empty() and (simulation or int(lanes[0].get("received_frames", 0)) > 0)
+					if has_samples:
+						_retryable_capture = false
+						failure_diagnostics = {}
+						_set_state("running", tr("合成演示正在运行 · 未测量硬件") if simulation else tr("正在同时分析输入"))
+			"pitch":
+				if state != "running" or not _current_capture_event(message): continue
+				var pitch: Dictionary = message.get("pitch", {})
+				pitch["received_usec"] = Time.get_ticks_usec()
+				pitch_received.emit(int(message.get("lane", 0)), pitch)
+			"score_points":
+				if state != "running" or not _current_capture_event(message): continue
+				message["received_usec"] = Time.get_ticks_usec()
+				score_points_received.emit(int(message.get("lane", 0)), message)
+			"public_onset_voice":
+				if state != "running" or not _current_capture_event(message): continue
+				message["received_usec"] = Time.get_ticks_usec()
+				public_onset_voice_received.emit(int(message.get("lane", 0)), message)
+			"onset":
+				if state != "running" or not _current_capture_event(message): continue
+				onset_received.emit(int(message.get("lane", 0)), message.get("onset", {}))
+			"monitor_updated":
+				if ack > 0 and acknowledged.is_empty(): continue
+				# A send failure can arrive between commands; a previous route may
+				# already have been replaced when its event reaches the client.
+				if not message.get("ok", false) and _current_monitor_stream() != 0 \
+						and int(message.get("stream_id", 0)) == _current_monitor_stream():
+					_monitor_connection_failed()
+			"recording":
+				recording_status = message.duplicate()
+				recording_status.erase("token")
+				recording_updated.emit(recording_status)
+			"pong":
+				var received := Time.get_ticks_usec()
+				var sent := int(message.get("client_usec", 0))
+				var rtt := float(received - sent) / 1000.0
+				if sent > 0 and rtt >= 0 and rtt < clock_rtt_ms:
+					clock_rtt_ms = rtt
+					clock_offset_seconds = float(message["host_seconds"]) - float(sent + received) / 2000000.0
+					clock_ready = true
+					if is_instance_valid(_monitor): _monitor.set_host_clock(clock_offset_seconds)
+			"error":
+				if ack > 0 and acknowledged.is_empty(): continue # already handled or superseded command
+				var diagnostics: Dictionary = message.get("diagnostics", {}) if message.get("diagnostics", {}) is Dictionary else {}
+				_fail(str(message.get("message", TranslationServer.translate("音频引擎错误。"))), diagnostics)
+	if not newest.is_empty():
+		# Only the new session can make the reopened input live.
+		if bool(newest.get("active", false)) and state == "running":
+			last_frame = newest
+			var monitor: Dictionary = newest.get("monitor", {})
+			if _native_monitor_stream != 0 and int(monitor.get("stream_id", 0)) == _native_monitor_stream:
+				_native_monitor_stats = monitor.duplicate()
+			var display_frame := newest.duplicate()
+			var warnings: Array[String] = []
+			for warning in newest.get("warnings", []):
+				warnings.append(localize_native_message(str(warning)))
+			display_frame["warnings"] = warnings
+			frame_received.emit(display_frame)
+	if _connected and _heartbeat >= 1.0:
+		_heartbeat = 0
+		_send({"command": "ping", "client_usec": Time.get_ticks_usec()})
+	if state != "error" and _pid > 0 and _boot_age > 6 and not _connected:
+		_fail(TranslationServer.translate("音频引擎无响应。请检查是否已构建，或重新打开游戏。"))
+	if _connected and _boot_age - _last_receive > 8 and state != "error":
+		_fail(TranslationServer.translate("音频引擎连接中断。请重新打开游戏。"))
+	for key in _pending.keys():
+		if not _pending.has(key): continue
+		var item: Dictionary = _pending[key]
+		item["age"] = float(item["age"]) + delta
+		item["retry"] = float(item["retry"]) + delta
+		if item["message"].get("command") in ["observe_public_onsets", "set_score_points"] and float(item["age"]) > 2.5:
+			_pending.erase(key)
+		elif item["message"].get("command") == "effects" and (key != _effects_request or float(item["age"]) > 2.5):
+			if key == _effects_request: _set_effects_status("效果器设置未收到确认，请重试。")
+			_pending.erase(key)
+		elif item["message"].get("command") == "monitor" and (key != _monitor_request or float(item["age"]) > 2.5):
+			if key == _monitor_request and _current_monitor_stream() != 0:
+				_monitor_connection_failed()
+			_pending.erase(key)
+		elif str(item["message"].get("command", "")) in ["record_start", "record_stop"] and float(item["age"]) > RECORDING_COMMAND_TIMEOUT_SECONDS:
+			_recording_command_failed(item["message"], TranslationServer.translate("录音命令未收到确认，请重新开始。"))
+		elif float(item["age"]) > 120:
+			_pending.erase(key)
+			_fail(TranslationServer.translate("操作等待超时。请完成系统麦克风权限提示后重试。"))
+		elif float(item["retry"]) > 0.8:
+			item["retry"] = 0.0
+			_send(item["message"])
+
+	if _effects_send_at > 0 and Time.get_ticks_msec() >= _effects_send_at:
+		_send_effects_config()
+	if _monitor_retry_at > 0 and Time.get_ticks_msec() >= _monitor_retry_at:
+		_monitor_retry_at = 0
+		_sync_monitor()
+	if _monitor_started_usec > 0:
+		# A new output can have a different mixer period or sample rate. Discard
+		# the old device's queue and start a fresh route without touching capture.
+		if AudioServer.output_device != _monitor_device or AudioServer.get_mix_rate() != _monitor_mix_rate:
+			_stop_monitor_route()
+			_sync_monitor()
+			return
+		var stats := monitor_statistics()
+		var now := Time.get_ticks_usec()
+		if _native_monitor_stream != 0:
+			if int(stats.get("output_frames", 0)) > 0:
+				if now - _monitor_started_usec > 2000000: _monitor_retry_count = 0
+				_set_monitor_status("")
+			return
+		if stats.get("receive_failed", false):
+			_monitor_connection_failed()
+		elif now - maxi(_monitor_started_usec, int(stats.get("last_packet_usec", 0))) > 750000:
+			if OS.get_name() == "Windows":
+				_monitor_failed("监听未收到音频，请检查输入设备。")
+			else:
+				_set_monitor_status("监听未收到音频，请检查设备或重新构建音频引擎。")
+		elif int(stats.get("last_issue_usec", 0)) > 0 and now - int(stats.last_issue_usec) < 500000:
+			_set_monitor_status("监听音频不连续")
+		elif int(stats.get("frames_pushed", 0)) > 0:
+			if now - _monitor_started_usec > 2000000: _monitor_retry_count = 0
+			_set_monitor_status("")
+
+
+func _current_capture_event(message: Dictionary) -> bool:
+	return state in ["starting", "running"] and not _capture_session.is_empty() \
+		and str(message.get("session_id", "")) == _capture_session
+
+
+func can_retry_capture() -> bool:
+	return state == "error" and _retryable_capture and _connected \
+		and (_pid <= 0 or OS.is_process_running(_pid))
+
+
+func _prepare_capture() -> void:
+	_capture_session = ""
+	last_frame = {}
+	clock_ready = false
+	clock_rtt_ms = INF
+	_monitor_retry_at = 0
+	_monitor_retry_count = 0
+
+
+func set_monitor_effects(config: Dictionary) -> void:
+	_effects_config = config.duplicate(true)
+	_set_effects_status("正在应用效果器…")
+	# Coalesce this frame's knob events; dispatch at the next process pass.
+	if _connected and _effects_send_at == 0: _effects_send_at = maxi(1, Time.get_ticks_msec())
+
+
+func _send_effects_config() -> void:
+	_effects_send_at = 0
+	if not _connected: return
+	# An older knob value must not be retried after its replacement.
+	_pending.erase(_effects_request)
+	_effects_request = _request_id + 1
+	var message := _effects_config.duplicate(true)
+	message["command"] = "effects"
+	_set_effects_status("正在应用效果器…")
+	_command(message)
+
+
+func _set_effects_status(detail: String) -> void:
+	if effects_status == detail: return
+	effects_status = detail
+	effects_status_changed.emit()
+
+
+func set_monitoring_enabled(enabled: bool) -> void:
+	if enabled == _monitor_wanted: return
+	_monitor_wanted = enabled
+	_sync_monitor()
+
+
+func set_monitor_volume(volume: float) -> void:
+	if not is_finite(volume): return
+	_monitor_volume = clampf(volume, 0.0, 1.0)
+	if is_instance_valid(_monitor): _monitor.volume_linear = _monitor_volume
+	if _native_monitor_stream != 0: _send_native_monitor(true)
+
+
+func monitor_statistics() -> Dictionary:
+	if _native_monitor_stream != 0: return _native_monitor_stats.duplicate()
+	return _monitor.statistics() if is_instance_valid(_monitor) else {}
+
+
+func _current_monitor_stream() -> int:
+	return _native_monitor_stream if _native_monitor_stream != 0 else (_monitor.stream_id if is_instance_valid(_monitor) else 0)
+
+
+func _stop_monitor_route() -> void:
+	if _native_monitor_stream != 0:
+		_native_monitor_stream = 0
+		_native_monitor_stats = {}
+		if _connected: _send_native_monitor(false)
+	if is_instance_valid(_monitor) and _monitor.stream_id != 0:
+		_monitor.close_route()
+		if _connected: _send_monitor_route(0)
+	_monitor_started_usec = 0
+
+
+func _send_native_monitor(enabled: bool) -> void:
+	_pending.erase(_monitor_request)
+	_monitor_request = _request_id + 1
+	_command({"command": "monitor", "backend": "native", "enabled": enabled,
+		"stream_id": _native_monitor_stream, "output_device": AudioServer.output_device, "volume": _monitor_volume})
+
+
+func _sync_monitor() -> void:
+	if not _monitor_wanted or state != "running":
+		_monitor_retry_at = 0
+		_monitor_retry_count = 0
+		_stop_monitor_route()
+		_set_monitor_status("")
+		return
+	if not _connected: return
+	if not simulation:
+		if _native_monitor_stream != 0: return
+		_native_monitor_serial = _native_monitor_serial % 2147483646 + 1
+		_native_monitor_stream = _native_monitor_serial
+		_set_monitor_status("正在等待监听音频…")
+		_send_effects_config()
+		_send_native_monitor(true)
+		return
+	if not is_instance_valid(_monitor):
+		_monitor = MonitorOutput.new()
+		_monitor.volume_linear = _monitor_volume
+		add_child(_monitor)
+	if _monitor.stream_id != 0: return
+	var port := _monitor.open_route()
+	if port == 0:
+		_monitor_connection_failed()
+		return
+	_set_monitor_status("正在等待监听音频…")
+	_send_effects_config()
+	_send_monitor_route(port)
+
+
+func _send_monitor_route(port: int) -> void:
+	_pending.erase(_monitor_request)
+	_monitor_request = _request_id + 1
+	_command({"command": "monitor", "backend": "legacy", "port": port, "stream_id": _monitor.stream_id})
+
+
+func _on_monitor_reply(message: Dictionary) -> void:
+	if _native_monitor_stream != 0:
+		if int(message.get("stream_id", 0)) != _native_monitor_stream: return
+		if not message.get("ok", false):
+			_monitor_failed(localize_native_message(str(message.get("message", "监听输出未就绪，请检查声音输出设备。"))))
+			return
+		_native_monitor_stats = message.duplicate()
+		_monitor_device = AudioServer.output_device
+		_monitor_mix_rate = AudioServer.get_mix_rate()
+		_monitor_started_usec = Time.get_ticks_usec()
+		_set_monitor_status("")
+		return
+	if not is_instance_valid(_monitor) or _monitor.stream_id == 0: return
+	if not message.get("ok", false) or int(message.get("stream_id", 0)) != _monitor.stream_id:
+		if OS.get_name() == "Windows" and message.get("type") == "error" and message.get("message") == "Unknown input command.":
+			# An older local helper can capture and score but has no monitor command.
+			_monitor.close_route()
+			_set_monitor_status("当前 Windows 音频引擎版本过旧，不支持监听。请运行 scripts/build_native_windows.ps1 后重新打开游戏。")
+		else:
+			_monitor_connection_failed()
+	elif not _monitor.begin_playback(int(message.get("sample_rate", 0)), clock_ready, clock_offset_seconds,
+			int(message.get("buffer_frames", 0))):
+		_monitor_failed("监听输出未就绪，请检查声音输出设备。")
+	else:
+		_monitor_device = AudioServer.output_device
+		_monitor_mix_rate = AudioServer.get_mix_rate()
+		_monitor_started_usec = Time.get_ticks_usec()
+
+
+func _monitor_connection_failed() -> void:
+	_monitor_failed("监听连接中断，请检查声音输出设备。" if OS.get_name() == "Windows" else "监听连接失败，请重新构建音频引擎后再试。")
+
+
+func _monitor_failed(detail: String) -> void:
+	_stop_monitor_route()
+	if OS.get_name() == "Windows" and _monitor_wanted and state == "running" and _monitor_retry_count < WINDOWS_MONITOR_RETRY_MSEC.size():
+		_monitor_retry_at = Time.get_ticks_msec() + int(WINDOWS_MONITOR_RETRY_MSEC[_monitor_retry_count])
+		_monitor_retry_count += 1
+		_set_monitor_status("正在重新连接吉他监听…")
+	else:
+		_set_monitor_status(detail)
+
+
+func _set_monitor_status(detail: String) -> void:
+	if monitor_status == detail: return
+	monitor_status = detail
+	monitor_status_changed.emit()
+
+
+func start_capture(lanes: Array[Dictionary], rate := 44100, buffer := 128,
+		window := 2048, gate_db := -48.0, chords := false, tuning := false) -> void:
+	if not _connected:
+		problem.emit(TranslationServer.translate("音频引擎尚未连接。"))
+		return
+	_prepare_capture()
+	_set_state("starting", TranslationServer.translate("正在打开设备 · 首次使用请允许麦克风权限…"))
+	_command({"command": "start", "lanes": lanes, "rate": rate, "buffer": buffer,
+		"window": window, "gate_db": gate_db, "chords": chords, "tuning": tuning})
+
+
+func start_demo(rate := 44100, tuning := false) -> void:
+	if not _connected:
+		return
+	_prepare_capture()
+	_set_state("starting", TranslationServer.translate("正在生成测试信号…"))
+	_command({"command": "demo", "rate": rate, "tuning": tuning})
+
+
+func stop_capture() -> void:
+	_set_state("stopping", TranslationServer.translate("正在停止采集…"))
+	_command({"command": "stop"})
+
+
+func set_analysis_modes(chords: bool, tuning: bool, extended_guitar := false) -> void:
+	# Analysis modes share the running capture and its already learned noise gate.
+	_command({"command": "set_analysis_modes", "chords": chords, "tuning": tuning, "extended_guitar": extended_guitar})
+
+
+## Optional chart scheduler hook. Evidence includes pitches outside the chart.
+func score_point_session() -> String:
+	return _capture_session if state == "running" else ""
+
+
+func set_score_points(midis: Array[int], root_pc := -1, upper_string_expert := false) -> int:
+	if score_point_session().is_empty(): return 0
+	_pending.erase(_score_point_request)
+	_score_point_request = _request_id + 1
+	_score_point_serial += 1
+	_command({"command": "set_score_points", "session_id": _capture_session,
+		"revision": _score_point_serial, "midis": midis.duplicate(), "root_pc": root_pc,
+		"upper_string_expert": upper_string_expert})
+	return _score_point_serial
+
+
+func observe_public_onsets(enabled: bool) -> void:
+	if state != "running": return
+	_pending.erase(_public_onset_request)
+	_public_onset_request = _request_id + 1
+	_command({"command": "observe_public_onsets", "enabled": enabled})
+
+
+func refresh_devices() -> void:
+	_command({"command": "scan"})
+
+
+func reset_trials() -> void:
+	_command({"command": "reset"})
+
+
+func record_start(wav_path: String, metadata: Dictionary = {}) -> void:
+	_command({"command": "record_start", "path": wav_path, "metadata": metadata})
+
+
+func record_stop(reason := "complete", wav_path := "") -> void:
+	_command({"command": "record_stop", "reason": reason, "path": wav_path})
+
+
+func configure_gates(settings: Array[Dictionary], recalibrate_lane := -1) -> void:
+	_command({"command": "gates", "gates": settings, "recalibrate_lane": recalibrate_lane})
+
+
+func host_to_ticks_usec(host_seconds: float) -> int:
+	return int((host_seconds - clock_offset_seconds) * 1000000.0) if clock_ready else -1
+
+
+func _command(message: Dictionary) -> void:
+	_request_id += 1
+	message["request_id"] = _request_id
+	_pending[_request_id] = {"message": message, "age": 0.0, "retry": 0.0}
+	_send(message)
+
+
+func _send(message: Dictionary) -> void:
+	var packet := message.duplicate()
+	packet["token"] = _token
+	var result := ERR_UNCONFIGURED if _port == 0 else _peer.put_packet(JSON.stringify(packet).to_utf8_buffer())
+	if result == OK: return
+	if str(message.get("command", "")) in ["record_start", "record_stop"]:
+		_recording_command_failed(message, TranslationServer.translate("录音命令发送失败（%s）。") % error_string(result))
+
+
+func _recording_command_failed(message: Dictionary, detail: String) -> void:
+	var request := int(message.get("request_id", -1))
+	_pending.erase(request)
+	recording_status = {"type": "recording", "request_id": request, "active": false,
+		"finalized": false, "ok": false, "wav_path": str(message.get("path", "")), "error": detail}
+	# Diagnostic failures must release the caller without stopping live input.
+	recording_updated.emit(recording_status.duplicate())
+
+
+func _set_state(value: String, detail: String) -> void:
+	state = value
+	state_detail = detail
+	_sync_monitor()
+	state_changed.emit(state, detail)
+
+
+func _fail(message: String, native_diagnostics: Dictionary = {}) -> void:
+	var native_message := message
+	message = localize_native_message(message)
+	# Keep the cause in the local game log when the user reports a disconnect.
+	push_warning("Audio engine failure: " + JSON.stringify({"message": message, "state": state,
+		"native_pid": _pid, "native_running": _pid > 0 and OS.is_process_running(_pid),
+		"last_packet_age_ms": (Time.get_ticks_usec() - _last_receive_usec) / 1000.0 if _last_receive_usec > 0 else -1.0,
+		"pending_commands": _pending.size(), "native_diagnostics": native_diagnostics}))
+	_retryable_capture = (_retryable_capture or state in ["starting", "running"]) \
+		and _connected and (_pid <= 0 or OS.is_process_running(_pid))
+	failure_diagnostics = native_diagnostics.duplicate(true)
+	message = _input_failure_message(native_message, native_diagnostics) if _retryable_capture else message
+	_capture_session = ""
+	last_frame = {}
+	clock_ready = false
+	clock_rtt_ms = INF
+	_pending.clear()
+	_set_state("error", message)
+	problem.emit(message)
+
+
+func _input_failure_message(message: String, diagnostics: Dictionary) -> String:
+	match str(diagnostics.get("reason", "")):
+		"device_removed", "device_invalidated":
+			return tr("吉他输入设备已断开或不可用。请重新连接，在设置中刷新设备并重试采集。")
+		"capture_queue_overflow":
+			return tr("吉他输入缓冲区溢出，采集已停止。请在设置中刷新设备并重试采集。")
+		"sample_rate_changed", "buffer_changed":
+			return tr("吉他输入设备配置已改变。请在设置中刷新设备并重试采集。")
+		"capture_read_failed", "capture_stalled", "capture_render_failed":
+			return tr("吉他输入读取失败，采集已停止。请检查设备连接或占用，在设置中刷新并重试。")
+	if str(diagnostics.get("reason", "")).begins_with("clock_") or "discontinuous" in message:
+		return tr("吉他输入的样本或时间信息不连续，采集已停止。请在设置中刷新设备并重试采集。")
+	return localize_native_message(message.replace("请重新打开游戏。", "请在设置中刷新设备并重试采集。"))
+
+
+func localize_native_message(message: String) -> String:
+	var monitor_messages := {
+		"Native monitoring is unavailable for this input configuration.": "当前输入配置无法开启原生监听。",
+		"No active input for monitoring.": "请先开启输入，再开始监听。",
+		"Invalid native monitor configuration.": "监听参数无效。",
+		"The native monitor output stopped.": "监听输出中断，请检查声音输出设备。"}
+	if monitor_messages.has(message): return tr(monitor_messages[message])
+	var windows_prefix := "Unable to open native monitor output ("
+	if message.begins_with(windows_prefix) and message.ends_with(")."):
+		return tr("无法打开监听输出（%s），请检查声音输出设备。") % message.trim_prefix(windows_prefix).trim_suffix(").")
+	var mac_prefix := "无法打开声音输出设备（Core Audio "
+	if message.begins_with(mac_prefix) and message.ends_with("）。"):
+		return tr("无法打开声音输出设备（Core Audio %s）。") % message.trim_prefix(mac_prefix).trim_suffix("）。")
+	if message == "Windows input clock or sample stream was discontinuous; input stopped.":
+		message = "吉他输入的样本或时间信息无法确认连续，采集已停止。请在设置中刷新设备并重试采集。"
+	elif message == "Windows input stopped or its capture queue overflowed.":
+		message = "吉他输入设备读取失败，采集已停止。请在设置中刷新设备并重试采集。"
+	# Already-built helpers on another computer may still send the older wording.
+	message = message.replace("重新打开工具", "重新打开游戏").replace("重启工具", "重启游戏")
+	var translated := tr(message)
+	if translated != message: return translated
+	for template in ["录音命令发送失败（%s）。", "本机命令发送失败（%s）。"]:
+		var parts := str(template).split("%s")
+		if message.begins_with(parts[0]) and message.ends_with(parts[1]):
+			return tr(template) % message.trim_prefix(parts[0]).trim_suffix(parts[1])
+	# Native protocol text stays untouched in last_frame; translate the few
+	# device-specific diagnostics only when presenting them to the interface.
+	for pattern in [
+		[" 不支持请求的 ", " Hz，将按设备实际采样率分析。", "%s 不支持请求的 %s Hz，将按设备实际采样率分析。"],
+		[" 拒绝更改采样率（", "），将读取实际值。", "%s 拒绝更改采样率（%s），将读取实际值。"],
+		[" 实际使用 ", " 帧缓冲。", "%s 实际使用 %s 帧缓冲。"],
+		[" 实际采样率 ", " Hz。", "%s 实际采样率 %s Hz。"]]:
+		var marker := message.rfind(str(pattern[0]))
+		if marker >= 0 and message.ends_with(str(pattern[1])):
+			return tr(str(pattern[2])) % [message.left(marker), message.substr(marker + str(pattern[0]).length()).trim_suffix(str(pattern[1]))]
+	for suffix in [
+		" 采样率切换未确认，将读取实际值。",
+		" 已断开、采样率或缓冲被更改，或未提供输入。采集已停止，请刷新设备后重试。"]:
+		if message.ends_with(suffix): return tr("%s" + suffix) % message.trim_suffix(suffix)
+	var channel_marker := message.rfind(" 的通道 ")
+	var audio_marker := message.rfind("（Core Audio ")
+	var ending := "）。请检查权限、连接和设备占用。"
+	if message.begins_with("无法打开 ") and channel_marker >= 0 and audio_marker > channel_marker and message.ends_with(ending):
+		return tr("无法打开 %s 的通道 %s（Core Audio %s）。请检查权限、连接和设备占用。") % [
+			message.substr(5, channel_marker - 5), message.substr(channel_marker + 5, audio_marker - channel_marker - 5),
+			message.substr(audio_marker + 12).trim_suffix(ending)]
+	return message
+
+
+func _exit_tree() -> void:
+	_send({"command": "quit"})
+	_peer.close()
+	# The helper also watches our PID and heartbeat, and releases devices on exit.

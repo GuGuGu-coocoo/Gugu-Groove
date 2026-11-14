@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[node name="NavigationButton" type="Button"]
+custom_minimum_size = Vector2(180, 60)
+size_flags_horizontal = 0
+theme_type_variation = &"NavigationButton"
+text = "返回上一页 · 4弦"
+metadata/navigation_action = "back"

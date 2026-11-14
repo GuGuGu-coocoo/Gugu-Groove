@@ -1,0 +1,492 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/player_career_view.gd" id="1_career"]
+
+[ext_resource type="PackedScene" path="res://scenes/player_record_row.tscn" id="2_record"]
+
+[ext_resource type="PackedScene" path="res://scenes/player_song_row.tscn" id="3_song"]
+
+[ext_resource type="PackedScene" path="res://scenes/player_avatar_crop.tscn" id="4_crop"]
+
+[ext_resource type="Shader" path="res://shaders/avatar_rim.gdshader" id="5_rim"]
+
+[sub_resource type="ShaderMaterial" id="Material_rim"]
+shader = ExtResource("5_rim")
+shader_parameter/border_fraction = 0.046875
+
+[sub_resource type="Shader" id="Shader_circle"]
+code = "shader_type canvas_item;\nvoid fragment() {\n vec4 pixel = texture(TEXTURE, UV);\n float edge = 1.0 - smoothstep(0.485, 0.5, length(UV - vec2(0.5)));\n COLOR = vec4(pixel.rgb, pixel.a * edge);\n}\n"
+
+[sub_resource type="ShaderMaterial" id="Material_circle"]
+shader = SubResource("Shader_circle")
+
+[node name="PlayerCareer" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_career")
+auto_translate_mode = 2
+
+[node name="Shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.02, 0.03, 0.65)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 18
+
+[node name="Center" type="CenterContainer" parent="Margin"]
+layout_mode = 2
+
+[node name="Panel" type="PanelContainer" parent="Margin/Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(560, 720)
+layout_mode = 2
+metadata/ui_panel = true
+metadata/pause_panel = true
+
+[node name="Body" type="VBoxContainer" parent="Margin/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Margin/Center/Panel/Body"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Margin/Center/Panel/Body/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "玩家生涯"
+metadata/ui_color_role = "accent"
+
+[node name="Manage" type="MenuButton" parent="Margin/Center/Panel/Body/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+text = "管理玩家"
+metadata/layout_owned_width = true
+
+[node name="Close" type="Button" parent="Margin/Center/Panel/Body/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 40)
+layout_mode = 2
+text = "关闭"
+metadata/layout_owned_width = true
+
+[node name="ContentScroll" type="ScrollContainer" parent="Margin/Center/Panel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Content" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="EmptyPlayer" type="CenterContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CreatePlayer" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/EmptyPlayer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 48)
+layout_mode = 2
+text = "创建玩家"
+metadata/layout_owned_width = true
+
+[node name="Profile" type="HBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Portrait" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+metadata/layout_owned_width = true
+metadata/layout_owned_style = true
+
+[node name="PortraitRim" type="ColorRect" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/Portrait"]
+unique_name_in_owner = true
+material = SubResource("Material_rim")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PortraitImage" type="TextureRect" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/Portrait"]
+unique_name_in_owner = true
+visible = false
+material = SubResource("Material_circle")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Initial" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/Portrait"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 30
+text = "R"
+horizontal_alignment = 1
+vertical_alignment = 1
+metadata/ui_color_role = "accent"
+
+[node name="Identity" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+
+[node name="Players" type="OptionButton" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/Identity"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 40)
+clip_text = true
+fit_to_longest_item = false
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_font_sizes/font_size = 28
+item_count = 2
+selected = 0
+item_0/text = "Robin"
+item_1/text = "Player 2"
+auto_translate_mode = 2
+metadata/layout_owned_width = true
+metadata/layout_owned_style = true
+
+[node name="CurrentPlayer" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/Identity"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "当前玩家"
+metadata/ui_color_role = "muted"
+
+[node name="Switch" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(160, 42)
+layout_mode = 2
+size_flags_vertical = 4
+text = "切换到此玩家"
+metadata/layout_owned_width = true
+
+[node name="Overview" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="Stats" type="GridContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview"]
+layout_mode = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 14
+columns = 2
+
+[node name="Songs" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="SongsValue" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Songs"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "3 首"
+horizontal_alignment = 1
+metadata/ui_color_role = "ink"
+
+[node name="SongsLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Songs"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "生涯歌曲"
+horizontal_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="Plays" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="PlaysValue" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Plays"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "12 次"
+horizontal_alignment = 1
+metadata/ui_color_role = "ink"
+
+[node name="PlaysLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Plays"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "生涯演奏"
+horizontal_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="Combo" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="ComboValue" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Combo"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "48 次"
+horizontal_alignment = 1
+metadata/ui_color_role = "ink"
+
+[node name="ComboLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Combo"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "最长连击"
+horizontal_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="HighScore" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="HighScoreValue" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/HighScore"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "104.7%"
+horizontal_alignment = 1
+metadata/ui_color_role = "ink"
+
+[node name="HighScoreLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/HighScore"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "生涯最高评分"
+horizontal_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="SongsCaption" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "我的歌曲"
+metadata/ui_color_role = "accent"
+
+[node name="SongScroll" type="ScrollContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 260)
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="SongRows" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/SongScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="Example" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/SongScroll/SongRows" instance=ExtResource("3_song")]
+layout_mode = 2
+
+[node name="SongsEmpty" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/SongScroll/SongRows"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 190)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "暂无演奏记录"
+horizontal_alignment = 1
+vertical_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="SongDetail" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="DetailHeader" type="HBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="DetailTitle" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/DetailHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "小星星"
+autowrap_mode = 3
+metadata/ui_color_role = "accent"
+
+[node name="BackToCareer" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/DetailHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(130, 42)
+text = "返回生涯"
+metadata/layout_owned_width = true
+
+[node name="DetailSummary" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "最高成绩 104.7% · 完整演奏 12 次 · 最长连击 48 次"
+autowrap_mode = 3
+metadata/ui_color_role = "ink"
+
+[node name="HistoryHeader" type="HBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
+layout_mode = 2
+
+[node name="HistoryCaption" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/HistoryHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 20
+text = "成绩记录"
+metadata/ui_color_role = "accent"
+
+[node name="History" type="ScrollContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 190)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="HistoryRows" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/History"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 20
+
+[node name="Example" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/History/HistoryRows" instance=ExtResource("2_record")]
+layout_mode = 2
+
+[node name="HistoryEmpty" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 190)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 18
+text = "暂无演奏记录"
+horizontal_alignment = 1
+vertical_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="Message" type="Label" parent="Margin/Center/Panel/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+metadata/ui_color_role = "accent"
+
+[node name="NameDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "新增玩家"
+initial_position = 2
+size = Vector2i(440, 160)
+ok_button_text = "创建"
+
+[node name="PlayerName" type="LineEdit" parent="NameDialog"]
+unique_name_in_owner = true
+offset_left = 20.0
+offset_top = 30.0
+offset_right = 420.0
+offset_bottom = 78.0
+max_length = 32
+placeholder_text = "输入玩家名称"
+auto_translate_mode = 2
+
+[node name="AvatarDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "选择玩家头像"
+initial_position = 2
+size = Vector2i(700, 480)
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.png, *.jpg, *.jpeg, *.webp ; Images")
+use_native_dialog = true
+
+[node name="ImportDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "导入玩家存档"
+initial_position = 2
+size = Vector2i(700, 480)
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.ggsave ; Gugu Groove Player Save")
+use_native_dialog = true
+
+[node name="ExportDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "导出玩家存档"
+initial_position = 2
+size = Vector2i(700, 480)
+file_mode = 4
+access = 2
+filters = PackedStringArray("*.ggsave ; Gugu Groove Player Save")
+use_native_dialog = true
+
+[node name="DeleteDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "删除玩家"
+initial_position = 2
+size = Vector2i(540, 180)
+dialog_text = "删除玩家及其本地生涯记录？"
+ok_button_text = "删除"
+
+[node name="ConflictDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "玩家存档已存在"
+initial_position = 2
+size = Vector2i(620, 220)
+dialog_text = "已存在同一玩家的存档。覆盖会替换该玩家当前数据；另存会建立独立玩家。"
+ok_button_text = "覆盖当前存档"
+
+[node name="AvatarCrop" parent="." instance=ExtResource("4_crop")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

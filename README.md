@@ -20,28 +20,51 @@ Gugu Groove 正在为未来的 Steam 上线做准备。计划在 GitHub 免费�
 
 ### 在本地运行
 
-> **当前状态：** 这个仓库仍在准备中，尚未包含完整游戏文件，因此现在克隆后还不能运行。以下是现有开发版使用的准备方式，候选仓库补齐文件后仍需在独立克隆中验证。
+> **当前状态：** 以下安装与运行流程尚未经过本次独立克隆验证。
 
-需要 Godot **4.7.2**、Git 和 Git LFS。当前原生吉他输入支持 macOS 和 Windows；Linux 原生输入尚未实现。连接吉他还需要可用的音频输入设备。
+需要 Godot **4.7.2**。当前原生吉他输入支持 macOS 和 Windows；连接吉他需要可用的音频输入设备。
 
-1. 克隆仓库并取得 Git LFS 文件：
+1. 安装依赖。macOS 使用 [Homebrew](https://brew.sh/)：
+
+   ```sh
+   xcode-select --install
+   brew install git-lfs node python ffmpeg
+   git lfs install
+   ```
+
+   Windows 在 PowerShell 中使用 WinGet：
+
+   ```powershell
+   winget install -e --id Git.Git
+   winget install -e --id GitHub.GitLFS
+   winget install -e --id OpenJS.NodeJS.LTS
+   winget install -e --id Python.Python.3.12
+   winget install -e --id Gyan.FFmpeg
+   winget install -e --id zig.zig --version 0.15.2
+   ```
+
+   安装完成后重新打开终端；Windows 再运行 `git lfs install`。Godot 请安装 4.7.2 版本。
+
+2. 克隆仓库并安装曲谱导入依赖：
 
    ```sh
    git clone https://github.com/GuGuGu-coocoo/Gugu-Groove.git
    cd Gugu-Groove
    git lfs pull
-   ```
-
-2. 准备原生音频引擎：
-
-   - **macOS：** 安装 Xcode Command Line Tools，在项目目录运行 `./scripts/build_native.sh`。
-   - **Windows：** 安装 Zig，在项目目录的 PowerShell 中运行 `powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath <zig.exe的路径>`。
-
-3. 曲谱导入和伴奏准备需要 Node.js、Python 3 与 C 编译工具；外部音频伴奏还需要 FFmpeg。安装锁定的 Guitar Pro / MusicXML 导入依赖：
-
-   ```sh
    npm ci --prefix tools/guitar_pro --ignore-scripts --no-audit --no-fund
    node tools/guitar_pro/prepare_alphatab.cjs
+   ```
+
+3. 在项目目录构建音频引擎：
+
+   ```sh
+   # macOS
+   ./scripts/build_native.sh
+   ```
+
+   ```powershell
+   # Windows PowerShell
+   powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
 4. 在 Godot 中打开项目的 `project.godot`，等待资源导入完成，点击 **Run** 或按 **F5**。在设置中选择吉他输入设备，然后从曲库选择曲谱开始练习。
@@ -66,28 +89,51 @@ Gugu Groove is being prepared for a future Steam release. The plan is to provide
 
 ### Running locally
 
-> **Current status:** This repository is still being prepared and does not yet contain the complete game, so a fresh clone cannot run it today. The following describes the current development setup; it still needs to be verified against an independent clone once the candidate is complete.
+> **Current status:** The installation and run steps below have not yet been verified against an independent clone.
 
-You will need Godot **4.7.2**, Git, and Git LFS. Native guitar input currently supports macOS and Windows; native Linux input has not yet been implemented. Playing with a guitar also requires an available audio input device.
+You will need Godot **4.7.2**. Native guitar input currently supports macOS and Windows; playing with a guitar requires an audio input device.
 
-1. Clone the repository and fetch the Git LFS files:
+1. Install the dependencies. On macOS, use [Homebrew](https://brew.sh/):
+
+   ```sh
+   xcode-select --install
+   brew install git-lfs node python ffmpeg
+   git lfs install
+   ```
+
+   On Windows, use WinGet in PowerShell:
+
+   ```powershell
+   winget install -e --id Git.Git
+   winget install -e --id GitHub.GitLFS
+   winget install -e --id OpenJS.NodeJS.LTS
+   winget install -e --id Python.Python.3.12
+   winget install -e --id Gyan.FFmpeg
+   winget install -e --id zig.zig --version 0.15.2
+   ```
+
+   Reopen your terminal after installation; on Windows, also run `git lfs install`. Install Godot version 4.7.2.
+
+2. Clone the repository and install the score import dependency:
 
    ```sh
    git clone https://github.com/GuGuGu-coocoo/Gugu-Groove.git
    cd Gugu-Groove
    git lfs pull
-   ```
-
-2. Prepare the native audio engine:
-
-   - **macOS:** Install Xcode Command Line Tools and run `./scripts/build_native.sh` from the project directory.
-   - **Windows:** Install Zig and run `powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath <path-to-zig.exe>` in PowerShell from the project directory.
-
-3. Score import and backing preparation require Node.js, Python 3, and C build tools; external audio backing also requires FFmpeg. Install the locked Guitar Pro / MusicXML import dependency:
-
-   ```sh
    npm ci --prefix tools/guitar_pro --ignore-scripts --no-audit --no-fund
    node tools/guitar_pro/prepare_alphatab.cjs
    ```
 
-4. Open `project.godot` in Godot, wait for the resources to import, and click **Run** or press **F5**. Choose your guitar input device in Settings, then select a score from the library to start practicing.
+3. Build the audio engine from the project directory:
+
+   ```sh
+   # macOS
+   ./scripts/build_native.sh
+   ```
+
+   ```powershell
+   # Windows PowerShell
+   powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
+   ```
+
+4. Open `project.godot` in Godot, wait for the resources to import, and click **Run** or press **F5**. Choose your guitar input device in Settings, then select a score from the library.

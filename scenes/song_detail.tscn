@@ -1,0 +1,193 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/song_info_card.tscn" id="credits"]
+[ext_resource type="PackedScene" path="res://scenes/song_track_mixer.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/score_preview.tscn" id="preview"]
+[ext_resource type="PackedScene" path="res://scenes/practice_controls.tscn" id="practice"]
+
+[node name="SongDetail" type="HBoxContainer"]
+offset_right = 900.0
+offset_bottom = 560.0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.9
+metadata/ui_panel = true
+
+[node name="Body" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="InfoScroll" type="ScrollContainer" parent="Panel/Body"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Info" type="VBoxContainer" parent="Panel/Body/InfoScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Panel/Body/InfoScroll/Info"]
+metadata/font_role = "title"
+theme_override_font_sizes/font_size = 34
+unique_name_in_owner = true
+layout_mode = 2
+text = "Guitar Pro"
+autowrap_mode = 3
+metadata/ui_color_role = "accent"
+
+[node name="TrackRow" type="VBoxContainer" parent="Panel/Body/InfoScroll/Info"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TrackCaption" type="Label" parent="Panel/Body/InfoScroll/Info/TrackRow"]
+metadata/font_role = "caption"
+theme_override_font_sizes/font_size = 20
+unique_name_in_owner = true
+layout_mode = 2
+text = "演奏轨道"
+
+[node name="PracticeTrack" type="OptionButton" parent="Panel/Body/InfoScroll/Info/TrackRow"]
+theme_type_variation = &"PreparationOption"
+metadata/font_role = "body"
+theme_override_font_sizes/font_size = 24
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+fit_to_longest_item = false
+auto_translate_mode = 2
+metadata/layout_owned_width = true
+
+[node name="TrackInfo" type="Label" parent="Panel/Body/InfoScroll/Info"]
+metadata/font_role = "body"
+theme_override_font_sizes/font_size = 24
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Tuning" type="Label" parent="Panel/Body/InfoScroll/Info"]
+visible = false
+metadata/font_role = "caption"
+theme_override_font_sizes/font_size = 20
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="BpmRow" type="HBoxContainer" parent="Panel/Body/InfoScroll/Info"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Caption" type="Label" parent="Panel/Body/InfoScroll/Info/BpmRow"]
+metadata/font_role = "body"
+theme_override_font_sizes/font_size = 24
+layout_mode = 2
+text = "BPM"
+
+[node name="BpmMinus" type="Button" parent="Panel/Body/InfoScroll/Info/BpmRow"]
+metadata/font_role = "button"
+theme_override_font_sizes/font_size = 24
+unique_name_in_owner = true
+layout_mode = 2
+text = "−"
+
+[node name="Bpm" type="SpinBox" parent="Panel/Body/InfoScroll/Info/BpmRow"]
+metadata/font_role = "body"
+theme_override_font_sizes/font_size = 24
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(110, 0)
+min_value = 30.0
+max_value = 999.0
+value = 60.0
+
+[node name="BpmPlus" type="Button" parent="Panel/Body/InfoScroll/Info/BpmRow"]
+metadata/font_role = "button"
+theme_override_font_sizes/font_size = 24
+unique_name_in_owner = true
+layout_mode = 2
+text = "+"
+
+[node name="RestoreBpm" type="Button" parent="Panel/Body/InfoScroll/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 56)
+size_flags_horizontal = 0
+metadata/font_role = "button"
+theme_override_font_sizes/font_size = 24
+text = "恢复默认 BPM · 1弦"
+
+[node name="PracticeControls" parent="Panel/Body/InfoScroll/Info" instance=ExtResource("practice")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BackingStatus" type="Label" parent="Panel/Body"]
+metadata/font_role = "caption"
+theme_override_font_sizes/font_size = 20
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+metadata/ui_color_role = "muted"
+
+[node name="Start" type="Button" parent="Panel/Body"]
+metadata/font_role = "button"
+theme_override_font_sizes/font_size = 24
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+size_flags_horizontal = 0
+text = "开始跟弹 · 3弦"
+
+[node name="BackingPanel" type="PanelContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.1
+metadata/ui_panel = true
+
+[node name="Body" type="VBoxContainer" parent="BackingPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="ScoreTabs" type="TabContainer" parent="BackingPanel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="乐谱预览" parent="BackingPanel/Body/ScoreTabs" instance=ExtResource("preview")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="音轨混音" type="VBoxContainer" parent="BackingPanel/Body/ScoreTabs"]
+layout_mode = 2
+
+[node name="Mixer" parent="BackingPanel/Body/ScoreTabs/音轨混音" instance=ExtResource("1")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="歌曲信息" type="ScrollContainer" parent="BackingPanel/Body/ScoreTabs"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Inset" type="MarginContainer" parent="BackingPanel/Body/ScoreTabs/歌曲信息"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="SongInfoCard" parent="BackingPanel/Body/ScoreTabs/歌曲信息/Inset" instance=ExtResource("credits")]
+unique_name_in_owner = true
+layout_mode = 2

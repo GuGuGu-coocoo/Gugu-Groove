@@ -1,0 +1,362 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/metronome_meter_settings.gd" id="1_meter"]
+
+[node name="MetronomeMeterSettings" type="VBoxContainer"]
+offset_right = 700.0
+offset_bottom = 150.0
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+script = ExtResource("1_meter")
+
+[node name="Controls" type="HFlowContainer" parent="."]
+layout_mode = 2
+theme_override_constants/h_separation = 20
+theme_override_constants/v_separation = 8
+
+[node name="Meter" type="HBoxContainer" parent="Controls"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Caption" type="Label" parent="Controls/Meter"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "拍号"
+metadata/font_role = "caption"
+
+[node name="Numerator" type="SpinBox" parent="Controls/Meter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 48)
+layout_mode = 2
+min_value = 1.0
+max_value = 16.0
+value = 4.0
+metadata/font_role = "caption"
+
+[node name="Slash" type="Label" parent="Controls/Meter"]
+layout_mode = 2
+text = "/"
+metadata/font_role = "caption"
+
+[node name="Denominator" type="OptionButton" parent="Controls/Meter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 48)
+layout_mode = 2
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+item_count = 5
+selected = 2
+popup/item_0/text = "1"
+popup/item_0/id = 1
+popup/item_1/text = "2"
+popup/item_1/id = 2
+popup/item_2/text = "4"
+popup/item_2/id = 4
+popup/item_3/text = "8"
+popup/item_3/id = 8
+popup/item_4/text = "16"
+popup/item_4/id = 16
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="TempoGroup" type="HBoxContainer" parent="Controls"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TempoCaption" type="Label" parent="Controls/TempoGroup"]
+layout_mode = 2
+text = "BPM"
+metadata/font_role = "caption"
+
+[node name="Tempo" type="SpinBox" parent="Controls/TempoGroup"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 48)
+layout_mode = 2
+min_value = 30.0
+max_value = 999.0
+value = 60.0
+tooltip_text = "速度按四分音符计"
+metadata/font_role = "caption"
+
+[node name="SubdivisionGroup" type="HBoxContainer" parent="Controls"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SubdivisionCaption" type="Label" parent="Controls/SubdivisionGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "细分"
+metadata/font_role = "caption"
+
+[node name="Subdivision" type="OptionButton" parent="Controls/SubdivisionGroup"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(156, 48)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+fit_to_longest_item = true
+text_overrun_behavior = 3
+item_count = 5
+selected = 0
+popup/item_0/text = "每拍"
+popup/item_0/id = 0
+popup/item_1/text = "二等分"
+popup/item_1/id = 1
+popup/item_2/text = "三连音"
+popup/item_2/id = 2
+popup/item_3/text = "四等分"
+popup/item_3/id = 3
+popup/item_4/text = "摇摆 2:1"
+popup/item_4/id = 4
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="AccentRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AccentCaption" type="Label" parent="AccentRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_vertical = 0
+text = "重音"
+vertical_alignment = 1
+metadata/font_role = "caption"
+
+[node name="Accents" type="HFlowContainer" parent="AccentRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
+[node name="Beat1" type="Button" parent="AccentRow/Accents"]
+
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "1 ●"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat2" type="Button" parent="AccentRow/Accents"]
+
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "2 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat3" type="Button" parent="AccentRow/Accents"]
+
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "3 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat4" type="Button" parent="AccentRow/Accents"]
+
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "4 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat5" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "5 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat6" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "6 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat7" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "7 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat8" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "8 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat9" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "9 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat10" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "10 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat11" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "11 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat12" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "12 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat13" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "13 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat14" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "14 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat15" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "15 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Beat16" type="Button" parent="AccentRow/Accents"]
+visible = false
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"SettingsButton"
+text = "16 ·"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Actions" type="HBoxContainer" parent="AccentRow/Accents"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ResetAccents" type="Button" parent="AccentRow/Accents/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(112, 48)
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "重置重音"
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Tap" type="Button" parent="AccentRow/Accents/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(112, 48)
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "轻点测速"
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Preview" type="Button" parent="AccentRow/Accents/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 48)
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "试听"
+toggle_mode = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true

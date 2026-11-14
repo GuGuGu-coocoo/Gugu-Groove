@@ -1,0 +1,380 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/effects_editor.gd" id="editor"]
+[ext_resource type="PackedScene" path="res://scenes/amp_hardware_face.tscn" id="amp_face"]
+[ext_resource type="PackedScene" path="res://scenes/eq_hardware_face.tscn" id="eq_face"]
+[ext_resource type="Script" path="res://scripts/effects_drop_area.gd" id="drop"]
+[ext_resource type="PackedScene" path="res://scenes/lab_side_tab.tscn" id="side_tab"]
+[ext_resource type="PackedScene" path="res://scenes/pedal_parameter_row.tscn" id="inspector_row"]
+[ext_resource type="PackedScene" path="res://scenes/noise_floor_controls.tscn" id="noise_controls"]
+[ext_resource type="PackedScene" path="res://scenes/denoise_capture_controls.tscn" id="denoise_controls"]
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[sub_resource type="ButtonGroup" id="stage_tabs"]
+resource_local_to_scene = true
+
+[node name="EffectsEditor" type="HBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+script = ExtResource("editor")
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="Presets" type="HFlowContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="PresetSelection" type="HBoxContainer" parent="Content/Presets"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Preset" type="OptionButton" parent="Content/Presets/PresetSelection"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(216, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+fit_to_longest_item = false
+clip_text = true
+text_overrun_behavior = 3
+theme_type_variation = &"SettingsOption"
+metadata/layout_owned_width = true
+
+[node name="Dirty" type="Label" parent="Content/Presets/PresetSelection"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(20, 0)
+layout_mode = 2
+text = ""
+
+[node name="Save" type="Button" parent="Content/Presets"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "保存"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+
+[node name="SaveAs" type="Button" parent="Content/Presets"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "另存为"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+
+[node name="Import" type="Button" parent="Content/Presets"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "导入"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+
+[node name="Export" type="Button" parent="Content/Presets"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "导出"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+
+[node name="Bypass" type="CheckButton" parent="Content/Presets"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "旁通"
+metadata/layout_owned_width = true
+
+[node name="Stages" type="TabContainer" parent="Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+current_tab = 0
+use_hidden_tabs_for_min_size = false
+tabs_visible = false
+theme_override_styles/panel = SubResource("empty")
+
+[node name="踏板板" type="HBoxContainer" parent="Content/Stages"]
+layout_mode = 2
+
+[node name="Body" type="HBoxContainer" parent="Content/Stages/踏板板"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="BoardScroll" type="ScrollContainer" parent="Content/Stages/踏板板/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 4
+vertical_scroll_mode = 0
+follow_focus = true
+
+[node name="Pedals" type="HBoxContainer" parent="Content/Stages/踏板板/Body/BoardScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+script = ExtResource("drop")
+
+[node name="Empty" type="Label" parent="Content/Stages/踏板板/Body/BoardScroll/Pedals"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 130)
+layout_mode = 2
+text = "从上方拖入效果器"
+horizontal_alignment = 1
+vertical_alignment = 1
+size_flags_horizontal = 3
+mouse_filter = 2
+metadata/ui_color_role = "muted"
+
+[node name="InspectorColumn" type="Control" parent="Content/Stages/踏板板/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(192, 0)
+size_flags_vertical = 3
+
+[node name="Status" type="Label" parent="Content/Stages/踏板板/Body/InspectorColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 1
+anchor_right = 1.0
+offset_bottom = 28.0
+mouse_filter = 1
+clip_text = true
+text_overrun_behavior = 3
+metadata/ui_color_role = "accent"
+
+[node name="InspectorPane" type="PanelContainer" parent="Content/Stages/踏板板/Body/InspectorColumn"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+offset_top = 34.0
+offset_bottom = 245
+theme_type_variation = &"SettingsPanel"
+
+[node name="Body" type="VBoxContainer" parent="Content/Stages/踏板板/Body/InspectorColumn/InspectorPane"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="InspectorEnabled" type="CheckButton" parent="Content/Stages/踏板板/Body/InspectorColumn/InspectorPane/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "启用"
+button_pressed = true
+size_flags_horizontal = 0
+metadata/layout_owned_width = true
+
+[node name="InspectorScroll" type="ScrollContainer" parent="Content/Stages/踏板板/Body/InspectorColumn/InspectorPane/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="InspectorContent" type="VBoxContainer" parent="Content/Stages/踏板板/Body/InspectorColumn/InspectorPane/Body/InspectorScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="DenoiseCaptureControls" parent="Content/Stages/踏板板/Body/InspectorColumn/InspectorPane/Body/InspectorScroll/InspectorContent" instance=ExtResource("denoise_controls")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="NoiseFloorControls" parent="Content/Stages/踏板板/Body/InspectorColumn/InspectorPane/Body/InspectorScroll/InspectorContent" instance=ExtResource("noise_controls")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Inspector" type="VBoxContainer" parent="Content/Stages/踏板板/Body/InspectorColumn/InspectorPane/Body/InspectorScroll/InspectorContent"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 9
+
+[node name="Example" parent="Content/Stages/踏板板/Body/InspectorColumn/InspectorPane/Body/InspectorScroll/InspectorContent/Inspector" instance=ExtResource("inspector_row")]
+layout_mode = 2
+
+[node name="音箱设计" type="HBoxContainer" parent="Content/Stages"]
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 6
+
+[node name="AmpFace" parent="Content/Stages/音箱设计" instance=ExtResource("amp_face")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(225, 152)
+size_flags_horizontal = 3
+size_flags_vertical = 3
+effect_type = "amp"
+
+[node name="ParameterColumn" type="VBoxContainer" parent="Content/Stages/音箱设计"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="AmpStatus" type="Label" parent="Content/Stages/音箱设计/ParameterColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+mouse_filter = 1
+clip_text = true
+text_overrun_behavior = 3
+metadata/ui_color_role = "accent"
+
+[node name="AmpEnabled" type="CheckButton" parent="Content/Stages/音箱设计/ParameterColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "启用"
+size_flags_horizontal = 0
+metadata/layout_owned_width = true
+
+[node name="Scroll" type="ScrollContainer" parent="Content/Stages/音箱设计/ParameterColumn"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 0)
+size_flags_horizontal = 0
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="AmpParameters" type="VBoxContainer" parent="Content/Stages/音箱设计/ParameterColumn/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_override_constants/separation = 18
+
+[node name="Example" parent="Content/Stages/音箱设计/ParameterColumn/Scroll/AmpParameters" instance=ExtResource("inspector_row")]
+layout_mode = 2
+
+[node name="通道均衡" type="HBoxContainer" parent="Content/Stages"]
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 6
+
+[node name="EqFace" parent="Content/Stages/通道均衡" instance=ExtResource("eq_face")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(225, 152)
+size_flags_horizontal = 3
+size_flags_vertical = 3
+effect_type = "eq"
+
+[node name="ParameterColumn" type="VBoxContainer" parent="Content/Stages/通道均衡"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="EqStatus" type="Label" parent="Content/Stages/通道均衡/ParameterColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+mouse_filter = 1
+clip_text = true
+text_overrun_behavior = 3
+metadata/ui_color_role = "accent"
+
+[node name="EqEnabled" type="CheckButton" parent="Content/Stages/通道均衡/ParameterColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "启用"
+size_flags_horizontal = 0
+metadata/layout_owned_width = true
+
+[node name="Scroll" type="ScrollContainer" parent="Content/Stages/通道均衡/ParameterColumn"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 0)
+size_flags_horizontal = 0
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="EqParameters" type="VBoxContainer" parent="Content/Stages/通道均衡/ParameterColumn/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_override_constants/separation = 18
+
+[node name="Example" parent="Content/Stages/通道均衡/ParameterColumn/Scroll/EqParameters" instance=ExtResource("inspector_row")]
+layout_mode = 2
+
+[node name="StageTabScroll" type="ScrollContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="StageTabs" type="VBoxContainer" parent="StageTabScroll"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PedalboardTab" parent="StageTabScroll/StageTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+layout_mode = 2
+button_group = SubResource("stage_tabs")
+page = NodePath("../../../Content/Stages/踏板板")
+
+[node name="Caption" parent="StageTabScroll/StageTabs/PedalboardTab" index="0"]
+text = "踏\n板\n板"
+
+[node name="AmpTab" parent="StageTabScroll/StageTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+layout_mode = 2
+button_group = SubResource("stage_tabs")
+page = NodePath("../../../Content/Stages/音箱设计")
+
+[node name="Caption" parent="StageTabScroll/StageTabs/AmpTab" index="0"]
+text = "音\n箱\n设\n计"
+
+[node name="EqTab" parent="StageTabScroll/StageTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+layout_mode = 2
+button_group = SubResource("stage_tabs")
+page = NodePath("../../../Content/Stages/通道均衡")
+
+[node name="Caption" parent="StageTabScroll/StageTabs/EqTab" index="0"]
+text = "通\n道\n均\n衡"
+
+[node name="Unsaved" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "未保存的修改"
+dialog_text = "要先保存当前效果器链吗？"
+ok_button_text = "保存"
+cancel_button_text = "取消"
+
+[node name="SaveName" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "另存为预设"
+size = Vector2i(380, 150)
+ok_button_text = "保存"
+cancel_button_text = "取消"
+
+[node name="Inset" type="MarginContainer" parent="SaveName"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 18.0
+offset_right = -18.0
+offset_bottom = -48.0
+
+[node name="PresetName" type="LineEdit" parent="SaveName/Inset"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "预设名称"
+max_length = 80
+
+[node name="Overwrite" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "覆盖预设？"
+dialog_text = "保存会覆盖这个预设。"
+ok_button_text = "覆盖"
+cancel_button_text = "取消"
+
+[node name="PresetFile" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "效果器预设"
+access = 2
+use_native_dialog = true
+filters = PackedStringArray("*.json ; Gugu Groove 效果器预设")

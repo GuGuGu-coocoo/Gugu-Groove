@@ -1,0 +1,186 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/song_info_card.gd" id="card"]
+
+[node name="SongInfoCard" type="VBoxContainer"]
+offset_right = 510.0
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+script = ExtResource("card")
+
+[node name="Kind" type="Label" parent="."]
+visible = false
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+autowrap_mode = 3
+
+[node name="Header" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Cover" type="TextureRect" parent="Header"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(100, 100)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Identity" type="VBoxContainer" parent="Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+alignment = 1
+
+[node name="Title" type="Label" parent="Header/Identity"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Gugu Groove"
+metadata/font_role = "title"
+theme_override_font_sizes/font_size = 34
+metadata/ui_color_role = "accent"
+autowrap_mode = 3
+
+[node name="Author" type="Label" parent="Header/Identity"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "作者"
+metadata/font_role = "caption"
+autowrap_mode = 3
+
+[node name="Rule" type="HSeparator" parent="."]
+layout_mode = 2
+
+[node name="Score" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Section" type="Label" parent="Score"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "原谱"
+metadata/font_role = "caption"
+metadata/ui_color_role = "accent"
+autowrap_mode = 3
+
+[node name="Metrics" type="HBoxContainer" parent="Score"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Tempo" type="VBoxContainer" parent="Score/Metrics"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Caption" type="Label" parent="Score/Metrics/Tempo"]
+layout_mode = 2
+text = "BPM"
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+autowrap_mode = 3
+
+[node name="Tempo" type="Label" parent="Score/Metrics/Tempo"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "120"
+metadata/font_role = "body"
+autowrap_mode = 3
+
+[node name="Duration" type="VBoxContainer" parent="Score/Metrics"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="DuraCaption" type="Label" parent="Score/Metrics/Duration"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "时长"
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+autowrap_mode = 3
+
+[node name="Duration" type="Label" parent="Score/Metrics/Duration"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "2:18"
+metadata/font_role = "body"
+autowrap_mode = 3
+
+[node name="Notes" type="VBoxContainer" parent="Score/Metrics"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="NotesCaption" type="Label" parent="Score/Metrics/Notes"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "音符数"
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+autowrap_mode = 3
+
+[node name="Summary" type="Label" parent="Score/Metrics/Notes"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "128"
+metadata/font_role = "body"
+theme_override_font_sizes/font_size = 24
+autowrap_mode = 3
+
+[node name="Tuning" type="Label" parent="Score"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "E2  A2  D3  G3  B3  E4"
+metadata/font_role = "caption"
+autowrap_mode = 3
+
+[node name="Capo" type="Label" parent="Score"]
+text = "变调夹 · 0 品"
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+autowrap_mode = 3
+
+[node name="Release" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Artist" type="Label" parent="Release"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+autowrap_mode = 3
+
+[node name="Album" type="Label" parent="Release"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+autowrap_mode = 3
+
+[node name="Genre" type="Label" parent="Release"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+autowrap_mode = 3
+
+[node name="DescriptionGroup" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AboutCaption" type="Label" parent="DescriptionGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "简介"
+metadata/font_role = "caption"
+metadata/ui_color_role = "accent"
+
+[node name="Description" type="Label" parent="DescriptionGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "body"
+autowrap_mode = 3

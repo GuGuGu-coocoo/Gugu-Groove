@@ -1,0 +1,454 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/effect_hardware_face.gd" id="face"]
+[ext_resource type="PackedScene" path="res://scenes/hardware_pedal_knob.tscn" id="knob"]
+[ext_resource type="Texture2D" path="res://assets/effects/overdrive/enclosure.png" id="enclosure"]
+[ext_resource type="PackedScene" path="res://scenes/hardware_parts/footswitch.tscn" id="footswitch"]
+[ext_resource type="PackedScene" path="res://scenes/hardware_parts/indicator.tscn" id="indicator"]
+[ext_resource type="Texture2D" path="res://assets/effects/overdrive/wordmark.png" id="wordmark"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/pointer_handle.png" id="pointer"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/knob_skirted.png" id="skirted"]
+
+[sub_resource type="StyleBoxEmpty" id="clear"]
+
+[node name="EffectHardwareFace" type="Control"]
+offset_right = 200.0
+offset_bottom = 344.0
+mouse_filter = 2
+script = ExtResource("face")
+
+[node name="Assembly" type="Control" parent="."]
+unique_name_in_owner = true
+texture_filter = 4
+offset_right = 200.0
+offset_bottom = 344.0
+mouse_filter = 2
+
+[node name="Enclosure" type="TextureRect" parent="Assembly"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = ExtResource("enclosure")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Single" type="Control" parent="Assembly"]
+unique_name_in_owner = true
+visible = false
+offset_right = 200.0
+offset_bottom = 212.0
+mouse_filter = 2
+
+[node name="Knob0" parent="Assembly/Single" instance=ExtResource("knob")]
+offset_left = 45.0
+offset_top = 24.0
+offset_right = 155.0
+offset_bottom = 134.0
+value = 50.0
+
+[node name="Caption0" type="Label" parent="Assembly/Single"]
+offset_left = 35.0
+offset_top = 136.0
+offset_right = 165.0
+offset_bottom = 164.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="Triple" type="Control" parent="Assembly"]
+unique_name_in_owner = true
+visible = true
+offset_right = 200.0
+offset_bottom = 212.0
+mouse_filter = 2
+
+[node name="Knob0" parent="Assembly/Triple" instance=ExtResource("knob")]
+offset_left = 60.0
+offset_top = 12.0
+offset_right = 140.0
+offset_bottom = 92.0
+min_value = 0.0
+max_value = 1.0
+step = 0.01
+value = 0.35
+handle = ExtResource("pointer")
+
+[node name="Caption0" type="Label" parent="Assembly/Triple"]
+offset_left = 50.0
+offset_top = 94.0
+offset_right = 150.0
+offset_bottom = 122.0
+mouse_filter = 2
+text = "驱动"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="Knob1" parent="Assembly/Triple" instance=ExtResource("knob")]
+offset_left = 18.0
+offset_top = 124.0
+offset_right = 82.0
+offset_bottom = 188.0
+min_value = 0.0
+max_value = 1.0
+step = 0.01
+value = 0.5
+cap_texture = ExtResource("skirted")
+
+[node name="Caption1" type="Label" parent="Assembly/Triple"]
+offset_left = 8.0
+offset_top = 190.0
+offset_right = 92.0
+offset_bottom = 218.0
+mouse_filter = 2
+text = "音色"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="Knob2" parent="Assembly/Triple" instance=ExtResource("knob")]
+offset_left = 118.0
+offset_top = 124.0
+offset_right = 182.0
+offset_bottom = 188.0
+min_value = -24.0
+max_value = 6.0
+step = 0.5
+value = -6.0
+cap_texture = ExtResource("skirted")
+
+[node name="Caption2" type="Label" parent="Assembly/Triple"]
+offset_left = 108.0
+offset_top = 190.0
+offset_right = 192.0
+offset_bottom = 218.0
+mouse_filter = 2
+text = "输出"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="Quad" type="Control" parent="Assembly"]
+unique_name_in_owner = true
+visible = false
+offset_right = 200.0
+offset_bottom = 212.0
+mouse_filter = 2
+
+[node name="Knob0" parent="Assembly/Quad" instance=ExtResource("knob")]
+offset_left = 23.0
+offset_top = 26.0
+offset_right = 87.0
+offset_bottom = 90.0
+value = 50.0
+
+[node name="Caption0" type="Label" parent="Assembly/Quad"]
+offset_left = 13.0
+offset_top = 92.0
+offset_right = 97.0
+offset_bottom = 120.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="Knob1" parent="Assembly/Quad" instance=ExtResource("knob")]
+offset_left = 113.0
+offset_top = 26.0
+offset_right = 177.0
+offset_bottom = 90.0
+value = 50.0
+
+[node name="Caption1" type="Label" parent="Assembly/Quad"]
+offset_left = 103.0
+offset_top = 92.0
+offset_right = 187.0
+offset_bottom = 120.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="Knob2" parent="Assembly/Quad" instance=ExtResource("knob")]
+offset_left = 23.0
+offset_top = 126.0
+offset_right = 87.0
+offset_bottom = 190.0
+value = 50.0
+
+[node name="Caption2" type="Label" parent="Assembly/Quad"]
+offset_left = 13.0
+offset_top = 192.0
+offset_right = 97.0
+offset_bottom = 220.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="Knob3" parent="Assembly/Quad" instance=ExtResource("knob")]
+offset_left = 113.0
+offset_top = 126.0
+offset_right = 177.0
+offset_bottom = 190.0
+value = 50.0
+
+[node name="Caption3" type="Label" parent="Assembly/Quad"]
+offset_left = 103.0
+offset_top = 192.0
+offset_right = 187.0
+offset_bottom = 220.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="Six" type="Control" parent="Assembly"]
+unique_name_in_owner = true
+visible = false
+offset_right = 200.0
+offset_bottom = 212.0
+mouse_filter = 2
+
+[node name="Knob0" parent="Assembly/Six" instance=ExtResource("knob")]
+offset_left = 2.0
+offset_top = 24.0
+offset_right = 66.0
+offset_bottom = 88.0
+value = 50.0
+
+[node name="Caption0" type="Label" parent="Assembly/Six"]
+offset_left = 0.0
+offset_top = 90.0
+offset_right = 76.0
+offset_bottom = 118.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 11
+
+[node name="Knob1" parent="Assembly/Six" instance=ExtResource("knob")]
+offset_left = 68.0
+offset_top = 24.0
+offset_right = 132.0
+offset_bottom = 88.0
+value = 50.0
+
+[node name="Caption1" type="Label" parent="Assembly/Six"]
+offset_left = 58.0
+offset_top = 90.0
+offset_right = 142.0
+offset_bottom = 118.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 11
+
+[node name="Knob2" parent="Assembly/Six" instance=ExtResource("knob")]
+offset_left = 134.0
+offset_top = 24.0
+offset_right = 198.0
+offset_bottom = 88.0
+value = 50.0
+
+[node name="Caption2" type="Label" parent="Assembly/Six"]
+offset_left = 124.0
+offset_top = 90.0
+offset_right = 200.0
+offset_bottom = 118.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 11
+
+[node name="Knob3" parent="Assembly/Six" instance=ExtResource("knob")]
+offset_left = 2.0
+offset_top = 122.0
+offset_right = 66.0
+offset_bottom = 186.0
+value = 50.0
+
+[node name="Caption3" type="Label" parent="Assembly/Six"]
+offset_left = 0.0
+offset_top = 188.0
+offset_right = 76.0
+offset_bottom = 216.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 11
+
+[node name="Knob4" parent="Assembly/Six" instance=ExtResource("knob")]
+offset_left = 68.0
+offset_top = 122.0
+offset_right = 132.0
+offset_bottom = 186.0
+value = 50.0
+
+[node name="Caption4" type="Label" parent="Assembly/Six"]
+offset_left = 58.0
+offset_top = 188.0
+offset_right = 142.0
+offset_bottom = 216.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 11
+
+[node name="Knob5" parent="Assembly/Six" instance=ExtResource("knob")]
+offset_left = 134.0
+offset_top = 122.0
+offset_right = 198.0
+offset_bottom = 186.0
+value = 50.0
+
+[node name="Caption5" type="Label" parent="Assembly/Six"]
+offset_left = 124.0
+offset_top = 188.0
+offset_right = 200.0
+offset_bottom = 216.0
+mouse_filter = 2
+text = "增益"
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 11
+
+[node name="Title" type="Label" parent="Assembly"]
+unique_name_in_owner = true
+offset_left = 8.0
+offset_top = 244.0
+offset_right = 192.0
+offset_bottom = 263.0
+mouse_filter = 2
+text = "过载"
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
+oversampling_with_scale = true
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_font_sizes/font_size = 14
+
+[node name="Lamp" parent="Assembly" instance=ExtResource("indicator")]
+unique_name_in_owner = true
+offset_left = 89.0
+offset_top = 263.0
+offset_right = 111.0
+offset_bottom = 285.0
+lit = true
+
+[node name="Switch" parent="Assembly" instance=ExtResource("footswitch")]
+unique_name_in_owner = true
+offset_left = 70.0
+offset_top = 282.0
+offset_right = 130.0
+offset_bottom = 342.0
+
+[node name="Remove" type="Button" parent="Assembly"]
+unique_name_in_owner = true
+visible = false
+offset_left = 165.0
+offset_top = 2.0
+offset_right = 197.0
+offset_bottom = 34.0
+mouse_default_cursor_shape = 2
+text = "×"
+flat = true
+metadata/layout_owned_style = true
+metadata/layout_owned_width = true
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(1, 0.94, 0.81, 1)
+theme_override_styles/normal = SubResource("clear")
+
+[node name="Wordmark" type="TextureRect" parent="Assembly"]
+unique_name_in_owner = true
+offset_left = 18.0
+offset_top = 216.0
+offset_right = 182.0
+offset_bottom = 244.0
+mouse_filter = 2
+texture = ExtResource("wordmark")
+expand_mode = 1
+stretch_mode = 5

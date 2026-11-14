@@ -1,0 +1,260 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/song_track_mixer.tscn" id="1_mixer"]
+[ext_resource type="PackedScene" path="res://scenes/practice_controls.tscn" id="practice"]
+[ext_resource type="PackedScene" path="res://scenes/monitor_volume.tscn" id="monitor_volume"]
+[ext_resource type="PackedScene" path="res://scenes/navigation_button.tscn" id="2_navigation"]
+
+[ext_resource type="Script" path="res://scripts/session_pause_layout.gd" id="layout"]
+
+[sub_resource type="StyleBoxFlat" id="Scrim"]
+bg_color = Color(0.037, 0.031, 0.032, 0.86)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_preview"]
+content_margin_left = 24.0
+content_margin_top = 20.0
+content_margin_right = 24.0
+content_margin_bottom = 20.0
+bg_color = Color(0.075, 0.065, 0.055, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.62, 0.48, 0.31, 0.8)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+
+[node name="SessionPause" type="Control"]
+script = ExtResource("layout")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.02, 0.03, 0.45)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Surface" type="PanelContainer" parent="Center"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("Scrim")
+
+[node name="Panel" type="PanelContainer" parent="Center/Surface"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(420, 0)
+theme_override_styles/panel = SubResource("StyleBox_preview")
+metadata/ui_panel = true
+metadata/pause_panel = true
+
+[node name="BodyScroll" type="ScrollContainer" parent="Center/Surface/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Columns" type="HBoxContainer" parent="Center/Surface/Panel/BodyScroll"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Info" type="VBoxContainer" parent="Center/Surface/Panel/BodyScroll/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(360, 0)
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.9
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Title" type="Label" parent="Center/Surface/Panel/BodyScroll/Columns/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "已暂停"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 31
+metadata/ui_color_role = "accent"
+
+[node name="Rating" type="VBoxContainer" parent="Center/Surface/Panel/BodyScroll/Columns/Info"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="RatingCaption" type="Label" parent="Center/Surface/Panel/BodyScroll/Columns/Info/Rating"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "演奏评分"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 14
+metadata/ui_color_role = "muted"
+
+[node name="Percentage" type="Label" parent="Center/Surface/Panel/BodyScroll/Columns/Info/Rating"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+text = "100.0%"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 58
+metadata/ui_color_role = "accent"
+
+[node name="Result" type="Label" parent="Center/Surface/Panel/BodyScroll/Columns/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "得分 0 · 连击 0"
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 22
+metadata/ui_color_role = "ink"
+
+[node name="Breakdown" type="Label" parent="Center/Surface/Panel/BodyScroll/Columns/Info"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+text = "命中率 100.0% · 延音完成率 100.0%"
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 14
+metadata/ui_color_role = "muted"
+
+[node name="BpmRow" type="HBoxContainer" parent="Center/Surface/Panel/BodyScroll/Columns/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 14
+
+[node name="BpmCaption" type="Label" parent="Center/Surface/Panel/BodyScroll/Columns/Info/BpmRow"]
+layout_mode = 2
+text = "BPM"
+theme_override_font_sizes/font_size = 18
+metadata/ui_color_role = "accent"
+
+[node name="BpmMinus" type="Button" parent="Center/Surface/Panel/BodyScroll/Columns/Info/BpmRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "−"
+
+[node name="Bpm" type="SpinBox" parent="Center/Surface/Panel/BodyScroll/Columns/Info/BpmRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(110, 0)
+min_value = 30.0
+max_value = 999.0
+value = 60.0
+
+[node name="BpmPlus" type="Button" parent="Center/Surface/Panel/BodyScroll/Columns/Info/BpmRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+"
+
+[node name="MonitorControls" type="VBoxContainer" parent="Center/Surface/Panel/BodyScroll/Columns/Info"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="GuitarMonitor" type="CheckBox" parent="Center/Surface/Panel/BodyScroll/Columns/Info/MonitorControls"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "吉他监听"
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+
+[node name="MonitorVolume" parent="Center/Surface/Panel/BodyScroll/Columns/Info/MonitorControls" instance=ExtResource("monitor_volume")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="PracticeControls" parent="Center/Surface/Panel/BodyScroll/Columns/Info" instance=ExtResource("practice")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BackingStatus" type="Label" parent="Center/Surface/Panel/BodyScroll/Columns/Info"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 14
+metadata/ui_color_role = "muted"
+
+[node name="Actions" type="VBoxContainer" parent="Center/Surface/Panel/BodyScroll/Columns/Info"]
+layout_mode = 2
+theme_override_constants/separation = 10
+metadata/button_group_alignment = 4
+
+[node name="Continue" type="Button" parent="Center/Surface/Panel/BodyScroll/Columns/Info/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+size_flags_horizontal = 4
+text = "继续 · 3弦"
+
+[node name="Restart" type="Button" parent="Center/Surface/Panel/BodyScroll/Columns/Info/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+size_flags_horizontal = 4
+text = "重新开始 · 2弦"
+
+[node name="Settings" type="Button" parent="Center/Surface/Panel/BodyScroll/Columns/Info/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+size_flags_horizontal = 4
+text = "设置 · 5弦"
+
+[node name="AudioLab" type="Button" parent="Center/Surface/Panel/BodyScroll/Columns/Info/Actions"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+size_flags_horizontal = 4
+text = "音频实验室 · 1弦"
+
+[node name="Back" parent="Center/Surface/Panel/BodyScroll/Columns/Info/Actions" instance=ExtResource("2_navigation")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "返回上一页 · 4弦"
+metadata/navigation_action = "back"
+
+[node name="Home" parent="Center/Surface/Panel/BodyScroll/Columns/Info/Actions" instance=ExtResource("2_navigation")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "返回主菜单 · 6弦"
+metadata/navigation_action = "home"
+
+[node name="Tracks" type="VBoxContainer" parent="Center/Surface/Panel/BodyScroll/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(428, 0)
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.1
+
+[node name="Mixer" parent="Center/Surface/Panel/BodyScroll/Columns/Tracks" instance=ExtResource("1_mixer")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3

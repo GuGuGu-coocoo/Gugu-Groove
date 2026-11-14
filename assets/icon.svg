@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<title>Gugu Groove</title>
+<rect x="4" y="4" width="248" height="248" rx="60" fill="#e3edff"/>
+<path d="M34 128h24l13-36 23 84 27-129 29 162 25-111 17 30h30" fill="none" stroke="#2869df" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="220" cy="52" r="13" fill="#805bc4"/>
+</svg>

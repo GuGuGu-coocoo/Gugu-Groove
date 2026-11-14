@@ -1,0 +1,108 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/chord_dictionary.gd" id="dictionary"]
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[sub_resource type="SystemFont" id="ChordSymbols"]
+font_names = PackedStringArray("Menlo", "Consolas", "DejaVu Sans Mono")
+
+[node name="ChordDictionary" type="VBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+script = ExtResource("dictionary")
+
+[node name="SearchRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Root" type="OptionButton" parent="SearchRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SettingsOption"
+theme_override_fonts/font = SubResource("ChordSymbols")
+metadata/layout_owned_width = true
+
+[node name="ChordIndex" type="OptionButton" parent="SearchRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SettingsOption"
+theme_override_fonts/font = SubResource("ChordSymbols")
+metadata/layout_owned_width = true
+
+[node name="Spacer" type="Control" parent="SearchRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Search" type="LineEdit" parent="SearchRow"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Cmaj7"
+clear_button_enabled = true
+theme_type_variation = &"SettingsLineEdit"
+
+[node name="Find" type="Button" parent="SearchRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "查找"
+theme_type_variation = &"SettingsButton"
+metadata/layout_owned_style = true
+metadata/layout_owned_width = true
+
+[node name="Body" type="HBoxContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="Name" type="Label" parent="Body"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 1
+theme_type_variation = &"ChordLabel"
+theme_override_fonts/font = SubResource("ChordSymbols")
+metadata/ui_color_role = "accent"
+text = "C"
+
+[node name="GalleryScroll" type="ScrollContainer" parent="Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+theme_override_styles/panel = SubResource("empty")
+
+[node name="Voicings" type="GridContainer" parent="Body/GalleryScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 6
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 12
+columns = 3
+
+[node name="Footer" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="SearchError" type="Label" parent="Footer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "没有找到这个和弦"
+metadata/ui_color_role = "accent"
+
+[node name="Spacer" type="Control" parent="Footer"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Legend" type="Label" parent="Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 2
+text = "标准调弦 · O 空弦 · X 不弹"
+metadata/ui_color_role = "muted"

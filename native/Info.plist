@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.gugugroove.audio-engine</string>
+<key>CFBundleName</key><string>Gugu Groove Audio</string>
+<key>NSMicrophoneUsageDescription</key><string>Gugu Groove 分析所选吉他输入设备的音高和时序。开发录音开启时，演奏音频与诊断日志会保存在本机 recordings 文件夹。</string>
+</dict></plist>

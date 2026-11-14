@@ -1,0 +1,34 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/effects_library_tile.gd" id="tile"]
+[ext_resource type="PackedScene" path="res://scenes/effect_hardware_face.tscn" id="face"]
+[sub_resource type="StyleBoxFlat" id="box"]
+bg_color = Color(0.12, 0.12, 0.13, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.6, 0.58, 0.54, 0.7)
+content_margin_top = 6.0
+content_margin_left = 4.0
+content_margin_right = 4.0
+
+[node name="EffectTile" type="PanelContainer"]
+custom_minimum_size = Vector2(122, 112)
+mouse_default_cursor_shape = 6
+theme_override_styles/panel = SubResource("box")
+script = ExtResource("tile")
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 2
+size_flags_vertical = 0
+mouse_filter = 2
+horizontal_alignment = 1
+text = "过载"
+
+[node name="GateSlot" type="MarginContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_top = 24
+
+[node name="HardwareFace" parent="GateSlot" instance=ExtResource("face")]
+layout_mode = 2

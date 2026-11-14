@@ -1,0 +1,66 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_button_feedback.gd" id="1_feedback"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBox_empty"]
+
+[node name="PlayerRecordRow" type="PanelContainer"]
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBox_empty")
+
+[node name="RecordButton" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_default_cursor_shape = 2
+metadata/layout_owned_width = true
+metadata/layout_owned_style = true
+
+[node name="_StateFeedback" type="Control" parent="RecordButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_feedback")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 64
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 16
+
+[node name="Body" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="RecordTitle" type="Label" parent="Margin/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 20
+text = "完成"
+autowrap_mode = 3
+metadata/ui_color_role = "ink"
+
+[node name="Result" type="Label" parent="Margin/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 17
+text = "得分 6280 · 最长连击 48 · 演奏评分 112.0%"
+autowrap_mode = 3
+metadata/ui_color_role = "ink"
+
+[node name="Conditions" type="Label" parent="Margin/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 16
+text = "2026-11-04 19:20 · 60.0 BPM · 普通演奏 · 吉他"
+autowrap_mode = 3
+metadata/ui_color_role = "muted"

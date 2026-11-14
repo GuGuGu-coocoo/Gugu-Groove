@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/denoise_capture_controls.gd" id="controls"]
+
+[node name="DenoiseCaptureControls" type="VBoxContainer"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+script = ExtResource("controls")
+
+[node name="Capture" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "采集底噪（2秒）"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+
+[node name="Adaptive" type="CheckBox" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "自动跟踪底噪"
+metadata/layout_owned_width = true
+
+[node name="Hint" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+text = "先采集底噪，再开始弹奏。"
+autowrap_mode = 3
+metadata/ui_color_role = "muted"
+
+[node name="Divider" type="HSeparator" parent="."]
+layout_mode = 2
+mouse_filter = 2

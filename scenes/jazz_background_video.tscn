@@ -1,0 +1,72 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/jazz_background.gd" id="1_background"]
+[ext_resource type="Shader" path="res://shaders/background_gaussian.gdshader" id="2_gaussian"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_horizontal"]
+shader = ExtResource("2_gaussian")
+shader_parameter/direction = Vector2(1, 0)
+shader_parameter/radius = 1.6
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vertical"]
+shader = ExtResource("2_gaussian")
+shader_parameter/direction = Vector2(0, 1)
+shader_parameter/radius = 1.6
+
+[node name="JazzBackgroundVideo" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+clip_contents = true
+script = ExtResource("1_background")
+
+[node name="Fallback" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.09, 0.082, 0.102, 1)
+
+[node name="VideoPlayer" type="VideoStreamPlayer" parent="."]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+expand = true
+loop = true
+volume = 0.0
+
+[node name="GaussianHorizontal" type="SubViewport" parent="."]
+disable_3d = true
+handle_input_locally = false
+size = Vector2i(1440, 810)
+render_target_update_mode = 0
+
+[node name="VideoSource" type="TextureRect" parent="GaussianHorizontal"]
+material = SubResource("ShaderMaterial_horizontal")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Presentation" type="TextureRect" parent="."]
+visible = false
+material = SubResource("ShaderMaterial_vertical")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1

@@ -1,0 +1,12 @@
+{
+  "name": "gugu-groove-guitar-pro-import",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "node prepare_alphatab.cjs",
+    "test": "node --require ./prepare_alphatab.cjs --test import_guitar_pro.test.mjs ../musicxml/import_musicxml.test.mjs"
+  },
+  "dependencies": {
+    "@coderline/alphatab": "1.8.4"
+  }
+}

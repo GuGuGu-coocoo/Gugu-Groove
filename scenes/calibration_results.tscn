@@ -1,0 +1,144 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/navigation_button.tscn" id="1_navigation"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_preview"]
+content_margin_left = 24.0
+content_margin_top = 20.0
+content_margin_right = 24.0
+content_margin_bottom = 20.0
+bg_color = Color(0.075, 0.065, 0.055, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.62, 0.48, 0.31, 0.8)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+
+[node name="CalibrationResults" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.015, 0.02, 0.03, 0.45)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_preview")
+metadata/ui_panel = true
+metadata/pause_panel = true
+
+[node name="Content" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+metadata/button_group_alignment = 4
+
+[node name="Title" type="Label" parent="Center/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.7, 0.53, 1)
+theme_override_font_sizes/font_size = 29
+text = "校准完成"
+horizontal_alignment = 1
+metadata/ui_color_role = "accent"
+
+[node name="LatencyCaption" type="Label" parent="Center/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.67, 0.66, 0.62, 1)
+theme_override_font_sizes/font_size = 14
+text = "建议总补偿"
+horizontal_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="Latency" type="Label" parent="Center/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.7, 0.53, 1)
+theme_override_font_sizes/font_size = 54
+text = "+25.0 ms"
+horizontal_alignment = 1
+metadata/ui_color_role = "accent"
+
+[node name="Comparison" type="Label" parent="Center/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "原补偿 +20.0 ms · 剩余偏差 +5.0 ms"
+horizontal_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="LastTiming" type="Label" parent="Center/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "最近未补偿偏差 +20.0 ms"
+horizontal_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="Recognition" type="Label" parent="Center/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "识别耗时中位数 18.0 ms"
+horizontal_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="SampleCount" type="Label" parent="Center/Panel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "有效样本 24 / 24"
+horizontal_alignment = 1
+metadata/ui_color_role = "muted"
+
+[node name="Apply" type="Button" parent="Center/Panel/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "应用校准 · 3弦"
+
+[node name="Retry" type="Button" parent="Center/Panel/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "重新校准 · 5弦"
+
+[node name="Back" parent="Center/Panel/Content" instance=ExtResource("1_navigation")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "返回上一页 · 4弦"
+metadata/navigation_action = "back"
+
+[node name="Home" parent="Center/Panel/Content" instance=ExtResource("1_navigation")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "返回主菜单 · 6弦"
+metadata/navigation_action = "home"

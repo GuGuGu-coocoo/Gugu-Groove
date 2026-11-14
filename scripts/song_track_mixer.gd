@@ -1,0 +1,362 @@
+class_name GuitarSongTrackMixer
+extends VBoxContainer
+## Both views share effective mix values. Only explicit user edits are saved.
+signal mix_changed(track_id: String, enabled: bool, volume: float)
+signal mix_edited(changes: Dictionary)
+signal preview_requested(track_id: String, volume: float)
+signal mix_preview_requested
+signal preview_stop_requested
+
+const Row = preload("res://scenes/song_track_mixer_row.tscn")
+const Instruments = preload("res://scripts/midi_instruments.gd")
+const AudioVolume = preload("res://scripts/audio_volume.gd")
+const FLAT_IDLE := Color(0.72, 0.68, 0.61, 0.9)
+const FLAT_BRIGHT := Color(1.0, 0.92, 0.78, 1.0)
+var _rows: Dictionary = {}
+var _mix: Dictionary = {}
+var _linked: Dictionary = {}
+var _drag_volumes: Dictionary = {}
+var _drag_track := ""
+var _preview_track := ""
+var _preview_available := false
+var _mix_preview_active := false
+var _was_visible := false
+var _mix_preview: Button
+var _reset_all: Button
+var _link_all: Button
+
+
+func _ready() -> void:
+	_ensure_toolbar()
+	_was_visible = is_visible_in_tree()
+	visibility_changed.connect(_visibility_changed)
+	refresh_translation()
+
+
+func _ensure_toolbar() -> void:
+	if is_instance_valid(_reset_all): return
+	var toolbar := HBoxContainer.new()
+	toolbar.name = "MixActions"
+	toolbar.add_theme_constant_override("separation", 8)
+	add_child(toolbar)
+	move_child(toolbar, 0)
+	var caption: Label = %Caption
+	caption.reparent(toolbar)
+	caption.size_flags_horizontal = Control.SIZE_FILL
+	# Keep the master preview button in the same column as each track preview:
+	# track name 140 + separation 8 + instrument 150 + separation 8.
+	caption.custom_minimum_size.x = 298
+	# The header actions share the existing compact panel's height budget.
+	$Scroll.custom_minimum_size.y = 96
+	_mix_preview = _flat_button("MixPreview")
+	toolbar.add_child(_mix_preview)
+	_mix_preview.pressed.connect(func() -> void:
+		if _mix_preview_active: preview_stop_requested.emit()
+		else: mix_preview_requested.emit())
+	var header_spacer := Control.new()
+	header_spacer.name = "HeaderSpacer"
+	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toolbar.add_child(header_spacer)
+	_reset_all = _action_button("ResetAll")
+	toolbar.add_child(_reset_all)
+	_reset_all.pressed.connect(reset_all_volumes)
+	_link_all = _action_button("LinkAll")
+	toolbar.add_child(_link_all)
+	_link_all.pressed.connect(toggle_all_linked)
+
+
+func _action_button(node_name: String) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.theme_type_variation = "SettingsButton"
+	button.set_meta("font_role", "caption")
+	button.set_meta("layout_owned_style", true)
+	button.set_meta("layout_owned_width", true)
+	button.custom_minimum_size = Vector2(40, 34)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return button
+
+
+func _strip_checkbox_frame(box: CheckBox) -> void:
+	# The native check mark stays; only the text gets no surrounding UI box.
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		box.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+
+
+func _flat_button(node_name: String, label := "") -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.set_meta("layout_owned_style", true)
+	button.set_meta("flat_active", false)
+	button.text = label
+	button.custom_minimum_size = Vector2(26, 26)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.add_theme_font_size_override("font_size", 20)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	button.modulate = FLAT_IDLE
+	button.mouse_entered.connect(func() -> void: _refresh_flat_brightness(button))
+	button.mouse_exited.connect(func() -> void: _refresh_flat_brightness(button))
+	button.button_down.connect(func() -> void: _refresh_flat_brightness(button))
+	button.button_up.connect(func() -> void: _refresh_flat_brightness(button))
+	return button
+
+
+func _refresh_flat_brightness(button: Button) -> void:
+	if not is_instance_valid(button): return
+	var active := bool(button.get_meta("flat_active", false)) or button.is_hovered() or button.button_pressed
+	button.modulate = FLAT_BRIGHT if active else FLAT_IDLE
+
+
+func _set_flat_active(button: Button, active: bool) -> void:
+	if not is_instance_valid(button): return
+	button.set_meta("flat_active", active)
+	_refresh_flat_brightness(button)
+
+
+func set_tracks(tracks: Array, settings: Dictionary = {}) -> void:
+	_ensure_toolbar()
+	for child in %Rows.get_children():
+		child.hide()
+		child.queue_free()
+	_rows.clear()
+	_linked.clear()
+	_drag_volumes.clear()
+	_drag_track = ""
+	_mix = GuitarBackingPlayer.mix_for_tracks(tracks, settings)
+	for track: Dictionary in tracks:
+		var id := str(track["id"])
+		var state: Dictionary = _mix[id]
+		var row := Row.instantiate()
+		%Rows.add_child(row)
+		var enabled: CheckBox = row.get_node("%Enabled")
+		_strip_checkbox_frame(enabled)
+		var volume: HSlider = row.get_node("%Volume")
+		var value: Label = row.get_node("%Value")
+		var instrument: Label = row.get_node("%Instrument")
+		enabled.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		enabled.text = Instruments.part_name(track)
+		enabled.tooltip_text = enabled.text
+		var track_row: HBoxContainer = enabled.get_parent()
+		var preview := _flat_button("Preview")
+		preview.toggle_mode = true
+		track_row.add_child(preview)
+		var spacer := Control.new()
+		spacer.name = "TrackSpacer"
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		track_row.add_child(spacer)
+		preview.pressed.connect(func() -> void: preview_requested.emit(id, preview_volume(id)))
+		var reset := _flat_button("ResetVolume", "↺")
+		volume.get_parent().add_child(reset)
+		reset.pressed.connect(reset_track_volume.bind(id))
+		var linked := CheckBox.new()
+		linked.name = "Linked"
+		_strip_checkbox_frame(linked)
+		linked.set_meta("font_role", "caption")
+		linked.set_meta("layout_owned_width", true)
+		linked.custom_minimum_size = Vector2(64, 0)
+		linked.size_flags_horizontal = Control.SIZE_FILL
+		volume.get_parent().add_child(linked)
+		linked.toggled.connect(func(on: bool) -> void:
+			if on: _linked[id] = true
+			else: _linked.erase(id)
+			_refresh_link_all_button())
+		_rows[id] = {"enabled": enabled, "volume": volume, "value": value, "instrument": instrument,
+			"preview": preview, "reset": reset, "linked": linked, "track": track.duplicate()}
+		set_track_state(id, bool(state["enabled"]), float(state["volume"]))
+		enabled.toggled.connect(func(on: bool) -> void: _apply_user_edits({id: {"enabled": on}}))
+		volume.value_changed.connect(_volume_changed.bind(id))
+		volume.drag_started.connect(_begin_volume_drag.bind(id))
+		volume.drag_ended.connect(func(_changed: bool) -> void:
+			_drag_volumes.clear()
+			_drag_track = "")
+	visible = not tracks.is_empty()
+	set_preview_available(_preview_available)
+	set_preview_track(_preview_track)
+	set_mix_preview_active(_mix_preview_active)
+	_refresh_link_all_button()
+	refresh_translation()
+
+
+func set_track_state(id: String, enabled: bool, volume: float, last_nonzero_volume := -1.0) -> void:
+	if not _rows.has(id): return
+	var track: Dictionary = _rows[id]["track"]
+	volume = AudioVolume.clamp_gain(track, volume)
+	_mix[id]["enabled"] = enabled
+	_mix[id]["volume"] = volume
+	if last_nonzero_volume > 0: _mix[id]["last_nonzero_volume"] = AudioVolume.clamp_gain(track, last_nonzero_volume)
+	_rows[id]["enabled"].set_pressed_no_signal(enabled)
+	var percent := AudioVolume.percent_for_gain(track, volume)
+	_rows[id]["volume"].set_value_no_signal(percent)
+	_rows[id]["value"].text = "—" if AudioVolume.prepared_peak(track) < 0 else String.num(percent, 1).trim_suffix(".0") + "%"
+
+
+func track_snapshot() -> Dictionary:
+	return _mix.duplicate(true)
+
+
+func preview_volume(id: String) -> float:
+	var state: Dictionary = _mix.get(id, {})
+	var track: Dictionary = _rows[id]["track"]
+	var fallback := AudioVolume.default_backing_gain(track)
+	var volume := float(state.get("volume", fallback))
+	if volume <= 0: volume = float(state.get("last_nonzero_volume", fallback))
+	return AudioVolume.clamp_gain(track, volume) if volume > 0 else fallback
+
+
+func set_preview_available(available: bool) -> void:
+	if _preview_available and not available and (not _preview_track.is_empty() or _mix_preview_active):
+		preview_stop_requested.emit()
+	_preview_available = available
+	if is_instance_valid(_mix_preview): _mix_preview.disabled = not available
+	for row: Dictionary in _rows.values():
+		row["preview"].disabled = not available
+		row["volume"].editable = available and AudioVolume.prepared_peak(row["track"]) > 0
+
+
+func set_preview_track(id: String) -> void:
+	if not id.is_empty() and _mix_preview_active:
+		_mix_preview_active = false
+		if is_instance_valid(_mix_preview): _set_flat_active(_mix_preview, false)
+	_preview_track = id if _rows.has(id) else ""
+	for key: String in _rows:
+		var button: Button = _rows[key]["preview"]
+		var playing := key == _preview_track
+		button.text = "■" if playing else "▶"
+		button.set_pressed_no_signal(playing)
+		button.disabled = not _preview_available
+		button.tooltip_text = tr("停止试听" if playing else "试听此音轨")
+		_set_flat_active(button, playing)
+
+
+func set_mix_preview_active(active: bool) -> void:
+	_mix_preview_active = active
+	if active:
+		_preview_track = ""
+		for row: Dictionary in _rows.values(): _set_flat_active(row["preview"], false)
+	if is_instance_valid(_mix_preview):
+		_mix_preview.text = "■" if active else "▶"
+		_mix_preview.disabled = not _preview_available
+		_mix_preview.tooltip_text = tr("停止试听当前混音" if active else "试听当前混音")
+		_set_flat_active(_mix_preview, active)
+
+
+func reset_track_volume(id: String) -> void:
+	if not _mix.has(id): return
+	var gain := AudioVolume.default_backing_gain(_rows[id]["track"])
+	_apply_user_edits({id: {"volume": gain, "last_nonzero_volume": gain}})
+
+
+func reset_all_volumes() -> void:
+	var edits := {}
+	for id: String in _mix:
+		var gain := AudioVolume.default_backing_gain(_rows[id]["track"])
+		edits[id] = {"volume": gain, "last_nonzero_volume": gain}
+	_apply_user_edits(edits)
+
+
+func toggle_all_linked() -> void:
+	if _all_linked():
+		_linked.clear()
+		for id: String in _rows:
+			_rows[id]["linked"].set_pressed_no_signal(false)
+	else:
+		for id: String in _rows:
+			_linked[id] = true
+			_rows[id]["linked"].set_pressed_no_signal(true)
+	_refresh_link_all_button()
+
+
+func _all_linked() -> bool:
+	if _rows.is_empty(): return false
+	for id: String in _rows:
+		if not _linked.has(id): return false
+	return true
+
+
+func _refresh_link_all_button() -> void:
+	if not is_instance_valid(_link_all): return
+	var all := _all_linked()
+	_link_all.text = tr("取消全选" if all else "全选联动")
+	_link_all.tooltip_text = tr("取消全部音轨的联动，不改音量和开关" if all else "勾选全部音轨的联动，不改音量和开关")
+
+
+func _begin_volume_drag(id: String) -> void:
+	_drag_track = id
+	_drag_volumes.clear()
+	for key: String in _mix: _drag_volumes[key] = float(_mix[key]["volume"])
+
+
+func _volume_changed(percent: float, id: String) -> void:
+	var volume := AudioVolume.gain_for_percent(_rows[id]["track"], percent)
+	var edits := {}
+	if _linked.has(id) and _linked.size() > 1:
+		var baseline := _drag_volumes if _drag_track == id else {}
+		var original := float(baseline.get(id, _mix[id]["volume"]))
+		if original <= 0:
+			_rows[id]["volume"].set_value_no_signal(0.0)
+			return
+		var ratio := volume / original
+		for key: String in _linked:
+			var level := float(baseline.get(key, _mix[key]["volume"]))
+			if level > 0: ratio = minf(ratio, AudioVolume.max_gain(_rows[key]["track"]) / level)
+		for key: String in _linked:
+			var level := float(baseline.get(key, _mix[key]["volume"]))
+			edits[key] = _volume_edit(key, level * ratio)
+	else:
+		edits[id] = _volume_edit(id, volume)
+	_apply_user_edits(edits)
+
+
+func _volume_edit(id: String, volume: float) -> Dictionary:
+	var edit := {"volume": volume}
+	var previous := float(_mix[id]["volume"])
+	if volume > 0: edit["last_nonzero_volume"] = volume
+	elif previous > 0: edit["last_nonzero_volume"] = previous
+	return edit
+
+
+func _apply_user_edits(edits: Dictionary) -> void:
+	if edits.is_empty(): return
+	for id: String in edits:
+		_mix[id].merge(edits[id], true)
+		var state: Dictionary = _mix[id]
+		set_track_state(id, bool(state["enabled"]), float(state["volume"]))
+	# One batch lets the host persist a linked gesture without saving defaults.
+	mix_edited.emit(edits.duplicate(true))
+	for id: String in edits:
+		mix_changed.emit(id, bool(_mix[id]["enabled"]), float(_mix[id]["volume"]))
+
+
+func _visibility_changed() -> void:
+	var shown := is_visible_in_tree()
+	if _was_visible and not shown and (not _preview_track.is_empty() or _mix_preview_active):
+		preview_stop_requested.emit()
+	_was_visible = shown
+
+
+func refresh_translation() -> void:
+	%Caption.text = tr("伴奏音轨")
+	if is_instance_valid(_reset_all):
+		_reset_all.text = tr("恢复默认")
+		_reset_all.tooltip_text = tr("恢复全部音轨的原谱音量，保留音轨开关")
+	_refresh_link_all_button()
+	for row: Dictionary in _rows.values():
+		row["enabled"].text = Instruments.part_name(row["track"])
+		row["enabled"].tooltip_text = row["enabled"].text
+		row["volume"].tooltip_text = tr("音轨音量")
+		row["instrument"].text = Instruments.track_name(row["track"])
+		row["instrument"].tooltip_text = row["instrument"].text
+		row["reset"].tooltip_text = tr("恢复原谱音量，保留音轨开关")
+		row["linked"].text = tr("联动")
+		row["linked"].tooltip_text = tr("选中的音轨按相同比例调节；0% 音轨保持为 0%")
+	set_preview_track(_preview_track)
+	if is_instance_valid(_mix_preview):
+		_mix_preview.text = "■" if _mix_preview_active else "▶"
+		_mix_preview.tooltip_text = tr("停止试听当前混音" if _mix_preview_active else "试听当前混音")
+		_mix_preview.disabled = not _preview_available
+		_set_flat_active(_mix_preview, _mix_preview_active)

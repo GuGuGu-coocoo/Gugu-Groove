@@ -1,0 +1,157 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/effect_hardware_face.tscn" id="face"]
+[ext_resource type="Script" path="res://scripts/pixel_effect_knob.gd" id="knob"]
+[ext_resource type="Script" path="res://scripts/pixel_effect_switch.gd" id="switch"]
+[ext_resource type="Script" path="res://scripts/pixel_effect_lamp.gd" id="lamp"]
+[ext_resource type="Texture2D" path="res://assets/effects/chiptune/enclosure.png" id="enclosure"]
+[ext_resource type="Texture2D" path="res://assets/effects/chiptune/wordmark.png" id="wordmark"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/pixel_knob_blue.png" id="blue_cap"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/pixel_knob_pink.png" id="pink_cap"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/pixel_switch_square.png" id="pixel_switch"]
+
+[node name="PixelEffectFace" instance=ExtResource("face")]
+effect_type = "chiptune"
+
+[node name="Assembly" parent="." index="0"]
+texture_filter = 1
+
+[node name="Enclosure" parent="Assembly" index="0"]
+texture = ExtResource("enclosure")
+
+[node name="Triple" parent="Assembly" index="2"]
+visible = false
+
+[node name="Quad" parent="Assembly" index="3"]
+visible = true
+
+[node name="Knob0" parent="Assembly/Single" index="0"]
+script = ExtResource("knob")
+
+[node name="Cap" parent="Assembly/Single/Knob0" index="0"]
+visible = false
+
+[node name="Knob0" parent="Assembly/Triple" index="0"]
+script = ExtResource("knob")
+
+[node name="Cap" parent="Assembly/Triple/Knob0" index="0"]
+visible = false
+
+[node name="Knob1" parent="Assembly/Triple" index="2"]
+script = ExtResource("knob")
+
+[node name="Cap" parent="Assembly/Triple/Knob1" index="0"]
+visible = false
+
+[node name="Knob2" parent="Assembly/Triple" index="4"]
+script = ExtResource("knob")
+
+[node name="Cap" parent="Assembly/Triple/Knob2" index="0"]
+visible = false
+
+[node name="Knob0" parent="Assembly/Quad" index="0"]
+script = ExtResource("knob")
+cap_texture = ExtResource("blue_cap")
+min_value = 0.0
+max_value = 2.0
+step = 1.0
+value = 0.0
+
+[node name="Cap" parent="Assembly/Quad/Knob0" index="0"]
+visible = false
+
+[node name="Knob1" parent="Assembly/Quad" index="2"]
+script = ExtResource("knob")
+cap_texture = ExtResource("pink_cap")
+min_value = -1.0
+max_value = 1.0
+step = 1.0
+value = 0.0
+
+[node name="Cap" parent="Assembly/Quad/Knob1" index="0"]
+visible = false
+
+[node name="Knob2" parent="Assembly/Quad" index="4"]
+script = ExtResource("knob")
+cap_texture = ExtResource("blue_cap")
+min_value = 0.0
+max_value = 1.0
+step = 0.01
+value = 1.0
+
+[node name="Cap" parent="Assembly/Quad/Knob2" index="0"]
+visible = false
+
+[node name="Knob3" parent="Assembly/Quad" index="6"]
+script = ExtResource("knob")
+cap_texture = ExtResource("pink_cap")
+min_value = -24.0
+max_value = 6.0
+step = 0.5
+value = -6.0
+
+[node name="Cap" parent="Assembly/Quad/Knob3" index="0"]
+visible = false
+
+[node name="Knob0" parent="Assembly/Six" index="0"]
+script = ExtResource("knob")
+
+[node name="Cap" parent="Assembly/Six/Knob0" index="0"]
+visible = false
+
+[node name="Knob1" parent="Assembly/Six" index="2"]
+script = ExtResource("knob")
+
+[node name="Cap" parent="Assembly/Six/Knob1" index="0"]
+visible = false
+
+[node name="Knob2" parent="Assembly/Six" index="4"]
+script = ExtResource("knob")
+
+[node name="Cap" parent="Assembly/Six/Knob2" index="0"]
+visible = false
+
+[node name="Knob3" parent="Assembly/Six" index="6"]
+script = ExtResource("knob")
+
+[node name="Cap" parent="Assembly/Six/Knob3" index="0"]
+visible = false
+
+[node name="Knob4" parent="Assembly/Six" index="8"]
+script = ExtResource("knob")
+
+[node name="Cap" parent="Assembly/Six/Knob4" index="0"]
+visible = false
+
+[node name="Knob5" parent="Assembly/Six" index="10"]
+script = ExtResource("knob")
+
+[node name="Cap" parent="Assembly/Six/Knob5" index="0"]
+visible = false
+
+[node name="Lamp" parent="Assembly" index="6"]
+material = null
+texture = null
+script = ExtResource("lamp")
+
+[node name="Switch" parent="Assembly" index="7"]
+script = ExtResource("switch")
+housing_texture = ExtResource("pixel_switch")
+
+[node name="Caption0" parent="Assembly/Quad" index="1"]
+text = "波形"
+
+[node name="Caption1" parent="Assembly/Quad" index="3"]
+text = "八度"
+
+[node name="Caption2" parent="Assembly/Quad" index="5"]
+text = "混合"
+
+[node name="Caption3" parent="Assembly/Quad" index="7"]
+text = "输出"
+
+[node name="Title" parent="Assembly" index="5"]
+text = "8-bit 合成"
+
+[node name="Wordmark" parent="Assembly" index="9"]
+texture = ExtResource("wordmark")

@@ -1,0 +1,128 @@
+extends VBoxContainer
+## A manual chord chart, independent of the live input on the left of the lab.
+const Chords = preload("res://scripts/chord_fingerings.gd")
+const Voicing = preload("res://scenes/chord_voicing.tscn")
+
+@onready var tonic: OptionButton = %Root
+@onready var chord_index: OptionButton = %ChordIndex
+@onready var search: LineEdit = %Search
+@onready var gallery: GridContainer = %Voicings
+@onready var gallery_scroll: ScrollContainer = %GalleryScroll
+
+
+func _ready() -> void:
+	for root_index in Chords.ROOTS.size():
+		tonic.add_item(Chords.ROOTS[root_index])
+	for symbol: String in Chords.MOVABLE:
+		chord_index.add_item("")
+		chord_index.set_item_metadata(chord_index.item_count - 1, symbol)
+	tonic.item_selected.connect(func(_index: int) -> void: _refresh_chord_names())
+	chord_index.item_selected.connect(func(_index: int) -> void: _select_chord())
+	search.text_submitted.connect(_search_for)
+	search.text_changed.connect(func(_text: String) -> void: _set_search_error(false))
+	%Find.pressed.connect(func() -> void: _search_for(search.text))
+	gallery.minimum_size_changed.connect(_fit_first_row, CONNECT_DEFERRED)
+	_style_controls()
+	_translate_controls()
+	_refresh_chord_names()
+
+
+func _notification(what: int) -> void:
+	if not is_node_ready(): return
+	if what == NOTIFICATION_THEME_CHANGED:
+		_style_controls()
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		_translate_controls()
+		_translate_cards()
+
+
+func _style_controls() -> void:
+	var font_size := get_theme_font_size("font_size", "ChordLabel")
+	var symbol_font: Font = %Name.get_theme_font("font")
+	for picker: OptionButton in [tonic, chord_index]:
+		var popup := picker.get_popup()
+		if popup.get_theme_font("font") != symbol_font:
+			popup.add_theme_font_override("font", symbol_font)
+		for control in [picker, popup]:
+			if control.get_theme_font_size("font_size") != font_size:
+				control.add_theme_font_size_override("font_size", font_size)
+	var search_size := roundi(font_size * 0.8)
+	for control in [search, %Find]:
+		if control.get_theme_font_size("font_size") != search_size:
+			control.add_theme_font_size_override("font_size", search_size)
+	search.custom_minimum_size.x = ceilf(search_size * 5.75)
+	var footnote_size := maxi(12, roundi(font_size * 0.65))
+	for control in [%Legend, %SearchError]:
+		if control.get_theme_font_size("font_size") != footnote_size:
+			control.add_theme_font_size_override("font_size", footnote_size)
+	# One upright symbol per line keeps even a single C readable from the side.
+	%Name.custom_minimum_size.x = ceilf(symbol_font.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x) + 4
+
+
+func _translate_controls() -> void:
+	tonic.tooltip_text = tr("根音")
+	chord_index.tooltip_text = tr("选择和弦")
+	tonic.accessibility_name = tonic.tooltip_text
+	chord_index.accessibility_name = chord_index.tooltip_text
+	search.tooltip_text = tr("区分大小写，如 CM7 或 Cm7")
+	%Find.text = tr("查找")
+	%SearchError.text = tr("没有找到这个和弦")
+	%Legend.text = tr("标准调弦 · O 空弦 · X 不弹")
+
+
+func _set_search_error(show_error: bool) -> void:
+	%SearchError.visible = show_error
+	%Legend.visible = not show_error
+
+
+func _search_for(query: String) -> void:
+	var match_chord := Chords.lookup(query)
+	if match_chord.is_empty():
+		_set_search_error(true)
+		return
+	tonic.select(match_chord.root)
+	chord_index.select(Chords.MOVABLE.keys().find(match_chord.quality))
+	_refresh_chord_names()
+
+
+func _refresh_chord_names() -> void:
+	for i in chord_index.item_count:
+		chord_index.set_item_text(i, Chords.chord_name(tonic.selected, chord_index.get_item_metadata(i)))
+	_select_chord()
+
+
+func _select_chord() -> void:
+	_set_search_error(false)
+	%Name.text = chord_index.get_item_text(chord_index.selected)
+	_set_shapes(Chords.voicings(tonic.selected, chord_index.get_item_metadata(chord_index.selected)))
+
+
+func _set_shapes(shapes: Array[Dictionary]) -> void:
+	for card in gallery.get_children():
+		gallery.remove_child(card)
+		card.queue_free()
+	for shape: Dictionary in shapes:
+		var card := Voicing.instantiate()
+		card.get_node("%Diagram").shape = shape
+		gallery.add_child(card)
+	gallery_scroll.scroll_vertical = 0
+	_translate_cards()
+	_fit_first_row()
+
+
+func _fit_first_row() -> void:
+	# Leave a whole row visible, even if a translated root caption wraps.
+	var row_height := 0.0
+	for i in mini(gallery.columns, gallery.get_child_count()):
+		row_height = maxf(row_height, gallery.get_child(i).get_combined_minimum_size().y)
+	gallery_scroll.custom_minimum_size.y = ceilf(row_height)
+
+
+func _translate_cards() -> void:
+	for card in gallery.get_children():
+		card.get_node("RootCaption/Lead").text = tr("根音在")
+		var shape: Dictionary = card.get_node("%Diagram").shape
+		var numbers := PackedStringArray()
+		for string: int in shape.root_strings:
+			numbers.append(str(6 - string))
+		card.get_node("%RootPosition").text = tr_n("第 %s 弦", "第 %s 弦", numbers.size()) % tr("、", "chord strings").join(numbers)

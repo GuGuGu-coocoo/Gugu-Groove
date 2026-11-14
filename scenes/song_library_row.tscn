@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[node name="SongLibraryRow" type="Button"]
+custom_minimum_size = Vector2(0, 88)
+offset_right = 560.0
+offset_bottom = 102.0
+size_flags_horizontal = 3
+alignment = 0
+clip_text = true
+text_overrun_behavior = 3
+text = "练习曲\n演奏者"
+metadata/layout_owned_width = true
+metadata/font_role = "list"
+metadata/caption_secondary_ratio = 0.76923077
+
+[node name="BestResult" type="Label" parent="."]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -144.0
+offset_right = -24.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 26
+text = "104.7%"
+horizontal_alignment = 2
+vertical_alignment = 1
+metadata/font_role = "list"
+metadata/ui_color_role = "accent"

@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/lab_side_tab.gd" id="side_tab"]
+
+[node name="LabSideTab" type="Button"]
+custom_minimum_size = Vector2(32, 60)
+toggle_mode = true
+theme_type_variation = &"SettingsButton"
+metadata/layout_owned_width = true
+metadata/layout_owned_style = true
+script = ExtResource("side_tab")
+
+[node name="Caption" type="Label" parent="."]
+offset_right = 32.0
+offset_bottom = 60.0
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "标\n签"
+theme_override_constants/line_spacing = 0

@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/effects/common/indicator.png" id="amber"]
+[ext_resource type="Script" path="res://scripts/hardware_parts/indicator.gd" id="indicator"]
+[ext_resource type="Shader" path="res://scripts/hardware_parts/indicator.gdshader" id="lens"]
+
+[sub_resource type="ShaderMaterial" id="lamp_material"]
+resource_local_to_scene = true
+shader = ExtResource("lens")
+
+[node name="Indicator" type="TextureRect"]
+offset_right = 72.0
+offset_bottom = 72.0
+texture_filter = 4
+mouse_filter = 2
+material = SubResource("lamp_material")
+texture = ExtResource("amber")
+expand_mode = 1
+stretch_mode = 5
+script = ExtResource("indicator")

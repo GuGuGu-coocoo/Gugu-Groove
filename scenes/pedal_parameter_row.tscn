@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/pedal_parameter_row.gd" id="row"]
+
+[node name="PedalParameterRow" type="VBoxContainer"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+script = ExtResource("row")
+
+[node name="Header" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+text = "门限"
+autowrap_mode = 3
+
+[node name="Value" type="SpinBox" parent="Header"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(80, 0)
+alignment = 1
+metadata/layout_owned_width = true
+
+[node name="Choice" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+text = "方波 50%"
+autowrap_mode = 3
+metadata/ui_color_role = "accent"
+
+[node name="Slider" type="HSlider" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 17)

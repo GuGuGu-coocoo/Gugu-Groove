@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/hardware_pedal_knob.gd" id="behavior"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/knob.png" id="cap"]
+
+[node name="HardwareKnob" type="Range"]
+offset_right = 56.0
+offset_bottom = 56.0
+mouse_default_cursor_shape = 2
+script = ExtResource("behavior")
+
+[node name="Cap" type="TextureRect" parent="."]
+show_behind_parent = true
+anchor_left = 0.19
+anchor_top = 0.19
+anchor_right = 0.81
+anchor_bottom = 0.81
+mouse_filter = 2
+texture = ExtResource("cap")
+expand_mode = 1
+stretch_mode = 5

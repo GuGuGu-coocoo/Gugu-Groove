@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/hardware_parts/switch.gd" id="switch"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/footswitch.png" id="foot"]
+
+[node name="Footswitch" type="BaseButton"]
+offset_right = 110.0
+offset_bottom = 110.0
+custom_minimum_size = Vector2(40, 40)
+focus_mode = 2
+mouse_default_cursor_shape = 2
+texture_filter = 4
+toggle_mode = true
+accessibility_name = "脚踏开关"
+script = ExtResource("switch")
+kind = 2
+housing_texture = ExtResource("foot")

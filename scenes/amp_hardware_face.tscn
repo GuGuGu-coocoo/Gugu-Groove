@@ -1,0 +1,183 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/effect_hardware_face.tscn" id="face"]
+[ext_resource type="Texture2D" path="res://assets/effects/amp/enclosure-wide.png" id="enclosure"]
+[ext_resource type="Texture2D" path="res://assets/effects/amp/wordmark.png" id="wordmark"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/knob_cream.png" id="cream"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/knob_chrome.png" id="chrome"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/knob.png" id="black"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/pointer_handle.png" id="pointer"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/footswitch_black.png" id="black_switch"]
+
+[node name="WideHardwareFace" instance=ExtResource("face")]
+offset_right = 264.0
+effect_type = "amp"
+design_size = Vector2(264, 344)
+
+[node name="Assembly" parent="." index="0"]
+offset_right = 264.0
+
+[node name="Enclosure" parent="Assembly" index="0"]
+texture = ExtResource("enclosure")
+
+[node name="Triple" parent="Assembly" index="2"]
+visible = false
+
+[node name="Six" parent="Assembly" index="4"]
+visible = true
+offset_right = 264.0
+
+[node name="Knob0" parent="Assembly/Six" index="0"]
+visible = true
+offset_left = 14.0
+offset_top = 16.0
+offset_right = 86.0
+offset_bottom = 88.0
+min_value = 0
+max_value = 36
+step = 0.5
+value = 12
+cap_texture = ExtResource("black")
+pointer_color = Color(1, 0.89, 0.65, 1)
+handle = ExtResource("pointer")
+
+[node name="Caption0" parent="Assembly/Six" index="1"]
+visible = true
+offset_left = 7.0
+offset_top = 90.0
+offset_right = 93.0
+offset_bottom = 114.0
+text = "前级增益"
+theme_override_font_sizes/font_size = 12
+
+[node name="Knob1" parent="Assembly/Six" index="2"]
+visible = true
+offset_left = 96.0
+offset_top = 16.0
+offset_right = 168.0
+offset_bottom = 88.0
+min_value = -12
+max_value = 12
+step = 0.5
+value = 0
+cap_texture = ExtResource("cream")
+pointer_color = Color(0.14, 0.19, 0.23, 1)
+
+[node name="Caption1" parent="Assembly/Six" index="3"]
+visible = true
+offset_left = 89.0
+offset_top = 90.0
+offset_right = 175.0
+offset_bottom = 114.0
+text = "低音"
+theme_override_font_sizes/font_size = 12
+
+[node name="Knob2" parent="Assembly/Six" index="4"]
+visible = true
+offset_left = 178.0
+offset_top = 16.0
+offset_right = 250.0
+offset_bottom = 88.0
+min_value = -12
+max_value = 12
+step = 0.5
+value = 0
+cap_texture = ExtResource("cream")
+pointer_color = Color(0.14, 0.19, 0.23, 1)
+
+[node name="Caption2" parent="Assembly/Six" index="5"]
+visible = true
+offset_left = 171.0
+offset_top = 90.0
+offset_right = 257.0
+offset_bottom = 114.0
+text = "中音"
+theme_override_font_sizes/font_size = 12
+
+[node name="Knob3" parent="Assembly/Six" index="6"]
+visible = true
+offset_left = 14.0
+offset_top = 116.0
+offset_right = 86.0
+offset_bottom = 188.0
+min_value = -12
+max_value = 12
+step = 0.5
+value = 0
+cap_texture = ExtResource("cream")
+pointer_color = Color(0.14, 0.19, 0.23, 1)
+
+[node name="Caption3" parent="Assembly/Six" index="7"]
+visible = true
+offset_left = 7.0
+offset_top = 190.0
+offset_right = 93.0
+offset_bottom = 214.0
+text = "高音"
+theme_override_font_sizes/font_size = 12
+
+[node name="Knob4" parent="Assembly/Six" index="8"]
+visible = true
+offset_left = 96.0
+offset_top = 116.0
+offset_right = 168.0
+offset_bottom = 188.0
+min_value = -24
+max_value = 6
+step = 0.5
+value = -6
+cap_texture = ExtResource("cream")
+pointer_color = Color(0.14, 0.19, 0.23, 1)
+
+[node name="Caption4" parent="Assembly/Six" index="9"]
+visible = true
+offset_left = 89.0
+offset_top = 190.0
+offset_right = 175.0
+offset_bottom = 214.0
+text = "主音量"
+theme_override_font_sizes/font_size = 12
+
+[node name="Knob5" parent="Assembly/Six" index="10"]
+visible = true
+offset_left = 178.0
+offset_top = 116.0
+offset_right = 250.0
+offset_bottom = 188.0
+min_value = 0
+max_value = 2
+step = 1
+value = 1
+cap_texture = ExtResource("chrome")
+pointer_color = Color(0.14, 0.19, 0.23, 1)
+
+[node name="Caption5" parent="Assembly/Six" index="11"]
+visible = true
+offset_left = 171.0
+offset_top = 190.0
+offset_right = 257.0
+offset_bottom = 214.0
+text = "箱体"
+theme_override_font_sizes/font_size = 12
+
+[node name="Title" parent="Assembly" index="5"]
+offset_left = 8.0
+offset_right = 256.0
+text = "音箱设计"
+
+[node name="Lamp" parent="Assembly" index="6"]
+offset_left = 121.0
+offset_right = 143.0
+
+[node name="Switch" parent="Assembly" index="7"]
+offset_left = 102.0
+offset_right = 162.0
+
+[node name="Remove" parent="Assembly" index="8"]
+offset_left = 229.0
+offset_right = 261.0
+
+[node name="Wordmark" parent="Assembly" index="9"]
+offset_left = 24.0
+offset_right = 240.0
+texture = ExtResource("wordmark")

@@ -1,0 +1,122 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/player_corner.gd" id="1_corner"]
+[ext_resource type="Shader" path="res://shaders/avatar_rim.gdshader" id="2_rim"]
+
+[sub_resource type="ShaderMaterial" id="Material_rim"]
+shader = ExtResource("2_rim")
+
+[sub_resource type="Shader" id="Shader_circle"]
+code = "shader_type canvas_item;\nvoid fragment() {\n vec4 pixel = texture(TEXTURE, UV);\n vec2 center = UV - vec2(0.5);\n float edge = 1.0 - smoothstep(0.485, 0.5, length(center));\n COLOR = vec4(pixel.rgb, pixel.a * edge);\n}\n"
+
+[sub_resource type="ShaderMaterial" id="Material_circle"]
+shader = SubResource("Shader_circle")
+
+[node name="PlayerCorner" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 22.0
+offset_top = 22.0
+offset_right = 90.0
+offset_bottom = 90.0
+mouse_filter = 2
+script = ExtResource("1_corner")
+auto_translate_mode = 2
+
+[node name="AvatarButton" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_default_cursor_shape = 2
+metadata/layout_owned_width = true
+metadata/player_avatar = true
+
+[node name="AvatarRim" type="ColorRect" parent="AvatarButton"]
+unique_name_in_owner = true
+material = SubResource("Material_rim")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="AvatarImage" type="TextureRect" parent="AvatarButton"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("Material_circle")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Initial" type="Label" parent="AvatarButton"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 30
+text = "R"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Preview" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 0.0
+offset_top = 78.0
+offset_right = 238.0
+offset_bottom = 192.0
+mouse_filter = 2
+
+[node name="Body" type="VBoxContainer" parent="Preview"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="SongCount" type="Label" parent="Preview/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "生涯歌曲 3 首"
+horizontal_alignment = 1
+
+[node name="CompletedCount" type="Label" parent="Preview/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "生涯演奏 12 次"
+horizontal_alignment = 1
+
+[node name="BestCombo" type="Label" parent="Preview/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "最长连击 48 次"
+horizontal_alignment = 1
+
+[node name="BestScore" type="Label" parent="Preview/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "生涯最高评分 104.7%"
+horizontal_alignment = 1

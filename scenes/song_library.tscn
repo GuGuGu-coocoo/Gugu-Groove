@@ -1,0 +1,88 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/song_info_card.tscn" id="credits"]
+[ext_resource type="PackedScene" path="res://scenes/song_library_navigation.tscn" id="1"]
+
+[node name="SongLibrary" type="VBoxContainer"]
+offset_right = 1328.0
+offset_bottom = 758.0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="Toolbar" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OpenFolder" type="Button" parent="Toolbar"]
+metadata/font_role = "caption"
+theme_override_font_sizes/font_size = 20
+unique_name_in_owner = true
+layout_mode = 2
+text = "打开曲谱文件夹"
+
+[node name="Refresh" type="Button" parent="Toolbar"]
+metadata/font_role = "caption"
+theme_override_font_sizes/font_size = 20
+unique_name_in_owner = true
+layout_mode = 2
+text = "刷新曲库"
+
+[node name="Columns" type="HBoxContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="ListPanel" type="PanelContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.0
+metadata/ui_panel = true
+
+[node name="Body" type="VBoxContainer" parent="Columns/ListPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Status" type="Label" parent="Columns/ListPanel/Body"]
+metadata/font_role = "caption"
+theme_override_font_sizes/font_size = 20
+unique_name_in_owner = true
+layout_mode = 2
+text = "选择曲谱"
+autowrap_mode = 3
+metadata/ui_color_role = "muted"
+
+[node name="Scroll" type="ScrollContainer" parent="Columns/ListPanel/Body"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = false
+
+[node name="SongList" type="VBoxContainer" parent="Columns/ListPanel/Body/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="PreviewPanel" type="PanelContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.0
+metadata/ui_panel = true
+
+[node name="Scroll" type="ScrollContainer" parent="Columns/PreviewPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="SongInfoCard" parent="Columns/PreviewPanel/Scroll" instance=ExtResource("credits")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BottomBar" type="HBoxContainer" parent="."]
+layout_mode = 2
+alignment = 2
+
+[node name="Navigation" parent="BottomBar" instance=ExtResource("1")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 8

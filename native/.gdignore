@@ -1,0 +1,1 @@
+# Native sources are compiled by build_native.sh, not imported by Godot.
