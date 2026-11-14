@@ -16,11 +16,9 @@ Gugu Groove 是一款连接真实吉他进行练习的游戏。选择曲谱、�
 
 ### Steam 与 GitHub
 
-Gugu Groove 正在为未来的 Steam 上线做准备。计划在 GitHub 免费提供源代码，并推出 Steam 版本；相同版本的游戏功能保持一致。GitHub 开发版本可能更新更早，也可能不够稳定。Steam 版尚未上线，发布时间尚未确定。
+Gugu Groove 正在为未来的 Steam 上线做准备。计划在 GitHub 免费提供源代码和 Release，并推出 Steam 版本；相同版本的游戏功能保持一致。GitHub 开发版本可能更新更早，也可能不够稳定。Steam 版尚未上线，发布时间尚未确定。
 
 ### 在本地运行
-
-> **当前状态：** 以下安装与运行流程尚未经过本次独立克隆验证。
 
 需要 Godot **4.7.2**。当前原生吉他输入支持 macOS 和 Windows；连接吉他需要可用的音频输入设备。
 
@@ -85,11 +83,9 @@ Gugu Groove is a guitar practice game that listens to a real guitar. Choose a sc
 
 ### Steam and GitHub
 
-Gugu Groove is being prepared for a future Steam release. The plan is to provide the source code free on GitHub alongside a Steam version, with the same game features in matching versions. GitHub development versions may arrive earlier and may be less stable. The Steam version is not yet available, and no release date has been announced.
+Gugu Groove is being prepared for a future Steam release. The plan is to provide the source code and releases free on GitHub alongside a Steam version, with the same game features in matching versions. GitHub development versions may arrive earlier and may be less stable. The Steam version is not yet available, and no release date has been announced.
 
 ### Running locally
-
-> **Current status:** The installation and run steps below have not yet been verified against an independent clone.
 
 You will need Godot **4.7.2**. Native guitar input currently supports macOS and Windows; playing with a guitar requires an audio input device.
 
