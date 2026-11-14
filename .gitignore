@@ -1,0 +1,12 @@
+.godot/
+build/
+bin/
+node_modules/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+.DS_Store
+*.log
+recordings/
+player_saves/*.ggsave
