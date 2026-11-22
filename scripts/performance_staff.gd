@@ -571,7 +571,10 @@ func _draw_bars(controller: GuitarFeelLab) -> void:
 			key = next_key
 		var x := _beat_x(beat)
 		if x < _hit or x > _score_right: continue
-		_canvas.draw_line(Vector2(x, _top), Vector2(x, _top + 4 * _space), Color(INK, 0.3), 1.0, true)
+		var from := Vector2(x, _top)
+		var to := Vector2(x, _top + 4 * _space)
+		_canvas.draw_line(from, to, Color("8bbde2", 0.10), 7.0, true)
+		_canvas.draw_line(from, to, Color("bcd2e5", 0.52), 1.7, true)
 		if not previous.is_empty() and (bar.get("numerator", 4) != previous.get("numerator", 4) or bar.get("denominator", 4) != previous.get("denominator", 4)):
 			_meter(int(bar.get("numerator", 4)), x + 5, _top + _space)
 			_meter(int(bar.get("denominator", 4)), x + 5, _top + 3 * _space)

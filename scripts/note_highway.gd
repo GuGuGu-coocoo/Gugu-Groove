@@ -845,8 +845,13 @@ func _bar_info_at(beat: float) -> Dictionary:
 func _draw_grid_tick(beat: float, caption: String, measure: bool, now: int, hit_x: float, end_x: float, top: float, bottom: float) -> void:
 	var x := _time_x(controller.time_at_beat(beat), now, hit_x, end_x)
 	if x < hit_x - 20 or x > end_x: return
-	var color := Color(0.71, 0.80, 0.91, 0.16) if measure else Color(0.71, 0.80, 0.91, 0.065)
-	draw_line(Vector2(x, top), Vector2(x, bottom), color, 2 if measure else 1, true)
+	var from := Vector2(x, top)
+	var to := Vector2(x, bottom)
+	if measure:
+		draw_line(from, to, Color("8bbde2", 0.10), 7.0, true)
+		draw_line(from, to, Color("bcd2e5", 0.52), 1.7, true)
+	else:
+		draw_line(from, to, Color(0.71, 0.80, 0.91, 0.065), 1.0, true)
 	_text(Vector2(x + 5, bottom + 17), caption, MUTED if measure else Color("8293a3"), 13)
 
 
