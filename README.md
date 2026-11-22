@@ -2,6 +2,8 @@
 
 [中文](#中文) · [English](#english)
 
+[代码许可 / Code license](LICENSE) · [素材与第三方许可 / Assets and third-party licenses](ASSETS.md)
+
 ## 中文
 
 Gugu Groove 是一款连接真实吉他进行练习的游戏。选择曲谱、调整速度，跟着屏幕上的音符演奏，游戏会根据输入给出演奏反馈。
