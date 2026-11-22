@@ -20,7 +20,7 @@ Gugu Groove 正在为未来的 Steam 上线做准备。计划在 GitHub 免费�
 
 ### 在本地运行
 
-需要 Godot **4.7.2**。当前原生吉他输入支持 macOS 和 Windows；连接吉他需要可用的音频输入设备。
+需要 [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.7.2-stable)。当前原生吉他输入支持 macOS 13 或更新版本以及 Windows x64。练习时请通过音频接口连接吉他。
 
 1. 安装依赖。macOS 使用 [Homebrew](https://brew.sh/)：
 
@@ -41,7 +41,7 @@ Gugu Groove 正在为未来的 Steam 上线做准备。计划在 GitHub 免费�
    winget install -e --id zig.zig --version 0.15.2
    ```
 
-   安装完成后重新打开终端；Windows 再运行 `git lfs install`。Godot 请安装 4.7.2 版本。
+   安装完成后重新打开终端。Windows 再运行 `git lfs install`。
 
 2. 克隆仓库并安装曲谱导入依赖：
 
@@ -49,11 +49,16 @@ Gugu Groove 正在为未来的 Steam 上线做准备。计划在 GitHub 免费�
    git clone https://github.com/GuGuGu-coocoo/Gugu-Groove.git
    cd Gugu-Groove
    git lfs pull
+   ```
+
+   在项目目录安装曲谱导入组件。Windows PowerShell 中用 `npm.cmd` 代替 `npm`。
+
+   ```sh
    npm ci --prefix tools/guitar_pro --ignore-scripts --no-audit --no-fund
    node tools/guitar_pro/prepare_alphatab.cjs
    ```
 
-3. 在项目目录构建音频引擎：
+3. 在项目目录构建音频引擎。
 
    ```sh
    # macOS
@@ -65,7 +70,7 @@ Gugu Groove 正在为未来的 Steam 上线做准备。计划在 GitHub 免费�
    powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
-4. 在 Godot 中打开项目的 `project.godot`，等待资源导入完成，点击 **Run** 或按 **F5**。在设置中选择吉他输入设备，然后从曲库选择曲谱开始练习。
+4. 在 Godot 中打开 `project.godot`，等待资源导入完成，再按 **F5** 或点击 **Run**。首次练习前，点击首页左上角的 **+** 创建玩家，在设置中选择吉他输入设备和通道，再从曲库打开一首内置练习。
 
 ---
 
@@ -87,7 +92,7 @@ Gugu Groove is being prepared for a future Steam release. The plan is to provide
 
 ### Running locally
 
-You will need Godot **4.7.2**. Native guitar input currently supports macOS and Windows; playing with a guitar requires an audio input device.
+You will need [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.7.2-stable). Native guitar input supports macOS 13 or later and Windows x64. Connect your guitar through an audio interface to practice.
 
 1. Install the dependencies. On macOS, use [Homebrew](https://brew.sh/):
 
@@ -108,7 +113,7 @@ You will need Godot **4.7.2**. Native guitar input currently supports macOS and 
    winget install -e --id zig.zig --version 0.15.2
    ```
 
-   Reopen your terminal after installation; on Windows, also run `git lfs install`. Install Godot version 4.7.2.
+   Reopen your terminal after installation. On Windows, also run `git lfs install`.
 
 2. Clone the repository and install the score import dependency:
 
@@ -116,11 +121,16 @@ You will need Godot **4.7.2**. Native guitar input currently supports macOS and 
    git clone https://github.com/GuGuGu-coocoo/Gugu-Groove.git
    cd Gugu-Groove
    git lfs pull
+   ```
+
+   Install the score importer from the project directory. Use `npm.cmd` in place of `npm` in Windows PowerShell.
+
+   ```sh
    npm ci --prefix tools/guitar_pro --ignore-scripts --no-audit --no-fund
    node tools/guitar_pro/prepare_alphatab.cjs
    ```
 
-3. Build the audio engine from the project directory:
+3. Build the audio engine from the project directory.
 
    ```sh
    # macOS
@@ -132,4 +142,4 @@ You will need Godot **4.7.2**. Native guitar input currently supports macOS and 
    powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
-4. Open `project.godot` in Godot, wait for the resources to import, and click **Run** or press **F5**. Choose your guitar input device in Settings, then select a score from the library.
+4. Open `project.godot` in Godot, wait for the resources to import, and press **F5** or click **Run**. Before your first practice, click **+** in the top-left corner of the home screen to create a player. Choose your guitar input device and channel in Settings, then open a built-in exercise from the library.

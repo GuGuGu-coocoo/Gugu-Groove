@@ -10,3 +10,5 @@ __pycache__/
 *.log
 recordings/
 player_saves/*.ggsave
+assets/jazz_stage/video/*.ogv.uid
+assets/skylight_studio/video/*.ogv.uid

@@ -1,0 +1,29 @@
+--- a/src/processors/denoiser/spectral_engine.c
++++ b/src/processors/denoiser/spectral_engine.c
+@@ -549,6 +549,9 @@
+ static bool denoiser_init_filters(SbSpectralEngine* self,
+                                   uint32_t overlap_factor, float hop_sec,
+                                   float bin_hz, SbNlmGeometry nlm_geo) {
++  /* Gugu Groove modification 2026-11-12: LOW_LATENCY is permanently temporal.
++   * Do not allocate unused 2D histories or start their worker pools. */
++  if (!self->config.low_latency) {
+   // NLM filter (2D smoothing strategy)
+   NlmFilterConfig nlm_config = {
+       .spectrum_size = self->config.real_spectrum_size,
+@@ -595,6 +598,8 @@
+     return false;
+   }
+ 
++  }
++
+   // Temporal smoother (1D smoothing strategy)
+   self->engines.spectrum_smoothing = spectral_smoothing_initialize(
+       self->config.fft_size, self->config.sample_rate, overlap_factor, FIXED);
+@@ -721,6 +726,7 @@
+   }
+   self->config.hop_sec = sb_hop_sec(self->config.hop, sample_rate);
+   self->config.sample_rate = sample_rate;
++  self->config.low_latency = low_latency; /* Needed before filter allocation. */
+   self->config.spectrum_type = SPECTRAL_TYPE;
+   self->config.gain_calculation_type = GAIN_ESTIMATION_TYPE;
+   self->engines.noise_profile = noise_profile;

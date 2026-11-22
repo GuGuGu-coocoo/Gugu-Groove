@@ -141,6 +141,9 @@ static func _find_node() -> String:
 		if OS.execute(shell, PackedStringArray(["-lc", "command -v node"]), output, true) == 0:
 			for line: String in "\n".join(output).split("\n"):
 				if FileAccess.file_exists(line.strip_edges()): return line.strip_edges()
+	if OS.get_name() == "macOS":
+		for installed: String in ["/opt/homebrew/bin/node", "/usr/local/bin/node"]:
+			if FileAccess.file_exists(installed): return installed
 	return ""
 
 
