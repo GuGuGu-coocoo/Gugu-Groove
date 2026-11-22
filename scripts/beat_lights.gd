@@ -13,10 +13,13 @@ func _init() -> void:
 
 
 func set_beat(index: int, intensity: float, count := 4) -> void:
-	beat_count = clampi(count, 1, 64)
 	active_beat = index
 	strength = 1.0 if intensity > 0 else 0.0
-	lit_count = clampi(index + 1, 0, beat_count) if strength > 0 else 0
+	var next_beat_count := clampi(count, 1, 64)
+	var next_lit_count := clampi(index + 1, 0, next_beat_count) if strength > 0 else 0
+	if beat_count == next_beat_count and lit_count == next_lit_count: return
+	beat_count = next_beat_count
+	lit_count = next_lit_count
 	queue_redraw()
 
 

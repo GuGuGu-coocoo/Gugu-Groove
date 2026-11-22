@@ -30,6 +30,9 @@ var _player: AudioStreamPlayer
 var _preview_player: AudioStreamPlayer
 var preview_track_id := ""
 var mix_preview_active := false
+var _preview_start_seconds := 0.0
+var _preview_output_latency := 0.0
+var _preview_track_gain := 1.0
 var _synchronized: AudioStreamSynchronized
 var _tracks: Array[Dictionary] = []
 var _prepared := false
@@ -37,6 +40,7 @@ var _last_position := -1.0
 var _last_wait_shift_usec := 0
 var _was_paused := false
 var _mix: Dictionary = {}
+var _global_volume := 1.0
 var _mix_bus := &""
 var _load_thread: Thread
 var _load_gate := Mutex.new()
@@ -67,6 +71,7 @@ func _ensure_player() -> void:
 	_reset_mix_limiter()
 	_player = AudioStreamPlayer.new()
 	_player.bus = _mix_bus
+	_player.volume_linear = _global_volume
 	_player.finished.connect(_on_player_finished)
 	add_child(_player)
 	_preview_player = AudioStreamPlayer.new()
@@ -82,6 +87,19 @@ func _reset_mix_limiter() -> void:
 	limiter.ceiling_db = -1.5
 	limiter.release = 0.05
 	AudioServer.add_bus_effect(bus, limiter, 0)
+
+
+func playback_bus() -> StringName:
+	return _mix_bus
+
+
+func set_global_volume(level: float) -> void:
+	if not is_finite(level): return
+	_global_volume = clampf(level, 0.0, 1.0)
+	if not is_instance_valid(_player): return
+	# The metronome shares the final limiter, so attenuate the backing players.
+	_player.volume_linear = _global_volume
+	_apply_preview_volume()
 
 
 func _exit_tree() -> void:
@@ -325,8 +343,10 @@ func start_preview(id: String, from_seconds := -1.0, volume := 1.0) -> bool:
 	_stop_transport()
 	_preview_player.stream = stream
 	_preview_player.pitch_scale = 1.0
-	volume = Volume.clamp_gain(_tracks[index], volume)
-	_preview_player.volume_db = linear_to_db(volume) if volume > 0 else SILENT_DB
+	_preview_track_gain = Volume.clamp_gain(_tracks[index], volume)
+	_apply_preview_volume()
+	_preview_start_seconds = position
+	_preview_output_latency = AudioServer.get_output_latency()
 	_preview_player.play(position)
 	preview_track_id = id
 	preview_changed.emit(id)
@@ -346,10 +366,20 @@ func start_mix_preview(from_seconds := -1.0) -> bool:
 	_player.stream = _synchronized
 	_player.pitch_scale = 1.0
 	_player.stream_paused = false
+	_preview_start_seconds = position
+	_preview_output_latency = AudioServer.get_output_latency()
 	_player.play(position)
 	mix_preview_active = true
 	mix_preview_changed.emit(true)
 	return true
+
+
+func preview_position_seconds() -> float:
+	if not mix_preview_active and preview_track_id.is_empty(): return -1.0
+	var player := _player if mix_preview_active else _preview_player
+	# Use the audible stream clock, including the device's output buffering.
+	return maxf(_preview_start_seconds,
+		player.get_playback_position() + AudioServer.get_time_since_last_mix() - _preview_output_latency)
 
 
 func _mix_preview_start() -> float:
@@ -416,8 +446,12 @@ func _refresh_preview_volume() -> void:
 	var state: Dictionary = _mix[preview_track_id]
 	var volume := float(state.get("volume", 1.0))
 	if volume <= 0: volume = float(state.get("last_nonzero_volume", 1.0))
-	volume = Volume.clamp_gain(_tracks[_track_index(preview_track_id)], volume)
-	_preview_player.volume_db = linear_to_db(volume) if volume > 0 else SILENT_DB
+	_preview_track_gain = Volume.clamp_gain(_tracks[_track_index(preview_track_id)], volume)
+	_apply_preview_volume()
+
+
+func _apply_preview_volume() -> void:
+	_preview_player.volume_linear = _preview_track_gain * _global_volume
 
 
 func track_snapshot() -> Array[Dictionary]:

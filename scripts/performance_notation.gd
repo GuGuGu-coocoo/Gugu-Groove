@@ -122,7 +122,7 @@ func configure(track: Dictionary) -> void:
 				else: open_ties.erase(tie_key)
 				var accidental_key := Vector2i(int(event.get("staff", 0)), spelling.x)
 				var expected := int(accidentals.get(accidental_key, _paper._key_alter(posmod(spelling.x, 7), key)))
-				var show: bool = not head.get("tie_in", false) and info.get("pitch_required", true) and spelling.y != expected
+				var show: bool = not head.get("tie_in", false) and info.get("pitch_required", true) and (spelling.y != expected or head.get("written_accidental", false))
 				if not head.get("tie_in", false): accidentals[accidental_key] = spelling.y
 				info.merge({"step": spelling.x, "alter": spelling.y, "show_accidental": show,
 					"denominator": rhythm.x, "dots": rhythm.y, "tuplet": rhythm.z, "tuplet_normal": event.tuplet_normal,

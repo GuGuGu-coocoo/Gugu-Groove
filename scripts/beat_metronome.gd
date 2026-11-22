@@ -37,6 +37,7 @@ var volume := 0.5:
 		volume = clampf(value, 0.0, 1.0)
 		if is_instance_valid(_player): _apply_volume()
 
+var playback_bus := &""
 var beat_index := -1
 var beat_count := 4
 var accent_level := 0
@@ -73,24 +74,27 @@ func _ready() -> void:
 	_subdivision_click = _make_click(750.0, 0.35, 0.012)
 	# All three accents share one output gain and retain their relative levels.
 	_source_peak = AudioVolume.pcm16_peak(_accent.data)
-	# Protect actual output peaks after Godot resamples the short click.
-	_mix_bus = StringName("Metronome_%d" % get_instance_id())
-	AudioServer.add_bus()
-	var bus := AudioServer.bus_count - 1
-	AudioServer.set_bus_name(bus, _mix_bus)
-	AudioServer.set_bus_send(bus, &"Master")
-	var limiter := AudioEffectHardLimiter.new()
-	limiter.ceiling_db = -1.5
-	limiter.release = 0.05
-	AudioServer.add_bus_effect(bus, limiter)
+	if playback_bus == &"":
+		# A standalone metronome owns its own output protection.
+		_mix_bus = StringName("Metronome_%d" % get_instance_id())
+		AudioServer.add_bus()
+		var bus := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, _mix_bus)
+		AudioServer.set_bus_send(bus, &"Master")
+		var limiter := AudioEffectHardLimiter.new()
+		limiter.ceiling_db = -1.5
+		limiter.release = 0.05
+		AudioServer.add_bus_effect(bus, limiter)
 	_player = AudioStreamPlayer.new()
-	_player.bus = _mix_bus
+	# During songs the same limiter protects the sum of the backing and click.
+	_player.bus = _mix_bus if playback_bus == &"" else playback_bus
 	_apply_volume()
 	add_child(_player)
 
 
 func _exit_tree() -> void:
 	_stop_click()
+	if _mix_bus == &"": return
 	var bus := AudioServer.get_bus_index(_mix_bus)
 	if bus > 0: AudioServer.remove_bus(bus)
 

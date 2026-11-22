@@ -1,35 +1,76 @@
+@tool
 extends RefCounted
-## Display-only extra distance. The original clock/linear scale stay in Highway.
-## A fixed cumulative curve avoids moving future notes backwards when density changes.
+## Horizontal display distances from the spacing requirements of written columns.
+
+var _base_speed := 0.0
 var _times := PackedFloat64Array()
 var _extra := PackedFloat64Array()
 var _slopes := PackedFloat64Array()
 
 
-func configure(columns: Array[Dictionary], padding: float) -> void:
+static func minimum_speed(columns: Array[Dictionary], padding: float) -> float:
+	var speed := 0.0
+	for index in range(1, columns.size()):
+		var previous := columns[index - 1]
+		var current := columns[index]
+		var gap := float(current.seconds) - float(previous.seconds)
+		if gap <= 0.0: continue
+		var clearance := float(previous.right_px) + float(current.left_px) + padding
+		speed = maxf(speed, clearance / gap)
+	return speed
+
+
+func configure(columns: Array[Dictionary], padding: float, base_speed: float,
+		secondary_columns: Array[Dictionary] = [], secondary_padding := 0.0) -> void:
+	_base_speed = base_speed
 	_times.clear()
 	_extra.clear()
 	_slopes.clear()
+	var limits := {}
+	_add_limits(columns, padding, limits)
+	_add_limits(secondary_columns, secondary_padding, limits)
+	var times := limits.keys()
+	times.sort()
+	# Impose the clearance for each pair of adjacent columns in either row.
+	# Both rows share one curve without adding their separate clearances.
+	var distances := {}
 	var accumulated := 0.0
-	for i in columns.size():
-		var column := columns[i]
-		if i > 0:
-			var previous := columns[i - 1]
-			var required := float(previous.right_px) + float(column.left_px) + padding
-			accumulated += maxf(0.0, required - float(column.base_gap))
-		_times.append(float(column.seconds))
+	for seconds: float in times:
+		for limit: Array in limits[seconds]:
+			accumulated = maxf(accumulated, float(distances[limit[0]]) + float(limit[1]))
+		distances[seconds] = accumulated
+		_times.append(seconds)
 		_extra.append(accumulated)
 		_slopes.append(0.0)
-	# Monotone Hermite tangents: continuous velocity at every density boundary,
-	# no oscillation/negative distance, constant spacing outside dense passages.
-	for i in range(1, _times.size() - 1):
-		var before := (_extra[i] - _extra[i - 1]) / (_times[i] - _times[i - 1])
-		var after := (_extra[i + 1] - _extra[i]) / (_times[i + 1] - _times[i])
+	# Monotone Hermite tangents keep the visual speed continuous and return
+	# to the base speed where the score has enough room.
+	for index in range(1, _times.size() - 1):
+		var before := (_extra[index] - _extra[index - 1]) / (_times[index] - _times[index - 1])
+		var after := (_extra[index + 1] - _extra[index]) / (_times[index + 1] - _times[index])
 		if before > 0.0 and after > 0.0:
-			_slopes[i] = 2.0 * before * after / (before + after)
+			_slopes[index] = 2.0 * before * after / (before + after)
 
 
-func extra_at(seconds: float) -> float:
+func _add_limits(columns: Array[Dictionary], padding: float, limits: Dictionary) -> void:
+	for index in range(1, columns.size()):
+		var previous := columns[index - 1]
+		var current := columns[index]
+		var first := float(previous.seconds)
+		var last := float(current.seconds)
+		if last <= first: continue
+		var required := float(previous.right_px) + float(current.left_px) + padding
+		var deficit := required - (last - first) * _base_speed
+		if deficit <= 0.0: continue
+		if not limits.has(first): limits[first] = []
+		if not limits.has(last): limits[last] = []
+		limits[last].append([first, deficit])
+
+
+func distance_at(seconds: float) -> float:
+	return seconds * _base_speed + _extra_at(seconds)
+
+
+func _extra_at(seconds: float) -> float:
 	if _times.is_empty() or seconds <= _times[0]: return 0.0
 	if seconds >= _times[-1]: return _extra[-1]
 	var low := 0

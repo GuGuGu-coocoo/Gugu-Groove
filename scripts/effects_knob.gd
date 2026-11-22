@@ -1,11 +1,13 @@
 extends Range
 ## Plain circular control; audio processing lives in the native monitor branch.
+const UISelection = preload("res://scripts/ui_selection.gd")
 var default_value := 0.0
 var _dragging := false
 
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
+	UISelection.bind_pointer(self)
 	value_changed.connect(func(_value: float): queue_redraw())
 
 
@@ -44,4 +46,4 @@ func _draw() -> void:
 	draw_arc(center, radius, 0, TAU, 48, ink, 1.5, true)
 	var angle := lerpf(PI * 0.75, PI * 2.25, ratio)
 	draw_line(center + Vector2.from_angle(angle) * radius * 0.36, center + Vector2.from_angle(angle) * radius * 0.83, ink, 2.2, true)
-	if has_focus(): draw_arc(center, radius + 3, 0, TAU, 48, ink, 1, true)
+	if UISelection.is_selected(self): draw_arc(center, radius + 3, 0, TAU, 48, ink, 1, true)

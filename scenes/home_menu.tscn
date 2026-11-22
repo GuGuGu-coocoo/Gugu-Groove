@@ -1,0 +1,93 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_home_menu.gd" id="1_home"]
+[ext_resource type="Script" path="res://scripts/ui_laminated_plates.gd" id="2_laminated"]
+[ext_resource type="Shader" path="res://shaders/rehearsal_laminated.gdshader" id="3_laminated"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_laminated"]
+resource_local_to_scene = true
+shader = ExtResource("3_laminated")
+
+[node name="HomeLayout" type="CenterContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="HomeMenu" type="VBoxContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(390, 0)
+size_flags_horizontal = 3
+script = ExtResource("1_home")
+metadata/button_group_alignment = 4
+metadata/button_group_min_width = 405.0
+
+[node name="Title" type="Label" parent="HomeMenu"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 44
+text = "Gugu Groove"
+horizontal_alignment = 1
+metadata/ui_color_role = "ink"
+
+[node name="TitleGap" type="Control" parent="HomeMenu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 38)
+mouse_filter = 2
+
+[node name="Play" type="Button" parent="HomeMenu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 70)
+size_flags_horizontal = 4
+theme_type_variation = &"HomeButton"
+theme_override_font_sizes/font_size = 23
+text = "开始游戏"
+metadata/direct_note = true
+
+[node name="AudioLab" type="Button" parent="HomeMenu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 70)
+size_flags_horizontal = 4
+theme_type_variation = &"HomeButton"
+theme_override_font_sizes/font_size = 23
+text = "音频实验室"
+metadata/direct_note = true
+
+[node name="Calibration" type="Button" parent="HomeMenu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 70)
+size_flags_horizontal = 4
+theme_type_variation = &"HomeButton"
+theme_override_font_sizes/font_size = 23
+text = "延迟校准"
+metadata/direct_note = true
+
+[node name="Tuner" type="Button" parent="HomeMenu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 70)
+size_flags_horizontal = 4
+theme_type_variation = &"HomeButton"
+theme_override_font_sizes/font_size = 23
+text = "调音器"
+metadata/direct_note = true
+
+[node name="Settings" type="Button" parent="HomeMenu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 70)
+size_flags_horizontal = 4
+theme_type_variation = &"HomeButton"
+theme_override_font_sizes/font_size = 23
+text = "设置"
+metadata/direct_note = true
+
+[node name="Exit" type="Button" parent="HomeMenu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 70)
+size_flags_horizontal = 4
+theme_type_variation = &"HomeButton"
+theme_override_font_sizes/font_size = 23
+text = "退出游戏"
+metadata/direct_note = true
+
+[node name="LaminatedPlates" type="Node2D" parent="HomeMenu"]
+visible = false
+show_behind_parent = true
+material = SubResource("ShaderMaterial_laminated")
+script = ExtResource("2_laminated")

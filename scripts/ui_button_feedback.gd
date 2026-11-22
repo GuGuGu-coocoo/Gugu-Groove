@@ -111,6 +111,7 @@ func configure(normal: StyleBox, selected: StyleBox, disabled: StyleBox, safe_le
 	_idle.queue_redraw()
 	_selected.queue_redraw()
 	var button := get_parent() as Button
+	UISelection.bind_pointer(button)
 	var empty := caption_style(button, normal)
 	var ink_shift := empty.get_content_margin(SIDE_LEFT) - normal.get_content_margin(SIDE_LEFT)
 	if safe_left > 0.0:

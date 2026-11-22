@@ -3,6 +3,7 @@ const GateFace = preload("res://scenes/noise_gate_face.tscn")
 const PixelFace = preload("res://scenes/pixel_effect_face.tscn")
 const WideFace = preload("res://scenes/effect_wide_hardware_face.tscn")
 const Chain = preload("res://scripts/effects_chain.gd")
+const UISelection = preload("res://scripts/ui_selection.gd")
 signal chosen(type: String)
 var effect_type := "overdrive"
 var effect_title := "过载"
@@ -33,6 +34,7 @@ func configure(type: String, title: String) -> void:
 
 func _ready() -> void:
 	focus_mode = FOCUS_ALL
+	UISelection.bind_pointer(self)
 	_translate()
 
 
@@ -58,7 +60,7 @@ func _get_drag_data(_position: Vector2) -> Variant:
 func _draw() -> void:
 	var ink := get_theme_color("font_color", "Label")
 	if _gate_face != null:
-		if has_focus(): draw_rect(Rect2(Vector2.ONE * 2, size - Vector2.ONE * 4), ink, false, 1.5)
+		if UISelection.is_selected(self): draw_rect(Rect2(Vector2.ONE * 2, size - Vector2.ONE * 4), ink, false, 1.5)
 		return
 
 

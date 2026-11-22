@@ -1,6 +1,7 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://scripts/effects_library.gd" id="library"]
 [ext_resource type="PackedScene" path="res://scenes/effects_library_tile.tscn" id="tile"]
+[ext_resource type="Script" path="res://scripts/stable_readout.gd" id="readout"]
 
 [node name="EffectsLibrary" type="VBoxContainer"]
 script = ExtResource("library")
@@ -32,8 +33,7 @@ columns = 3
 layout_mode = 2
 
 [node name="Hint" type="Label" parent="."]
-visible = false
 layout_mode = 2
-text = "拖入踏板板，或双击添加"
+mouse_filter = 1
 metadata/ui_color_role = "muted"
-autowrap_mode = 3
+script = ExtResource("readout")

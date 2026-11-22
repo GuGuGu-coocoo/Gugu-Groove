@@ -100,19 +100,64 @@ metadata/font_role = "body"
 
 [node name="Name2" type="Label" parent="Production/Credits/Programming/Names"]
 layout_mode = 2
-text = "GuGuGu?cocoo!"
+text = "GPT-6.2 Sol"
 horizontal_alignment = 1
 metadata/font_role = "body"
 
 [node name="Name3" type="Label" parent="Production/Credits/Programming/Names"]
 layout_mode = 2
-text = "GPT-6 Astra"
+text = "GuGuGu?cocoo!"
 horizontal_alignment = 1
 metadata/font_role = "body"
 
 [node name="Name4" type="Label" parent="Production/Credits/Programming/Names"]
 layout_mode = 2
+text = "GPT-6 Astra"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
+[node name="Name5" type="Label" parent="Production/Credits/Programming/Names"]
+layout_mode = 2
+text = "GPT-6.2 Astra"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
+[node name="Name6" type="Label" parent="Production/Credits/Programming/Names"]
+layout_mode = 2
 text = "DeepSeek V4.1 Flash"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
+[node name="Interface" type="VBoxContainer" parent="Production/Credits"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Role" type="Label" parent="Production/Credits/Interface"]
+layout_mode = 2
+text = "UI"
+horizontal_alignment = 1
+metadata/font_role = "caption"
+metadata/ui_color_role = "accent"
+
+[node name="Names" type="VBoxContainer" parent="Production/Credits/Interface"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Name1" type="Label" parent="Production/Credits/Interface/Names"]
+layout_mode = 2
+text = "GuGuGu?cocoo!"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
+[node name="Name2" type="Label" parent="Production/Credits/Interface/Names"]
+layout_mode = 2
+text = "GPT-6.1 Sol"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
+[node name="Name3" type="Label" parent="Production/Credits/Interface/Names"]
+layout_mode = 2
+text = "GPT-6.2 Sol"
 horizontal_alignment = 1
 metadata/font_role = "body"
 
@@ -141,6 +186,40 @@ metadata/font_role = "body"
 [node name="Name2" type="Label" parent="Production/Credits/Art/Names"]
 layout_mode = 2
 text = "GPT Image 2"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
+[node name="AudioEngine" type="VBoxContainer" parent="Production/Credits"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Role" type="Label" parent="Production/Credits/AudioEngine"]
+layout_mode = 2
+text = "音频引擎"
+horizontal_alignment = 1
+metadata/font_role = "caption"
+metadata/ui_color_role = "accent"
+metadata/i18n_text = {"source": "音频引擎", "values": null}
+
+[node name="Names" type="VBoxContainer" parent="Production/Credits/AudioEngine"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Name1" type="Label" parent="Production/Credits/AudioEngine/Names"]
+layout_mode = 2
+text = "GPT-6 Astra"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
+[node name="Name2" type="Label" parent="Production/Credits/AudioEngine/Names"]
+layout_mode = 2
+text = "GuGuGu?cocoo!"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
+[node name="Name3" type="Label" parent="Production/Credits/AudioEngine/Names"]
+layout_mode = 2
+text = "GPT-6.2 Astra"
 horizontal_alignment = 1
 metadata/font_role = "body"
 
@@ -222,9 +301,9 @@ theme_override_constants/separation = 14
 [node name="ComponentsText" type="RichTextLabel" parent="Components/ComponentsBody"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\n游戏引擎。[url=source:godot]项目来源[/url] · [url=license:godot]许可正文[/url] · [url=license:godot_third_party]引擎第三方声明[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\n用于曲谱导入。[url=source:alphatab]项目来源[/url] · [url=license:alphatab]许可正文[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\n音频降噪，包含本项目的低延迟修改。[url=source:specbleach]项目来源[/url] · [url=license:specbleach]许可与修改说明[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\n吉他音高识别。[url=source:jit_mpe]项目来源[/url] · [url=license:jit_mpe]许可与来源记录[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]项目来源[/url] · [url=license:cjson]许可正文[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling；TinySoundFont 基于 Steve Folta 的 SFZero\n歌曲伴奏与 MIDI 读取；分别采用 MIT 与 zlib 许可。[url=source:tinysoundfont]项目来源[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\n随 libspecbleach 使用，保留其独立版权与许可。[url=license:pffft]许可正文[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\n乐谱符号字体。[url=source:bravura]项目来源[/url] · [url=license:bravura]许可正文[/url]"
+text = "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\n游戏引擎。[url=source:godot]项目来源[/url] · [url=license:godot]许可正文[/url] · [url=license:godot_third_party]引擎第三方声明[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\n用于曲谱导入和生成伴奏 MIDI。修正了回跳后的结尾选择和延音时值。[url=source:alphatab]项目来源[/url] · [url=license:alphatab]许可正文[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\n用于低延迟降噪。跳过未启用的滤波器初始化，并调整了 Windows 的 AVX 检测。[url=source:specbleach]项目来源[/url] · [url=license:specbleach]许可正文[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\n采用 S-s3 模型的音高、辅助起音参数和校准数据，由本项目以原生 C 实现推理。[url=source:jit_mpe]项目来源[/url] · [url=license:jit_mpe]许可正文[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]项目来源[/url] · [url=license:cjson]许可正文[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling；TinySoundFont 基于 Steve Folta 的 SFZero\n歌曲伴奏与 MIDI 读取；分别采用 MIT 与 zlib 许可。[url=source:tinysoundfont]项目来源[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\n随 libspecbleach 使用，保留其独立版权与许可。[url=license:pffft]许可正文[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\n乐谱符号字体。[url=source:bravura]项目来源[/url] · [url=license:bravura]许可正文[/url]"
 metadata/font_role = "caption"
-metadata/i18n_text = {"source": "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\n游戏引擎。[url=source:godot]项目来源[/url] · [url=license:godot]许可正文[/url] · [url=license:godot_third_party]引擎第三方声明[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\n用于曲谱导入。[url=source:alphatab]项目来源[/url] · [url=license:alphatab]许可正文[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\n音频降噪，包含本项目的低延迟修改。[url=source:specbleach]项目来源[/url] · [url=license:specbleach]许可与修改说明[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\n吉他音高识别。[url=source:jit_mpe]项目来源[/url] · [url=license:jit_mpe]许可与来源记录[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]项目来源[/url] · [url=license:cjson]许可正文[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling；TinySoundFont 基于 Steve Folta 的 SFZero\n歌曲伴奏与 MIDI 读取；分别采用 MIT 与 zlib 许可。[url=source:tinysoundfont]项目来源[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\n随 libspecbleach 使用，保留其独立版权与许可。[url=license:pffft]许可正文[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\n乐谱符号字体。[url=source:bravura]项目来源[/url] · [url=license:bravura]许可正文[/url]", "values": null}
+metadata/i18n_text = {"source": "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\n游戏引擎。[url=source:godot]项目来源[/url] · [url=license:godot]许可正文[/url] · [url=license:godot_third_party]引擎第三方声明[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\n用于曲谱导入和生成伴奏 MIDI。修正了回跳后的结尾选择和延音时值。[url=source:alphatab]项目来源[/url] · [url=license:alphatab]许可正文[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\n用于低延迟降噪。跳过未启用的滤波器初始化，并调整了 Windows 的 AVX 检测。[url=source:specbleach]项目来源[/url] · [url=license:specbleach]许可正文[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\n采用 S-s3 模型的音高、辅助起音参数和校准数据，由本项目以原生 C 实现推理。[url=source:jit_mpe]项目来源[/url] · [url=license:jit_mpe]许可正文[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]项目来源[/url] · [url=license:cjson]许可正文[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling；TinySoundFont 基于 Steve Folta 的 SFZero\n歌曲伴奏与 MIDI 读取；分别采用 MIT 与 zlib 许可。[url=source:tinysoundfont]项目来源[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\n随 libspecbleach 使用，保留其独立版权与许可。[url=license:pffft]许可正文[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\n乐谱符号字体。[url=source:bravura]项目来源[/url] · [url=license:bravura]许可正文[/url]", "values": null}
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
@@ -272,9 +351,9 @@ theme_override_constants/separation = 14
 [node name="AudioText" type="RichTextLabel" parent="Audio/AudioBody"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\n轻量伴奏音源，取自 alphaTab 1.8.4，音源文件未修改。[url=source:sonivox]来源[/url] · [url=license:sonivox]许可与声明[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\n六根弦的真实录音用于菜单提示音；已裁剪、调整电平并加入淡入淡出。[url=source:menu_strings]采样来源[/url] · [url=license:menu_strings]许可正文[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\n箱体音色，采用并调整了两组静态响应。[url=source:airwindows]项目来源[/url] · [url=license:airwindows]许可与修改说明[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\n混响音色，改编自原始混响网络。[url=source:freeverb]原始实现镜像[/url] · [url=license:freeverb]作者声明与改编记录[/url]"
+text = "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\n轻量伴奏音源，取自 alphaTab 1.8.4，音源文件未修改。[url=source:sonivox]来源[/url] · [url=license:sonivox]许可声明[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\n每根空弦只取 800 毫秒做菜单提示音，调整了电平和淡入淡出。[url=source:menu_strings]采样来源[/url] · [url=license:menu_strings]许可正文[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\n箱体音色只取 LargeCombo 和 HighPowerStack 的静态左声道响应，重新采样并统一电平。[url=source:airwindows]项目来源[/url] · [url=license:airwindows]许可正文[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\n混响沿用 Freeverb 的 12 组延迟长度，反馈网络重新实现，混合方式参考 [url=source:signalsmith]Geraint Luff（Signalsmith Audio）[/url]。[url=source:freeverb]原始实现镜像[/url] · [url=license:freeverb]作者声明[/url]"
 metadata/font_role = "caption"
-metadata/i18n_text = {"source": "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\n轻量伴奏音源，取自 alphaTab 1.8.4，音源文件未修改。[url=source:sonivox]来源[/url] · [url=license:sonivox]许可与声明[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\n六根弦的真实录音用于菜单提示音；已裁剪、调整电平并加入淡入淡出。[url=source:menu_strings]采样来源[/url] · [url=license:menu_strings]许可正文[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\n箱体音色，采用并调整了两组静态响应。[url=source:airwindows]项目来源[/url] · [url=license:airwindows]许可与修改说明[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\n混响音色，改编自原始混响网络。[url=source:freeverb]原始实现镜像[/url] · [url=license:freeverb]作者声明与改编记录[/url]", "values": null}
+metadata/i18n_text = {"source": "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\n轻量伴奏音源，取自 alphaTab 1.8.4，音源文件未修改。[url=source:sonivox]来源[/url] · [url=license:sonivox]许可声明[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\n每根空弦只取 800 毫秒做菜单提示音，调整了电平和淡入淡出。[url=source:menu_strings]采样来源[/url] · [url=license:menu_strings]许可正文[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\n箱体音色只取 LargeCombo 和 HighPowerStack 的静态左声道响应，重新采样并统一电平。[url=source:airwindows]项目来源[/url] · [url=license:airwindows]许可正文[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\n混响沿用 Freeverb 的 12 组延迟长度，反馈网络重新实现，混合方式参考 [url=source:signalsmith]Geraint Luff（Signalsmith Audio）[/url]。[url=source:freeverb]原始实现镜像[/url] · [url=license:freeverb]作者声明[/url]", "values": null}
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
@@ -322,71 +401,12 @@ theme_override_constants/separation = 14
 [node name="StageText" type="RichTextLabel" parent="Stage/StageBody"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "爵士酒吧背景由本项目布景、调整材质灯光并渲染为视频。下面列出其中使用的模型、贴图和美术来源。\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\n导入后调整为红色漆面并修改摆位。[url=source:es335]模型来源[/url] · [url=source:ccby]CC BY 4.0[/url] · [url=license:es335]署名记录[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\n本地来源记录为 CC0；场景中调整部分材质与摆位。[url=source:piano]钢琴[/url] · [url=source:drums]鼓组[/url] · [url=source:table_lamp]桌灯[/url]\n\n[b]Double Bass[/b] · Grab3D\n本地来源记录为 CC0。[url=source:bass]模型来源[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet：Rico Cilliers、colormass；Plank Flooring 与 Dark Wood：Dario Barresi、Dimitrios Savva、Rico Cilliers。另使用 Red Brick 与 Dining Chair 02，现有记录未列个人作者。\n[url=source:velvet]绒布[/url] · [url=source:flooring]地板[/url] · [url=source:dark_wood]深色木纹[/url] · [url=source:brick]砖墙[/url] · [url=source:chair]座椅[/url] · [url=source:polyhaven_license]许可[/url]\n\n[b]效果器美术[/b]\n生图模型：GPT Image 2。外壳、字标、旋钮与开关分层制作。"
+text = "[b]排练棚背景[/b]\n室内和乐器由本项目建模并在 Blender 渲染。电吉他琴体正面和琴头取自同一幅生成的絮状枫木贴图，分别取样，另做深绿染色与透明亮漆。\n\n[b]排练棚贴图与天光[/b] · Poly Haven · [url=license:polyhaven]CC0[/url]\n[url=source:studio_oak]White Oak Veneer[/url] · Jenelle van Heerden。逐板调整木纹方向。\n[url=source:studio_carpet]Dirty Carpet[/url] · Rohit Seervi。地毯贴图上叠加了建模的绒圈。\n[url=source:studio_sky]Kloofendal Overcast (Pure Sky)[/url] · Greg Zaal。用作天光，另加暖阳。\n\n[b]排练棚主题[/b]\n原稿生成模型为 GPT Image 2。四套主题的字标均重绘为矢量。\n[b]踏板铭牌[/b]取金属卷边和选中灯透镜，烤漆颗粒重新着色。\n[b]排练谱夹[/b]裁取金属夹、绿夹签与纸纹。\n[b]玻璃夹层[/b]的折射与选中亮光在 Godot 中实时绘制。\n[b]室内导视[/b]取样牌面纹理并重新着色。\n\n[b]音乐戏票主题[/b]\n从生成的纸面截取纤维样本，拼接成设置和音频实验室使用的纸纹。\n\n[b]爵士酒吧背景[/b]\n本项目布置场景、调整材质与灯光，再渲染为视频。\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\n导入后调整为红色漆面并修改摆位。[url=source:es335]模型来源[/url] · [url=license:es335]CC BY 4.0[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\n本地来源记录为 CC0；场景中调整部分材质与摆位。[url=source:piano]钢琴[/url] · [url=source:drums]鼓组[/url] · [url=source:table_lamp]桌灯[/url]\n\n[b]Double Bass[/b] · Grab3D\n本地来源记录为 CC0。[url=source:bass]模型来源[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet（Rico Cilliers、colormass）的颜色贴图用于幕布。Plank Flooring 与 Dark Wood（Dario Barresi、Dimitrios Savva、Rico Cilliers）的木纹用于地板和桌面。另使用 Red Brick（Rob Tuytel）与 Dining Chair 02（James Ray Cock）。\n[url=source:velvet]绒布[/url] · [url=source:flooring]地板[/url] · [url=source:dark_wood]深色木纹[/url] · [url=source:brick]砖墙[/url] · [url=source:chair]座椅[/url] · [url=license:polyhaven]许可[/url]\n\n[b]效果器美术[/b]\n生图模型：GPT Image 2。外壳、字标、旋钮和开关分层制作。表针和指示灯随音频或开关状态绘制。"
 metadata/font_role = "caption"
-metadata/i18n_text = {"source": "爵士酒吧背景由本项目布景、调整材质灯光并渲染为视频。下面列出其中使用的模型、贴图和美术来源。\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\n导入后调整为红色漆面并修改摆位。[url=source:es335]模型来源[/url] · [url=source:ccby]CC BY 4.0[/url] · [url=license:es335]署名记录[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\n本地来源记录为 CC0；场景中调整部分材质与摆位。[url=source:piano]钢琴[/url] · [url=source:drums]鼓组[/url] · [url=source:table_lamp]桌灯[/url]\n\n[b]Double Bass[/b] · Grab3D\n本地来源记录为 CC0。[url=source:bass]模型来源[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet：Rico Cilliers、colormass；Plank Flooring 与 Dark Wood：Dario Barresi、Dimitrios Savva、Rico Cilliers。另使用 Red Brick 与 Dining Chair 02，现有记录未列个人作者。\n[url=source:velvet]绒布[/url] · [url=source:flooring]地板[/url] · [url=source:dark_wood]深色木纹[/url] · [url=source:brick]砖墙[/url] · [url=source:chair]座椅[/url] · [url=source:polyhaven_license]许可[/url]\n\n[b]效果器美术[/b]\n生图模型：GPT Image 2。外壳、字标、旋钮与开关分层制作。", "values": null}
+metadata/i18n_text = {"source": "[b]排练棚背景[/b]\n室内和乐器由本项目建模并在 Blender 渲染。电吉他琴体正面和琴头取自同一幅生成的絮状枫木贴图，分别取样，另做深绿染色与透明亮漆。\n\n[b]排练棚贴图与天光[/b] · Poly Haven · [url=license:polyhaven]CC0[/url]\n[url=source:studio_oak]White Oak Veneer[/url] · Jenelle van Heerden。逐板调整木纹方向。\n[url=source:studio_carpet]Dirty Carpet[/url] · Rohit Seervi。地毯贴图上叠加了建模的绒圈。\n[url=source:studio_sky]Kloofendal Overcast (Pure Sky)[/url] · Greg Zaal。用作天光，另加暖阳。\n\n[b]排练棚主题[/b]\n原稿生成模型为 GPT Image 2。四套主题的字标均重绘为矢量。\n[b]踏板铭牌[/b]取金属卷边和选中灯透镜，烤漆颗粒重新着色。\n[b]排练谱夹[/b]裁取金属夹、绿夹签与纸纹。\n[b]玻璃夹层[/b]的折射与选中亮光在 Godot 中实时绘制。\n[b]室内导视[/b]取样牌面纹理并重新着色。\n\n[b]音乐戏票主题[/b]\n从生成的纸面截取纤维样本，拼接成设置和音频实验室使用的纸纹。\n\n[b]爵士酒吧背景[/b]\n本项目布置场景、调整材质与灯光，再渲染为视频。\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\n导入后调整为红色漆面并修改摆位。[url=source:es335]模型来源[/url] · [url=license:es335]CC BY 4.0[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\n本地来源记录为 CC0；场景中调整部分材质与摆位。[url=source:piano]钢琴[/url] · [url=source:drums]鼓组[/url] · [url=source:table_lamp]桌灯[/url]\n\n[b]Double Bass[/b] · Grab3D\n本地来源记录为 CC0。[url=source:bass]模型来源[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet（Rico Cilliers、colormass）的颜色贴图用于幕布。Plank Flooring 与 Dark Wood（Dario Barresi、Dimitrios Savva、Rico Cilliers）的木纹用于地板和桌面。另使用 Red Brick（Rob Tuytel）与 Dining Chair 02（James Ray Cock）。\n[url=source:velvet]绒布[/url] · [url=source:flooring]地板[/url] · [url=source:dark_wood]深色木纹[/url] · [url=source:brick]砖墙[/url] · [url=source:chair]座椅[/url] · [url=license:polyhaven]许可[/url]\n\n[b]效果器美术[/b]\n生图模型：GPT Image 2。外壳、字标、旋钮和开关分层制作。表针和指示灯随音频或开关状态绘制。", "values": null}
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
 selection_enabled = true
 autowrap_mode = 3
 theme_override_font_sizes/normal_font_size = 20
-
-[node name="LicenseDialog" type="Window" parent="."]
-unique_name_in_owner = true
-title = "许可与来源"
-initial_position = 2
-size = Vector2i(760, 540)
-min_size = Vector2i(400, 320)
-unresizable = true
-transient = true
-exclusive = true
-popup_window = true
-wrap_controls = false
-visible = false
-metadata/i18n_title = {"source": "许可与来源", "values": null}
-
-[node name="Panel" type="PanelContainer" parent="LicenseDialog"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-metadata/ui_panel = true
-
-[node name="Content" type="VBoxContainer" parent="LicenseDialog/Panel"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="LicenseTitle" type="Label" parent="LicenseDialog/Panel/Content"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-text = "Godot Engine"
-metadata/font_role = "body"
-metadata/i18n_text = {"source": "Godot Engine", "values": null}
-autowrap_mode = 3
-theme_override_font_sizes/font_size = 24
-
-[node name="LicenseText" type="RichTextLabel" parent="LicenseDialog/Panel/Content"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 100)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-text = "MIT License"
-selection_enabled = true
-autowrap_mode = 3
-metadata/font_role = "caption"
-
-[node name="Actions" type="HBoxContainer" parent="LicenseDialog/Panel/Content"]
-layout_mode = 2
-alignment = 1
-
-[node name="LicenseClose" type="Button" parent="LicenseDialog/Panel/Content/Actions"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(96, 48)
-layout_mode = 2
-text = "关闭"
-metadata/font_role = "caption"
-metadata/i18n_text = {"source": "关闭", "values": null}

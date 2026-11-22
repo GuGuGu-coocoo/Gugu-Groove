@@ -6,8 +6,60 @@ const value = (node, name, fallback = '') => child(node, name)?.innerText.trim()
 const visible = node => node.getAttribute('print-object', 'yes') !== 'no';
 const voiceIndex = node => /^\d+$/.test(value(node, 'voice')) ? Number(value(node, 'voice')) - 1 : -1;
 const staffIndex = node => Math.max(0, Number(value(node, 'staff', '1')) - 1);
+const placementOf = node => {
+    const placement = node.getAttribute('placement', '');
+    return ['above', 'below'].includes(placement) ? { placement } : {};
+};
+const textPosition = node => {
+    const fields = {};
+    const align = node.getAttribute('halign', '');
+    if (['left', 'center', 'right'].includes(align)) fields.align = align;
+    for (const axis of ['x', 'y']) {
+        const offset = Number(node.getAttribute('relative-' + axis, '0'));
+        if (Number.isFinite(offset) && offset !== 0) fields['offset_' + axis] = offset / 10;
+    }
+    const anchor = Number(node.getAttribute('default-x', ''));
+    if (node.attributes.has('default-x') && Number.isFinite(anchor)) fields.measure_x = anchor / 10;
+    return fields;
+};
 const navigationKind = text => /^\s*(?:D\.?\s*[CS](?:\.?\s*S)?\.?|Da Capo|Dal Segno|To (?:Double )?Coda)(?:\s|$)/i.test(text) ? 'jump'
     : /^\s*(?:Fine|(?:Double )?Coda|Segno(?: Segno)?)\s*$/i.test(text) ? 'marker' : 'text';
+
+function slurSpans(groups, resolve) {
+    const spans = [];
+    const compare = (a, b) => a.bar - b.bar || a.beat - b.beat || (b.grace_before ?? 0) - (a.grace_before ?? 0);
+    const append = (first, last) => spans.push({ kind: 'slur', staff: first.staff, voice: first.voice,
+        start: first.point, end: last.point, placement: first.placement });
+    for (const group of groups.values()) {
+        const endpoints = group.map(endpoint => ({ ...endpoint, point: resolve(endpoint.point) }));
+        const pairs = [];
+        // MusicXML scopes slur numbers to document order. Backups between
+        // voices can put a stop before its start without changing the pair.
+        for (let i = 0; i + 1 < endpoints.length; i += 2) {
+            let first = endpoints[i], last = endpoints[i + 1];
+            if (first.type === 'stop') [first, last] = [last, first];
+            if (first.type !== 'start' || last.type !== 'stop' || compare(first.point, last.point) > 0) break;
+            pairs.push([first, last]);
+        }
+        if (pairs.length * 2 === endpoints.length) {
+            for (const [first, last] of pairs) append(first, last);
+            continue;
+        }
+        // Some exporters reuse a number by voice or put a same-note restart
+        // before its stop. Pair those endpoints in written time instead.
+        const pending = [];
+        endpoints.sort((a, b) => compare(a.point, b.point) || Number(a.type === 'start') - Number(b.type === 'start'));
+        for (const endpoint of endpoints) {
+            if (endpoint.type === 'start') pending.push(endpoint);
+            else if (pending.length) {
+                const sameVoice = pending.findIndex(first => first.staff === endpoint.staff && first.voice === endpoint.voice);
+                const [first] = pending.splice(Math.max(0, sameVoice), 1);
+                append(first, endpoint);
+            }
+        }
+    }
+    return spans;
+}
 
 export class MusicXmlNotation {
     tracks = new Map();
@@ -17,7 +69,7 @@ export class MusicXmlNotation {
     current = null;
 
     track(track) {
-        if (!this.tracks.has(track.index)) this.tracks.set(track.index, { marks: [], spans: [] });
+        if (!this.tracks.has(track.index)) this.tracks.set(track.index, { marks: [], spans: [], slurs: new Map() });
         return this.tracks.get(track.index);
     }
     mark(track, position, kind, fields) { this.track(track).marks.push({ ...position, kind, ...fields }); }
@@ -46,6 +98,21 @@ export class MusicXmlNotation {
         }
         const staff = beat.voice.bar.staff.index, voice = beat.voice.index;
         const position = { ...this.point(beat, note), staff, voice };
+        if (note) for (const technical of notations?.childElements() ?? []) {
+            if (technical.localName !== 'technical' || !visible(technical)) continue;
+            for (const label of technical.childElements()) {
+                const text = label.innerText.trim();
+                if (label.localName === 'other-technical' && visible(label) && /^[①②③④⑤⑥]$/.test(text))
+                    this.mark(track, position, 'circled_string', { text, placement: 'below', align: 'center', ...placementOf(label) });
+            }
+        }
+        if (!child(element, 'chord')) {
+            const technical = child(notations ?? element, 'technical');
+            const stroke = child(technical ?? element, 'down-bow') ?? child(technical ?? element, 'up-bow');
+            if (stroke && visible(stroke)) this.mark(track, position, 'text', {
+                text: stroke.localName === 'down-bow' ? 'Π' : 'V', ...placementOf(stroke)
+            });
+        }
         const grace = child(element, 'grace');
         if (grace) {
             const type = child(element, 'type');
@@ -59,9 +126,11 @@ export class MusicXmlNotation {
             const type = notation.getAttribute('type', ''), number = notation.getAttribute('number', '1');
             const key = `${notation.localName}/${staff}/${voice}/${number}`;
             if (notation.localName === 'slur') {
-                if (type === 'start') this.begin(track, key, { kind: 'slur', staff, voice,
-                    start: this.point(beat, note), placement: notation.getAttribute('placement', 'above') });
-                else if (type === 'stop') this.finish(track, key, this.point(beat, note));
+                if (type !== 'start' && type !== 'stop') continue;
+                const { slurs } = this.track(track);
+                if (!slurs.has(number)) slurs.set(number, []);
+                slurs.get(number).push({ type, staff, voice, point: this.point(beat, note),
+                    placement: notation.getAttribute('placement', 'above') });
             } else if (notation.localName === 'tuplet') {
                 if (type === 'start') {
                     const modification = child(element, 'time-modification');
@@ -79,8 +148,12 @@ export class MusicXmlNotation {
                     placement: type === 'inverted' ? 'below' : 'above' });
             } else if (notation.localName === 'articulations') {
                 for (const articulation of notation.childElements()) {
+                    if (!visible(articulation)) continue;
+                    if (articulation.localName === 'breath-mark' && articulation.innerText.trim() === 'comma' &&
+                        articulation.getAttribute('placement', '') === 'below')
+                        this.mark(track, position, 'text', { text: ',', placement: 'below', align: 'right' });
                     const style = { accent: 'accent', 'strong-accent': 'marcato', tenuto: 'tenuto', staccatissimo: 'staccatissimo' }[articulation.localName];
-                    if (style) this.mark(track, position, 'accent', { style });
+                    if (style) this.mark(track, position, 'accent', { style, ...placementOf(articulation) });
                 }
             }
         }
@@ -99,18 +172,21 @@ export class MusicXmlNotation {
         if (!visible(element)) return;
         const position = { bar: bar.index, beat: (ticks + ticksOf(Number(value(element, 'offset', '0')))) / 960,
             staff: staffIndex(element), voice: voiceIndex(element) };
+        const side = placementOf(element);
         const types = [...element.childElements()].filter(node => node.localName === 'direction-type').flatMap(node => [...node.childElements()]);
         const printedTempo = types.some(node => node.localName === 'metronome');
         const navigationWords = types.some(node => node.localName === 'words' && navigationKind(node.innerText) !== 'text');
         for (const node of types) {
             if (!visible(node)) continue;
             switch (node.localName) {
-                case 'words': this.mark(track, position, navigationKind(node.innerText), { text: node.innerText.trim() }); break;
-                case 'rehearsal': this.mark(track, position, 'rehearsal', { text: node.innerText.trim() }); break;
+                case 'words': this.mark(track, position, navigationKind(node.innerText), {
+                    text: node.innerText.trim(), ...side, ...textPosition(node)
+                }); break;
+                case 'rehearsal': this.mark(track, position, 'rehearsal', { text: node.innerText.trim(), ...side }); break;
                 case 'segno': case 'coda': this.mark(track, position, 'marker', { text: node.localName === 'segno' ? 'Segno' : 'Coda' }); break;
                 case 'dynamics': {
                     const text = [...node.childElements()].map(d => d.localName === 'other-dynamics' ? d.innerText.trim() : d.localName).join(' ');
-                    if (text) this.mark(track, position, 'dynamic', { text });
+                    if (text) this.mark(track, position, 'dynamic', { text, ...side });
                     break;
                 }
                 case 'metronome': {
@@ -123,8 +199,17 @@ export class MusicXmlNotation {
                 case 'wedge': {
                     const type = node.getAttribute('type', ''), key = `hairpin/${position.staff}/${position.voice}/${node.getAttribute('number', '1')}`;
                     if (['crescendo', 'diminuendo'].includes(type)) this.begin(track, key, { kind: 'hairpin', staff: position.staff, voice: position.voice,
-                        start: { bar: position.bar, beat: position.beat }, direction: type });
+                        start: { bar: position.bar, beat: position.beat }, direction: type, ...side });
                     else if (type === 'stop') this.finish(track, key, { bar: position.bar, beat: position.beat });
+                    break;
+                }
+                case 'bracket': {
+                    const type = node.getAttribute('type', '');
+                    const key = `bracket/${position.staff}/${position.voice}/${node.getAttribute('number', '1')}`;
+                    const point = { bar: position.bar, beat: position.beat };
+                    if (type === 'start') this.begin(track, key, { kind: 'bracket', staff: position.staff, voice: position.voice,
+                        start: point, start_hook: node.getAttribute('line-end', 'none'), ...side });
+                    else if (type === 'stop') this.finish(track, key, point, { end_hook: node.getAttribute('line-end', 'none') });
                     break;
                 }
             }
@@ -184,8 +269,12 @@ export class MusicXmlNotation {
             if (duration_end) position.beat += source_beat.displayDuration / 960;
             return { ...position, ...rest };
         };
-        const marks = source.marks.map(resolve);
+        const marks = [
+            ...source.marks.filter(mark => mark.kind === 'circled_string'),
+            ...source.marks.filter(mark => mark.kind !== 'circled_string')
+        ].map(resolve);
         const spans = source.spans.map(span => ({ ...span, start: resolve(span.start), end: resolve(span.end) }));
+        spans.push(...slurSpans(source.slurs, resolve));
         // Tempo and navigation control the whole score. A selected part must
         // retain those directions even when the publisher printed them only
         // above another part. Performance markings remain strictly local.

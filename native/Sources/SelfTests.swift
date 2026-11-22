@@ -456,8 +456,11 @@ func runSelfTests() -> Int32 {
                 let folder = "/private/tmp/guitar-recording-path-\(UUID().uuidString)"
                 try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
                 defer { try? FileManager.default.removeItem(atPath: folder) }
-                let first = folder + "/first.wav"
-                let alias = String(first.dropFirst("/private".count))
+                let first = folder + "/転がる岩、君に朝が降る.wav"
+                let alias = String(first.dropFirst("/private".count)).decomposedStringWithCanonicalMapping
+                func samePathBytes(_ value: Any?, _ expected: String) -> Bool {
+                    (value as? String)?.utf8.elementsEqual(expected.utf8) ?? false
+                }
                 let beforeCreation = DiagnosticRecording.canonicalPath(first)
                 check(beforeCreation == DiagnosticRecording.canonicalPath(alias), "missing take aliases share a canonical parent")
                 let server = try AudioServerProcess(port: UInt16(bigEndian: address.sin_port),
@@ -465,8 +468,8 @@ func runSelfTests() -> Int32 {
                 server.demoAnalyzers = [SignalAnalyzer(rate: 44100, window: 2048, gateDB: -48, chords: false)]
                 server.command(["command": "record_start", "request_id": 1, "path": first])
                 let firstWriter = server.recording
-                check(firstWriter != nil && server.replies[1]?["wav_path"] as? String == first,
-                      "record start preserves the requested path in its acknowledgement")
+                check(firstWriter != nil && samePathBytes(server.replies[1]?["wav_path"], first),
+                      "record start preserves the requested Unicode bytes in its acknowledgement")
                 check(firstWriter?.pathIdentity == beforeCreation && beforeCreation == DiagnosticRecording.canonicalPath(alias),
                       "canonical take identity is stable before and after creation")
                 server.sessionID = "mode-switch-recording"
@@ -517,8 +520,8 @@ func runSelfTests() -> Int32 {
                       "a different real take cannot stop the active writer")
                 server.command(["command": "record_stop", "request_id": 3, "path": alias, "reason": "alias_test"])
                 check(server.recording == nil && server.replies[3]?["finalized"] as? Bool == true &&
-                      server.replies[3]?["wav_path"] as? String == first,
-                      "/tmp stop finalizes a /private/tmp take and keeps its original acknowledgement path")
+                      samePathBytes(server.replies[3]?["wav_path"], first),
+                      "a normalized /tmp alias finalizes a /private/tmp take and keeps its requested Unicode bytes")
                 let finishedBytes = try Data(contentsOf: URL(fileURLWithPath: first))
                 server.command(["command": "record_stop", "request_id": 4, "path": alias])
                 let repeatedBytes = try Data(contentsOf: URL(fileURLWithPath: first))

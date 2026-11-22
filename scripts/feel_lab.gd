@@ -25,11 +25,17 @@ const GOOD_MS := 100.0
 const HIT_WINDOW_MS := 250.0
 # Input timestamps determine the score; allow late delivery of analysed pitch events.
 const DELIVERY_GRACE_MS := 150.0
+const OPEN_SLIDE_IN_REACH := 1.5
+const OPEN_SLIDE_IN_ORIGIN_LIMIT := 6.0
+const OPEN_SLIDE_IN_MOTION := 0.70
+const OPEN_SLIDE_IN_LIMIT_USEC := 190000
+const WAIT_REWIND_TOTALS := ["correct", "wrong", "missed", "skipped", "early", "late", "combo", "best_combo",
+	"_score_exact", "_judgment_multiplier_sum", "_held_seconds", "_held_beats", "_wait_total_usec",
+	"_timed_hit_count", "_hit_timing_sum_ms", "mapped_hit_count", "_mapped_timing_sum_ms", "last_mapped_timing_ms"]
 # In overlapping same-pitch windows, the nearest midpoint may move to 60% of
 # the interval, with the extension capped at Good. At least the last 40%
 # protects the next attack after a genuine miss; sparse intervals keep midpoint.
 const LATE_PRIORITY_INTERVAL_FRACTION := 0.6
-const MULTIPLE_WRONG_PITCHES := -2
 
 var _bound_context := ""
 var _bound_sample := -1
@@ -64,6 +70,7 @@ var _single_gate_point: Dictionary = {}
 var _pending_single_rise: Dictionary = {}
 var _joint_dyad: Dictionary = {}
 var _two_voice_fit: Dictionary = {}
+var _harmonic_attack: Dictionary = {}
 var _public_dyad_wanted := false
 # The native engine can deliver revisions for older plucks after a newer pluck
 # has scored. Keep awarded attacks across near-future chart groups.
@@ -107,6 +114,7 @@ var _bar_starts: Array[float] = []
 var _chord_plans: Dictionary = {}
 var _wait_evidence: Dictionary = {}
 var _wait_error_keys: Dictionary = {}
+var _wait_rewind_points: Array[Dictionary] = []
 var _song_start := 0.0
 var summary: Dictionary = {}
 var timing_offset_ms := 0.0
@@ -131,6 +139,9 @@ var target_notes: Array[Dictionary] = []
 var _slide_tracker := SlidePitchTracker.new()
 var _bend_tracker := BendPitchTracker.new()
 var _has_harmonic_targets := false
+var _has_open_slide_ins := false
+var _open_slide_in := {}
+var _closed_open_slide_in := ""
 var _technique_bonus := TechniqueBonus.new()
 var scroll_horizon_s := 6.0
 var correct := 0
@@ -162,6 +173,7 @@ var last_measurement: Dictionary = {}
 var recognition_times: Array[float] = []
 var clock_usec: Callable = Time.get_ticks_usec
 var _chart: Array[Dictionary] = []
+var _round_budget_dirty := false
 var _loop_beats := 24.0
 var _chart_index := 0
 var _cycle := 0
@@ -245,17 +257,48 @@ func _schedule_public_dyad(wanted: bool) -> void:
 func _plain_public_notes(group: Array[Dictionary], pitched_articulations := false, max_midi := 93) -> Array[int]:
 	var result: Array[int] = []
 	if group.is_empty() or group.size() > 6: return result
+	var mixed_dead_note := false
 	for note in group:
 		if _relaxed_harmonic(note): return []
-		if not note.get("pitch_required", true) or not note.get("attack_required", true) or note.get("score_assist", false): return []
+		if not note.get("attack_required", true) or note.get("score_assist", false): return []
+		if not note.get("pitch_required", true):
+			if not pitched_articulations or not note.get("techniques", []).has("dead_note"): return []
+			mixed_dead_note = true
+			continue
+		var slides_off_fret := int(note.get("slide_out_type", 0)) in [3, 4]
+		var flat_slide_start := pitched_articulations and (group.size() > 1 or slides_off_fret) and _has_fixed_slide_attack(note)
+		# The picked origin of an outgoing hammer or pull is a fixed pitch.
+		# Its destination still goes through the linked articulation judge.
+		var picked_legato_start := pitched_articulations and note.get("hammer_destination_id") != null and note.get("hammer_origin_id") == null
 		for technique in note.get("techniques", []):
+			if pitched_articulations and technique == "tie" and not _is_tie_extension(note): continue
+			if flat_slide_start and technique in ["slide_out", "legato_slide", "shift_slide"]: continue
+			if picked_legato_start and technique in ["hammer_on", "pull_off"]: continue
 			if not pitched_articulations or technique not in ["palm_mute", "staccato", "tremolo", "let_ring", "accent", "brush"]: return []
 		var midi := _attack_midi(note)
 		if midi < 35 or midi > max_midi or result.has(midi): return []
 		for point: Dictionary in note.get("pitch_curve", []):
-			if not is_equal_approx(float(point.midi), float(midi)): return []
+			if not flat_slide_start and not is_equal_approx(float(point.midi), float(midi)): return []
 		result.append(midi)
+	if mixed_dead_note:
+		var owner := _attack_group(group[0])
+		if result.size() < 2 or group.any(func(note: Dictionary) -> bool: return _attack_group(note) != owner): return []
 	return result
+
+
+func _has_fixed_slide_attack(note: Dictionary) -> bool:
+	if note.get("slide_origin_id") != null or int(note.get("slide_in_type", 0)) != 0: return false
+	var slide_type := int(note.get("slide_out_type", 0))
+	var allowed_types := [1, 2] if note.get("slide_target_id") != null else [3, 4]
+	if slide_type not in allowed_types: return false
+	var start := float(note.beat)
+	var flat_beats := 0.0
+	for point: Dictionary in note.get("pitch_curve", []):
+		if not is_equal_approx(float(point.midi), float(note.midi)): break
+		flat_beats = float(point.beat)
+	# Only register the fixed portion of the written attack. A linked
+	# destination goes through the slide judge. An out slide has no destination.
+	return time_at_beat(start + flat_beats) - time_at_beat(start) >= 60000
 
 
 # Pre-arm for nearby pitched groups; the public onset head never sees the score.
@@ -284,6 +327,7 @@ func _public_dyad_near(now: int) -> bool:
 
 func _clear_score_points() -> void:
 	_two_voice_fit = {}
+	_harmonic_attack = {}
 	_joint_dyad = {}
 	_pending_single_rise = {}
 	_single_gate_point = {}
@@ -339,6 +383,7 @@ func _update_score_points(now: int) -> void:
 			and position == _point_position and upper_string_expert == _point_upper_string_expert: return
 	_joint_dyad = {}
 	_two_voice_fit = {}
+	_harmonic_attack = {}
 	_single_gate_point = {}
 	_pending_single_rise = {}
 	_point_group = group_id
@@ -370,6 +415,15 @@ func handle_score_points(lane: int, event: Dictionary) -> void:
 		if _single_wave_matches(event):
 			if _accept_fast_group(group, event, _point_midis, "single_wave", false): return
 	if not event.get("used", false): return
+	if event.get("recognition_path", "") == "recovered_dyad":
+		if fast_routes_enabled and _point_midis.size() == 2:
+			_try_recovered_dyad(group, event, sample)
+		return
+	if event.get("recognition_path", "") == "harmonic_attack":
+		if fast_routes_enabled and _point_midis.size() >= 3 and int(event.get("onset_id", 0)) > 0:
+			_harmonic_attack = event
+			_try_harmonic_attack_agreement(_matching_fast_packet(event))
+		return
 	if event.get("recognition_path", "") == "joint_dyad":
 		if fast_routes_enabled and _point_midis.size() == 2 and int(event.get("onset_id", 0)) > 0 and float(event.get("joint_score", 0.0)) >= 0.20:
 			_joint_dyad = event
@@ -384,6 +438,12 @@ func handle_score_points(lane: int, event: Dictionary) -> void:
 			var native_id := int(event.get("onset_id", 0)) > 0
 			var witness := _matching_fast_packet(event) if native_id else _fast_latest_pitch
 			var applicable: bool = witness.get("session_id", "") == _point_session and int(witness.get("discontinuities", -1)) == int(event.get("discontinuities", 0)) and float(witness.get("sample_host_seconds", 0)) <= sample
+			if not independent and _single_before_first_beat(group, origin, sample) \
+					and (not applicable or not _attacked_midis(witness).has(_point_midis[0])): return
+			# A very short fit beside a dominant old fret can match leakage
+			# before a separate attack has been established.
+			if not independent and not native_id and applicable and sample - origin < .016 \
+					and FastAttack.ringing_neighbor(witness, _point_midis[0], origin, sample, .120): return
 			if independent or not applicable or not FastAttack.has_strong_contradiction(witness, _point_midis, origin, false):
 				# The PCM expert measures a new growth independently of the native
 				# attack ID, whose broad-model estimate may already have been rejected.
@@ -395,19 +455,43 @@ func handle_score_points(lane: int, event: Dictionary) -> void:
 		if not fast_routes_enabled or _point_midis.size() < 2: return
 		var observed: Array[int] = []
 		observed.assign(event.get("midis", []))
+		if observed.size() >= 2:
+			var nearby := _public_dyad_route.nearby(_point_session, int(event.get("discontinuities", 0)),
+				origin, sample, .045, _fast_floor_host(group))
+			if _public_dyad_route.has_adjacent_rival(nearby, _point_midis): return
 		if _point_midis.size() == 2 and observed.size() == 2:
 			_two_voice_fit = event
 			var witnesses := _dual_pitch_witnesses(event, group, observed, origin, sample)
 			if not witnesses.is_empty() and _accept_fast_group(group, event, observed, wave_path, int(event.get("onset_id", 0)) > 0):
 				for edge in witnesses: _public_dyad_route.claim_single(edge)
 				return
+			if int(event.get("onset_id", 0)) > 0 and wave_path in ["voicing_change", "acoustic_soft"] \
+					and _public_dyad_route.has_wave_fret_rival(_matching_fast_packet(event), _point_midis, origin, sample):
+				return
+		var upper_pair: bool = _point_midis.size() == 2 and _point_midis.min() >= 67
+		# A weak high-register fit can match a neighboring second note. Keep
+		# it as a corroborating observation and wait for a stronger route.
+		if upper_pair and (wave_path == "acoustic_soft" or (wave_path == "voicing_change" and float(event.get("wave_score", 0.0)) < .80)):
+			return
 		if wave_path in ["voicing_change", "fresh_dyad"]:
 			if wave_path == "fresh_dyad" and _point_midis.size() != 2: return
 			var native_id := int(event.get("onset_id", 0)) > 0
 			var voicing_packet := _matching_fast_packet(event) if native_id else _fast_latest_pitch
 			if voicing_packet.get("session_id", "") != _point_session or int(voicing_packet.get("discontinuities", -1)) != int(event.get("discontinuities", 0)) or float(voicing_packet.get("sample_host_seconds", 0)) > sample:
 				voicing_packet = {}
-			if not FastAttack.has_strong_contradiction(voicing_packet, _point_midis, origin, false):
+			# A measured complete strum is enough to keep the backing moving
+			# inside its existing deadline while the broad model resolves it.
+			if wait_mode and wave_path == "voicing_change" and native_id and _point_midis.size() >= 3 \
+					and observed.size() == _point_midis.size() and _point_midis.all(observed.has) \
+					and float(event.get("wave_score", 0.0)) >= .50 and not voicing_packet.is_empty() \
+					and not voicing_packet.get("recognition_final", false) and not FastAttack.has_established_rival(voicing_packet, _point_midis):
+				_bridge_measured_attack(event, _point_group, int(group[0].due_usec))
+			var strong_upper_fit: bool = wave_path == "voicing_change" and native_id and upper_pair \
+				and observed.has(_point_midis[0]) and observed.has(_point_midis[1])
+			var contradiction := FastAttack.has_strong_contradiction(voicing_packet, _point_midis, origin, false)
+			if contradiction and strong_upper_fit and not voicing_packet.get("recognition_final", false):
+				contradiction = FastAttack.has_established_rival(voicing_packet, _point_midis)
+			if not contradiction:
 				_accept_fast_group(group, event, observed, wave_path, native_id)
 		elif wave_path == "spectral_repick":
 			if _point_midis.size() >= 3 and int(event.get("onset_id", -1)) == 0 and not FastAttack.has_strong_contradiction(_fast_latest_pitch, _point_midis, origin):
@@ -444,7 +528,7 @@ func handle_public_onset_voice(lane: int, event: Dictionary) -> void:
 		if event.has("gate_open") and not event.gate_open: return
 		if _public_dyad_route.observe(event) and fast_routes_enabled:
 			_fast_edge = event
-			if not _try_single_rise(event):
+			if not _try_single_rise(event) and not _try_harmonic_attack_agreement(_fast_latest_pitch, event):
 				_try_open_group_edge(event)
 
 
@@ -462,7 +546,7 @@ func _try_open_group_edge(edge: Dictionary) -> bool:
 	if group.size() < 2: return false
 	var wanted := _plain_public_notes(group, true)
 	if not wanted.has(int(edge.midi)): return false
-	var cluster := _public_dyad_route.clustered(edge, wanted, int(_chord_plans.get(group[0].beat, {}).get("root", -1)), _fast_floor_host(group))
+	var cluster := _public_dyad_route.clustered(edge, wanted, _chord_plans.get(group[0].beat, {}), _fast_floor_host(group))
 	if cluster.is_empty(): return false
 	var fit := _two_voice_fit
 	if wanted.size() == 2 and not fit.is_empty() and int(fit.get("revision", 0)) == _point_revision and fit.get("session_id", "") == session and int(fit.get("discontinuities", -1)) == epoch:
@@ -512,6 +596,26 @@ func _single_wave_matches(point: Dictionary) -> bool:
 		and float(point.get("competing", INF)) <= .35)
 
 
+func _single_before_first_beat(group: Array[Dictionary], origin: float, source_host: float) -> bool:
+	if not wait_mode or correct > 0 or skipped > 0 or not _wait_completed_onsets.is_empty(): return false
+	var due := int(group[0].due_usec) + _wait_shift_usec + _active_offset_usec
+	var early_usec := roundi(GOOD_MS * active_timing_scale * 1000)
+	return probe.host_to_ticks_usec(origin) < due - early_usec * .75 \
+		and probe.host_to_ticks_usec(source_host) < due - early_usec * .25
+
+
+# Weak adjacent transitions can connect two scored notes. Without an awarded
+# preceding note the same energy transfer can be an isolated pitch drifting.
+func _follows_awarded_neighbor(group: Array[Dictionary], edge: Dictionary) -> bool:
+	if _wait_awarded_attacks.is_empty(): return false
+	var previous := _wait_awarded_attacks[-1]
+	var spacing := int(group[0].due_usec) - int(previous.due_usec)
+	return spacing > 0 and spacing <= 250000 and previous.midis.size() == 1 \
+		and absi(int(previous.midis[0]) - int(edge.midi)) == 1 and previous.session == edge.session_id \
+		and int(previous.epoch) == int(edge.get("discontinuities", 0)) \
+		and float(edge.estimated_host_seconds) - float(previous.origin) >= .030
+
+
 # The pitch-specific public model fires on a new onset and presence crossing.
 # A still-ringing previous note must not veto it as if it were struck again.
 func _try_single_rise(edge: Dictionary) -> bool:
@@ -524,13 +628,27 @@ func _try_single_rise(edge: Dictionary) -> bool:
 	if group.size() != 1: return false
 	var wanted := _plain_public_notes(group, true)
 	if wanted.size() != 1 or wanted[0] != int(edge.midi): return false
-	# Keep the matching pitch across other strings reported in the same model row.
-	_pending_single_rise = edge
+	# A free-running edge near the far side of the first window can originate
+	# in the preceding rest. Require the measured-attack route there.
+	if _single_before_first_beat(group, origin, source_host): return false
 	var epoch := int(edge.get("discontinuities", 0))
 	var prior := _fast_latest_pitch
 	var recent: bool = prior.get("session_id", "") == edge.session_id and int(prior.get("discontinuities", 0)) == epoch
+	if recent and not edge.get("await_neighbor_transition", false) and FastAttack.public_neighbor_tail(prior, edge):
+		var contested := edge.duplicate()
+		contested["await_neighbor_transition"] = true
+		if _fast_edge == edge: _fast_edge = contested
+		edge = contested
+	# Keep the matching pitch across other strings reported in the same model row.
+	_pending_single_rise = edge
 	var frontier := float(prior.get("sample_host_seconds", 0)) if recent else 0.0
+	var verified_frontier := source_host
 	var decision := float(edge.get("decision_host_seconds", edge.get("available_host_seconds", source_host)))
+	if edge.get("await_neighbor_transition", false):
+		if float(edge.get("presence_logit", 0.0)) < .50 and not _follows_awarded_neighbor(group, edge): return false
+		if not recent or not FastAttack.confirms_neighbor_transition(prior, edge): return false
+		verified_frontier = maxf(verified_frontier, frontier)
+		decision = maxf(decision, float(prior.get("decision_host_seconds", frontier)))
 	# Old hosts and replays lack a gate snapshot in the public packet. Only an
 	# actual nearby point observation or pitch packet can vouch for those edges.
 	if not edge.get("gate_open", false):
@@ -542,24 +660,57 @@ func _try_single_rise(edge: Dictionary) -> bool:
 		var measured_open: bool = recent and gate.get("gate_open", false) and not gate.get("calibrating", false) and source_host - frontier <= minf(.10, maxf(.012, float(gate.get("hold_ms", 0))*.001)) and frontier - source_host <= .035
 		if recent and frontier >= point_frontier and not gate.get("gate_open", false): point_open = false
 		if not point_open and not measured_open: return false
-		if point_open: decision = maxf(decision, float(point.get("decision_host_seconds", point_frontier)))
-		if measured_open: decision = maxf(decision, float(prior.get("decision_host_seconds", frontier)))
+		if point_open:
+			decision = maxf(decision, float(point.get("decision_host_seconds", point_frontier)))
+			verified_frontier = maxf(verified_frontier, point_frontier)
+		if measured_open:
+			decision = maxf(decision, float(prior.get("decision_host_seconds", frontier)))
+			verified_frontier = maxf(verified_frontier, frontier)
 	if recent and absf(origin - float(prior.get("onset_host_seconds", 0))) <= .040:
 		decision = maxf(decision, float(prior.get("decision_host_seconds", frontier)))
-		if FastAttack.has_strong_contradiction(prior, wanted, origin, false): return false
+		verified_frontier = maxf(verified_frontier, frontier)
+		var strong_edge: bool = edge.get("gate_open", false) and float(edge.get("onset_logit", 0.0)) >= .85 \
+			and float(edge.get("presence_logit", 0.0)) >= .35
+		var native_origin := float(prior.get("onset_host_seconds", 0.0))
+		var adjacent: bool = prior.get("notes", []).any(func(voice: Dictionary) -> bool:
+			return voice.get("stable", false) and absi(int(voice.midi) - wanted[0]) == 1 \
+				and float(voice.get("observed_host_seconds", 0.0)) >= native_origin)
+		var point := _single_gate_point
+		var same_point: bool = point.get("session_id", "") == edge.session_id and int(point.get("discontinuities", 0)) == epoch and absf(float(point.get("onset_host_seconds", 0)) - origin) <= .060
+		# A clear positive waveform fit and a separate per-pitch onset can
+		# outvote unconfirmed transient peaks, with stable rivals protected.
+		var contrasting_fit: bool = strong_edge and not adjacent and same_point \
+			and float(point.get("coverage", 0.0)) >= .55 and float(point.get("fraction", 0.0)) >= .5 \
+			and float(point.get("attack", 0.0)) >= .90 and float(point.get("competing", INF)) <= .10 \
+			and not FastAttack.has_established_rival(prior, wanted) and not prior.get("recognition_final", false)
+		var growing_target: bool = edge.get("gate_open", false) and not adjacent \
+			and float(edge.get("presence_logit", 0.0)) >= .5 and FastAttack.corroborates_single_edge(prior, wanted)
+		# A strong pitch-specific rise can lead while the broadband route has
+		# only provisional candidates. Already measured neighboring frets and
+		# a stale candidate for this pitch still require independent evidence.
+		var model_leads: bool = edge.get("gate_open", false) and float(edge.get("onset_logit", 0.0)) >= .75 \
+			and float(edge.get("presence_logit", 0.0)) >= .65 and not adjacent \
+			and not prior.get("recognition_measured", false) \
+			and not prior.get("onset_candidates", []).any(func(voice: Dictionary) -> bool: return int(voice.midi) == wanted[0])
+		if not (contrasting_fit or growing_target or model_leads) and FastAttack.has_strong_contradiction(prior, wanted, origin, false): return false
 		# A newly opened native attack can contain the target and another struck
 		# string. Demand some target dominance before spending that ambiguous pick.
-		if prior.has("onset_candidates") and not prior.get("onset_notes", []).has(wanted[0]):
-			var point := _single_gate_point
-			var same_point: bool = point.get("session_id", "") == edge.session_id and int(point.get("discontinuities", 0)) == epoch and absf(float(point.get("onset_host_seconds", 0)) - origin) <= .060
+		var confident_edge: bool = strong_edge and not adjacent and prior.get("onset_candidates", []).is_empty()
+		var native_notes: Array[int] = []
+		native_notes.assign(prior.get("onset_notes", []))
+		if contrasting_fit:
+			decision = maxf(decision, float(point.get("decision_host_seconds", point.sample_host_seconds)))
+			verified_frontier = maxf(verified_frontier, float(point.sample_host_seconds))
+		elif not (confident_edge or growing_target or model_leads) and prior.has("onset_candidates") and not native_notes.has(wanted[0]):
 			if not same_point or float(point.get("reference_similarity", 0)) < .65 or float(point.get("competing", INF)) > .35: return false
 			decision = maxf(decision, float(point.get("decision_host_seconds", point.sample_host_seconds)))
+			verified_frontier = maxf(verified_frontier, float(point.sample_host_seconds))
 	var packet := edge.duplicate()
 	packet["onset_host_seconds"] = origin
-	packet["sample_host_seconds"] = source_host
+	packet["sample_host_seconds"] = verified_frontier
 	packet["decision_host_seconds"] = decision
-	if not _accept_fast_group(group, packet, wanted, "public_attack", false): return false
 	var witnesses := _public_dyad_route.nearby(str(edge.session_id), epoch, origin, source_host, .000001, _fast_floor_host(group))
+	if not _accept_fast_group(group, packet, wanted, "public_attack", false): return false
 	for witness in witnesses:
 		if int(witness.midi) == wanted[0]: _public_dyad_route.claim_single(witness)
 	_fast_edge = {}
@@ -573,6 +724,83 @@ func _matching_fast_packet(event: Dictionary) -> Dictionary:
 	if _fast_latest_pitch.get("session_id", "") != event.get("session_id", "") or int(_fast_latest_pitch.get("discontinuities", 0)) != int(event.get("discontinuities", 0)): return {}
 	if int(_fast_latest_pitch.get("onset_id", 0)) != int(event.get("onset_id", 0)): return {}
 	return _fast_latest_pitch
+
+
+func _try_recovered_dyad(group: Array[Dictionary], event: Dictionary, sample: float) -> void:
+	var observed: Array[int] = []
+	observed.assign(event.get("midis", []))
+	if observed != _point_midis: return
+	var recent := _matching_fast_packet(event)
+	if recent.get("onset_method", "") != "damped_recovery" or FastAttack.has_established_rival(recent, observed): return
+	var measured := float(recent.get("sample_host_seconds", 0.0))
+	if measured < float(event.onset_host_seconds) or measured > sample + .000001: return
+	var gate: Dictionary = recent.get("noise_gate", {})
+	if not gate.get("gate_open", false) or gate.get("calibrating", false): return
+	var modeled: Array[int] = []
+	modeled.assign(recent.get("causal_model", {}).get("present_midis", []))
+	if not observed.all(modeled.has): return
+	var stable: Array[int] = []
+	for voice: Dictionary in recent.get("notes", []):
+		if voice.get("stable", false) and absf(float(voice.get("cents", INF))) <= 35.0:
+			stable.append(int(voice.midi))
+	if observed.all(stable.has): _accept_fast_group(group, event, observed, "recovered_dyad", true)
+
+
+# The harmonic model supplies measured weak voices. A separate onset
+# detector must also witness this attack before it can spend a score group.
+func _try_harmonic_attack_agreement(pitch: Dictionary, edge: Dictionary = {}) -> bool:
+	var fit := _harmonic_attack
+	if fit.is_empty() or pitch.is_empty() or not follow_active or probe == null or not probe.clock_ready: return false
+	var session := str(fit.session_id)
+	var epoch := int(fit.get("discontinuities", 0))
+	var onset := int(fit.onset_id)
+	if pitch.get("session_id", "") != session or int(pitch.get("discontinuities", 0)) != epoch \
+			or int(pitch.get("onset_id", 0)) != onset: return false
+	var gate: Dictionary = pitch.get("noise_gate", {})
+	if not gate.get("gate_open", false) or gate.get("calibrating", false): return false
+	var origin := float(fit.onset_host_seconds)
+	var pitch_sample := float(pitch.get("sample_host_seconds", 0.0))
+	var sample := maxf(float(fit.sample_host_seconds), pitch_sample)
+	var decision := maxf(float(fit.get("decision_host_seconds", fit.sample_host_seconds)), float(pitch.get("decision_host_seconds", pitch_sample)))
+	if not edge.is_empty():
+		if edge.session_id != session or int(edge.get("discontinuities", 0)) != epoch or not edge.get("gate_open", false): return false
+		sample = maxf(sample, float(edge.source_host_seconds))
+		decision = maxf(decision, float(edge.get("decision_host_seconds", edge.source_host_seconds)))
+	# A later onset row must not spend a weak fit from the preceding window
+	# before the harmonic model has had a chance to refine its voices.
+	if sample - float(fit.sample_host_seconds) > .010 and float(fit.get("wave_score", 0.0)) < .60: return false
+	if sample - origin > .115 or FastAttack.has_established_rival(pitch, _point_midis): return false
+	var group := _fast_group(probe.host_to_ticks_usec(origin) - _wait_shift_usec - _active_offset_usec)
+	if group.is_empty() or int(group[0].id) != _point_group: return false
+	var wanted := _point_midis
+	var heard: Array[int] = []
+	heard.assign(fit.midis)
+	if heard.size() < 2 or not heard.all(wanted.has): return false
+	var independent := false
+	if pitch.get("recognition_measured", false):
+		for midi: int in pitch.get("onset_notes", []):
+			if not wanted.has(midi): return false
+			independent = true
+			if not heard.has(midi): heard.append(midi)
+	var witnesses := _public_dyad_route.nearby(session, epoch, origin, sample, .040, _fast_floor_host(group))
+	if _public_dyad_route.has_adjacent_rival(witnesses, wanted): return false
+	for witness in witnesses:
+		var midi := int(witness.midi)
+		if not wanted.has(midi): continue
+		# A weak public rise may confirm the timing of a fitted voice, but
+		# adding a voice missing from the fit needs stronger agreement.
+		if not heard.has(midi):
+			if float(witness.support) < .67: continue
+			heard.append(midi)
+		independent = true
+	if not independent: return false
+	var packet := fit.duplicate()
+	packet["sample_host_seconds"] = sample
+	packet["decision_host_seconds"] = decision
+	if not _accept_fast_group(group, packet, heard, "harmonic_attack", true): return false
+	for witness in witnesses:
+		if heard.has(int(witness.midi)): _public_dyad_route.claim_single(witness)
+	return true
 
 
 # Some native pitches are published only on a changed state. When the last
@@ -597,7 +825,9 @@ func _try_detached_edge() -> void:
 	var group := _fast_group(probe.host_to_ticks_usec(origin) - _active_offset_usec - _wait_shift_usec)
 	var wanted := _plain_public_notes(group, true)
 	if wanted.is_empty(): return
-	var cluster := _public_dyad_route.clustered(edge, wanted, int(_chord_plans.get(group[0].beat, {}).get("root", -1)), _fast_floor_host(group))
+	if wanted.size() == 1 and int(edge.midi) == wanted[0] \
+			and (edge.get("await_neighbor_transition", false) or FastAttack.public_neighbor_tail(prior, edge)): return
+	var cluster := _public_dyad_route.clustered(edge, wanted, _chord_plans.get(group[0].beat, {}), _fast_floor_host(group))
 	if cluster.is_empty(): return
 	var packet := edge.duplicate()
 	packet["onset_host_seconds"] = origin
@@ -607,8 +837,8 @@ func _try_detached_edge() -> void:
 		_fast_edge = {}
 
 
-# The trained dyad model scores a whole hypothesis. Only independently heard
-# pitches can earn attack points; the companion string may be omitted in play.
+# The trained dyad model scores the pair. Attribute each voice to the same pick
+# before letting that hypothesis advance the chart.
 func _try_joint_dyad(pitch: Dictionary) -> bool:
 	if _joint_dyad.is_empty() or pitch.is_empty(): return false
 	var event := _joint_dyad
@@ -630,6 +860,16 @@ func _try_joint_dyad(pitch: Dictionary) -> bool:
 		var midi := int(voice.midi)
 		if int(voice.get("onset_id", 0)) == int(event.onset_id) and voice.get("fundamental_growth", false) and _point_midis.has(midi) and not heard.has(midi):
 			heard.append(midi)
+	# A stable component and a rising fundamental can corroborate the quieter
+	# voice before it joins the broad detector's attacked-note list.
+	for voice: Dictionary in pitch.get("onset_candidates", []):
+		var midi := int(voice.midi)
+		if not _point_midis.has(midi) or heard.has(midi) or int(voice.get("onset_id", 0)) != int(event.onset_id): continue
+		if not voice.get("fundamental_growth", false) or int(voice.get("growth_hops", 0)) < 2 or int(voice.get("harmonic_support", 0)) < 2: continue
+		for active: Dictionary in pitch.get("notes", []):
+			if int(active.midi) == midi and active.get("stable", false) and absf(float(active.get("cents", INF))) <= 45.0:
+				heard.append(midi)
+				break
 	var group := _fast_group(probe.host_to_ticks_usec(origin) - _wait_shift_usec - _active_offset_usec)
 	if group.is_empty() or int(group[0].id) != _point_group: return false
 	var edges := _public_dyad_route.nearby(str(event.session_id), int(event.get("discontinuities", 0)), origin,
@@ -639,6 +879,7 @@ func _try_joint_dyad(pitch: Dictionary) -> bool:
 		if _point_midis.has(midi) and not heard.has(midi): heard.append(midi)
 	if heard.is_empty(): return false
 	var packet := event.duplicate()
+	packet["sample_host_seconds"] = maxf(sample, float(event.sample_host_seconds))
 	packet["decision_host_seconds"] = maxf(float(event.decision_host_seconds), float(pitch.get("decision_host_seconds", sample)))
 	if not _accept_fast_group(group, packet, heard, "joint_dyad", true): return false
 	for edge in edges:
@@ -661,8 +902,9 @@ func _try_fast_packet(pitch: Dictionary) -> bool:
 		var edge_wanted := _plain_public_notes(edge_group, true)
 		if sample - float(edge.source_host_seconds) > 0.065:
 			_fast_edge = {}
-		elif not edge_wanted.is_empty():
-			var cluster := _public_dyad_route.clustered(edge, edge_wanted, int(_chord_plans.get(edge_group[0].beat, {}).get("root", -1)), _fast_floor_host(edge_group))
+		elif not edge_wanted.is_empty() and not (edge_wanted.size() == 1 and int(edge.midi) == edge_wanted[0] \
+				and (edge.get("await_neighbor_transition", false) or FastAttack.public_neighbor_tail(pitch, edge))):
+			var cluster := _public_dyad_route.clustered(edge, edge_wanted, _chord_plans.get(edge_group[0].beat, {}), _fast_floor_host(edge_group))
 			if not cluster.is_empty() and not FastAttack.has_strong_contradiction(pitch, edge_wanted, edge_origin):
 				var packet := edge.duplicate()
 				packet["onset_host_seconds"] = edge_origin
@@ -681,18 +923,131 @@ func _try_fast_packet(pitch: Dictionary) -> bool:
 	var group := _fast_group(wall - _active_offset_usec - _wait_shift_usec)
 	if group.size() < 2 or group.size() > 6: return false
 	var wanted := _plain_public_notes(group, true)
-	if wanted.is_empty() or origin < _fast_floor_host(group) or FastAttack.has_strong_contradiction(pitch, wanted, origin): return false
+	if wanted.is_empty() or origin < _fast_floor_host(group) or FastAttack.has_strong_contradiction(pitch, wanted, origin, false): return false
 	var witnesses := _public_dyad_route.nearby(session, epoch, origin, sample, 0.040, _fast_floor_host(group))
-	var observed := FastAttack.packet_voices(pitch, wanted, int(_chord_plans.get(group[0].beat, {}).get("root", -1)), witnesses)
+	var observed := FastAttack.packet_voices(pitch, wanted, _chord_plans.get(group[0].beat, {}), witnesses)
 	if observed.is_empty() or not _accept_fast_group(group, pitch, observed, "packet_roles", true): return false
 	for edge in witnesses: _public_dyad_route.claim_single(edge)
 	return true
 
 
-func _fast_floor_host(group: Array[Dictionary]) -> float:
+func _try_repeated_voicing(pitch: Dictionary) -> bool:
+	if probe == null or not probe.clock_ready or _now() < count_in_until: return false
+	if pitch.get("onset_method", "") not in ["energy_rise", "band_novelty", "damped_recovery"] or int(pitch.get("onset_id", 0)) <= 0: return false
+	var origin := float(pitch.get("onset_host_seconds", 0.0))
+	var sample := float(pitch.get("sample_host_seconds", 0.0))
+	if not is_finite(origin) or not is_finite(sample) or origin <= 0 or sample - origin < .024 or sample - origin > .135: return false
+	var wall := probe.host_to_ticks_usec(origin)
+	if int(clock_usec.call()) - probe.host_to_ticks_usec(sample) > 100000: return false
+	var group := _fast_group(wall - _wait_shift_usec - _active_offset_usec)
+	var wanted := _plain_public_notes(group)
+	if wanted.size() < 2 or not group.any(func(note: Dictionary) -> bool: return note.status == "pending"): return false
+	var evidence := _fast_evidence(pitch, "repeated_voicing", true)
+	if _wait_error_keys.has(evidence.key): return false
+	var plan: Dictionary = _chord_plans.get(group[0].beat, {})
+	var reference_age := _repeated_voicing_reference_age(group, wanted, plan, evidence)
+	if reference_age < 0.0: return false
+	var strict_plan := {} if reference_age > .650 else plan
+	var observed := FastAttack.repeated_voices(pitch, wanted, strict_plan, origin, sample, reference_age > .650)
+	return not observed.is_empty() and _accept_fast_group(group, pitch, observed, "repeated_voicing", true)
+
+
+func _repeated_voicing_reference_age(group: Array[Dictionary], wanted: Array[int], plan: Dictionary, evidence: Dictionary) -> float:
+	var index := target_notes.find(group[0])
+	if index < 1: return -1.0
 	var due := int(group[0].due_usec)
-	var floor_wall := maxi(_input_wall_floor, due + _wait_shift_usec + _active_offset_usec - roundi(GOOD_MS * active_timing_scale * 1000))
-	return float(floor_wall) / 1e6 + probe.clock_offset_seconds
+	var previous_due := int(target_notes[index - 1].due_usec)
+	var spacing := due - previous_due
+	if spacing <= 0 or spacing > 450000: return -1.0
+	var prior: Array[Dictionary] = []
+	var preceding_end := previous_due
+	var prior_complete := true
+	while index > 0 and int(target_notes[index - 1].due_usec) == previous_due:
+		index -= 1
+		var note := target_notes[index]
+		if note.status != "hit" or note.has("omission_onset"): prior_complete = false
+		preceding_end = maxi(preceding_end, previous_due + int(note.duration_usec))
+		prior.append(note)
+	if prior.size() != group.size() or due > preceding_end + 80000 or _plain_public_notes(prior).size() != wanted.size(): return -1.0
+	for note in group:
+		if not prior.any(func(p: Dictionary) -> bool: return p.string == note.string and p.fret == note.fret and p.midi == note.midi):
+			return -1.0
+	var origin := float(evidence.onset_host_seconds)
+	for attack in _wait_awarded_attacks:
+		if int(attack.due_usec) != previous_due or attack.session != evidence.capture_session or attack.epoch != evidence.epoch: continue
+		if attack.key == evidence.key: continue
+		var independently_complete: bool = prior_complete and attack.midis.size() == wanted.size() and wanted.all(attack.midis.has)
+		if not independently_complete:
+			if not attack.get("repeated_shape", false): continue
+			var measured: Array[int] = []
+			measured.assign(attack.midis)
+			if not ChordVoicing.covers_attack(plan, wanted, measured): continue
+		var elapsed := origin - float(attack.origin)
+		var maximum_age := 1.350 if wait_mode and independently_complete else .650
+		if elapsed >= maxf(.055, .55 * float(spacing) / 1e6) and elapsed <= maximum_age and origin > float(attack.sample_frontier):
+			return elapsed
+	return -1.0
+
+
+func _native_single_fret_conflict(pitch: Dictionary) -> bool:
+	# Only disagree with an uncorroborated native candidate. A strong
+	# adjacent JIT attack must also be present in the independent PCM voices.
+	if not pitch.get("recognition_measured", false): return false
+	var attacked := _attacked_midis(pitch)
+	if attacked.is_empty(): return false
+	var origin := float(pitch.get("onset_host_seconds", 0.0))
+	var sample := float(pitch.get("sample_host_seconds", 0.0))
+	if origin <= 0.0 or sample < origin: return false
+	var group := _fast_group(probe.host_to_ticks_usec(origin) - _active_offset_usec - _wait_shift_usec)
+	if group.size() != 1: return false
+	var wanted := _plain_public_notes(group, true)
+	if wanted.size() != 1 or not attacked.has(wanted[0]): return false
+	var present: Array[int] = []
+	present.assign(pitch.get("causal_model", {}).get("present_midis", []))
+	if present.has(wanted[0]): return false
+	var measured_neighbors: Array[int] = []
+	var target_growth := false
+	for voice: Dictionary in pitch.get("onset_evidence", []):
+		var midi := int(voice.midi)
+		if midi == wanted[0]:
+			if voice.get("actual_partial_support", false): return false
+			target_growth = int(voice.get("growth_hops", 0)) >= 3
+		if absi(midi - wanted[0]) == 1 and voice.get("fundamental_growth", false) \
+				and int(voice.get("growth_hops", 0)) >= 3:
+			measured_neighbors.append(midi)
+	for voice: Dictionary in pitch.get("notes", []):
+		var midi := int(voice.midi)
+		var observed := float(voice.get("observed_host_seconds", 0))
+		if absf(float(voice.get("cents", INF))) > 35 or observed < origin or observed > sample or sample - observed > .035: continue
+		if midi == wanted[0] and target_growth and voice.get("stable", false): return false
+		if absi(midi - wanted[0]) == 1 and present.has(midi) and midi not in measured_neighbors:
+			measured_neighbors.append(midi)
+	if measured_neighbors.is_empty(): return false
+	var witnesses := _public_dyad_route.nearby(str(pitch.session_id), int(pitch.get("discontinuities", 0)),
+		origin, sample, .040, _fast_floor_host(group))
+	return witnesses.any(func(edge: Dictionary) -> bool:
+		return float(edge.support) >= .75 and measured_neighbors.has(int(edge.midi)))
+
+
+func _fast_floor_host(group: Array[Dictionary], use_extended_anchor := true) -> float:
+	var due := int(group[0].due_usec)
+	var early_usec := roundi(GOOD_MS * active_timing_scale * 1000)
+	var floor_host := float(due + _wait_shift_usec + _active_offset_usec - early_usec) / 1e6 + probe.clock_offset_seconds
+	if wait_mode:
+		# A recognition wait can move the visual chart behind a player who
+		# keeps the beat. Anchor the next stroke to the preceding measured
+		# attack, with at most 100 ms of relief and the same live input floor.
+		var max_spacing := 2000000 if use_extended_anchor and _wait_shift_usec > 0 else 250000
+		var capture := probe.score_point_session()
+		for i in range(_wait_awarded_attacks.size() - 1, -1, -1):
+			var prior := _wait_awarded_attacks[i]
+			var spacing := due - int(prior.due_usec)
+			if spacing <= 0 or spacing > max_spacing or prior.session != capture or int(prior.epoch) != _bound_epoch: continue
+			var previous := float(prior.origin)
+			var continuation_floor := previous + maxf(.030, float(spacing - mini(early_usec, 70000)) / 1e6)
+			floor_host = minf(floor_host, maxf(floor_host - .100, continuation_floor))
+			break
+	return maxf(floor_host, float(_input_wall_floor) / 1e6 + probe.clock_offset_seconds)
 
 
 func _fast_evidence(packet: Dictionary, path: String, native_id: bool) -> Dictionary:
@@ -705,6 +1060,27 @@ func _fast_evidence(packet: Dictionary, path: String, native_id: bool) -> Dictio
 		"onset_host_seconds": origin, "onset_id": onset, "key": "%s/%d" % [session, onset]}
 
 
+func _fast_mixed_attack(packet: Dictionary, path: String, native_id: bool, bass: int) -> bool:
+	if not native_id or int(packet.get("onset_id", 0)) <= 0: return false
+	# These PCM fits carry a native ID only when bound to a broadband or
+	# band-novelty attack. Model-only and unbound score fits lack this witness.
+	if path in ["voicing_change", "acoustic_soft", "harmonic_attack", "joint_dyad"]: return true
+	var gate: Dictionary = packet.get("noise_gate", {})
+	if not gate.get("gate_open", false) or gate.get("calibrating", false) \
+			or packet.get("onset_method", "") not in ["energy_rise", "band_novelty"]: return false
+	# A mixed strum can produce a short false bass candidate from its noise.
+	# A non-wave route also needs a measured bass or a fresh stable bass
+	# observation independently of the earlier candidate.
+	if packet.get("recognition_measured", false) and _attacked_midis(packet).has(bass): return true
+	var origin := float(packet.get("onset_host_seconds", 0))
+	var frontier := float(packet.get("sample_host_seconds", 0))
+	for voice: Dictionary in packet.get("notes", []):
+		var observed := float(voice.get("observed_host_seconds", 0))
+		if int(voice.midi) == bass and voice.get("stable", false) and absf(float(voice.get("cents", INF))) <= 35.0 \
+				and float(voice.get("confidence", 0.0)) >= .85 and origin <= observed and observed <= frontier: return true
+	return false
+
+
 # An accepted coarse voicing releases transport once. Credit only the exact
 # written tones actually observed; the ledger can inspect every played MIDI.
 func _accept_fast_group(group: Array[Dictionary], packet: Dictionary, observed: Array[int], path: String, native_id: bool) -> bool:
@@ -714,6 +1090,10 @@ func _accept_fast_group(group: Array[Dictionary], packet: Dictionary, observed: 
 	var due := int(group[0].due_usec)
 	var sample := float(packet.get("sample_host_seconds", 0.0))
 	if origin <= 0 or origin < _fast_floor_host(group) - 0.000001 or sample < origin: return false
+	# In the extra tempo window, the written waveform must grow at least as
+	# strongly as the loudest competing pitch. Its ordinary window is unchanged.
+	if wait_mode and path == "voicing_change" and float(packet.get("wave_score", 0.0)) < .50 \
+			and origin < _fast_floor_host(group, false) - 0.000001: return false
 	var wall := probe.host_to_ticks_usec(origin)
 	var tick := wall - _wait_shift_usec - _active_offset_usec
 	if not wait_mode and absf(tick - due) > active_hit_window_ms * 1000: return false
@@ -724,19 +1104,29 @@ func _accept_fast_group(group: Array[Dictionary], packet: Dictionary, observed: 
 	dedup["capture_session_id"] = evidence.capture_session
 	dedup["recognition_path"] = path
 	if not _other_detector_attack(dedup, observed, due).is_empty(): return false
+	var wanted := _plain_public_notes(group, true, 95)
+	if not ChordVoicing.covers_attack(_chord_plans.get(group[0].beat, {}), wanted, observed): return false
+	# A rapid two-string slide attack still needs both starting pitches and
+	# cannot discard a separately established third pitch.
+	if wanted.size() == 2 and group.size() == 2 and group.all(_has_fixed_slide_attack):
+		var recent := _fast_latest_pitch
+		if str(recent.get("session_id", "")) == str(evidence.capture_session) and int(recent.get("discontinuities", 0)) == int(evidence.epoch) \
+				and absf(float(recent.get("onset_host_seconds", 0.0)) - origin) <= .075:
+			var fit: Dictionary = recent.get("causal_model", {}).get("refinement", {})
+			if FastAttack.has_established_rival(recent, wanted) or fit.get("independent_acoustic_midis", []).any(func(midi: Variant) -> bool:
+				return not wanted.has(int(midi))): return false
+	# Muted strings contribute rhythm to a mixed attack, never a target pitch.
+	# Preserve the same actual-onset requirement when the pitched voices use
+	# an independent score fit.
+	if wanted.size() < group.size() and not _fast_mixed_attack(packet, path, native_id, int(wanted.min())): return false
 	var confirmed: Array[Dictionary] = []
 	for note in group:
-		if note.status == "pending" and observed.has(_attack_midi(note)): confirmed.append(note)
-	var octave_match := false
-	if confirmed.is_empty() and group.size() >= 3:
-		for note in group:
-			for midi in observed:
-				if note.status == "pending" and midi % 12 == _attack_midi(note) % 12: octave_match = true
-	# An all-octave-substituted group can release wait with zero exact credits.
-	if confirmed.is_empty() and (not octave_match or not wait_mode): return false
+		if note.status == "pending" and (not note.get("pitch_required", true) or observed.has(_attack_midi(note))):
+			confirmed.append(note)
+	if confirmed.is_empty(): return false
 	if wait_mode:
 		for note in confirmed: _wait_evidence[int(note.id)] = evidence
-		_advance_wait_to(due)
+		_advance_wait_to(due, group)
 	else:
 		_consume_attack(evidence.key)
 		_onset_groups[evidence.key] = _attack_group(group[0])
@@ -746,8 +1136,16 @@ func _accept_fast_group(group: Array[Dictionary], packet: Dictionary, observed: 
 		# A later native revision may isolate a string of this same strum,
 		# including a string omitted by the fast grade. Keep group ownership
 		# until its observed sample frontier without awarding that string.
-		evidence["voicing"] = _plain_public_notes(group, true, 95)
+		evidence["voicing"] = wanted
 		evidence["sample_frontier"] = sample
+		if path == "repeated_voicing":
+			evidence["repeated_shape"] = true
+		elif native_id and observed.size() < wanted.size() and observed.all(wanted.has) and _plain_public_notes(group) == wanted:
+			# A normally accepted chord shell may carry an already confirmed
+			# hand shape forward, even when this strum omitted an optional tone.
+			var plan: Dictionary = _chord_plans.get(group[0].beat, {})
+			var previous_age := _repeated_voicing_reference_age(group, wanted, plan, evidence)
+			evidence["repeated_shape"] = previous_age >= 0.0 and previous_age <= .650
 	var timing := 0.0 if wait_mode else float(tick - due) / 1000.0
 	var grade := "PERFECT" if wait_mode else grade_for(timing, active_timing_scale)
 	var latency := maxf(0.0, (float(packet.get("decision_host_seconds", sample)) - origin) * 1000)
@@ -757,7 +1155,8 @@ func _accept_fast_group(group: Array[Dictionary], packet: Dictionary, observed: 
 		judged.emit({"id": note.id, "grade": grade, "reason": "wait_correct" if wait_mode else "fast_correct",
 			"recognition_path": path, "onset_id": evidence.onset_id, "session_id": evidence.session_id,
 			"capture_session_id": evidence.capture_session, "onset_host_seconds": origin, "input_wall_usec": wall,
-			"onset_notes": observed, "actual_midi": _attack_midi(note), "midi": note.midi, "fret": note.fret,
+			"onset_notes": observed, "actual_midi": _attack_midi(note) if note.get("pitch_required", true) else -1,
+			"midi": note.midi, "fret": note.fret,
 			"string": note.string, "due_usec": due, "timing_ms": timing, "input_ms": latency})
 	for midi in observed: _remember_awarded_attack(evidence, midi)
 	for note in group:
@@ -774,6 +1173,9 @@ func _accept_fast_group(group: Array[Dictionary], packet: Dictionary, observed: 
 	last_timing_ms = timing
 	judgement_until_usec = _now() + 500000
 	_refresh_target()
+	# The analysis worker may consume the next audio block before the next
+	# Godot frame. Send the next target as soon as this pick is accounted for.
+	_update_score_points(_now())
 	changed.emit()
 	return true
 
@@ -798,7 +1200,7 @@ func set_capture(active: bool, preserve_follow := false) -> void:
 
 
 func set_calibrating(value: bool) -> void:
-	if value and not calibrating and not paused: stop_follow()
+	if value and not calibrating and not paused and phase != "complete": stop_follow()
 	calibrating = value
 
 
@@ -832,32 +1234,67 @@ func start_calibration(tempo := 60.0, start_reference: Callable = Callable()) ->
 		changed.emit()
 
 
-func start_song(track: Dictionary, options: Dictionary = {}) -> bool:
+## Safe to run on a worker holding a read-only view of the imported track.
+static func prepare_song_notes(track: Dictionary) -> Dictionary:
+	if not bool(track.get("playable", false)): return {}
+	return _prepare_chart_notes(track.get("notes", []), float(track.get("length_beats", 0)), track)
+
+
+static func _prepare_chart_notes(notes: Array, length_beats: float, instrument: Dictionary) -> Dictionary:
+	if notes.is_empty() or not is_finite(length_beats) or length_beats <= 0: return {}
+	var prepared_tuning: Array[int] = []
+	prepared_tuning.assign(instrument.get("tuning", OPEN_STRINGS))
+	var prepared_strings := int(instrument.get("string_count", prepared_tuning.size()))
+	if prepared_strings < 1 or prepared_strings > 8 or prepared_tuning.size() != prepared_strings: return {}
+	for open_midi in prepared_tuning:
+		if open_midi < 0 or open_midi > 127: return {}
+	var prepared: Array[Dictionary] = []
+	var highest_fret := 0
+	for note: Dictionary in notes:
+		var beat := float(note.get("beat", -1))
+		var duration := float(note.get("duration_beats", 0))
+		var midi := int(note.get("midi", -1))
+		var string_index := int(note.get("string", -1))
+		var fret := int(note.get("fret", midi - prepared_tuning[clampi(string_index, 0, prepared_strings - 1)]))
+		if not is_finite(beat) or not is_finite(duration) or beat < 0 or duration <= 0 or beat + duration > length_beats + 0.0001 or midi < 0 or midi > 127 or string_index < 0 or string_index >= prepared_strings or fret < 0 or fret > 36:
+			return {}
+		var copy := note.duplicate(true)
+		copy.merge({"beat": beat, "duration_beats": duration, "midi": midi, "string": string_index, "fret": fret}, true)
+		var previous_curve_beat := -1.0
+		for point: Dictionary in copy.get("pitch_curve", []):
+			var curve_beat := float(point.get("beat", -1))
+			var curve_midi := float(point.get("midi", -1))
+			if not is_finite(curve_beat) or not is_finite(curve_midi) or curve_beat < 0 or curve_beat < previous_curve_beat or curve_beat > duration + 0.0001 or curve_midi < 0 or curve_midi > 127: return {}
+			previous_curve_beat = curve_beat
+		prepared.append(copy)
+		highest_fret = maxi(highest_fret, fret)
+	prepared.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["beat"]) < float(b["beat"]))
+	return {"notes": prepared, "tuning": prepared_tuning, "string_count": prepared_strings, "max_fret": highest_fret,
+		"chord_plans": ChordVoicing.plans(prepared),
+		"assisted_chains": prepared.filter(func(note: Dictionary) -> bool: return note.has("score_assist_end_beat"))}
+
+
+## An accepted start takes ownership of the prepared note copy for this track.
+func start_song(track: Dictionary, options: Dictionary = {}, prepared_notes: Dictionary = {}) -> bool:
 	if not bool(track.get("playable", false)): return false
 	var notes: Array[Dictionary] = []
-	notes.assign(track.get("notes", []))
+	if prepared_notes.is_empty(): notes.assign(track.get("notes", []))
 	var tempos: Array[Dictionary] = []
 	tempos.assign(track.get("tempo_map", []))
-	if not start_chart(notes, float(track.get("bpm", 120)), float(track.get("length_beats", 0)), false, true, tempos, int(track.get("beats_per_bar", 4)), float(track.get("start_beat", 0)), track, Callable(), options): return false
+	if not start_chart(notes, float(track.get("bpm", 120)), float(track.get("length_beats", 0)), false, true, tempos, int(track.get("beats_per_bar", 4)), float(track.get("start_beat", 0)), track, Callable(), options, prepared_notes): return false
 	practice_mode = "song"
 	changed.emit()
 	return true
 
 
 # Beat-based charts retain MIDI tempo changes independently of audio playback.
-func start_chart(notes: Array[Dictionary], tempo: float, loop_beats: float, looping := true, use_timing_offset := true, tempos: Array[Dictionary] = [], meter := 4, start_beat := 0.0, instrument: Dictionary = {}, start_reference: Callable = Callable(), options: Dictionary = {}) -> bool:
-	if not capture_active or calibrating or notes.is_empty() or not is_finite(tempo) or not is_finite(loop_beats) or tempo <= 0 or loop_beats <= 0:
+func start_chart(notes: Array[Dictionary], tempo: float, loop_beats: float, looping := true, use_timing_offset := true, tempos: Array[Dictionary] = [], meter := 4, start_beat := 0.0, instrument: Dictionary = {}, start_reference: Callable = Callable(), options: Dictionary = {}, prepared_notes: Dictionary = {}) -> bool:
+	if not capture_active or calibrating or (notes.is_empty() and prepared_notes.is_empty()) or not is_finite(tempo) or not is_finite(loop_beats) or tempo <= 0 or loop_beats <= 0:
 		return false
 	if use_timing_offset and not is_finite(timing_offset_ms): return false
 	if not is_finite(timing_scale) or timing_scale < 0.5 or timing_scale > 2.0: return false
 	if meter < 1 or meter > 64: return false
 	if not is_finite(start_beat) or start_beat < 0 or start_beat >= loop_beats: return false
-	var prepared_tuning: Array[int] = []
-	prepared_tuning.assign(instrument.get("tuning", OPEN_STRINGS))
-	var prepared_strings := int(instrument.get("string_count", prepared_tuning.size()))
-	if prepared_strings < 1 or prepared_strings > 8 or prepared_tuning.size() != prepared_strings: return false
-	for open_midi in prepared_tuning:
-		if open_midi < 0 or open_midi > 127: return false
 	var prepared_meters: Array[Dictionary] = [{"beat": 0.0, "numerator": meter, "denominator": 4}]
 	for entry: Dictionary in instrument.get("meter_map", []):
 		var meter_beat := float(entry.get("beat", -1))
@@ -879,25 +1316,9 @@ func start_chart(notes: Array[Dictionary], tempo: float, loop_beats: float, loop
 			return false
 		else:
 			prepared_tempos.append({"beat": beat, "bpm": speed})
-	var prepared: Array[Dictionary] = []
-	for note in notes:
-		var beat := float(note.get("beat", -1))
-		var duration := float(note.get("duration_beats", 0))
-		var midi := int(note.get("midi", -1))
-		var string_index := int(note.get("string", -1))
-		var fret := int(note.get("fret", midi - prepared_tuning[clampi(string_index, 0, prepared_strings - 1)]))
-		if not is_finite(beat) or not is_finite(duration) or beat < 0 or duration <= 0 or beat + duration > loop_beats + 0.0001 or midi < 0 or midi > 127 or string_index < 0 or string_index >= prepared_strings or fret < 0 or fret > 36:
-			return false
-		var copy := note.duplicate(true)
-		copy.merge({"beat": beat, "duration_beats": duration, "midi": midi, "string": string_index, "fret": fret}, true)
-		var previous_curve_beat := -1.0
-		for point: Dictionary in copy.get("pitch_curve", []):
-			var curve_beat := float(point.get("beat", -1))
-			var curve_midi := float(point.get("midi", -1))
-			if not is_finite(curve_beat) or not is_finite(curve_midi) or curve_beat < 0 or curve_beat < previous_curve_beat or curve_beat > duration + 0.0001 or curve_midi < 0 or curve_midi > 127: return false
-			previous_curve_beat = curve_beat
-		prepared.append(copy)
-	prepared.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["beat"]) < float(b["beat"]))
+	var plan := prepared_notes if not prepared_notes.is_empty() else _prepare_chart_notes(notes, loop_beats, instrument)
+	if plan.is_empty(): return false
+	var prepared: Array[Dictionary] = plan["notes"]
 	if start_beat > float(prepared[0]["beat"]): return false
 	var use_loop := bool(options.get("loop_enabled", false))
 	if use_loop:
@@ -907,8 +1328,8 @@ func start_chart(notes: Array[Dictionary], tempo: float, loop_beats: float, loop
 	_song_start = start_beat
 	_bar_starts.assign(instrument.get("bar_starts", []))
 	_song_notes = prepared
-	_chord_plans = ChordVoicing.plans(prepared)
-	_assisted_chains = prepared.filter(func(note: Dictionary) -> bool: return note.has("score_assist_end_beat"))
+	_chord_plans = plan["chord_plans"]
+	_assisted_chains = plan["assisted_chains"]
 	_song_end = loop_beats
 	_schedule_public_dyad(false)
 	_clear_score_points()
@@ -925,10 +1346,11 @@ func start_chart(notes: Array[Dictionary], tempo: float, loop_beats: float, loop
 		start_beat = float(options.get("start_beat", 0))
 		loop_beats = minf(float(options.get("end_beat", loop_beats)), _song_end)
 	_chart = Section.notes(prepared, start_beat, loop_beats) if use_loop else prepared
-	tuning = prepared_tuning
-	string_count = prepared_strings
-	max_fret = 0
-	for note in prepared: max_fret = maxi(max_fret, int(note["fret"]))
+	tuning = plan["tuning"]
+	string_count = plan["string_count"]
+	max_fret = plan["max_fret"]
+	# This controller owns the mutable note copy from here on.
+	if not prepared_notes.is_empty(): prepared_notes.clear()
 	meter_map = prepared_meters
 	practice_start_beat = start_beat
 	_loop_beats = loop_beats
@@ -961,11 +1383,11 @@ func start_chart(notes: Array[Dictionary], tempo: float, loop_beats: float, loop
 	return true
 
 
-func _begin_round(first_beat_usec: int, count_in: bool) -> void:
-	_slide_tracker.configure(_chart)
-	_bend_tracker.configure(_chart)
-	_prepare_judgment_traits()
+func _begin_round(first_beat_usec: int, count_in: bool, reuse_techniques := false) -> void:
+	_open_slide_in = {}
+	_closed_open_slide_in = ""
 	waiting_for_input = false
+	_wait_rewind_points.clear()
 	_wait_total_usec = 0
 	skipped = 0
 	_wait_evidence.clear()
@@ -989,19 +1411,34 @@ func _begin_round(first_beat_usec: int, count_in: bool) -> void:
 	combo = 0; best_combo = 0
 	_score_exact = 0.0
 	_judgment_multiplier_sum = 0.0
-	_attack_target_count = 0
 	_held_beats = 0.0
-	_sustain_budget_beats = 0.0
 	_held_seconds = 0.0
-	_gradeable_count = 0
-	for index in range(_chart.size()):
-		var note := _chart[index]
-		_prepare_budget(note, index)
-		if not bool(note.get("carry_in", false)): _gradeable_count += 1
-		if bool(note["attack_scored"]): _attack_target_count += 1
-		if bool(note.get("pitch_required", true)): _sustain_budget_beats += float(note["duration_beats"])
-	_technique_bonus.configure(_chart)
-	_refresh_score_budget()
+	var rebuild_budget := not reuse_techniques or _round_budget_dirty
+	if rebuild_budget:
+		_attack_target_count = 0
+		_sustain_budget_beats = 0.0
+		_gradeable_count = 0
+		for index in range(_chart.size()):
+			var note := _chart[index]
+			_prepare_budget(note, index)
+			if not bool(note.get("carry_in", false)): _gradeable_count += 1
+			if bool(note["attack_scored"]): _attack_target_count += 1
+			if bool(note.get("pitch_required", true)): _sustain_budget_beats += float(note["duration_beats"])
+	else:
+		for note in _chart: _reset_note_for_round(note)
+	# A repeat of the same range retains the written routes, never the
+	# previous round's measured pitch or awarded bonuses.
+	if reuse_techniques:
+		_slide_tracker.reset_round()
+		_bend_tracker.reset_round()
+		_technique_bonus.reset_round()
+	else:
+		_slide_tracker.configure(_chart)
+		_bend_tracker.configure(_chart)
+		_prepare_judgment_traits()
+		_technique_bonus.configure(_chart)
+	if rebuild_budget: _refresh_score_budget()
+	_round_budget_dirty = false
 	sounding_midi = -1; sounding_midis.clear(); sounding_pitches.clear(); sounding_until_usec = 0
 	_harmonic_until_usec = 0; _harmonic_until_wall = 0
 	last_measurement = {}; recognition_times.clear()
@@ -1022,19 +1459,24 @@ func count_in_tempo() -> float:
 
 func _prepare_budget(note: Dictionary, index: int) -> void:
 	note["score_index"] = index
-	note.erase("voicing_omitted")
 	note["score_weight"] = _attack_weight(index)
+	note["attack_scored"] = not _is_tie_extension(note) and not bool(note.get("carry_in", false))
+	note["required_seconds"] = (_local_beat_seconds(float(note["beat"]) + float(note["duration_beats"])) - _local_beat_seconds(float(note["beat"]))) if bool(note.get("pitch_required", true)) else 0.0
+	_reset_note_for_round(note)
+
+
+func _reset_note_for_round(note: Dictionary) -> void:
+	note.erase("voicing_omitted")
 	note["attack_locked"] = false
 	note["accepted"] = false
 	note["sustain_closed"] = false
-	note["attack_scored"] = not _is_tie_extension(note) and not bool(note.get("carry_in", false))
-	note["required_seconds"] = (_local_beat_seconds(float(note["beat"]) + float(note["duration_beats"])) - _local_beat_seconds(float(note["beat"]))) if bool(note.get("pitch_required", true)) else 0.0
 
 
 func pause_follow() -> bool:
 	_schedule_public_dyad(false)
 	_clear_score_points()
 	if not follow_active or paused or phase == "complete": return false
+	_close_open_slide_in(false)
 	_slide_tracker.interrupt_input()
 	_bend_tracker.interrupt_input()
 	_sync_targets()
@@ -1050,6 +1492,9 @@ func pause_follow() -> bool:
 
 func set_paused_bpm(tempo: float) -> bool:
 	if not paused or not follow_active or phase == "complete" or not is_finite(tempo) or tempo < 30 or tempo > 999: return false
+	# A mid-round tempo change preserves already-earned durations and weights.
+	# Recalculate the full budgets at the new tempo when the round repeats.
+	_round_budget_dirty = true
 	var frozen := _now()
 	var position := beat_at_time(frozen)
 	var preparing := frozen < count_in_until
@@ -1126,6 +1571,8 @@ func stop_follow() -> void:
 	_schedule_public_dyad(false)
 	_clear_score_points()
 	_bend_tracker.clear_evidence()
+	_open_slide_in = {}
+	_wait_rewind_points.clear()
 	waiting_for_input = false
 	wait_mode = false
 	loop_enabled = false
@@ -1276,7 +1723,7 @@ func scoring_snapshot() -> Dictionary:
 		"held_seconds": _held_seconds, "required_seconds": _sustain_budget_seconds}
 
 
-func performance_result() -> Dictionary:
+func performance_result(reached_only := false) -> Dictionary:
 	var result := {"score": score, "score_max": score_max, "best_combo": best_combo,
 		"score_version": Score.SCORE_VERSION, "score_exact": _score_exact, "score_good_reference": score_good_reference,
 		"technique_points": technique_points, "technique_completed": _technique_bonus.completed_count(),
@@ -1292,7 +1739,7 @@ func performance_result() -> Dictionary:
 	result.merge({"wait_mode": wait_mode, "loop_enabled": loop_enabled, "loop_round": loop_round,
 		"partial_song": practice_start_beat > _song_start + 0.0001 or _loop_beats < _song_end - 0.0001, "start_beat": practice_start_beat, "end_beat": _loop_beats,
 		"position_beat": stop, "correct": correct, "wrong": wrong, "missed": missed, "skipped": skipped})
-	if not wait_mode and not loop_enabled: return result
+	if not reached_only and not wait_mode and not loop_enabled: return result
 	# Pause/exit denominators only include musical opportunities reached this round.
 	var due_targets := 0
 	var groups := 0
@@ -1387,6 +1834,8 @@ func _refresh_target() -> void:
 func _process(_delta: float) -> void:
 	if not follow_active or paused or phase == "complete": return
 	_sync_targets()
+	if not _open_slide_in.is_empty() and int(clock_usec.call()) >= int(_open_slide_in.expires):
+		_close_open_slide_in(true)
 	var now := _now()
 	var previous_score := score
 	_advance_sustain(now)
@@ -1445,7 +1894,7 @@ func _process(_delta: float) -> void:
 		var boundary := time_at_beat(_loop_beats)
 		_input_wall_floor = boundary + _wait_shift_usec
 		chart_revision += 1
-		_begin_round(boundary, loop_count_in)
+		_begin_round(boundary, loop_count_in, true)
 		_sync_targets()
 		return
 	var settle_grace := 0 if wait_mode else _active_offset_usec + roundi((active_hit_window_ms + DELIVERY_GRACE_MS) * 1000)
@@ -1486,6 +1935,7 @@ func handle_pitch(lane: int, pitch: Dictionary) -> void:
 	if current_sample and fast_routes_enabled and follow_active: _fast_latest_pitch = pitch
 	if bool(gate.get("calibrating", false)) or not bool(gate.get("gate_open", false)):
 		if current_sample:
+			_close_open_slide_in(not bool(gate.get("calibrating", false)))
 			if not _pending_single_rise.is_empty() and float(_pending_single_rise.source_host_seconds) <= float(pitch.get("sample_host_seconds", 0.0)):
 				_pending_single_rise = {}
 			if not _fast_edge.is_empty() and float(_fast_edge.source_host_seconds) <= float(pitch.get("sample_host_seconds", 0.0)):
@@ -1529,8 +1979,13 @@ func handle_pitch(lane: int, pitch: Dictionary) -> void:
 		var remaining := mini(100000, sample_wall + 100000 - wall)
 		sounding_until_usec = _now() + remaining
 		_sounding_until_wall = wall + remaining
+	if follow_active and _has_open_slide_ins and (current_sample or (attack_revision_only and not _open_slide_in.is_empty() \
+			and _open_slide_in.key == "%s/%d" % [pitch.get("session_id", ""), int(pitch.get("onset_id", 0))])):
+		if _follow_open_slide_in(pitch, current_sample): return
 	if follow_active and fast_routes_enabled and practice_mode != "calibration" and current_sample:
-		if _try_single_rise(_pending_single_rise) or _try_joint_dyad(pitch) or _try_fast_packet(pitch) or _try_wait_voicing_rescue(pitch): return
+		if _try_single_rise(_pending_single_rise) or _try_joint_dyad(pitch) or _try_fast_packet(pitch) or _try_repeated_voicing(pitch) \
+				or _try_harmonic_attack_agreement(pitch) or _try_wait_voicing_rescue(pitch): return
+		if probe != null and probe.clock_ready and _native_single_fret_conflict(pitch): return
 	if follow_active and wait_mode:
 		if _public_dyad_wanted and current_sample:
 			_handle_wait_public(pitch)
@@ -1734,14 +2189,186 @@ func _has_unspecified_playback_slide_in(note: Dictionary) -> bool:
 		and note.get("whammy_points", []).is_empty()
 
 
+func _can_follow_open_slide_in(note: Dictionary) -> bool:
+	return _has_unspecified_playback_slide_in(note) and note.get("pitch_required", true) \
+		and note.get("hammer_origin_id") == null and not note.get("carry_in", false) and not _relaxed_harmonic(note)
+
+
+func _open_slide_in_owner(tick: int, attacks: Array[int], current_slide: Dictionary = {}) -> Dictionary:
+	if wait_mode:
+		var group := _next_wait_group(true)
+		if group.size() != 1 or _now() < maxi(count_in_until, int(group[0].due_usec) - roundi(GOOD_MS * active_timing_scale * 1000)):
+			return {}
+		return group[0] if _can_follow_open_slide_in(group[0]) else {}
+	var owner: Dictionary = {}
+	var window := roundi(active_hit_window_ms * 1000)
+	var closest := window + 1
+	for index in target_notes.size():
+		var note := target_notes[index]
+		var due := int(note.due_usec)
+		if due > tick + window: break
+		if due < tick - window: continue
+		if not _pending_manual_attack(note) or tick > _late_ownership_end_usec(index): continue
+		var distance := absi(tick - due)
+		# An exact attack on another note keeps its ordinary ownership.
+		if not attacks.is_empty() and not is_same(note, current_slide) and note.get("pitch_required", true) and attacks.has(_attack_midi(note)): return {}
+		if distance < closest:
+			owner = note
+			closest = distance
+	if owner.is_empty() or not _can_follow_open_slide_in(owner): return {}
+	var owner_group := _attack_group(owner)
+	for note in target_notes:
+		if not is_same(note, owner) and _attack_group(note) == owner_group and not note.get("score_assist", false): return {}
+	return owner
+
+
+func _close_open_slide_in(report_wrong: bool) -> void:
+	if _open_slide_in.is_empty(): return
+	var attempt := _open_slide_in
+	_open_slide_in = {}
+	_closed_open_slide_in = attempt.key
+	if not report_wrong or attempt.context != _bound_context or attempt.note.status != "pending" or not target_notes.has(attempt.note): return
+	var packet: Dictionary = attempt.get("final_attack", {})
+	if packet.is_empty(): return
+	# Reuse ordinary wrong-note handling without treating the old pitch as a
+	# fresh continuous sample or rearming the attempt from this packet.
+	packet["attack_revision_only"] = true
+	handle_pitch(source, packet)
+
+
+func _open_slide_components_follow_path(attempt: Dictionary, nominal: int, direction: float, remaining: float) -> bool:
+	var attacks: Array[int] = attempt.attacks
+	if attacks.size() == 1: return true
+	var primary := roundi(nominal - direction * float(attempt.start))
+	var onset := int(attempt.attack.onset_id)
+	var evidence: Array = attempt.component_evidence
+	for midi in attacks:
+		if midi == primary: continue
+		var distance := direction * (nominal - midi)
+		# The detector may retain consecutive frets in its attack set. Only
+		# let traversed, template-only components share this single-string hit.
+		if distance < remaining - 0.65: return false
+		if not evidence.any(func(voice: Dictionary) -> bool:
+			return int(voice.get("midi", -1)) == midi and int(voice.get("onset_id", 0)) == onset and voice.get("source", "") == "sparse_template" \
+				and not voice.get("actual_partial_support", false) and not voice.get("spectral_peak", false)):
+			return false
+	return true
+
+
+func _follow_open_slide_in(pitch: Dictionary, current_sample: bool) -> bool:
+	var onset := int(pitch.get("onset_id", 0))
+	var session := str(pitch.get("session_id", ""))
+	var key := "%s/%d" % [session, onset]
+	var wall := int(clock_usec.call())
+	if not _open_slide_in.is_empty():
+		if _open_slide_in.context != _bound_context:
+			_close_open_slide_in(false)
+		elif key != _open_slide_in.key or wall >= int(_open_slide_in.expires):
+			_close_open_slide_in(true)
+	if onset <= 0 or session.is_empty() or _closed_open_slide_in == key or _seen_onsets.has(key) \
+			or (wait_mode and (onset <= int(_wait_completed_onsets.get(session, 0)) or onset < int(_wait_rejected_before_onsets.get(session, 0)))):
+		return false
+	var attacks := _attacked_midis(pitch)
+	var coordinates := _input_coordinates(pitch)
+	if int(coordinates.wall) < _input_wall_floor or int(coordinates.raw) < _resume_after_usec: return false
+	var lead: Dictionary = pitch.get("lead_observation", {})
+	var frequency := float(lead.get("frequency", 0.0))
+	var observed_host := float(lead.get("observed_host_seconds", 0.0))
+	var onset_host := float(pitch.get("onset_host_seconds", 0.0))
+	var observed := roundi(observed_host * 1000000.0) if is_finite(observed_host) else 0
+	var measured: bool = current_sample and lead.get("source", "") == "mpm" and is_finite(frequency) and frequency > 0.0 \
+		and float(pitch.get("clarity", 0.0)) >= SlidePitchTracker.MOVING_CLARITY and observed > 0 \
+		and observed <= _bound_sample and _bound_sample - observed <= 75000 \
+		and is_finite(onset_host) and onset_host > 0.0 and observed_host >= onset_host \
+		and observed - roundi(onset_host * 1000000.0) <= OPEN_SLIDE_IN_LIMIT_USEC
+	if _open_slide_in.is_empty() and not measured: return false
+	var target := _open_slide_in_owner(int(coordinates.tick), attacks) if _open_slide_in.is_empty() else _open_slide_in.note as Dictionary
+	if target.is_empty() or target.status != "pending": return false
+	var nominal := int(target.midi)
+	if attacks.size() == 1 and attacks[0] == nominal:
+		_close_open_slide_in(false)
+		return false
+	var direction := 1.0 if int(target.slide_in_type) == 1 else -1.0
+	var distance := direction * (nominal - (69.0 + 12.0 * log(frequency / 440.0) / log(2.0))) if measured else INF
+	if _open_slide_in.is_empty():
+		if distance < 0.55 or distance > OPEN_SLIDE_IN_ORIGIN_LIMIT: return false
+		_open_slide_in = {"context": _bound_context, "note": target, "key": key, "expires": wall + OPEN_SLIDE_IN_LIMIT_USEC,
+			"start": distance, "best": distance, "last": distance, "observed": observed, "steps": 0}
+	var attempt := _open_slide_in
+	for midi in attacks:
+		var attack_distance := direction * (nominal - midi)
+		if attack_distance < 0.0 or attack_distance > float(attempt.start) + 1.0:
+			_close_open_slide_in(false)
+			return false
+	if bool(pitch.get("recognition_measured", false)) and not attacks.is_empty():
+		if not attempt.has("attack"): attempt.attack = pitch.duplicate()
+		if attacks != attempt.get("attacks", []):
+			# Native may revise the plucked pitch while the sweep is armed.
+			# Exact ownership still wins if the corrected attack fits a neighbour.
+			var origin := _input_coordinates(attempt.attack)
+			if not is_same(_open_slide_in_owner(int(origin.tick), attacks, target), target):
+				_close_open_slide_in(false)
+				return false
+			attempt.attacks = attacks
+		attempt.component_evidence = pitch.get("onset_evidence", [])
+		if bool(pitch.get("recognition_final", false)): attempt.final_attack = pitch.duplicate()
+	if not measured or observed <= int(attempt.observed): return true
+	if absf(distance - float(attempt.last)) > 2.5 or distance > float(attempt.best) + 0.65 or distance < -0.45:
+		_close_open_slide_in(true)
+		return false
+	attempt.observed = observed
+	attempt.last = distance
+	if distance < float(attempt.best) - 0.13:
+		attempt.best = distance
+		attempt.steps += 1
+	if bool(pitch.get("recognition_final", false)) and int(attempt.steps) == 0 and observed_host - onset_host >= 0.12:
+		_close_open_slide_in(false)
+		return false
+	if not attempt.has("attack") or int(attempt.steps) < 2 or distance > OPEN_SLIDE_IN_REACH \
+			or float(attempt.start) - distance < OPEN_SLIDE_IN_MOTION \
+			or not _open_slide_components_follow_path(attempt, nominal, direction, distance): return true
+	var attack: Dictionary = attempt.attack
+	coordinates = _input_coordinates(attack)
+	var attack_notes: Array[int] = attempt.attacks
+	if not is_same(_open_slide_in_owner(int(coordinates.tick), attack_notes, target), target):
+		_close_open_slide_in(false)
+		return false
+	_close_open_slide_in(false)
+	if wait_mode:
+		_wait_evidence[int(target.id)] = {"onset_host_seconds": attack.get("onset_host_seconds", 0)}
+		_complete_wait_onset(session, onset)
+		_award_note(target, "PERFECT", 0.0, _now())
+		last_grade = "PERFECT"
+		last_heard = note_name(nominal)
+		judgement_until_usec = _now() + 500000
+		judged.emit({"id": target.id, "grade": last_grade, "reason": "wait_correct", "legato_source": "open_slide_in",
+			"midi": nominal, "fret": target.fret, "string": target.string, "due_usec": target.due_usec,
+			"onset_id": onset, "session_id": session, "onset_host_seconds": onset_host,
+			"input_wall_usec": coordinates.wall, "measured_midi": nominal - direction * distance})
+		_finish_wait([target])
+		_wait_evidence.clear()
+		_update_score_points(_now())
+	else:
+		_consume_attack(key)
+		_register_component(target, pitch, coordinates, "open_slide_in")
+	if fast_routes_enabled or score_points_enabled or public_single_enabled:
+		var evidence := _fast_evidence(attack, "native", true)
+		evidence["due_usec"] = target.due_usec
+		for midi in attack_notes: _remember_awarded_attack(evidence, midi)
+		_remember_awarded_attack(evidence, nominal)
+	_refresh_target()
+	changed.emit()
+	return true
+
+
 func slide_visual_state() -> Dictionary:
-	if not follow_active or paused or phase == "complete": return {}
-	return _slide_tracker.state_at(_now() - _active_offset_usec, time_at_beat)
+	var states := slide_visual_states()
+	return states[0] if not states.is_empty() else {}
 
 
 func slide_visual_states() -> Array[Dictionary]:
 	if not follow_active or paused or phase == "complete": return []
-	return _slide_tracker.states_at(_now() - _active_offset_usec, time_at_beat)
+	return _slide_tracker.states_at(_now() - _active_offset_usec, time_at_beat, waiting_targets())
 
 
 func slide_visual_routes() -> Array[Dictionary]:
@@ -1782,6 +2409,7 @@ func _gesture_key(note: Dictionary) -> String:
 
 func _prepare_judgment_traits() -> void:
 	_has_harmonic_targets = _chart.any(_relaxed_harmonic)
+	_has_open_slide_ins = _chart.any(_can_follow_open_slide_in)
 	var bend_bases := {}
 	for route in _bend_tracker.routes_for_display():
 		if float(route.max_semitones) <= 0.0: continue
@@ -1794,6 +2422,7 @@ func _prepare_judgment_traits() -> void:
 			if started: bend_bases[_gesture_key(member)] = float(route.base_midi)
 	for note in _chart:
 		note.erase("_upward_bend_base")
+		if bend_bases.is_empty(): continue
 		var key := _gesture_key(note)
 		if bend_bases.has(key): note["_upward_bend_base"] = bend_bases[key]
 
@@ -1938,6 +2567,7 @@ func _record_hit_timing(timing_ms: float, mapped: bool, recognition_ms: float) -
 
 
 func _credit_hit(target: Dictionary, grade: String) -> void:
+	if wait_mode: _remember_wait_rewind_point(target)
 	correct += 1
 	if bool(target.get("attack_scored", true)):
 		_judgment_multiplier_sum += Score.grade_multiplier(grade)
@@ -2154,12 +2784,77 @@ func _bound_observe_sources(pitch: Dictionary) -> bool:
 
 
 
-func _bound_legato_qualifies(note: Dictionary, predecessor: Dictionary, pitch: Dictionary, target_tick: int) -> bool:
-	_bound_reason = ""
+func _bound_packet_is_current(pitch: Dictionary) -> bool:
 	if bool(pitch.get("attack_revision_only", false)): return false
 	var packet_host := float(pitch.get("sample_host_seconds", 0.0))
 	var packet_sample := roundi(packet_host * 1000000.0) if packet_host > 0.0 else int(pitch.get("received_usec", int(clock_usec.call())))
-	if str(pitch.get("session_id", "")) != _bound_source_session or int(pitch.get("discontinuities", 0)) != _bound_epoch or packet_sample != _bound_sample: return false
+	return str(pitch.get("session_id", "")) == _bound_source_session \
+		and int(pitch.get("discontinuities", 0)) == _bound_epoch and packet_sample == _bound_sample
+
+
+func _linked_hammer_pull_origin(note: Dictionary, predecessor: Dictionary) -> int:
+	if note.get("attack_required", true) or not note.get("pitch_required", true): return -1
+	var source: Variant = note.get("hammer_origin_id")
+	if source == null or predecessor.is_empty() or predecessor.get("source_note_id") != source: return -1
+	if int(predecessor.string) != int(note.string) or predecessor.get("staff_id", 0) != note.get("staff_id", 0) \
+			or predecessor.get("source_voice_index", 0) != note.get("source_voice_index", 0): return -1
+	if int(predecessor.due_usec) >= int(note.due_usec) or int(predecessor.due_usec) + int(predecessor.duration_usec) < int(note.due_usec) - 150000: return -1
+	var origin := _attack_midi(predecessor)
+	var direction := signi(int(note.fret) - int(predecessor.fret))
+	if direction == 0 or signi(_attack_midi(note) - origin) != direction: return -1
+	# A middle note can carry a label for its outgoing gesture. The
+	# verified predecessor and frets describe the incoming edge here.
+	if note.get("hammer_destination_id") == null:
+		var techniques: Array = note.get("techniques", [])
+		if (techniques.has("pull_off") and direction > 0) or (techniques.has("hammer_on") and direction < 0): return -1
+	return origin
+
+
+func _pending_hammer_pull_origin(note: Dictionary, predecessor: Dictionary, pitch: Dictionary) -> int:
+	# A linked pull-off can keep reporting its plucked origin for several
+	# hundred milliseconds. Let that pluck settle before charging an error.
+	var origin := _linked_hammer_pull_origin(note, predecessor)
+	if origin < 0 or predecessor.status != "hit" or not _bound_packet_is_current(pitch): return -1
+	if probe == null or not probe.clock_ready or int(pitch.get("onset_id", 0)) <= 0 \
+			or not pitch.get("recognition_measured", false) or not pitch.get("onset_notes", []).has(origin): return -1
+	var host := float(pitch.get("onset_host_seconds", 0.0))
+	if not is_finite(host) or host <= 0.0 or probe.host_to_ticks_usec(host) < _input_wall_floor: return -1
+	var age := _bound_sample - roundi(host * 1000000.0)
+	return origin if age >= 0 and age <= 350000 else -1
+
+
+func _settled_hammer_pull_extras(note: Dictionary, pitch: Dictionary, extras: Array[int]) -> Array[int]:
+	var origin := _linked_hammer_pull_origin(note, _legato_predecessor(note))
+	var target := _attack_midi(note)
+	if origin < 0 or _bound_recent_primary.size() != 2: return []
+	for observed in _bound_recent_primary:
+		if absf(observed - target) > 0.35: return []
+	var lead: Dictionary = pitch.get("lead_observation", {})
+	var lead_host := float(lead.get("observed_host_seconds", 0.0))
+	if not is_finite(lead_host) or lead_host <= 0.0: return []
+	var lead_sample := roundi(lead_host * 1000000.0)
+	var analysis_age := _bound_sample - lead_sample
+	var verified_age := lead_sample - _bound_primary_valid_sample
+	var lead_frequency := float(lead.get("frequency", 0.0))
+	if analysis_age < 0 or analysis_age > 30000 or verified_age < 0 or verified_age > 30000: return []
+	if not is_finite(lead_frequency) or lead_frequency <= 0.0 or lead.get("source") != "mpm": return []
+	var target_frequency := 440.0 * pow(2.0, (target - 69.0) / 12.0)
+	if absf(12.0 * log(lead_frequency / target_frequency) / log(2.0)) > 0.35: return []
+	var onset_host := float(pitch.get("onset_host_seconds", 0.0))
+	if not is_finite(onset_host) or onset_host <= 0.0 or probe == null or not probe.clock_ready: return []
+	var onset_tick := probe.host_to_ticks_usec(onset_host) - _wait_shift_usec - _active_offset_usec
+	if int(_bound_seen_primary.get(origin, -1)) < onset_tick: return []
+	# An observed third foreground pitch in this attempt is real evidence.
+	# Only candidates that vanished without becoming that pitch can expire.
+	var transient_extras: Array[int] = []
+	for extra in extras:
+		if int(_bound_seen_primary.get(extra, -1)) < onset_tick: transient_extras.append(extra)
+	return AttackNoiseEvidence.expired_legato_extras(pitch, origin, target, transient_extras, lead_host)
+
+
+func _bound_legato_qualifies(note: Dictionary, predecessor: Dictionary, pitch: Dictionary, target_tick: int) -> bool:
+	_bound_reason = ""
+	if not _bound_packet_is_current(pitch): return false
 	if predecessor.is_empty():
 		if not bool(note.get("boundary_legato", false)): return false
 	else:
@@ -2168,6 +2863,8 @@ func _bound_legato_qualifies(note: Dictionary, predecessor: Dictionary, pitch: D
 		if predecessor["status"] != "hit" and float(predecessor.get("held_seconds", 0)) <= 0.005 and not bool(predecessor.get("carry_in", false)): return false
 	if _is_tie_extension(note) or (not predecessor.is_empty() and _attack_midi(predecessor) == _attack_midi(note)):
 		_bound_reason = "same_pitch_continuation"; return true
+	if note.get("hammer_origin_id") != null and not predecessor.is_empty() and _linked_hammer_pull_origin(note, predecessor) < 0:
+		return false
 	var target := target_pitch_at(note, target_tick)
 	var origin := _attack_midi(predecessor) if not predecessor.is_empty() else -1
 	var origin_hit := int(predecessor.get("due_usec", -1)) + roundi(float(predecessor.get("timing_ms", 0.0)) * 1000.0)
@@ -2179,6 +2876,11 @@ func _bound_legato_qualifies(note: Dictionary, predecessor: Dictionary, pitch: D
 		var onset_sample := roundi(onset_host * 1000000.0)
 		if _attacked_midis(pitch).has(roundi(target)) and (predecessor.is_empty() or onset_tick > origin_hit + 1) and _bound_sample >= onset_sample and _bound_sample - onset_sample <= SlidePitchTracker.SAMPLE_GAP_USEC:
 			_bound_reason = "new_attack_identity"; return true
+	if _slide_tracker.links_target(note):
+		if not _slide_tracker.settled_transition(note, _bound_sample).is_empty():
+			_bound_reason = "linked_slide_trajectory"
+			return true
+		return false
 	if _bound_recent_primary.size() == 2 and _bound_primary_birth_sample >= 0 and _bound_sample - _bound_primary_birth_sample <= SlidePitchTracker.SAMPLE_GAP_USEC and (predecessor.is_empty() or int(_bound_seen_primary.get(origin, -1)) >= origin_hit):
 		if absf(_bound_recent_primary[0] - target) <= 0.65 and absf(_bound_recent_primary[1] - target) <= 0.65:
 			_bound_reason = "primary_path"; return true
@@ -2203,6 +2905,15 @@ func _bound_legato_qualifies(note: Dictionary, predecessor: Dictionary, pitch: D
 	return false
 
 
+func _legato_predecessor(note: Dictionary) -> Dictionary:
+	for index in range(target_notes.size() - 1, -1, -1):
+		var previous := target_notes[index]
+		if float(previous.beat) >= float(note.beat) or int(previous.string) != int(note.string): continue
+		if previous.get("staff_id", 0) != note.get("staff_id", 0) or previous.get("source_voice_index", 0) != note.get("source_voice_index", 0): continue
+		return previous
+	return {}
+
+
 func _judge_legato_inputs(pitch: Dictionary) -> void:
 	if not follow_active or _now() < count_in_until + _active_offset_usec: return
 	var raw := int(pitch.get("received_usec", int(clock_usec.call())))
@@ -2218,20 +2929,15 @@ func _judge_legato_inputs(pitch: Dictionary) -> void:
 		if note.get("score_assist", false) or note["status"] != "pending" or bool(note.get("attack_required", true)): continue
 		if _is_tie_extension(note) and tick < int(note["due_usec"]): continue
 		if tick < int(note["due_usec"]) - roundi(GOOD_MS * active_timing_scale * 1000) or tick > int(note["due_usec"]) + roundi(active_hit_window_ms * 1000): continue
-		if not _pitch_matches(note, raw): continue
-		var predecessor: Dictionary = {}
-		for previous in target_notes:
-			if int(previous["string"]) != int(note["string"]) or float(previous["beat"]) >= float(note["beat"]): continue
-			if previous.get("staff_id", 0) != note.get("staff_id", 0): continue
-			if predecessor.is_empty() or float(previous["beat"]) > float(predecessor["beat"]): predecessor = previous
-		if predecessor.is_empty():
-			if not bool(note.get("boundary_legato", false)): continue
-		else:
-			var end := int(predecessor["due_usec"]) + int(predecessor["duration_usec"])
-			if end < int(note["due_usec"]) - 150000: continue
-			if predecessor["status"] != "hit" and float(predecessor.get("held_seconds", 0)) <= 0.005 and not bool(predecessor.get("carry_in", false)): continue
+		var arrival := _slide_tracker.settled_transition(note, _bound_sample)
+		if not _pitch_matches(note, raw) and arrival.is_empty(): continue
+		var predecessor := _legato_predecessor(note)
 		if not _bound_legato_qualifies(note, predecessor, pitch, raw): continue
-		var coordinates := {"tick": tick, "raw": raw, "mapped": mapped}
+		var strike := raw
+		if _bound_reason == "linked_slide_trajectory":
+			strike = int(arrival.arrival_usec) - _wait_shift_usec
+			if strike < _resume_after_usec or strike - _active_offset_usec < int(note.due_usec) - roundi(GOOD_MS * active_timing_scale * 1000): continue
+		var coordinates := {"tick": strike - _active_offset_usec, "raw": strike, "mapped": mapped}
 		_register_component(note, pitch, coordinates, "legato_pitch")
 		dirty = true
 	if dirty:
@@ -2518,6 +3224,7 @@ func _credit_played_prefix() -> void:
 	early = 0
 	late = 0
 	_wait_total_usec = 0
+	_wait_rewind_points.clear()
 	_wait_evidence.clear()
 	_wait_error_keys.clear()
 	_wait_delivery_group_id = -1
@@ -2560,6 +3267,11 @@ func _next_wait_group(manual_only := false) -> Array[Dictionary]:
 	return group
 
 
+func waiting_targets() -> Array[Dictionary]:
+	if waiting_for_input: return _next_wait_group(true)
+	return []
+
+
 func _sync_targets() -> void:
 	if not follow_active or paused or phase == "complete": return
 	if wait_mode and not waiting_for_input:
@@ -2591,6 +3303,8 @@ func _sync_targets() -> void:
 			_wait_delivery_group_id = int(group[0]["id"])
 			waiting_for_input = true
 			phase = "listen"
+			_advance_sustain(_wait_at_usec)
+			_remember_wait_rewind_point(group[0])
 			changed.emit()
 	_credit_due_assists(_now())
 
@@ -2659,9 +3373,18 @@ func _finish_wait(group: Array[Dictionary] = [], pausing := false) -> void:
 	if wall >= _harmonic_until_wall: _harmonic_until_usec = 0
 
 
-func _advance_wait_to(due: int) -> void:
+func _advance_wait_to(due: int, group: Array[Dictionary]) -> void:
 	var advance := due - _now()
 	if advance <= 0: return
+	# Early confirmation still counts, but a written hammer, pull or slide
+	# traverses its own duration instead of seeking the score and backing.
+	for note in group:
+		var marks: Array = note.get("techniques", [])
+		if note.get("hammer_origin_id") != null or note.get("hammer_destination_id") != null \
+				or note.get("slide_origin_id") != null or note.get("slide_target_id") != null \
+				or int(note.get("slide_in_type", 0)) > 0 or int(note.get("slide_out_type", 0)) > 0 \
+				or ["hammer_on", "pull_off", "slide", "slide_in", "slide_out", "legato_slide", "shift_slide"].any(marks.has):
+			return
 	_wait_shift_usec -= advance
 	# Manual sustains lose the skipped interval. Assisted targets get full credit.
 	for note in target_notes:
@@ -2675,6 +3398,7 @@ func skip_wait_target() -> bool:
 	if not wait_mode or paused or not follow_active: return false
 	_sync_targets()
 	if not waiting_for_input: return false
+	_close_open_slide_in(false)
 	var group := _next_wait_group()
 	for note in group:
 		note["status"] = "miss"
@@ -2690,6 +3414,108 @@ func skip_wait_target() -> bool:
 	_finish_wait()
 	_wait_evidence.clear()
 	_refresh_target()
+	changed.emit()
+	return true
+
+
+func _remember_wait_rewind_point(target: Dictionary) -> void:
+	# Song/practice charts unfold finite score indices. Only remember groups
+	# that can be played from a new pick after the transport clears old input.
+	if _looping: return
+	var beat := float(target.beat)
+	if not _wait_rewind_points.is_empty() and beat <= float(_wait_rewind_points.back().beat): return
+	var index := int(target.score_index)
+	while index > 0 and float(_chart[index - 1].beat) == beat: index -= 1
+	var playable := false
+	for score_index in range(index, _chart.size()):
+		var note := _chart[score_index]
+		if float(note.beat) != beat: break
+		if not note.get("score_assist", false) and not note.get("carry_in", false) and note.get("attack_required", true):
+			playable = true
+			break
+	if not playable: return
+	var totals := []
+	for field in WAIT_REWIND_TOTALS: totals.append(get(field))
+	var overlapping: Array[Dictionary] = []
+	for note in target_notes:
+		if int(note.score_index) >= index: break
+		if int(note.due_usec) + int(note.duration_usec) > int(target.due_usec) and not note.get("sustain_closed", false):
+			overlapping.append(note.duplicate())
+	_wait_rewind_points.append({"beat": beat, "index": index, "totals": totals,
+		"overlapping": overlapping, "recognition_count": _hit_recognition.size()})
+
+
+func _previous_wait_point() -> int:
+	if not wait_mode or not waiting_for_input or not follow_active or paused or phase == "complete": return -1
+	var index := _wait_rewind_points.size() - 1
+	if index >= 0 and time_at_beat(float(_wait_rewind_points[index].beat)) >= _wait_at_usec: index -= 1
+	return index
+
+
+func can_rewind_wait_target() -> bool:
+	return _previous_wait_point() >= 0
+
+
+func rewind_wait_target() -> bool:
+	var point_index := _previous_wait_point()
+	if point_index < 0: return false
+	var point := _wait_rewind_points[point_index]
+	_wait_rewind_points.resize(point_index + 1)
+	var first := int(point.index)
+	var destination := time_at_beat(float(point.beat))
+	var wall := int(clock_usec.call())
+	for index in WAIT_REWIND_TOTALS.size(): set(WAIT_REWIND_TOTALS[index], point.totals[index])
+	_hit_recognition.resize(int(point.recognition_count))
+	_technique_bonus.rewind_from(first)
+	for index in range(first, _chart.size()): _prepare_budget(_chart[index], index)
+	_refresh_score_budget()
+	target_notes.clear()
+	for saved: Dictionary in point.overlapping:
+		var note := saved.duplicate()
+		note["due_usec"] = time_at_beat(float(note.beat))
+		note["duration_usec"] = time_at_beat(float(note.beat) + float(note.duration_beats)) - int(note.due_usec)
+		if int(note.due_usec) + int(note.duration_usec) <= destination: continue
+		note["sustain_cursor_usec"] = destination
+		note["required_seconds"] = _chart[int(note.score_index)].required_seconds
+		_chart[int(note.score_index)]["sustain_closed"] = false
+		target_notes.append(note)
+	_chart_index = first
+	_scheduled_all = false
+	_schedule(destination)
+	_wait_shift_usec = wall - destination
+	_wait_at_usec = destination
+	_wait_started_wall = wall
+	# The backing may still be paused at the old cursor. Resume seeks to
+	# this beat and must not credit any of that old position as already heard.
+	_wait_delivery_limit_usec = 0
+	_wait_delivery_until_wall = 0
+	_wait_delivery_group_id = int(_next_wait_group(true)[0].id)
+	_early_bridge_group_id = -1
+	_resume_after_usec = destination
+	_input_wall_floor = wall
+	_wait_evidence.clear()
+	_wait_error_keys.clear()
+	_close_open_slide_in(false)
+	_slide_tracker.reset_round()
+	_bend_tracker.reset_round()
+	_schedule_public_dyad(false)
+	_fast_edge = {}
+	_fast_latest_pitch = {}
+	_clear_score_points()
+	sounding_midi = -1
+	sounding_midis.clear()
+	sounding_pitches.clear()
+	sounding_until_usec = 0
+	_sounding_until_wall = 0
+	_harmonic_until_usec = 0
+	_harmonic_until_wall = 0
+	last_measurement = {}
+	last_grade = ""
+	has_timing_result = false
+	judgement_until_usec = 0
+	chart_revision += 1
+	_refresh_target()
+	_update_score_points(destination)
 	changed.emit()
 	return true
 
@@ -2762,7 +3588,8 @@ func _remember_awarded_attack(evidence: Dictionary, midi: int) -> void:
 			return
 	_wait_awarded_attacks.append({"key": key, "origin": origin, "session": evidence.capture_session,
 		"detector": evidence.detector, "epoch": evidence.epoch, "due_usec": evidence.get("due_usec", -1), "midis": [midi] if midi >= 0 else [],
-		"voicing": evidence.get("voicing", []), "sample_frontier": evidence.get("sample_frontier", 0)})
+		"voicing": evidence.get("voicing", []), "sample_frontier": evidence.get("sample_frontier", 0),
+		"repeated_shape": evidence.get("repeated_shape", false)})
 	if _wait_awarded_attacks.size() > 64: _wait_awarded_attacks.pop_front()
 
 
@@ -2845,7 +3672,7 @@ func _handle_wait_pitch(pitch: Dictionary) -> void:
 			for note in group:
 				if note.get("attack_required", true) and attacks.has(_attack_midi(note)):
 					_complete_wait_onset(session, onset)
-					_advance_wait_to(int(note["due_usec"]))
+					_advance_wait_to(int(note["due_usec"]), group)
 					_advance_sustain(_now())
 					return
 			if not attacks.is_empty(): _judge_extra_input(pitch, attacks[0], int(coordinates["tick"]), key)
@@ -2863,6 +3690,11 @@ func _handle_wait_pitch(pitch: Dictionary) -> void:
 	# higher pitch. Otherwise a mixed group could spend that same voice twice.
 	var claimed_bend_attacks := _ordinary_attack_reservations(group, attacks)
 	var claimed_bend_holds := _ordinary_hold_reservations(group, tick)
+	var resolved_origins: Array[int] = []
+	var approaching_origins: Array[int] = []
+	var continuation_paths := {}
+	var current_input := _bound_packet_is_current(pitch) and int(clock_usec.call()) - sample_wall < 100000
+	var mixed_ties := group.any(_is_tie_extension)
 	for note in group:
 		var id := int(note["id"])
 		var midi := _attack_midi(note)
@@ -2891,22 +3723,52 @@ func _handle_wait_pitch(pitch: Dictionary) -> void:
 			var held_midi := _matching_sounding_midi(note, tick, claimed_bend_holds)
 			held = held_midi >= 0
 			if held: claimed_bend_holds[held_midi] = true
-		if held and not bool(note.get("attack_required", true)) and not _is_tie_extension(note):
-			var predecessor: Dictionary = {}
-			for previous in target_notes:
-				if int(previous["string"]) != int(note["string"]) or float(previous["beat"]) >= float(note["beat"]) or previous.get("staff_id", 0) != note.get("staff_id", 0): continue
-				if predecessor.is_empty() or float(previous["beat"]) > float(predecessor["beat"]): predecessor = previous
-			held = _bound_legato_qualifies(note, predecessor, pitch, tick)
+		var continuation := false
+		var requires_attack := bool(note.get("attack_required", true))
+		var linked_slide := _slide_tracker.links_target(note)
+		if group.size() == 1 and near and current_input and requires_attack and not _wait_evidence.has(id) \
+				and int(note.get("slide_out_type", 0)) == 2 and not _wait_error_keys.has(key):
+			var original_pitch := _slide_tracker.verified_turnaround_origin(note, _legato_predecessor(note), pitch, _bound_sample)
+			if original_pitch >= 0:
+				continuation = true
+				continuation_paths[id] = "linked_slide_turnaround"
+				resolved_origins.append(original_pitch)
+				can_advance = true
+		# A linked shift slide into held tie voices can complete from measured
+		# same-string motion. All other shift targets keep their written repick.
+		var mixed_shift: bool = mixed_ties and linked_slide and note.get("techniques", []).has("shift_slide")
+		if not _is_tie_extension(note) and (not requires_attack or mixed_shift):
+			var predecessor := _legato_predecessor(note)
+			var arrival := _slide_tracker.settled_transition(note, _bound_sample) if current_input else {}
+			if (held or not arrival.is_empty()) and _bound_legato_qualifies(note, predecessor, pitch, tick):
+				if not requires_attack or _bound_reason == "linked_slide_trajectory":
+					continuation = true
+					continuation_paths[id] = _bound_reason
+					var origin := _linked_hammer_pull_origin(note, predecessor)
+					if _bound_reason == "linked_slide_trajectory" and int(arrival.origin_onset) == onset:
+						origin = int(arrival.origin_midi)
+					if origin >= 0 and origin != midi:
+						resolved_origins.append(origin)
+						if _bound_reason != "linked_slide_trajectory": can_advance = true
+					if _bound_reason == "linked_slide_trajectory" and (near or (group.size() == 1 and not requires_attack \
+							and not _wait_error_keys.has(key) and _slide_tracker.verified_turnaround_return(note, predecessor, pitch, _bound_sample))):
+						can_advance = true
+			if not continuation and current_input:
+				var origin := _pending_hammer_pull_origin(note, predecessor, pitch)
+				if linked_slide and not predecessor.is_empty() and predecessor.status == "hit":
+					origin = _slide_tracker.sounding_origin(note, _bound_sample, onset)
+				if origin >= 0: approaching_origins.append(origin)
+			if not requires_attack: held = continuation
 		var present: bool
-		if not bool(note.get("attack_required", true)):
+		if not requires_attack:
 			var origin := _settled_legato_origin(note, pitch) if held and not _is_tie_extension(note) else -1
-			if origin >= 0 and origin != midi: can_advance = true
+			if origin >= 0 and origin != midi and continuation_paths.get(id) != "linked_slide_trajectory": can_advance = true
 			present = held
 		elif unpitched:
 			present = has_attack or _wait_evidence.get(id, {}).get("key", "") == key
 		else:
-			present = has_attack or (_wait_evidence.has(id) and held)
-		if present and not unpitched and not plan.is_empty() and observed.has(midi):
+			present = continuation or has_attack or (_wait_evidence.has(id) and held)
+		if present and not unpitched and (not plan.is_empty() or continuation) and observed.has(midi):
 			present = false # A MIDI component cannot distinguish two strings in unison.
 		if present:
 			sounding_group.append(note)
@@ -2928,14 +3790,21 @@ func _handle_wait_pitch(pitch: Dictionary) -> void:
 	if usable and (contributed_attack or (fresh and not attacks.is_empty())):
 		_track_wait_onset(key, group_id)
 	var resolved_origin := _settled_legato_origin(group[0], pitch) if all_present and group.size() == 1 else -1
+	if resolved_origin >= 0: resolved_origins.append(resolved_origin)
+	if all_present and current_input and group.size() > 1:
+		for note in group:
+			if continuation_paths.get(int(note.id)) != "linked_slide_trajectory": continue
+			var midpoint := _slide_tracker.traversed_attack_midpoint(note, pitch, _bound_sample)
+			if midpoint >= 0: resolved_origins.append(midpoint)
 	var tolerated_extras: Array[int] = []
 	# Wait for a final correction before counting an extra voice. No invalid
 	# chord evidence can leak into the next retry.
 	if usable and fresh and not expected.is_empty():
 		var extras: Array[int] = []
+		var virtual_slide_origin := _slide_tracker.virtual_origin_subharmonic(group, pitch, _bound_sample) if current_input else -1
 		if not unpitched_target or reduced:
 			for midi in attacks:
-				if expected.has(midi) or assisted_pitches.has(midi) or midi == resolved_origin or _expected_pitch_at(tick, midi) or _protected_input(tick, midi): continue
+				if midi == virtual_slide_origin or expected.has(midi) or assisted_pitches.has(midi) or resolved_origins.has(midi) or approaching_origins.has(midi) or _expected_pitch_at(tick, midi) or _protected_input(tick, midi): continue
 				extras.append(midi)
 		# A partial, freshly confirmed pitched group can bridge the rest of
 		# this subdivision. Confirmed off-chart voices never extend the clock.
@@ -2947,8 +3816,14 @@ func _handle_wait_pitch(pitch: Dictionary) -> void:
 		if all_present and not group.any(_relaxed_harmonic):
 			for midi in AttackNoiseEvidence.extra_candidates(pitch, observed if reduced else expected, unpitched_target):
 				if expected.has(midi): continue
-				if assisted_pitches.has(midi) or midi == resolved_origin or _expected_pitch_at(tick, midi, unpitched_target) or _protected_input(tick, midi) or extras.has(midi): continue
+				if assisted_pitches.has(midi) or resolved_origins.has(midi) or _expected_pitch_at(tick, midi, unpitched_target) or _protected_input(tick, midi) or extras.has(midi): continue
 				extras.append(midi)
+		if all_present and current_input and not extras.is_empty() and group.size() == 1 \
+				and continuation_paths.get(int(group[0].id)) == "primary_path":
+			for extra in _settled_hammer_pull_extras(group[0], pitch, extras):
+				resolved_origins.append(extra)
+				tolerated_extras.append(extra)
+				extras.erase(extra)
 		if not extras.is_empty():
 			# Only complete, same-attack acoustic evidence can excuse a brief,
 			# much weaker neighbour. Provisional packets cannot pass this group.
@@ -2957,20 +3832,21 @@ func _handle_wait_pitch(pitch: Dictionary) -> void:
 			var isolated_slide := all_present and group.size() == 1 and int(group[0].get("slide_out_type", 0)) == 2 \
 				and _slide_tracker.confirms_isolated_origin(group[0], pitch)
 			if all_present and (isolated_slide or AttackNoiseEvidence.tolerates(pitch, observed if reduced else expected, extras)):
-				tolerated_extras.assign(extras)
+				tolerated_extras.append_array(extras)
 				extras.clear()
 		if not extras.is_empty():
 			_reject_wait_evidence_through(session, onset)
 			if not final: return
-			# Only one consistently reported wrong note can later be explained
-			# by a linked origin; mixed extras stay disqualifying for this pluck.
-			var sole_extra := extras[0] if extras.size() == 1 else MULTIPLE_WRONG_PITCHES
+			# Keep the actual wrong pitches so a proven multi-string transition
+			# can explain its own origins without excusing an unrelated pitch.
 			if _wait_error_keys.has(key):
-				if _wait_error_keys[key] != sole_extra: _wait_error_keys[key] = MULTIPLE_WRONG_PITCHES
+				for midi in extras:
+					if not _wait_error_keys[key].has(midi): _wait_error_keys[key].append(midi)
 				return
-			_wait_error_keys[key] = sole_extra
+			_wait_error_keys[key] = extras
 			_wait_delivery_group_id = group_id
 			_wait_delivery_until_wall = 0
+			_remember_wait_rewind_point(group[0])
 			wrong += 1
 			combo = 0
 			last_grade = "WRONG"
@@ -2981,12 +3857,12 @@ func _handle_wait_pitch(pitch: Dictionary) -> void:
 				"due_usec": group[0]["due_usec"], "onset_id": onset, "session_id": pitch.get("session_id", "")})
 			changed.emit()
 			return
-	if _wait_error_keys.has(key) and _wait_error_keys[key] != resolved_origin:
+	if _wait_error_keys.has(key) and not _wait_error_keys[key].all(resolved_origins.has):
 		_reject_wait_evidence_through(session, onset)
 		return
 	if not all_present: return
 	if can_advance:
-		_advance_wait_to(int(group[0]["due_usec"]))
+		_advance_wait_to(int(group[0]["due_usec"]), group)
 		tick = _now()
 	elif not near:
 		return
@@ -2995,15 +3871,18 @@ func _handle_wait_pitch(pitch: Dictionary) -> void:
 			if not sounding_group.has(note): _omit_chord_voice(note, onset, session)
 	for note in sounding_group:
 		_award_note(note, "PERFECT", 0.0, tick)
+		var legato_source: String = continuation_paths.get(int(note.id), "")
+		if legato_source == "linked_slide_turnaround": _slide_tracker.mark_turnaround_accepted(note)
 		var evidence: Dictionary = _wait_evidence.get(int(note["id"]), {})
+		if not evidence.is_empty(): evidence["due_usec"] = note.due_usec
 		if _relaxed_harmonic(note) and not evidence.is_empty():
-			evidence["due_usec"] = note.due_usec
 			_remember_awarded_attack(evidence, -1)
 			for midi in attacks: _remember_awarded_attack(evidence, midi)
 		if (fast_routes_enabled or score_points_enabled or public_single_enabled) and not evidence.is_empty() and note.get("pitch_required", true) and not _relaxed_harmonic(note):
 			_remember_awarded_attack(evidence, int(evidence.get("heard_midi", _attack_midi(note))))
 		_complete_wait_onset(str(evidence.get("session_id", "")), int(evidence.get("onset_id", 0)))
 		judged.emit({"id": note["id"], "grade": "PERFECT", "reason": "wait_correct",
+			"legato_source": legato_source,
 			"harmonic_sound_tolerance": _relaxed_harmonic(note),
 			"recognition_path": "public_chord" if pitch.get("public_chord_confirmed", false) else "public_dyad" if pitch.get("public_dyad_confirmed", false) else pitch.get("recognition_path", "native"),
 			"tolerated_extra_midis": tolerated_extras,
@@ -3017,6 +3896,7 @@ func _handle_wait_pitch(pitch: Dictionary) -> void:
 	_finish_wait(sounding_group)
 	_wait_evidence.clear()
 	_refresh_target()
+	_update_score_points(_now())
 	changed.emit()
 
 
@@ -3079,10 +3959,77 @@ func _track_wait_onset(key: String, group_id: int) -> void:
 		_onset_groups.erase(oldest)
 
 
+func _try_wait_rolled_attack(group: Array[Dictionary], pitch: Dictionary) -> bool:
+	if not pitch.get("recognition_measured", false): return false
+	var bass := _plain_public_notes(group)
+	if bass.size() != 1: return false
+	var due := int(group[0].due_usec)
+	var next_due := -1
+	var following: Array[Dictionary] = []
+	for note in target_notes:
+		if int(note.due_usec) <= due or note.status != "pending": continue
+		if following.is_empty():
+			next_due = int(note.due_usec)
+			if next_due - due < 25000 or next_due - due > 80000: return false
+		elif int(note.due_usec) != next_due:
+			break
+		following.append(note)
+	var upper := _plain_public_notes(following)
+	var spacing := float(next_due - due) / 1e6
+	var upper_origin := WaitVoicingRescue.rolled_attack(pitch, bass[0], upper, spacing)
+	if upper_origin <= 0.0: return false
+	if not _accept_fast_group(group, pitch, bass, "rolled_voice", true): return false
+	# The second, measured rise has its own sample-based identity. A repeat
+	# of the combined native packet is already consumed by the bass group.
+	var upper_packet := pitch.duplicate()
+	upper_packet["onset_host_seconds"] = upper_origin
+	_accept_fast_group(following, upper_packet, upper, "rolled_voice", false)
+	return true
+
+
+func _try_wait_rolled_continuation(pitch: Dictionary) -> bool:
+	if _wait_awarded_attacks.is_empty() or not pitch.get("recognition_measured", false): return false
+	var prior := _wait_awarded_attacks[-1]
+	var bass_due := int(prior.due_usec)
+	if bass_due < 0 or prior.midis.size() != 1: return false
+	var capture := str(pitch.get("session_id", ""))
+	var onset := int(pitch.get("onset_id", 0))
+	var origin := float(pitch.get("onset_host_seconds", 0.0))
+	if prior.session != capture or int(prior.epoch) != int(pitch.get("discontinuities", 0)) \
+			or absf(origin - float(prior.origin)) > .020: return false
+	var gate: Dictionary = pitch.get("noise_gate", {})
+	if not gate.get("gate_open", false) or gate.get("calibrating", false): return false
+	var group := _next_wait_group()
+	if group.size() < 2: return false
+	var upper_due := int(group[0].due_usec)
+	var spacing := upper_due - bass_due
+	if spacing < 25000 or spacing > 80000: return false
+	var preceding: Array[Dictionary] = []
+	for note in target_notes:
+		var due := int(note.due_usec)
+		if due >= upper_due: break
+		if due > bass_due: return false
+		if due == bass_due: preceding.append(note)
+	if preceding.size() != 1 or preceding[0].status != "hit": return false
+	var bass := _plain_public_notes(preceding)
+	if bass.size() != 1 or int(prior.midis[0]) != bass[0]: return false
+	var upper := _plain_public_notes(group)
+	var upper_origin := WaitVoicingRescue.rolled_attack(pitch, bass[0], upper, float(spacing) / 1e6)
+	if upper_origin <= 0: return false
+	var upper_packet := pitch.duplicate()
+	upper_packet["onset_host_seconds"] = upper_origin
+	if not _accept_fast_group(group, upper_packet, upper, "rolled_voice", false): return false
+	_complete_wait_onset(capture, onset)
+	return true
+
+
 func _try_wait_voicing_rescue(pitch: Dictionary) -> bool:
-	if not wait_mode or not waiting_for_input or probe == null or not probe.clock_ready: return false
+	if not wait_mode or probe == null or not probe.clock_ready: return false
+	if _try_wait_rolled_continuation(pitch): return true
+	if not waiting_for_input: return false
 	var group := _next_wait_group()
 	var wanted := _plain_public_notes(group, true)
+	if wanted.size() == 1 and _try_wait_rolled_attack(group, pitch): return true
 	if wanted.size() < 2: return false
 	var origin := float(pitch.get("onset_host_seconds", 0))
 	var sample := float(pitch.get("sample_host_seconds", 0))
@@ -3091,7 +4038,11 @@ func _try_wait_voicing_rescue(pitch: Dictionary) -> bool:
 	var session := str(pitch.get("session_id", ""))
 	var witnesses := _public_dyad_route.nearby(session, int(pitch.get("discontinuities", 0)), origin, sample, .045, floor_host)
 	var heard := WaitVoicingRescue.observed(pitch, wanted, witnesses)
-	if heard.is_empty() or not _accept_fast_group(group, pitch, heard, "wait_voicing_rescue", true): return false
+	var path := "wait_voicing_rescue"
+	if heard.is_empty() and WaitVoicingRescue.refined_voicing(pitch, wanted):
+		heard = wanted
+		path = "wait_voicing_refinement"
+	if heard.is_empty() or not _accept_fast_group(group, pitch, heard, path, true): return false
 	for edge in witnesses:
 		if heard.has(int(edge.midi)): _public_dyad_route.claim_single(edge)
 	return true

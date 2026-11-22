@@ -23,11 +23,12 @@ final class DiagnosticRecording {
               rate.isFinite, (8000 ... 192000).contains(rate) else {
             throw LabError.message("录音路径或实际采样率无效。")
         }
-        // Keep the caller's path in acknowledgements. Foundation standardization
-        // can change /private/tmp to /tmp only after the file has been created.
-        self.wavPath = URL(fileURLWithPath: path).path
+        // The client compares acknowledgement paths byte-for-byte. Foundation
+        // may rewrite Unicode or /private/tmp spelling. Resolve identities
+        // separately and retain this exact request for I/O and status fields.
+        self.wavPath = path
         self.pathIdentity = Self.canonicalPath(path)
-        self.eventsPath = URL(fileURLWithPath: self.wavPath).deletingPathExtension().path + ".events.jsonl"
+        self.eventsPath = String(path.dropLast(4)) + ".events.jsonl"
         self.rate = rate
         let audioFD = open(self.wavPath, O_WRONLY | O_CREAT | O_EXCL, 0o600)
         guard audioFD >= 0 else { throw LabError.message("无法创建录音文件，或同名文件已存在。") }
@@ -87,8 +88,10 @@ final class DiagnosticRecording {
         }
         if firstSample == nil && start.isFinite { firstSample = start }
         if end.isFinite { lastSample = end }
-        // macOS targets are little endian. Float WAV preserves the input exactly.
-        let bytes = Data(bytes: samples, count: count * MemoryLayout<Float>.size)
+        // The synchronous write borrows the consumer's buffer for this call.
+        // macOS is little endian, so the float WAV needs no conversion.
+        let bytes = Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: samples),
+                         count: count * MemoryLayout<Float>.size, deallocator: .none)
         try audio.write(contentsOf: bytes)
         let offset = frames
         frames += UInt64(count)

@@ -6,7 +6,7 @@ const GP = preload("res://scripts/guitar_pro_chart.gd")
 const IMPORT_SCRIPT := "res://tools/musicxml/import_musicxml.mjs"
 const CONVERTER := "res://tools/guitar_pro/import_guitar_pro.mjs"
 const NOTATION_SCRIPT := "res://tools/musicxml/score_notation.mjs"
-const VERSION := "musicxml-v11"
+const VERSION := "musicxml-v13"
 const EXTENSIONS := ["xml", "musicxml", "mxl"]
 const MAX_FILE_BYTES := 16 * 1024 * 1024
 

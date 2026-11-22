@@ -19,6 +19,7 @@ var error: String = ""
 var notices: PackedStringArray = []
 # Treat this dictionary as read-only; callers receive snapshots through accessors.
 var data: Dictionary = {}
+var revision := 0
 var _crypto := Crypto.new()
 
 
@@ -72,6 +73,7 @@ func load_profiles() -> bool:
 			continue
 		loaded[id] = profile
 	data = loaded
+	revision += 1
 	if not successful: error = "部分玩家存档无法读取，请查看存档提示。"
 	return successful
 
@@ -89,6 +91,21 @@ func get_profile(id: String) -> Dictionary:
 	return data.get(id, {}).duplicate(true)
 
 
+func has_profile(id: String) -> bool:
+	return data.has(id)
+
+
+func profile_header(id: String) -> Dictionary:
+	var header: Dictionary = data.get(id, {}).duplicate()
+	header.erase("records")
+	return header
+
+
+func _replace_profile(profile: Dictionary) -> void:
+	data[str(profile["id"])] = profile
+	revision += 1
+
+
 func create_profile(name: String) -> String:
 	error = ""
 	name = name.strip_edges()
@@ -101,7 +118,7 @@ func create_profile(name: String) -> String:
 	var profile := {"schema_version": SCHEMA_VERSION, "id": id, "name": name,
 		"created_at": now, "updated_at": now, "avatar_png": "", "records": []}
 	if not _save_profile(profile): return ""
-	data[id] = profile
+	_replace_profile(profile)
 	return id
 
 
@@ -116,7 +133,7 @@ func rename_profile(id: String, name: String) -> bool:
 	profile["name"] = name
 	profile["updated_at"] = Time.get_datetime_string_from_system(true)
 	if not _save_profile(profile): return false
-	data[id] = profile
+	_replace_profile(profile)
 	return true
 
 
@@ -130,7 +147,7 @@ func set_avatar(id: String, png: PackedByteArray) -> bool:
 	profile["avatar_png"] = "" if png.is_empty() else Marshalls.raw_to_base64(png)
 	profile["updated_at"] = Time.get_datetime_string_from_system(true)
 	if not _save_profile(profile): return false
-	data[id] = profile
+	_replace_profile(profile)
 	return true
 
 
@@ -144,6 +161,7 @@ func delete_profile(id: String) -> bool:
 			error = "无法删除玩家存档，原有记录仍保留。"
 			return false
 	data.erase(id)
+	revision += 1
 	return true
 
 
@@ -159,7 +177,7 @@ func append_record(id: String, record: Dictionary) -> bool:
 	profile["records"].append(record.duplicate(true))
 	profile["updated_at"] = Time.get_datetime_string_from_system(true)
 	if not _save_profile(profile): return false
-	data[id] = profile
+	_replace_profile(profile)
 	return true
 
 
@@ -199,7 +217,7 @@ func import_profile(source: String, action: String = "") -> Dictionary:
 		profile["updated_at"] = Time.get_datetime_string_from_system(true)
 	if not _save_profile(profile, action == "replace"):
 		return {"ok": false, "error": error}
-	data[id] = profile
+	_replace_profile(profile)
 	return {"ok": true, "id": id}
 
 

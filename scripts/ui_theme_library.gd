@@ -1,10 +1,12 @@
 extends RefCounted
 const GlowStroke = preload("res://scripts/ui_glow.gd")
-## Theme resources for the three user-selected UI designs.
+const RehearsalStyle = preload("res://scripts/ui_rehearsal_style.gd")
+## Theme resources for the user-selected UI designs.
 ## Pages own layout and actions; this library owns shared visual states.
 
-const STYLES := ["ticket", "vinyl", "staff"]
+const STYLES := ["ticket", "vinyl", "staff"] + RehearsalStyle.IDS
 const BADGE_NOTCH_RATIO := 1.4
+const PANEL_FILL_OPACITY := 0.76
 
 static func ticket_badge_diameter(size: Vector2) -> float:
 	return minf(size.y * 0.22, size.x * 0.08) * BADGE_NOTCH_RATIO * 2.0 + 2.0
@@ -46,7 +48,7 @@ class PanelGrain:
 		var uvs := PackedVector2Array()
 		for point in contour:
 			uvs.append((point - origin) / period)
-		RenderingServer.canvas_item_add_polygon(canvas, contour, PackedColorArray([Color(1, 1, 1, 0.34)]), uvs, _material.get_rid())
+		RenderingServer.canvas_item_add_polygon(canvas, contour, PackedColorArray([Color(1, 1, 1, 0.22)]), uvs, _material.get_rid())
 
 # Sources contain transparent margins. Cache small textures so the same image
 # is decoded once, not every time the theme or a button state is rebuilt.
@@ -86,6 +88,15 @@ static func ticket_button_geometry(size: Vector2, badge_diameter: float = 30.0) 
 
 static func ticket_contour(size: Vector2) -> PackedVector2Array:
 	return TicketTextureBox.contour_for(size)
+
+
+class CheckBoxFocus extends StyleBox:
+	var color := Color.WHITE
+
+	func _draw(canvas: RID, rect: Rect2) -> void:
+		# The focus mark stays below the 20 px check icon, beside the label.
+		var mark := Vector2(rect.position.x + 5.0, minf(rect.end.y - 1.0, rect.get_center().y + 9.5))
+		RenderingServer.canvas_item_add_line(canvas, mark, mark + Vector2(10.0, 0.0), color, 1.5, true)
 
 
 class TicketBox extends StyleBox:
@@ -217,6 +228,12 @@ class StaffBox extends StyleBox:
 	var selected := false
 	var panel := false
 
+	func outline_color() -> Color:
+		return line if selected else Color(line, minf(1.0, line.a * 1.70))
+
+	func outline_width() -> float:
+		return 2.1 if selected else line_width * 1.4
+
 	func _glowing_line(canvas: RID, start: Vector2, end: Vector2, width: float, strength: float = 1.0, halo: float = 1.0) -> void:
 		var points := PackedVector2Array()
 		for i in range(65):
@@ -236,14 +253,14 @@ class StaffBox extends StyleBox:
 		var top := rect.position.y
 		var bottom := rect.end.y
 		if selected:
-			_glowing_line(canvas, Vector2(rect.position.x, top), Vector2(rect.end.x, top), 2.1)
-			_glowing_line(canvas, Vector2(rect.position.x, bottom), Vector2(rect.end.x, bottom), 2.1)
+			_glowing_line(canvas, Vector2(rect.position.x, top), Vector2(rect.end.x, top), outline_width())
+			_glowing_line(canvas, Vector2(rect.position.x, bottom), Vector2(rect.end.x, bottom), outline_width())
 			if rect.size.y > 18:
 				_glowing_line(canvas, Vector2(rect.position.x, top + 7.0), Vector2(rect.end.x, top + 7.0), 1.5, 0.82, 0.45)
 				_glowing_line(canvas, Vector2(rect.position.x, bottom - 7.0), Vector2(rect.end.x, bottom - 7.0), 1.5, 0.82, 0.45)
 		else:
 			RenderingServer.canvas_item_add_line(canvas, Vector2(rect.position.x, bottom), Vector2(rect.end.x, bottom),
-				Color(line, minf(1.0, line.a * 1.70)), line_width * 1.4, true)
+				outline_color(), outline_width(), true)
 
 
 class TicketTextureBox extends StyleBox:
@@ -285,6 +302,13 @@ class TicketTextureBox extends StyleBox:
 	var selected := false
 	var glow_color := Color.WHITE
 
+	func outline_color() -> Color:
+		return Color.from_hsv(glow_color.h, glow_color.s, minf(1.0, glow_color.v * 1.08),
+			(1.0 if selected else 0.82) * modulate_color.a)
+
+	func outline_width() -> float:
+		return 1.75 if selected else 1.25
+
 	func _draw(canvas: RID, rect: Rect2) -> void:
 		if texture == null or rect.size.x <= 0 or rect.size.y <= 0:
 			return
@@ -299,14 +323,14 @@ class TicketTextureBox extends StyleBox:
 			uvs.append((point - rect.position - edge.position) / edge.size)
 		RenderingServer.canvas_item_add_polygon(canvas, contour, PackedColorArray([modulate_color]), uvs, texture.get_rid())
 		var rim_colors := PackedColorArray()
+		var rim := outline_color()
 		for point in contour:
 			var across := (point.x - rect.position.x - edge.position.x) / edge.size.x
 			var reflection := 0.96 + 0.035 * cos(across * TAU * 1.4)
 			if not selected:
 				reflection *= lerpf(1.0, 0.8, clampf((point.y - rect.position.y - edge.position.y) / edge.size.y, 0.0, 1.0))
-			var rim := Color.from_hsv(glow_color.h, glow_color.s, minf(1.0, glow_color.v * 1.08))
-			rim_colors.append(Color(rim * reflection, (1.0 if selected else 0.82) * modulate_color.a))
-		RenderingServer.canvas_item_add_polyline(canvas, contour, rim_colors, 1.75 if selected else 1.25, true)
+			rim_colors.append(Color(rim * reflection, rim.a))
+		RenderingServer.canvas_item_add_polyline(canvas, contour, rim_colors, outline_width(), true)
 		# The artwork no longer stretches its photographic dots. Genuine round
 		# perforations share their x position with the badge spacing contract.
 		var step := 8.0
@@ -318,13 +342,18 @@ class TicketTextureBox extends StyleBox:
 
 
 class VinylPauseBox extends StyleBox:
-	## Square dark metal, with fine horizontal brushing and a quiet brass rim.
+	## Square dark metal with fine brushing and the ticket rim.
 	## Shared by every non-home vinyl control; the home record keeps its arcs.
 	var fill := Color.TRANSPARENT
 	var outline := Color.TRANSPARENT
 	var accent := Color.TRANSPARENT
 	var selected := false
 	var panel := false
+	var outline_width := 1.25
+
+	func set_outline(edge: Dictionary) -> void:
+		outline = edge.color
+		outline_width = edge.width
 
 	func _draw_panel_frame(canvas: RID, edge: Rect2) -> void:
 		# Small paired right-angle inlays and split rails give the square modal
@@ -383,20 +412,9 @@ class VinylPauseBox extends StyleBox:
 				RenderingServer.canvas_item_add_line(canvas, Vector2(x, y), Vector2(x + length, y), Color(accent, alpha), 1.0, true)
 		if outline.a <= 0.0:
 			return
-		var top := PackedVector2Array()
-		var bottom := PackedVector2Array()
-		var colors := PackedColorArray()
-		for i in range(17):
-			var across := i / 16.0
-			var x := lerpf(edge.position.x, edge.end.x, across)
-			top.append(Vector2(x, edge.position.y))
-			bottom.append(Vector2(x, edge.end.y))
-			var reflection := 0.55 + 0.30 * pow(maxf(0.0, cos((across - 0.28) * PI)), 5.0)
-			colors.append(Color(outline, outline.a * reflection))
-		RenderingServer.canvas_item_add_polyline(canvas, top, colors, 1.25 if selected else 1.0, true)
-		RenderingServer.canvas_item_add_polyline(canvas, bottom, PackedColorArray([Color(outline, outline.a * 0.42)]), 1.0, true)
-		for x in [edge.position.x, edge.end.x]:
-			RenderingServer.canvas_item_add_line(canvas, Vector2(x, edge.position.y), Vector2(x, edge.end.y), Color(outline, outline.a * 0.52), 1.0, true)
+		var contour := PackedVector2Array([edge.position, Vector2(edge.end.x, edge.position.y),
+			edge.end, Vector2(edge.position.x, edge.end.y), edge.position])
+		RenderingServer.canvas_item_add_polyline(canvas, contour, PackedColorArray([outline]), outline_width, true)
 		if panel:
 			_draw_panel_frame(canvas, edge)
 
@@ -439,6 +457,8 @@ class SettingsBox extends StyleBox:
 
 
 static func palette(style_id: String) -> Dictionary:
+	if style_id in RehearsalStyle.IDS:
+		return RehearsalStyle.palette(style_id)
 	match style_id:
 		"ticket":
 			return {
@@ -490,6 +510,8 @@ static func _flat(fill: Color, border: Color, padding: float = 8.0, radius: int 
 
 
 static func _shape(style_id: String, fill: Color, line: Color, padding: float, selected: bool = false, perforation: bool = false, panel: bool = false) -> StyleBox:
+	if style_id in RehearsalStyle.IDS:
+		return RehearsalStyle.surface(style_id, fill, line, padding, selected, panel)
 	var box: StyleBox
 	match style_id:
 		"ticket":
@@ -503,7 +525,7 @@ static func _shape(style_id: String, fill: Color, line: Color, padding: float, s
 			ticket.outline_width = 2.0 if selected else 1.0
 			box = ticket
 		"vinyl":
-			return _vinyl_pause_box(fill, line, line, padding, selected, panel)
+			return _vinyl_pause_box(fill, line, padding, selected, panel)
 		_:
 			var staff := StaffBox.new()
 			staff.fill = fill
@@ -518,15 +540,24 @@ static func _shape(style_id: String, fill: Color, line: Color, padding: float, s
 
 static func panel_style(style_id: String, overrides: Dictionary = {}) -> StyleBox:
 	var p := resolved_palette(style_id, overrides)
+	var fill := Color(p.panel, p.panel.a * PANEL_FILL_OPACITY)
+	if style_id in RehearsalStyle.IDS:
+		return RehearsalStyle.surface(style_id, p.panel, p.line, 22.0, false, true)
 	if style_id == "vinyl":
-		return _vinyl_pause_box(p.panel, p.line, p.accent, 26.0, false, true)
-	return _shape(style_id, p.panel, p.line, 26.0, false, false, true)
+		var panel := _vinyl_pause_box(fill, p.accent, 26.0, false, true)
+		panel.set_outline(_ticket_outline(overrides))
+		return panel
+	var box := _shape(style_id, fill, p.line, 26.0, false, false, true)
+	if box is TicketBox:
+		var edge := _ticket_outline(overrides)
+		box.outline = edge.color
+		box.outline_width = edge.width
+	return box
 
 
-static func _vinyl_pause_box(fill: Color, outline: Color, accent: Color, padding: float, selected: bool = false, panel: bool = false) -> StyleBox:
+static func _vinyl_pause_box(fill: Color, accent: Color, padding: float, selected: bool = false, panel: bool = false) -> VinylPauseBox:
 	var box := VinylPauseBox.new()
 	box.fill = fill
-	box.outline = outline
 	box.accent = accent
 	box.selected = selected
 	box.panel = panel
@@ -534,16 +565,20 @@ static func _vinyl_pause_box(fill: Color, outline: Color, accent: Color, padding
 	return box
 
 
-static func pause_panel_style(style_id: String, overrides: Dictionary = {}) -> StyleBox:
-	if style_id != "vinyl":
-		return panel_style(style_id, overrides)
-	var p := resolved_palette(style_id, overrides)
-	return _vinyl_pause_box(p.panel, p.line, p.accent, 26.0, false, true)
+static func pause_panel_style(style_id: String, overrides: Dictionary = {}, translucent := false) -> StyleBox:
+	var box := panel_style(style_id, overrides)
+	if translucent and (box is TicketBox or box is VinylPauseBox):
+		var fill: Color = box.fill
+		fill.a = minf(fill.a, 0.49)
+		box.fill = fill
+	return box
 
 
 static func _settings_box(style_id: String, fill: Color, outline: Color, padding: float, selected: bool = false, large_surface: bool = false) -> StyleBox:
+	if style_id in RehearsalStyle.IDS:
+		return RehearsalStyle.surface(style_id, fill, outline, padding, selected, large_surface)
 	if style_id == "vinyl":
-		return _vinyl_pause_box(fill, outline, outline, padding, selected)
+		return _vinyl_pause_box(fill, outline, padding, selected)
 	var box := SettingsBox.new()
 	box.fill = fill
 	box.outline = outline
@@ -568,16 +603,25 @@ static func _vinyl_highlight(fill: Color, accent: Color, outline: Color) -> Styl
 
 static func settings_panel_style(style_id: String, overrides: Dictionary = {}) -> StyleBox:
 	var p := resolved_palette(style_id, overrides)
+	var fill := Color(p.panel, p.panel.a * PANEL_FILL_OPACITY)
+	if style_id == "laminated":
+		return RehearsalStyle.settings_glass_panel(p.panel, p.line, p.ink)
+	if style_id in RehearsalStyle.IDS:
+		var outline: Color = p.line
+		if style_id in ["clipboard", "wayfinding"]:
+			outline = Color(p.panel.darkened(0.25), 0.45)
+		return RehearsalStyle.surface(style_id, p.panel, outline, 18.0, false, true)
 	if style_id == "vinyl":
-		return _vinyl_pause_box(p.panel, p.line, p.accent, 18.0, false, true)
+		var panel := _vinyl_pause_box(fill, p.accent, 18.0, false, true)
+		panel.set_outline(_ticket_outline(overrides))
+		return panel
 	if style_id == "staff":
-		var fill: Color = p.panel
 		if not overrides.get("panel") is Color:
-			fill = Color(0.025, 0.015, 0.018, 0.48)
+			fill = Color(0.025, 0.015, 0.018, 0.48 * PANEL_FILL_OPACITY)
 		else:
 			fill.a *= 0.56
 		return _settings_box(style_id, fill, p.line, 18.0)
-	return _settings_box(style_id, p.panel, p.line, 18.0, false, true)
+	return _settings_box(style_id, fill, p.line, 18.0, false, true)
 
 
 static func _ticket_button_style(selected: bool, overrides: Dictionary, disabled: bool = false) -> StyleBox:
@@ -603,6 +647,33 @@ static func _ticket_button_style(selected: bool, overrides: Dictionary, disabled
 	return box
 
 
+static func button_outline(button: StyleBox) -> Dictionary:
+	if button is RehearsalStyle.Surface:
+		return {"color": button.outline, "width": button.outline_width}
+	if button is TicketTextureBox or button is StaffBox:
+		return {"color": button.outline_color(), "width": button.outline_width()}
+	if button is TicketBox or button is SettingsBox or button is VinylBox or button is VinylPauseBox:
+		return {"color": button.outline, "width": button.outline_width}
+	if button is StyleBoxFlat:
+		return {"color": button.border_color, "width": float(button.get_border_width(SIDE_TOP))}
+	return {}
+
+
+static func _ticket_outline(overrides: Dictionary, selected := false, disabled := false) -> Dictionary:
+	return button_outline(_ticket_button_style(selected, overrides, disabled))
+
+
+static func _apply_vinyl_outlines(theme: Theme, overrides: Dictionary) -> void:
+	var normal := _ticket_outline(overrides)
+	var active := _ticket_outline(overrides, true)
+	var disabled := _ticket_outline(overrides, false, true)
+	for type in theme.get_stylebox_type_list():
+		for state in theme.get_stylebox_list(type):
+			var box := theme.get_stylebox(state, type) as VinylPauseBox
+			if box != null:
+				box.set_outline(disabled if state == "disabled" else (active if box.selected else normal))
+
+
 static func _icon(svg: String) -> Texture2D:
 	var image := Image.new()
 	var result := image.load_svg_from_string(svg)
@@ -611,14 +682,149 @@ static func _icon(svg: String) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-static func _make_checkbox(checked: bool, color: Color) -> Texture2D:
+static func _make_checkbox(checked: bool, color: Color, border_width := 1.5) -> Texture2D:
 	var c := color.to_html(false)
 	var mark := '<path d="M5 10l3 3 6-6" fill="none" stroke="#%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' % c if checked else ""
-	return _icon('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect x="2" y="2" width="16" height="16" rx="2" fill="#17100e" stroke="#%s" stroke-width="1.5"/>%s</svg>' % [c, mark])
+	return _icon('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect x="2" y="2" width="16" height="16" rx="2" fill="#17100e" stroke="#%s" stroke-width="%s"/>%s</svg>' % [c, border_width, mark])
 
 
 static func _make_arrow(color: Color) -> Texture2D:
 	return _icon('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="10"><path d="M2 3l4 4 4-4" fill="none" stroke="#%s" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' % color.to_html(false))
+
+
+static func _make_rehearsal_checkbox(checked: bool, edge: Color, focus: bool) -> Texture2D:
+	var tone := edge.to_html(false)
+	var fill := tone if checked else "f0e8d6"
+	var mark := '<path d="M5 10l3 3 7-7" fill="none" stroke="#fff9ed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' if checked else ""
+	return _icon('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect x="2" y="2" width="16" height="16" rx="2" fill="#%s" stroke="#%s" stroke-width="%s"/>%s</svg>' % [fill, tone, 2.0 if focus else 1.1, mark])
+
+
+static func _make_rehearsal_arrow(color: Color) -> Texture2D:
+	return _icon('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="10"><path d="M2 3h10l-5 5Z" fill="#%s"/></svg>' % color.to_html(false))
+
+
+static func _rehearsal_box(style_id: String, fill: Color, line: Color, padding: float, selected: bool, inset: bool) -> StyleBox:
+	return RehearsalStyle.surface(style_id, fill, line, padding, selected, false, inset)
+
+
+
+static func _add_rehearsal_controls(theme: Theme, style_id: String, p: Dictionary, overrides: Dictionary) -> void:
+	theme.set_color("heading_ink", "RehearsalSettings", p.ink)
+	var rule: Color = p.accent if style_id in ["laminated", "wayfinding"] else p.ink
+	var rule_opacity := 0.33 if style_id == "clipboard" else 0.84
+	theme.set_color("rule", "RehearsalSettings", Color(rule, rule_opacity))
+	theme.set_constant("rule_length", "RehearsalSettings", 62 if style_id == "laminated" else 0)
+	var home_colors := RehearsalStyle.colors_for_home(style_id, p, overrides)
+	for name: String in home_colors:
+		theme.set_color(name, "RehearsalHome", home_colors[name])
+	var home_ink := RehearsalStyle.ink_for_home(style_id, p, overrides)
+	theme.set_type_variation("HomeButton", "Button")
+	var control_fill: Color = p.panel
+	var control_selected: Color = p.select
+	var option_fill: Color = p.panel
+	var option_ink: Color = p.ink
+	var option_outline: Color = p.line
+	match style_id:
+		"pedalboard":
+			if not overrides.has("panel"):
+				option_fill = Color("e6dbcb")
+				option_outline = Color("8a7e6c")
+		"clipboard":
+			option_outline = p.ink
+			theme.set_color("row_rule", "RehearsalSettings", Color(p.ink, 0.27))
+		"laminated":
+			option_fill = Color(p.panel.lerp(Color("f6f1e9"), 0.45), minf(0.92, p.panel.a + 0.35))
+			var strip := Color(p.panel, clampf(p.panel.a * 0.31, 0.07, 0.24))
+			theme.set_stylebox("panel", "SettingsRow", RehearsalStyle.surface(style_id, strip, Color(p.line, 0.48), 0.0))
+			theme.set_color("accent_ink", "RehearsalSettings", p.accent.lerp(p.ink, 0.76))
+		"wayfinding":
+			control_fill = overrides.get("panel", Color("3b3a38"))
+			control_selected = overrides.get("accent", Color("af4f2d"))
+			option_fill = control_fill
+			option_ink = home_ink
+			option_outline = Color(option_fill.lightened(0.13), 0.66)
+			var placard := RehearsalStyle.surface(style_id, p.accent, Color(p.accent, 0.70), 0.0, false, false, true)
+			theme.set_stylebox("panel", "SettingsCaption", placard)
+			theme.set_color("font_color", "SettingsCaption", home_ink)
+	var control_types := ["Button", "HomeButton", "NavigationButton", "PauseButton", "SettingsButton",
+		"OptionButton", "PreparationOption", "SettingsOption"]
+	if style_id == "laminated": control_types.append("SettingsTab")
+	for type in control_types:
+		var is_option: bool = type in ["OptionButton", "PreparationOption", "SettingsOption"]
+		var fill: Color = option_fill if is_option else control_fill
+		var active: Color = control_selected
+		var ink: Color = option_ink if is_option else home_ink
+		var active_ink: Color = ink
+		var line: Color = option_outline if is_option else p.line
+		var padding: float = 20.0 if type == "PreparationOption" else 12.0
+		if type == "SettingsButton":
+			fill = p.panel
+			active = p.select
+			ink = p.ink
+			active_ink = ink
+		if style_id == "laminated" and type == "SettingsOption":
+			fill.a = clampf(p.panel.a * 0.86, 0.14, 0.38)
+			active.a = minf(0.48, fill.a + 0.15)
+			line.a = 0.66
+		if type == "SettingsTab":
+			var backing := RehearsalStyle.settings_glass_color(p.panel, p.ink)
+			fill = Color(backing, 0.73)
+			active = Color(backing.lerp(p.select, 0.27), 0.87)
+		if style_id == "pedalboard":
+			if type == "HomeButton":
+				fill = home_colors.panel_surface
+				line = home_colors.line
+				active_ink = home_colors.selected_ink
+			else:
+				active = fill.lerp(p.accent, 0.19)
+		theme.set_color("font_color", type, ink)
+		for key in ["font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			theme.set_color(key, type, active_ink)
+		theme.set_color("font_disabled_color", type, Color(ink, 0.56))
+		var inset := is_option
+		theme.set_stylebox("normal", type, _rehearsal_box(style_id, fill, line, padding, false, inset))
+		theme.set_stylebox("hover", type, _rehearsal_box(style_id, active, p.accent, padding, true, inset))
+		theme.set_stylebox("pressed", type, _rehearsal_box(style_id, active.darkened(0.075), p.focus, padding, true, inset))
+		theme.set_stylebox("hover_pressed", type, theme.get_stylebox("pressed", type))
+		theme.set_stylebox("disabled", type, _rehearsal_box(style_id, Color(fill, fill.a * 0.6), Color(line, 0.35), padding, false, inset))
+		theme.set_stylebox("focus", type, _rehearsal_box(style_id, Color.TRANSPARENT, p.focus, padding, true, inset))
+	var use_inset := style_id in ["pedalboard", "laminated"]
+	var field_fill: Color = option_fill if style_id in ["pedalboard", "laminated"] else p.panel
+	for type in ["LineEdit", "SettingsLineEdit"]:
+		theme.set_color("font_placeholder_color", type, p.muted)
+		theme.set_color("font_uneditable_color", type, p.disabled)
+		theme.set_stylebox("normal", type, _rehearsal_box(style_id, field_fill, p.line, 8.0, false, use_inset))
+		theme.set_stylebox("read_only", type, _rehearsal_box(style_id, Color(field_fill, field_fill.a * 0.85), p.line, 8.0, false, use_inset))
+		theme.set_stylebox("focus", type, _rehearsal_box(style_id, Color.TRANSPARENT, p.focus, 8.0, true, use_inset))
+	theme.set_stylebox("panel", "EffectsInspector", theme.get_stylebox("normal", "SettingsLineEdit"))
+	theme.set_stylebox("panel", "PopupMenu", RehearsalStyle.surface(style_id, Color(option_fill, maxf(option_fill.a, 0.9)), option_outline, 10.0))
+	var popup_focus := option_fill.lerp(p.accent, 0.19) if style_id == "pedalboard" else control_selected
+	theme.set_stylebox("hover", "PopupMenu", RehearsalStyle.surface(style_id, popup_focus, p.accent, 6.0, true))
+	theme.set_color("font_color", "PopupMenu", option_ink)
+	theme.set_color("font_hover_color", "PopupMenu", option_ink)
+	theme.set_color("font_disabled_color", "PopupMenu", Color(option_ink, 0.56))
+	theme.set_icon("arrow", "OptionButton", _make_rehearsal_arrow(option_ink))
+	theme.set_constant("arrow_margin", "OptionButton", 11)
+	var checkbox_color: Color = p.accent.darkened(0.24)
+	if style_id == "laminated": checkbox_color = Color("466f63").lerp(p.accent, 0.22)
+	if style_id == "wayfinding": checkbox_color = control_fill
+	theme.set_icon("checked", "CheckBox", _make_rehearsal_checkbox(true, checkbox_color, false))
+	theme.set_icon("unchecked", "CheckBox", _make_rehearsal_checkbox(false, checkbox_color, false))
+	theme.set_icon("checked_disabled", "CheckBox", _make_rehearsal_checkbox(true, p.disabled, false))
+	theme.set_icon("unchecked_disabled", "CheckBox", _make_rehearsal_checkbox(false, p.disabled, false))
+	theme.set_icon("checked", "FocusedMonitorCheckBox", _make_rehearsal_checkbox(true, checkbox_color, true))
+	theme.set_icon("unchecked", "FocusedMonitorCheckBox", _make_rehearsal_checkbox(false, checkbox_color, true))
+	theme.set_color("font_hover_color", "CheckBox", p.ink)
+	theme.set_color("font_hover_pressed_color", "CheckBox", p.ink)
+	theme.set_color("font_shadow_color", "Label", Color(1.0, 0.99, 0.95, 0.13))
+	if style_id == "laminated":
+		# A pale glass edge is too close in value to the glass behind the track.
+		for rail in [["slider", Color(p.ink, 0.52)], ["grabber_area", p.accent.darkened(0.27)],
+				["grabber_area_highlight", p.accent.darkened(0.14)]]:
+			var style := _flat(rail[1], Color.TRANSPARENT, 0.0, 2)
+			style.content_margin_top = 2.0
+			style.content_margin_bottom = 2.0
+			theme.set_stylebox(rail[0], "HSlider", style)
 
 
 static func build_theme(style_id: String, font: Font = null, overrides: Dictionary = {}) -> Theme:
@@ -657,12 +863,12 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	if style_id == "vinyl":
 		for type in ["Button", "OptionButton", "PreparationOption"]:
 			var active_fill := Color(p.panel.lerp(p.select, 0.42), p.select.a)
-			result.set_stylebox("normal", type, _vinyl_pause_box(p.panel, p.line, p.accent, 12.0))
-			result.set_stylebox("hover", type, _vinyl_pause_box(active_fill, p.accent, p.accent, 12.0, true))
-			result.set_stylebox("pressed", type, _vinyl_pause_box(active_fill.darkened(0.08), p.focus, p.accent, 12.0, true))
+			result.set_stylebox("normal", type, _vinyl_pause_box(p.panel, p.accent, 12.0))
+			result.set_stylebox("hover", type, _vinyl_pause_box(active_fill, p.accent, 12.0, true))
+			result.set_stylebox("pressed", type, _vinyl_pause_box(active_fill.darkened(0.08), p.accent, 12.0, true))
 			result.set_stylebox("hover_pressed", type, result.get_stylebox("pressed", type))
-			result.set_stylebox("disabled", type, _vinyl_pause_box(Color(p.panel, 0.55), Color(p.line, 0.25), p.accent, 12.0))
-			result.set_stylebox("focus", type, _vinyl_pause_box(Color.TRANSPARENT, p.focus, p.accent, 12.0, true))
+			result.set_stylebox("disabled", type, _vinyl_pause_box(Color(p.panel, 0.55), p.accent, 12.0))
+			result.set_stylebox("focus", type, _vinyl_pause_box(Color.TRANSPARENT, p.accent, 12.0, true))
 	# The curved record silhouette belongs only to the home menu. Every other
 	# page uses the same square metal surface as the approved pause panel.
 	if style_id == "vinyl":
@@ -690,8 +896,10 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 		result.set_stylebox(state, "PreparationOption", option_box)
 	result.set_constant("arrow_margin", "PreparationOption", 32 if style_id == "ticket" else 16)
 	result.set_constant("h_separation", "PreparationOption", 12)
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+	for state in ["font_color", "font_pressed_color", "font_focus_color"]:
 		result.set_color(state, "CheckBox", p.ink)
+	for state in ["font_hover_color", "font_hover_pressed_color"]:
+		result.set_color(state, "CheckBox", p.focus)
 	result.set_color("font_disabled_color", "CheckBox", p.disabled)
 	result.set_color("checkbox_checked_color", "CheckBox", Color.WHITE)
 	result.set_color("checkbox_unchecked_color", "CheckBox", Color.WHITE)
@@ -699,9 +907,17 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	result.set_icon("unchecked", "CheckBox", _make_checkbox(false, p.accent))
 	result.set_icon("checked_disabled", "CheckBox", _make_checkbox(true, p.disabled))
 	result.set_icon("unchecked_disabled", "CheckBox", _make_checkbox(false, p.disabled))
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		result.set_stylebox(state, "CheckBox", StyleBoxEmpty.new())
-	result.set_stylebox("focus", "CheckBox", _shape(style_id, Color.TRANSPARENT, p.focus, 2.0, true))
+	var checkbox_background := StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		result.set_stylebox(state, "CheckBox", checkbox_background)
+	var checkbox_focus := CheckBoxFocus.new()
+	checkbox_focus.color = p.focus
+	result.set_stylebox("focus", "CheckBox", checkbox_focus)
+	result.set_type_variation("MonitorCheckBox", "CheckBox")
+	result.set_stylebox("focus", "MonitorCheckBox", checkbox_background)
+	result.set_type_variation("FocusedMonitorCheckBox", "MonitorCheckBox")
+	result.set_icon("checked", "FocusedMonitorCheckBox", _make_checkbox(true, p.focus, 2.5))
+	result.set_icon("unchecked", "FocusedMonitorCheckBox", _make_checkbox(false, p.focus, 2.5))
 	result.set_color("font_color", "LineEdit", p.ink)
 	result.set_color("font_uneditable_color", "LineEdit", p.disabled)
 	result.set_color("caret_color", "LineEdit", p.accent)
@@ -728,11 +944,11 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 		style.content_margin_bottom = 2
 		result.set_stylebox(rail[0], "HSlider", style)
 	if style_id == "vinyl":
-		result.set_stylebox("normal", "LineEdit", _vinyl_pause_box(p.panel, p.line, p.accent, 8.0))
-		result.set_stylebox("read_only", "LineEdit", _vinyl_pause_box(Color(p.panel, 0.6), p.line, p.accent, 8.0))
-		result.set_stylebox("focus", "LineEdit", _vinyl_pause_box(Color.TRANSPARENT, p.focus, p.accent, 8.0, true))
-		result.set_stylebox("panel", "PopupMenu", _vinyl_pause_box(p.panel, p.line, p.accent, 12.0, false, true))
-		result.set_stylebox("hover", "PopupMenu", _vinyl_pause_box(p.select, p.accent, p.accent, 6.0, true))
+		result.set_stylebox("normal", "LineEdit", _vinyl_pause_box(p.panel, p.accent, 8.0))
+		result.set_stylebox("read_only", "LineEdit", _vinyl_pause_box(Color(p.panel, 0.6), p.accent, 8.0))
+		result.set_stylebox("focus", "LineEdit", _vinyl_pause_box(Color.TRANSPARENT, p.accent, 8.0, true))
+		result.set_stylebox("panel", "PopupMenu", _vinyl_pause_box(p.panel, p.accent, 12.0, false, true))
+		result.set_stylebox("hover", "PopupMenu", _vinyl_pause_box(p.select, p.accent, 6.0, true))
 	var tab_panel := StyleBoxEmpty.new()
 	tab_panel.set_content_margin(SIDE_LEFT, 16)
 	tab_panel.set_content_margin(SIDE_RIGHT, 16)
@@ -763,12 +979,12 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 		# The record motif belongs to the home menu. Pause controls use a
 		# rectangular metal surface and retain the regular action-button spacing.
 		var active_fill := Color(p.panel.lerp(p.select, 0.42), p.select.a)
-		result.set_stylebox("normal", "PauseButton", _vinyl_pause_box(p.panel, p.line, p.accent, 12.0))
-		result.set_stylebox("hover", "PauseButton", _vinyl_pause_box(active_fill, p.accent, p.accent, 12.0, true))
-		result.set_stylebox("pressed", "PauseButton", _vinyl_pause_box(active_fill.darkened(0.08), p.focus, p.accent, 12.0, true))
+		result.set_stylebox("normal", "PauseButton", _vinyl_pause_box(p.panel, p.accent, 12.0))
+		result.set_stylebox("hover", "PauseButton", _vinyl_pause_box(active_fill, p.accent, 12.0, true))
+		result.set_stylebox("pressed", "PauseButton", _vinyl_pause_box(active_fill.darkened(0.08), p.accent, 12.0, true))
 		result.set_stylebox("hover_pressed", "PauseButton", result.get_stylebox("pressed", "PauseButton"))
-		result.set_stylebox("disabled", "PauseButton", _vinyl_pause_box(Color(p.panel, 0.55), Color(p.line, 0.25), p.accent, 12.0))
-		result.set_stylebox("focus", "PauseButton", _vinyl_pause_box(Color.TRANSPARENT, p.focus, p.accent, 12.0, true))
+		result.set_stylebox("disabled", "PauseButton", _vinyl_pause_box(Color(p.panel, 0.55), p.accent, 12.0))
+		result.set_stylebox("focus", "PauseButton", _vinyl_pause_box(Color.TRANSPARENT, p.accent, 12.0, true))
 	# Rectangular settings-specific variations keep page layout independent of
 	# the ticket, record or open-staff shapes used everywhere else.
 	result.set_type_variation("SettingsPanel", "PanelContainer")
@@ -787,8 +1003,6 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 		result.set_stylebox("disabled", variant, _settings_box(style_id, Color(settings_fill, 0.55), Color(p.line, 0.25), 10.0))
 		result.set_stylebox("focus", variant, _settings_box(style_id, Color.TRANSPARENT, p.focus, 10.0, true))
 	result.set_type_variation("SettingsCheckBox", "CheckBox")
-	result.set_stylebox("hover_pressed", "SettingsCheckBox", StyleBoxEmpty.new())
-	result.set_stylebox("focus", "SettingsCheckBox", _settings_box(style_id, Color.TRANSPARENT, p.focus, 2.0, true))
 	result.set_type_variation("SettingsLineEdit", "LineEdit")
 	result.set_stylebox("normal", "SettingsLineEdit", _settings_box(style_id, settings_fill, p.line, 8.0))
 	var inspector_frame := result.get_stylebox("normal", "SettingsLineEdit")
@@ -803,4 +1017,6 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	result.set_type_variation("NavigationButton", navigation_base)
 	for state in result.get_stylebox_list(navigation_base):
 		result.set_stylebox(state, "NavigationButton", result.get_stylebox(state, navigation_base))
+	if style_id == "vinyl": _apply_vinyl_outlines(result, overrides)
+	if style_id in RehearsalStyle.IDS: _add_rehearsal_controls(result, style_id, p, overrides)
 	return result

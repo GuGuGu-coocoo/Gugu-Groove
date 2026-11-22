@@ -208,10 +208,18 @@ static void reset_history(StreamingAnalyzer *a) {
     portable_onset_init(&a->onset); memset(&a->latest, 0, sizeof(a->latest)); a->has_pitch = false;
     reset_recognition(a); reset_tuning(a); clear_chord(a);
 }
+static void copy_ring(const StreamingAnalyzer *a, size_t start, size_t count, float *destination) {
+    size_t first = count < RING_SIZE - start ? count : RING_SIZE - start;
+    memcpy(destination, a->ring + start, first * sizeof(*destination));
+    if (first < count)
+        memcpy(destination + first, a->ring, (count - first) * sizeof(*destination));
+}
+
 static void copy_window(StreamingAnalyzer *a, int count) {
-    int start = (a->cursor - count + RING_SIZE) % RING_SIZE;
-    int zeros = count - (a->total < (uint64_t)count ? (int)a->total : count);
-    for (int i = 0; i < count; ++i) a->scratch[i] = i < zeros ? 0 : a->ring[(start + i) % RING_SIZE];
+    int available = a->total < (uint64_t)count ? (int)a->total : count;
+    int zeros = count - available;
+    if (zeros > 0) memset(a->scratch, 0, zeros * sizeof(*a->scratch));
+    copy_ring(a, (a->cursor - available + RING_SIZE) % RING_SIZE, available, a->scratch + zeros);
 }
 static void feed_model(StreamingAnalyzer *a) {
     if (!a->model) { a->model_fed_total = a->total; return; }
@@ -338,7 +346,8 @@ static void publish_voicing(StreamingAnalyzer *a) {
     bool gate = a->gate.is_open && !a->gate.calibrating;
     if (acoustic_voicing_poll_game(a->voicing, a->ring, RING_SIZE, a->total, gate, &hit)) {
         int route = acoustic_voicing_last_route(a->voicing);
-        const char *path = route == 3 ? "single_change" : route == 2 ? "voicing_change" :
+        const char *path = route == 5 ? "recovered_dyad" : route == 4 ? "harmonic_attack" :
+                           route == 3 ? "single_change" : route == 2 ? "voicing_change" :
                            (hit.onset_id == 0 ? "spectral_repick" : "acoustic_soft");
         publish_voicing_hit(a, &hit, path);
     }
@@ -406,7 +415,7 @@ static bool model_supports_upper(StreamingAnalyzer *a, int midi, int base, doubl
     // ambiguity when the lower f0 is >6 dB below the shared upper frequency.
     // This acoustic check ends at the same model row, including for pending IDs.
     int begin = (int)((a->model_end_total - 2048) % RING_SIZE);
-    for (int i = 0; i < 2048; ++i) a->scratch[i] = a->ring[(begin + i) % RING_SIZE];
+    copy_ring(a, begin, 2048, a->scratch);
     double lower = probe_tone_amplitude(a->scratch, 2048, a->rate, 440 * pow(2, (base - 69) / 12.0));
     double upper = probe_tone_amplitude(a->scratch, 2048, a->rate, 440 * pow(2, (midi - 69) / 12.0));
     return lower >= .0003 && lower >= upper * .5;
@@ -805,10 +814,8 @@ static bool periodic_component_growth(StreamingAnalyzer *a, ProbePolyNote voice,
           a->total >= (uint64_t)(onset_samples + count))) return false;
     int before = (a->cursor - onset_samples - count + RING_SIZE * 2) % RING_SIZE;
     int after = (a->cursor - count + RING_SIZE) % RING_SIZE;
-    for (int i = 0; i < count; ++i) {
-        a->scratch[i] = a->ring[(before + i) % RING_SIZE];
-        a->scratch[count + i] = a->ring[(after + i) % RING_SIZE];
-    }
+    copy_ring(a, before, count, a->scratch);
+    copy_ring(a, after, count, a->scratch + count);
     double old = probe_tone_amplitude(a->scratch, count, a->rate, frequency);
     double fresh = probe_tone_amplitude(a->scratch + count, count, a->rate, frequency);
     if (fresh <= fmax(0.0003, old * 1.25)) return false;
@@ -840,10 +847,8 @@ static bool periodic_growth(StreamingAnalyzer *a, ProbePitch p, double age) {
     if (a->total < (uint64_t)(onset_samples + count)) return false;
     int before = (a->cursor - onset_samples - count + RING_SIZE * 2) % RING_SIZE;
     int after = (a->cursor - count + RING_SIZE) % RING_SIZE;
-    for (int i = 0; i < count; ++i) {
-        a->scratch[i] = a->ring[(before + i) % RING_SIZE];
-        a->scratch[count + i] = a->ring[(after + i) % RING_SIZE];
-    }
+    copy_ring(a, before, count, a->scratch);
+    copy_ring(a, after, count, a->scratch + count);
     double old = probe_tone_amplitude(a->scratch, count, a->rate, p.frequency);
     double fresh = probe_tone_amplitude(a->scratch + count, count, a->rate, p.frequency);
     double rms = pow(10, p.rms_db / 20);
@@ -899,7 +904,7 @@ static bool periodic_growth(StreamingAnalyzer *a, ProbePitch p, double age) {
     for (int offset = 1; offset <= 6; ++offset) {
         if (offset == 5) continue;
         int begin = (a->cursor - onset_samples - offset * step - short_count + RING_SIZE * 2) % RING_SIZE;
-        for (int i = 0; i < short_count; ++i) a->scratch[i] = a->ring[(begin + i) % RING_SIZE];
+        copy_ring(a, begin, short_count, a->scratch);
         double amplitude = probe_tone_amplitude(a->scratch, short_count, a->rate, p.frequency);
         if (offset == 6) prior = amplitude;
         else if (amplitude < trough) { trough = amplitude; trough_offset = offset; }
@@ -912,7 +917,7 @@ static bool periodic_growth(StreamingAnalyzer *a, ProbePitch p, double age) {
     for (int side = -1; side <= 1; side += 2) {
         int distance = trough_offset * step + side * refinement;
         int begin = (a->cursor - onset_samples - distance - short_count + RING_SIZE * 2) % RING_SIZE;
-        for (int i = 0; i < short_count; ++i) a->scratch[i] = a->ring[(begin + i) % RING_SIZE];
+        copy_ring(a, begin, short_count, a->scratch);
         trough = fmin(trough, probe_tone_amplitude(a->scratch, short_count, a->rate, p.frequency));
     }
     return trough < prior * 0.60 && fresh > fmax(0.0003, trough * 1.25);
@@ -978,7 +983,7 @@ static void observe_partial_counterevidence(StreamingAnalyzer *a, double time) {
         // coefficients never participate in this growth comparison.
         if (!isfinite(a->partial_baseline[index])) {
             int begin = (int)((a->partial_onset_frame - count) % RING_SIZE);
-            for (uint64_t k = 0; k < count; ++k) a->scratch[k] = a->ring[(begin + k) % RING_SIZE];
+            copy_ring(a, begin, count, a->scratch);
             a->partial_baseline[index] = probe_tone_amplitude(a->scratch, (uint32_t)count, a->rate, v.reference_frequency);
         }
         double old = a->partial_baseline[index];
@@ -1443,7 +1448,10 @@ static void register_onset(StreamingAnalyzer *a, const PortableOnset *event,
     a->partial_onset_frame = a->partial_onset_valid ? a->total - shift - 1 : 0;
     if ((a->voicing_callback || a->joint_callback) && a->partial_onset_valid) {
         bool direct = event->reason == PORTABLE_ONSET_ENERGY || event->reason == PORTABLE_ONSET_BAND;
-        acoustic_voicing_attack(a->voicing, direct ? a->onset_id : 0, a->partial_onset_frame);
+        if (event->reason == PORTABLE_ONSET_DAMPED)
+            acoustic_voicing_recovery(a->voicing, a->onset_id, a->partial_onset_frame);
+        else
+            acoustic_voicing_attack(a->voicing, direct ? a->onset_id : 0, a->partial_onset_frame);
         treble_score_attack(a->treble_score, a->onset_id, a->partial_onset_frame);
         joint_dyad_attack(a->joint_dyad, direct ? a->onset_id : 0, a->partial_onset_frame);
     }
@@ -1487,7 +1495,7 @@ static bool causal_repick(StreamingAnalyzer *a, ProbePitch pitch, double time,
     for (int k = 0; k < 16; ++k) {
         int shift = (int)round(offsets[k] * a->rate / 1000);
         int begin = (a->cursor - shift - count + RING_SIZE * 2) % RING_SIZE;
-        for (int i = 0; i < count; ++i) a->scratch[i] = a->ring[(begin + i) % RING_SIZE];
+        copy_ring(a, begin, count, a->scratch);
         amplitudes[k] = probe_tone_amplitude(a->scratch, count, a->rate, pitch.frequency);
         if (k == 0 && amplitudes[k] <= 0.0003) return false;
         if (k >= 12) old = fmax(old, amplitudes[k]);
@@ -1509,7 +1517,7 @@ static bool causal_repick(StreamingAnalyzer *a, ProbePitch pitch, double time,
     for (int k = rise_index + 1; k < 15; ++k) fall = fmax(fall, amplitudes[k + 1] - amplitudes[k]);
     if (!(rise > fall * 1.25)) return false;
     int begin = (a->cursor - count + RING_SIZE) % RING_SIZE;
-    for (int i = 0; i < count; ++i) a->scratch[i] = a->ring[(begin + i) % RING_SIZE];
+    copy_ring(a, begin, count, a->scratch);
     double half_bin = a->rate / count * 0.5;
     double lower = probe_tone_amplitude(a->scratch, count, a->rate, pitch.frequency - half_bin);
     double upper = probe_tone_amplitude(a->scratch, count, a->rate, pitch.frequency + half_bin);

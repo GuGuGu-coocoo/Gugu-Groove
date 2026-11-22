@@ -123,14 +123,14 @@ static double energy(const TrebleScore *d, const Sinusoid *p, const float *x, do
                        (determinant * d->sum_window));
 }
 
-static double envelope_innovation(const TrebleScore *d, int index, const float *current, const float *prior,
-                                  const float *older, const float *oldest, uint64_t age, uint64_t lookback) {
+static double envelope_innovation(const TrebleScore *d, const Sinusoid *plan, double hz,
+                                  const float *current, const float *prior, const float *older,
+                                  const float *oldest, uint64_t age, uint64_t lookback) {
     double current_fit[2], prior_fit[2], older_fit[2], oldest_fit[2];
-    energy(d, &d->plan[index], current, current_fit);
-    energy(d, &d->plan[index], prior, prior_fit);
-    energy(d, &d->plan[index], older, older_fit);
-    energy(d, &d->plan[index], oldest, oldest_fit);
-    double hz = d->frequency * exp2((index - 40) * .05 / 12.0);
+    energy(d, plan, current, current_fit);
+    energy(d, plan, prior, prior_fit);
+    energy(d, plan, older, older_fit);
+    energy(d, plan, oldest, oldest_fit);
     double phase = tau * hz * age / d->rate;
     double older_phase = tau * hz * (age + lookback) / d->rate;
     double oldest_phase = tau * hz * (age + 2 * lookback) / d->rate;
@@ -152,10 +152,32 @@ static double envelope_innovation(const TrebleScore *d, int index, const float *
     return (dc * dc + ds * ds) / fmax(1e-15, scale);
 }
 
+// Equal-power opposite phases can conceal a newly struck low note. Treat
+// phase innovation as a veto only when the preceding frames independently
+// establish that particular subharmonic rather than a nearby low note.
+static bool tracked_lower(const TrebleScore *d, const Sinusoid *plan, const float *prior,
+                          const float *older, uint64_t lookback, double hz) {
+    double recent[2], previous[2];
+    energy(d, plan, prior, recent);
+    energy(d, plan, older, previous);
+    double phase = tau * hz * lookback / d->rate;
+    double c = cos(phase), s = sin(phase);
+    double predicted_c = previous[0] * c + previous[1] * s;
+    double predicted_s = -previous[0] * s + previous[1] * c;
+    double align = recent[0] * predicted_c + recent[1] * predicted_s;
+    double product = (recent[0] * recent[0] + recent[1] * recent[1]) *
+                     (predicted_c * predicted_c + predicted_s * predicted_s);
+    return product > 1e-18 && align >= .85 * sqrt(product);
+}
+
+typedef struct {
+    double current, prior, product;
+} Periodicity;
+
 // A second difference reduces an old bass without selecting or removing the
 // target sinusoid. Genuine string harmonics still repeat at the same period,
 // whereas a coincidental spectral maximum in a noise burst does not.
-static double detail_periodicity(const TrebleScore *d, const float *x, double frequency) {
+static Periodicity detail_periodicity(const TrebleScore *d, const float *x, double frequency) {
     double delay = d->rate / (d->stride * frequency);
     int lag = (int)delay;
     double fraction = delay - lag, current = 0, prior = 0, product = 0;
@@ -168,7 +190,29 @@ static double detail_periodicity(const TrebleScore *d, const float *x, double fr
         prior += b * b;
         product += a * b;
     }
-    return product / sqrt(fmax(1e-18, current * prior));
+    return (Periodicity){current, prior, product};
+}
+
+static bool periodic_attack(const TrebleScore *d, const float *current, const float *before,
+                            const float *older, double frequency, double age_in_lookbacks) {
+    Periodicity live = detail_periodicity(d, current, frequency);
+    if (live.product >= .30 * sqrt(fmax(1e-18, live.current * live.prior))) return true;
+
+    // An older higher string can dominate the second differences and have
+    // negative correlation at the new string's period. Subtract the lag
+    // statistics of the decaying background only when both pre-attack
+    // windows support a stable power estimate and the residual is substantial.
+    // The residual needs enough cycles to distinguish a nearby lower pitch.
+    if ((double)d->length * d->stride * frequency < 7 * d->rate) return false;
+    Periodicity old = detail_periodicity(d, before, frequency);
+    Periodicity previous = detail_periodicity(d, older, frequency);
+    double power_decay = old.current / fmax(1e-18, previous.current);
+    if (power_decay < .70 || power_decay > 1.06) return false;
+    double carry = pow(fmin(power_decay, 1), age_in_lookbacks);
+    double power = live.current - carry * old.current;
+    double lagged = live.prior - carry * old.prior;
+    return power > .12 * live.current && lagged > .12 * live.prior &&
+           live.product - carry * old.product >= .48 * sqrt(power * lagged);
 }
 
 bool treble_score_poll(TrebleScore *d, const float *ring, int capacity, uint64_t total,
@@ -204,7 +248,7 @@ bool treble_score_poll(TrebleScore *d, const float *ring, int capacity, uint64_t
         d->innovation_id = d->native_id;
         // Judge the attack when its first complete window arrives. A recovery
         // over predictable old tails cannot wait for a later beat to pass.
-        if (envelope_innovation(d, 40, current, prior, older, oldest, age, lookback) < .15) {
+        if (envelope_innovation(d, &d->plan[40], d->frequency, current, prior, older, oldest, age, lookback) < .15) {
             d->last_native_id = d->native_id;
             return false;
         }
@@ -234,20 +278,27 @@ bool treble_score_poll(TrebleScore *d, const float *ring, int capacity, uint64_t
     // Extrapolate the pre-attack complex envelope, after rotating its prior
     // quadratures to the current frame. A slowly beating held pair is still
     // predictable even when its envelope happens to rise around a recovery event.
-    if (envelope_innovation(d, best, current, prior, older, oldest, age, lookback) < .15) {
+    double observed_frequency = d->frequency * exp2((best - 40) * .05 / 12.0);
+    if (envelope_innovation(d, &d->plan[best], observed_frequency, current, prior, older, oldest, age, lookback) < .15) {
         d->confirmations = 0;
         return false;
     }
-    double observed_frequency = d->frequency * exp2((best - 40) * .05 / 12.0);
-    if (detail_periodicity(d, current, observed_frequency) < .30) {
+    if (!periodic_attack(d, current, prior, older, observed_frequency, (double)age / lookback)) {
         d->confirmations = 0;
         return false;
     }
     // A new lower string's octave/twelfth cannot earn a written upper note.
-    // Only fresh lower energy vetoes, allowing already ringing lower strings.
+    // Use fresh lower energy or a phase change in a strong established lower
+    // note. A steady old lower string remains eligible as background.
     for (int i = 0; i < 3; i++) {
-        double lower = energy(d, &d->lower[i], current, NULL) - 1.10 * energy(d, &d->lower[i], prior, NULL);
-        if (lower > .30 * fresh[best]) {
+        const Sinusoid *plan = &d->lower[i];
+        double old_lower = energy(d, plan, prior, NULL);
+        double live_lower = energy(d, plan, current, NULL);
+        double frequency = d->frequency / (i + 2);
+        if (live_lower - 1.10 * old_lower > .30 * fresh[best] ||
+            (old_lower > 4.0 * fresh[best] && live_lower > .05 * fresh[best] &&
+             tracked_lower(d, plan, prior, older, lookback, frequency) &&
+             envelope_innovation(d, plan, frequency, current, prior, older, oldest, age, lookback) >= .15)) {
             d->confirmations = 0;
             return false;
         }

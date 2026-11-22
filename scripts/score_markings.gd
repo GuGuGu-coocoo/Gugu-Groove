@@ -6,14 +6,16 @@ const INK := Color("#272421")
 const TEXT_SIZE := 12
 const MUSIC_SIZE := 28
 const LINE_HEIGHT := 17.0
+const STAFF_SPACE := 8.0
 const MAX_TEXT_WIDTH := 180.0
+const SPAN_KINDS := ["hairpin", "slur", "ending", "lyric_extend", "bracket"]
 const ACCENTS := {"accent": 0xE4A0, "marcato": 0xE4AC, "tenuto": 0xE4A4, "staccatissimo": 0xE4A6}
 const FERMATAS := {"normal": 0xE4C0, "short": 0xE4C4, "long": 0xE4C6}
 const TEMPO_NOTES := {1: 0xECA2, 2: 0xECA3, 4: 0xECA5, 8: 0xECA7, 16: 0xECA9, 32: 0xECAB, 64: 0xECAD}
 const DYNAMIC_LETTERS := {"p": 0xE520, "m": 0xE521, "f": 0xE522, "r": 0xE523, "s": 0xE524, "z": 0xE525, "n": 0xE526}
 const PRIORITY := {"slur": 0, "accent": 1, "fermata": 1, "chord": 2, "tempo": 3,
 	"text": 3, "rehearsal": 4, "ending": 5, "jump": 6, "marker": 6, "dynamic": 0, "hairpin": 0,
-	"lyric": 1, "lyric_extend": 1}
+	"lyric": 1, "lyric_extend": 1, "bracket": 2, "circled_string": 1}
 
 var _font: Font
 var _bars: Array = []
@@ -55,15 +57,15 @@ func configure(track: Dictionary, bars: Array, font: Font) -> void:
 		_items.append(item)
 		_add_column(mark, item.ink)
 	for span: Dictionary in track.get("score_spans", []):
-		if span.kind not in ["hairpin", "slur", "ending", "lyric_extend"]: continue
+		if span.kind not in SPAN_KINDS: continue
 		var item := _make_item(span, span.start, span.end)
 		_items.append(item)
 		_add_column(span.start, item.ink)
 		_add_column(span.end, Vector2.ZERO)
 	_opening_layout = _tempo_layout(_opening)
 	_items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var order_a := int(PRIORITY.get(a.source.kind, 3))
-		var order_b := int(PRIORITY.get(b.source.kind, 3))
+		var order_a := 2.5 if a.source.get("text", "") in ["↓", "↳"] else float(PRIORITY.get(a.source.kind, 3))
+		var order_b := 2.5 if b.source.get("text", "") in ["↓", "↳"] else float(PRIORITY.get(b.source.kind, 3))
 		if str(a.source.kind).begins_with("lyric") and str(b.source.kind).begins_with("lyric") and a.group != b.group:
 			return str(a.group).naturalnocasecmp_to(str(b.group)) < 0
 		return a.first < b.first if order_a == order_b else order_a < order_b)
@@ -204,17 +206,25 @@ func _make_item(source: Dictionary, begin: Dictionary, end: Dictionary) -> Dicti
 	if kind == "slur": height = 20
 	if kind in ["hairpin", "lyric_extend"]: height = 16
 	if kind == "ending": height = 21
-	var centered := kind in ["chord", "lyric", "dynamic", "accent", "fermata", "marker"]
-	var footprint := Vector2(width / 2, width / 2 + 4) if centered else Vector2(0, width + 4)
-	if kind in ["slur", "hairpin", "lyric_extend"]: footprint = Vector2(4, 12)
+	var align := str(source.get("align", "center" if kind in ["chord", "lyric", "dynamic", "accent", "fermata", "marker"] else "left"))
+	var x_offset := float(source.get("offset_x", 0.0)) * STAFF_SPACE
+	if align == "center": x_offset -= width / 2
+	if align == "right": x_offset -= width
+	var footprint := Vector2(maxf(0, -x_offset), maxf(0, x_offset + width) + 4)
+	if source.has("measure_x"): footprint = Vector2.ZERO
+	if kind in ["slur", "hairpin", "lyric_extend", "bracket"]: footprint = Vector2(4, 12)
 	if kind == "lyric" and source.get("syllabic", "") in ["begin", "middle"]: footprint.y += 8
-	var lower := kind in ["lyric", "lyric_extend", "dynamic", "hairpin"]
-	var middle: bool = kind in ["slur", "accent", "fermata"] and source.get("placement", "above") == "below"
+	var side := str(source.get("placement", ""))
+	var lower := side.is_empty() and kind in ["lyric", "lyric_extend", "dynamic", "hairpin"]
+	var middle := side == "below"
+	var y_offset := -float(source.get("offset_y", 0.0)) * STAFF_SPACE
+	var clearance_height := height + maxf(0, y_offset if middle or lower else -y_offset)
 	var group := "lyric:%s" % str(source.get("verse", 1)) if kind.begins_with("lyric") else "expression"
 	return {"source": source, "start": begin, "end": end, "first": _time(begin), "last": _time(end),
 		"bar": int(begin.bar), "end_bar": int(end.bar), "width": width, "height": height,
 		"glyphs": glyphs, "lines": lines, "tempo_layout": tempo_layout, "ink": footprint,
-		"centered": centered, "lower": lower, "middle": middle, "group": group}
+		"x_offset": x_offset, "y_offset": y_offset, "clearance_height": clearance_height,
+		"lower": lower, "middle": middle, "group": group}
 
 
 func _layout(start: int, end: int) -> Dictionary:
@@ -229,21 +239,25 @@ func _layout(start: int, end: int) -> Dictionary:
 		var lanes: Array[Dictionary] = middle if item.middle else (bottom if item.lower else top)
 		var interval_start := float(item.first)
 		var interval_end := float(item.last)
-		if item.source.kind in ["hairpin", "lyric_extend", "ending"] and interval_end > interval_start:
+		if item.source.kind in ["hairpin", "lyric_extend", "ending", "bracket"] and interval_end > interval_start:
 			interval_start += 0.0001
 			interval_end -= 0.0001
 		var lane := 0
 		while lane < lanes.size():
 			var occupied: bool = item.lower and lanes[lane].group != item.group
-			for interval: Vector2 in lanes[lane].intervals:
-				if interval_start <= interval.y + 0.00001 and interval_end >= interval.x - 0.00001:
-					occupied = true
-					break
+			for neighbor: Dictionary in lanes[lane].intervals:
+				var interval: Vector2 = neighbor.time
+				if interval_start > interval.y + 0.00001 or interval_end < interval.x - 0.00001: continue
+				if item.source.kind in ["text", "circled_string"] and neighbor.item.source.kind in ["text", "circled_string"] and is_equal_approx(interval_start, interval.x):
+					if item.x_offset + item.width + 2 <= neighbor.item.x_offset or neighbor.item.x_offset + neighbor.item.width + 2 <= item.x_offset: continue
+					if item.y_offset + item.height + 2 <= neighbor.item.y_offset or neighbor.item.y_offset + neighbor.item.height + 2 <= item.y_offset: continue
+				occupied = true
+				break
 			if not occupied: break
 			lane += 1
 		if lane == lanes.size(): lanes.append({"height": 0.0, "intervals": [], "group": item.group})
-		lanes[lane].height = maxf(float(lanes[lane].height), float(item.height))
-		lanes[lane].intervals.append(Vector2(interval_start, interval_end))
+		lanes[lane].height = maxf(float(lanes[lane].height), float(item.clearance_height))
+		lanes[lane].intervals.append({"time": Vector2(interval_start, interval_end), "item": item})
 		placed.append({"item": item, "lane": lane})
 	var top_offsets: Array[float] = []
 	var middle_offsets: Array[float] = []
@@ -274,12 +288,15 @@ func draw_system(paper: Control, row: Dictionary, columns: Dictionary, anchors: 
 		var source: Dictionary = item.source
 		var offset: float = layout.middle[placed.lane] if item.middle else (layout.bottom[placed.lane] if item.lower else layout.top[placed.lane])
 		var y := float(row.bottom) + 8 + offset + float(item.height) if item.lower else float(row.mark_top) - offset - 4
-		if item.middle: y = float(row.get("mark_bottom", float(row.staff_bottom) + 28)) + offset + 4
-		if source.kind in ["hairpin", "slur", "ending", "lyric_extend"]:
+		if item.middle:
+			y = float(row.get("mark_bottom", float(row.staff_bottom) + 28)) + offset + (4.0 if source.kind in ["slur", "accent", "fermata"] else float(item.height))
+		y += float(item.y_offset)
+		if source.kind in SPAN_KINDS:
 			_draw_span(paper, row, columns, anchors, item, y)
 			continue
-		var x := _point_x(paper, row, columns, item.start) + 4
-		var left := x - float(item.width) / 2 if item.centered else x
+		var left := _point_x(paper, row, columns, item.start) + 4 + float(item.x_offset)
+		if source.has("measure_x"):
+			left = _bar_left(paper, row, int(item.bar)) + float(source.measure_x) * STAFF_SPACE + float(item.x_offset)
 		if source.kind == "tempo":
 			_draw_tempo(paper, source, left, y, item.tempo_layout)
 		elif not str(item.glyphs).is_empty():
@@ -345,6 +362,14 @@ func _draw_span(paper: Control, row: Dictionary, columns: Dictionary, anchors: D
 		if starts: left += _endpoint_width(item, item.start, "lyric") + 3
 		if ends: right -= _endpoint_width(item, item.end, "lyric") + 3
 		if right > left: paper._line(left, y + 1, right, y + 1, 0.8)
+	elif source.kind == "bracket":
+		var height := 6.0
+		y -= 7.0
+		paper._line(left, y, right, y, 0.9)
+		if starts and source.get("start_hook", "none") in ["up", "down"]:
+			paper._line(left, y, left, y + (-height if source.start_hook == "up" else height), 0.9)
+		if ends and source.get("end_hook", "none") in ["up", "down"]:
+			paper._line(right, y, right, y + (-height if source.end_hook == "up" else height), 0.9)
 	else:
 		var direction := 1.0 if item.middle else -1.0
 		var first := Vector2(left, y + direction * 8)

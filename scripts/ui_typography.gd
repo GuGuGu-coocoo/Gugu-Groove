@@ -10,6 +10,8 @@ const ROLES := {
 	"caption": 20,
 	"body": 24,
 	"button": 24,
+	"compact_button": 16,
+	"bpm_number": 30,
 	"list": 26,
 	"title": 34,
 	"page_title": 32,

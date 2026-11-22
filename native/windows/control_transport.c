@@ -14,6 +14,10 @@ struct WinControl {
     struct sockaddr_in destination;
     HANDLE parent;
     char token[129];
+    char *token_object;
+    size_t token_suffix_length;
+    // cJSON needs five spare bytes for an exact-sized print buffer.
+    char event_body[MAX_DATAGRAM + 5];
     WinControlHandler handler;
     void *handler_context;
     WinControlClock clock;
@@ -42,6 +46,12 @@ WinControl *win_control_open(uint16_t client_port, const char *token, uint32_t p
     c->socket = INVALID_SOCKET; c->handler = handler; c->handler_context = handler_context;
     c->clock = clock ? clock : qpc_seconds; c->clock_context = clock_context;
     memcpy(c->token, token, token_len + 1);
+    cJSON *identity = cJSON_CreateObject();
+    if (identity && cJSON_AddStringToObject(identity, "token", c->token))
+        c->token_object = cJSON_PrintUnformatted(identity);
+    cJSON_Delete(identity);
+    if (!c->token_object) { *error = E_OUTOFMEMORY; win_control_close(c); return NULL; }
+    c->token_suffix_length = strlen(c->token_object + 1);
     c->last_activity = c->clock(c->clock_context);
     if (!isfinite(c->last_activity)) { *error = E_FAIL; win_control_close(c); return NULL; }
     if (parent_pid > 1) {
@@ -69,30 +79,47 @@ uint16_t win_control_port(const WinControl *c) {
     struct sockaddr_in local = {0}; int length = sizeof(local);
     return getsockname(c->socket, (struct sockaddr *)&local, &length) == 0 ? ntohs(local.sin_port) : 0;
 }
-static int32_t send_bytes(WinControl *c, const char *data) {
-    size_t length = strlen(data);
+static int32_t send_packet(WinControl *c, const char *data, size_t length) {
     if (length >= MAX_DATAGRAM) return error_code(WSAEMSGSIZE);
     int result = sendto(c->socket, data, (int)length, 0, (const struct sockaddr *)&c->destination, sizeof(c->destination));
     return result == (int)length ? 0 : error_code(result == SOCKET_ERROR ? WSAGetLastError() : ERROR_WRITE_FAULT);
 }
-static char *encode(WinControl *c, const cJSON *object, int64_t request_id) {
+static int32_t send_bytes(WinControl *c, const char *data) {
+    return send_packet(c, data, strlen(data));
+}
+static char *encode_reply(WinControl *c, cJSON *object, int64_t request_id) {
     if (!cJSON_IsObject(object) || cJSON_GetObjectItemCaseSensitive(object, "token") ||
-        (request_id >= 0 && cJSON_GetObjectItemCaseSensitive(object, "request_id"))) return NULL;
-    cJSON *copy = cJSON_Duplicate(object, 1);
-    if (!copy) return NULL;
-    if (!cJSON_AddStringToObject(copy, "token", c->token) ||
-        (request_id >= 0 && !cJSON_AddNumberToObject(copy, "request_id", (double)request_id))) {
-        cJSON_Delete(copy); return NULL;
-    }
-    char *encoded = cJSON_PrintUnformatted(copy); cJSON_Delete(copy);
+        cJSON_GetObjectItemCaseSensitive(object, "request_id")) return NULL;
+    if (!cJSON_AddStringToObject(object, "token", c->token) ||
+        !cJSON_AddNumberToObject(object, "request_id", (double)request_id)) return NULL;
+    char *encoded = cJSON_PrintUnformatted(object);
     if (encoded && strlen(encoded) >= MAX_DATAGRAM) { cJSON_free(encoded); return NULL; }
     return encoded;
 }
+int32_t win_control_send_with_body(WinControl *c, const cJSON *event, WinEventBody *saved) {
+    if (saved) *saved = (WinEventBody){0};
+    if (!c || !cJSON_IsObject(event) || cJSON_GetObjectItemCaseSensitive(event, "token")) return E_INVALIDARG;
+    // The same event may still go to the recording sidecar. Serialize its
+    // borrowed tree without rebuilding it or adding transport fields to it.
+    cJSON object = *event;
+    char *body = c->event_body;
+    if (!cJSON_PrintPreallocated(&object, body, sizeof(c->event_body), 0)) return E_INVALIDARG;
+    size_t body_length = strlen(body);
+    if (saved) *saved = (WinEventBody){body, (uint32_t)body_length};
+    size_t append_at = body_length - 1; // Replace the object's closing brace.
+    size_t length = append_at + (object.child != NULL) + c->token_suffix_length;
+    if (length >= MAX_DATAGRAM) return E_INVALIDARG;
+    if (object.child) body[append_at++] = ',';
+    memcpy(body + append_at, c->token_object + 1, c->token_suffix_length + 1);
+    int32_t result = send_packet(c, body, length);
+    if (saved) {
+        body[body_length - 1] = '}';
+        body[body_length] = '\0';
+    }
+    return result;
+}
 int32_t win_control_send_event(WinControl *c, const cJSON *event) {
-    if (!c || !event) return E_INVALIDARG;
-    char *body = encode(c, event, -1);
-    if (!body) return E_INVALIDARG;
-    int32_t error = send_bytes(c, body); cJSON_free(body); return error;
+    return win_control_send_with_body(c, event, NULL);
 }
 int32_t win_control_poll(WinControl *c) {
     if (!c) return E_INVALIDARG;
@@ -140,12 +167,12 @@ int32_t win_control_poll(WinControl *c) {
         int32_t result = send_bytes(c, c->replies[i].body); cJSON_Delete(message); return result ? result : 1;
     }
     cJSON *reply = c->handler(command->valuestring, message, c->handler_context);
-    char *body = encode(c, reply, id); cJSON_Delete(reply);
+    char *body = encode_reply(c, reply, id); cJSON_Delete(reply);
     if (!body) {
         // Keep a bounded failure response so a retry cannot execute the command twice.
         reply = cJSON_CreateObject();
         if (reply && cJSON_AddStringToObject(reply, "type", "error") &&
-            cJSON_AddStringToObject(reply, "message", "Command reply could not be encoded.")) body = encode(c, reply, id);
+            cJSON_AddStringToObject(reply, "message", "Command reply could not be encoded.")) body = encode_reply(c, reply, id);
         cJSON_Delete(reply);
     }
     cJSON_Delete(message);
@@ -180,5 +207,6 @@ void win_control_close(WinControl *c) {
     if (c->socket != INVALID_SOCKET) closesocket(c->socket);
     if (c->parent) CloseHandle(c->parent);
     for (int i = 0; i < MAX_REPLIES; ++i) cJSON_free(c->replies[i].body);
+    cJSON_free(c->token_object);
     WSACleanup(); free(c);
 }

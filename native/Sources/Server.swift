@@ -188,10 +188,13 @@ struct DeviceSnapshot {
 final class AudioServerProcess {
     let transport: LocalTransport
     let parentPID: Int32
-    var lanes: [CaptureLane] = []
+    var lanes: [CaptureLane] = [] {
+        didSet { updateConsumerCadence() }
+    }
     var snapshots: [DeviceSnapshot] = []
     var matcher = LatencyMatcher()
     var timer: DispatchSourceTimer?
+    private var fastConsumer = false
     var signalSources: [DispatchSourceSignal] = []
     var lastPing = probe_host_seconds()
     var lastPublish = 0.0
@@ -201,8 +204,11 @@ final class AudioServerProcess {
     var lastWarnings: [String] = []
     var activeConfig: [String: Any] = [:]
     var sessionID = ""
+    private var compactPitch = false
     private var scorePointRevision = 0
-    var demoAnalyzers: [SignalAnalyzer] = []
+    var demoAnalyzers: [SignalAnalyzer] = [] {
+        didSet { updateConsumerCadence() }
+    }
     var demoStart = 0.0
     var demoFrames = 0
     var demoRate = 44100.0
@@ -211,14 +217,17 @@ final class AudioServerProcess {
     let effects = MonitorEffects()
     var nativeMonitor: NativeMonitorRoute?
     var monitor: MonitorOutput? {
-        didSet {
-            guard (monitor == nil) != (oldValue == nil) else { return }
-            // Deliver small device buffers promptly while the player listens.
-            // The real-time capture callback still only writes to its ring.
-            let enabled = monitor != nil
-            timer?.schedule(deadline: .now(), repeating: .milliseconds(enabled ? 1 : 4),
-                            leeway: .microseconds(enabled ? 200 : 1000))
-        }
+        didSet { updateConsumerCadence() }
+    }
+
+    private func updateConsumerCadence() {
+        let fast = !lanes.isEmpty || !demoAnalyzers.isEmpty || monitor != nil
+        guard fast != fastConsumer, let timer else { return }
+        fastConsumer = fast
+        // This timer drains capture for recognition and recording, independently
+        // of whether the player enables the separate native listening output.
+        timer.schedule(deadline: .now(), repeating: .milliseconds(fast ? 1 : 4),
+                       leeway: .microseconds(fast ? 200 : 1000))
     }
 
     init(port: UInt16, token: String, parent: Int32) throws {
@@ -349,8 +358,7 @@ final class AudioServerProcess {
                              "ok": false, "wav_path": path, "error": String(describing: error)])
             }
         case "record_stop":
-            let path = message["path"] as? String ?? ""
-            let target = path.isEmpty ? "" : URL(fileURLWithPath: path).path
+            let target = message["path"] as? String ?? ""
             let targetIdentity = target.isEmpty ? "" : DiagnosticRecording.canonicalPath(target)
             if let writer = recording, !target.isEmpty, writer.pathIdentity != targetIdentity {
                 respond(id, ["type": "recording", "active": false, "finalized": false,
@@ -487,6 +495,7 @@ final class AudioServerProcess {
         case "demo":
             guard inFlight.isEmpty else { return }
             stop(); matcher.reset()
+            compactPitch = message["compact_pitch"] as? Bool ?? false
             demoRate = (message["rate"] as? NSNumber)?.doubleValue == 48000 ? 48000 : 44100
             demoStart = probe_host_seconds(); demoFrames = 0
             for index in 0..<2 {
@@ -511,6 +520,7 @@ final class AudioServerProcess {
 
     func begin(_ message: [String: Any], id: Int) {
         stop()
+        compactPitch = message["compact_pitch"] as? Bool ?? false
         do {
             let rate = (message["rate"] as? NSNumber)?.doubleValue ?? 44100
             let buffer = (message["buffer"] as? NSNumber)?.intValue ?? 128
@@ -602,18 +612,21 @@ final class AudioServerProcess {
             guard streamID > 0 && streamID <= Int(Int32.max), let lane = lanes.first,
                   let device = message["output_device"] as? String,
                   let volume = (message["volume"] as? NSNumber)?.floatValue,
-                  volume.isFinite && (0...1).contains(volume) else {
+                  volume.isFinite && (0...1).contains(volume),
+                  let master = (message["master_volume"] ?? 1) as? NSNumber,
+                  CFGetTypeID(master) != CFBooleanGetTypeID(), (0...1).contains(master.doubleValue) else {
                 throw LabError.message("请先开启输入，并检查监听设备和音量。")
             }
             let selected = try NativeMonitorRoute.outputDevice(named: device)
             if let output = nativeMonitor, output.streamID == streamID && output.device == selected && output.requestedDevice == device {
-                output.setVolume(volume)
+                output.setVolume(volume, masterVolume: master.floatValue)
             } else {
                 monitor = nil
                 nativeMonitor?.close()
                 nativeMonitor = nil
                 nativeMonitor = try NativeMonitorRoute(capture: lane.handle, streamID: streamID,
-                    deviceName: device, volume: volume, configuration: effects.configurationJSON)
+                    deviceName: device, volume: volume, masterVolume: master.floatValue,
+                    configuration: effects.configurationJSON)
             }
             var result = nativeMonitor!.json
             result["type"] = "monitor_updated"
@@ -674,9 +687,18 @@ final class AudioServerProcess {
             guard let self = self else { return }
             var event = result
             event["simulation"] = simulation; event["session_id"] = self.sessionID
+            let recordingPitch = index == 0 && self.recording != nil ? event : nil
+            // Scoring consumes the model's support fields. The full vector
+            // remains available in recordings and to older telemetry clients.
+            if self.compactPitch, var model = event["causal_model"] as? [String: Any] {
+                model.removeValue(forKey: "logits")
+                event["causal_model"] = model
+            }
             self.transport.send(["type": "pitch", "lane": index, "session_id": self.sessionID,
                 "simulation": simulation, "pitch": event])
-            self.recordEvent(["type": "pitch", "pitch": event], index: index)
+            if let recordingPitch {
+                self.recordEvent(["type": "pitch", "pitch": recordingPitch], index: index)
+            }
         }
     }
 
@@ -716,7 +738,8 @@ final class AudioServerProcess {
                     nativeMonitor = nil
                     do {
                         nativeMonitor = try NativeMonitorRoute(capture: lane.handle, streamID: output.streamID,
-                            deviceName: output.requestedDevice, volume: output.volume, configuration: effects.configurationJSON)
+                            deviceName: output.requestedDevice, volume: output.volume, masterVolume: output.masterVolume,
+                            configuration: effects.configurationJSON)
                     } catch {
                         transport.send(["type": "monitor_updated", "backend": "native", "ok": false,
                             "stream_id": output.streamID, "message": String(describing: error)])

@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include "harmonic_attack_weights.h"
 
 enum {
     LOW = 35,
@@ -30,29 +31,49 @@ typedef struct {
     int count, ids[MAX_FIT];
     double coef[MAX_FIT][2], gain[2];
 } Fit;
+typedef struct {
+    double lower[MAX_FIT][MAX_FIT], forward[MAX_FIT][2];
+} FitFactor;
 enum { REPICK_FFT = 1024, REPICK_LOG = 10, RISE_ROWS = 5 };
 typedef struct {
     FFTSetup fft;
     int stride, hop, first_bin, end_bin, rows, cursor, window_index;
     uint64_t next_frame, last_edge, origin;
+    uint64_t reported_voices;
     float taper[REPICK_FFT], real[REPICK_FFT], imag[REPICK_FFT], previous[REPICK_FFT / 2];
     float levels[RISE_ROWS], last_rise;
 } Repick;
 enum { CHANGE_FFT = 1024, CHANGE_LOG = 10, CHANGE_HISTORY = 5 };
 typedef struct {
-    int stride, n, hop, cursor, rows, native_id, claimed_count;
+    int stride, n, hop, cursor, rows, native_id;
     uint64_t next, native_origin, claimed_origin, pick_origin;
+    uint64_t reported_voices;
     float taper[CHANGE_FFT], real[CHANGE_FFT], imag[CHANGE_FFT];
     float mags[CHANGE_HISTORY][PITCHES][PARTIALS], highband[CHANGE_HISTORY], power[CHANGE_HISTORY];
     bool pick_rising;
 } PickChange;
+enum { HARMONIC_LOG = 11, HARMONIC_FFT = 1 << HARMONIC_LOG, HARMONIC_BINS = HARMONIC_FFT / 2 + 1,
+       HARMONIC_FEATURES = 40, HARMONIC_TAPS = 1024 };
+typedef struct { int index; float mix; } HarmonicBin;
+typedef struct {
+    int onset_id, next_step, stride, window_length[3];
+    uint64_t origin, background_end, observation_end;
+    float observation_peak;
+    float taper[3][HARMONIC_TAPS], window_sum[3];
+    float real[HARMONIC_FFT], imag[HARMONIC_FFT], magnitude[4][HARMONIC_BINS];
+    float pitch_scores[PITCHES];
+    HarmonicBin bins[PITCHES][HARMONIC_FEATURES];
+} HarmonicAttack;
+
 struct AcousticVoicing {
+    HarmonicAttack harmonic_attack;
     Repick repick;
     PickChange change;
-    int last_route;
+    int last_route, recovery_id;
     double rate;
     int stride, pitches[MAX_VOICES], voices, onset_id, next_window;
     uint64_t origin, target_start, clean_start;
+    uint64_t reported_voices;
     double weights[MAX_VOICES];
     Geometry windows[WINDOWS];
 };
@@ -125,9 +146,31 @@ AcousticVoicing *acoustic_voicing_create(double rate) {
     r->hop = (int)lround(rate * .004);
     r->first_bin = (int)ceil(2200. * REPICK_FFT / reduced);
     r->end_bin = (int)fmin(REPICK_FFT / 2, ceil(9000. * REPICK_FFT / reduced));
-    r->fft = vDSP_create_fftsetup(REPICK_LOG, kFFTRadix2);
+    r->fft = vDSP_create_fftsetup(HARMONIC_LOG, kFFTRadix2);
     if (!r->fft) { free(v); return NULL; }
     for (int j = 0; j < REPICK_FFT; j++) r->taper[j] = (float)(.5 - .5 * cos(tau * j / (REPICK_FFT - 1)));
+    HarmonicAttack *a = &v->harmonic_attack;
+    a->stride = (int)fmax(1, lround(rate / 11025.));
+    double harmonic_rate = rate / a->stride;
+    const int lengths[] = {24, 40, 56};
+    for (int w = 0; w < 3; w++) {
+        int n = (int)lround(harmonic_rate * lengths[w] / 1000.);
+        a->window_length[w] = n;
+        for (int j = 0; j < n; j++) {
+            a->taper[w][j] = (float)(.5 - .5 * cos(tau * j / (n - 1)));
+            a->window_sum[w] += a->taper[w][j];
+        }
+    }
+    for (int midi = LOW; midi <= HIGH; midi++) {
+        for (int harmonic = 1; harmonic <= 8; harmonic++) {
+            for (int i = 0; i < 5; i++) {
+                double hz = 440 * exp2((midi - 69 + (i - 2) * .5) / 12.) * harmonic;
+                double bin = fmin(hz * HARMONIC_FFT / harmonic_rate, HARMONIC_BINS - 1);
+                int k = (int)fmin(floor(bin), HARMONIC_BINS - 2);
+                a->bins[midi - LOW][(harmonic - 1) * 5 + i] = (HarmonicBin){k, (float)(bin - k)};
+            }
+        }
+    }
     return v;
 }
 void acoustic_voicing_destroy(AcousticVoicing *v) {
@@ -135,7 +178,9 @@ void acoustic_voicing_destroy(AcousticVoicing *v) {
 }
 void acoustic_voicing_reset(AcousticVoicing *v, uint64_t clean) {
     if (v) {
-        v->onset_id = v->change.native_id = 0;
+        v->recovery_id = 0;
+        v->onset_id = v->change.native_id = v->harmonic_attack.onset_id = 0;
+        v->harmonic_attack.background_end = v->harmonic_attack.observation_end = 0;
         v->change.next = v->change.claimed_origin = 0;
         v->repick.rows = v->repick.cursor = 0;
         v->repick.next_frame = v->repick.last_edge = v->repick.origin = 0;
@@ -144,8 +189,9 @@ void acoustic_voicing_reset(AcousticVoicing *v, uint64_t clean) {
 }
 void acoustic_voicing_target(AcousticVoicing *v, const int *midis, int n, int root, uint64_t frame) {
     if (!v) return;
+    v->recovery_id = 0;
     v->voices = 0;
-    v->onset_id = 0;
+    v->onset_id = v->harmonic_attack.onset_id = 0;
     v->target_start = frame;
     v->change.native_id = 0;
     v->repick.origin = 0;
@@ -194,27 +240,60 @@ void acoustic_voicing_target(AcousticVoicing *v, const int *midis, int n, int ro
 }
 void acoustic_voicing_attack(AcousticVoicing *v, int id, uint64_t origin) {
     if (!v) return;
+    v->recovery_id = 0;
     v->onset_id = v->voices && id > 0 && origin >= v->target_start ? id : 0;
     v->origin = origin;
     v->change.native_id = v->onset_id;
     v->change.native_origin = origin;
     v->next_window = 0;
+    v->reported_voices = 0;
+    v->harmonic_attack.onset_id = v->onset_id;
+    v->harmonic_attack.origin = origin;
+    v->harmonic_attack.next_step = 0;
 }
 
-static bool correlations(const Geometry *g, const AcousticVoicing *v, uint64_t origin, const float *ring, int capacity,
-                         float b[DIM][2]) {
+void acoustic_voicing_recovery(AcousticVoicing *v, int id, uint64_t origin) {
+    acoustic_voicing_attack(v, 0, origin);
+    if (v && v->voices == 2 && id > 0 && origin >= v->target_start) v->recovery_id = id;
+}
+
+// Keep the box's addition order at a ring wrap so the samples used by the
+// detectors match a contiguous buffer exactly.
+static void pcm_group_sums(const float *ring, int capacity, int start, int stride, float *sums, int count) {
+    if ((capacity - start) / stride >= count) {
+        const float *sample = ring + start;
+        for (int i = 0; i < count; i++, sample += stride) {
+            float sum = 0;
+            for (int k = 0; k < stride; k++) sum += sample[k];
+            sums[i] = sum;
+        }
+        return;
+    }
+    for (int i = 0; i < count; i++) {
+        float sum = 0;
+        for (int k = 0; k < stride; k++) {
+            sum += ring[start];
+            if (++start == capacity) start = 0;
+        }
+        sums[i] = sum;
+    }
+}
+
+typedef struct {
     float x[2][MAX_N];
+    double level;
+} FitSignal;
+
+static bool fit_signal(const Geometry *g, const AcousticVoicing *v, uint64_t origin,
+                       const float *ring, int capacity, FitSignal *signal) {
+    float (*x)[MAX_N] = signal->x;
     double level = 0;
     for (int side = 0; side < 2; side++) {
         int start = (int)((origin - (side ? g->n * v->stride : 0)) % capacity);
         double mean = 0;
+        pcm_group_sums(ring, capacity, start, v->stride, x[side], g->n);
         for (int j = 0; j < g->n; j++) {
-            float sum = 0;
-            for (int k = 0; k < v->stride; k++) {
-                sum += ring[start];
-                if (++start == capacity) start = 0;
-            }
-            x[side][j] = sum / v->stride;
+            x[side][j] /= v->stride;
             mean += x[side][j];
         }
         mean /= g->n;
@@ -223,9 +302,16 @@ static bool correlations(const Geometry *g, const AcousticVoicing *v, uint64_t o
             if (!side) level += x[side][j] * x[side][j];
         }
     }
-    level = sqrt(level);
-    if (level <= .0007 * g->window_norm) return false;
+    signal->level = sqrt(level);
+    if (signal->level <= .0007 * g->window_norm) return false;
+    return true;
+}
+
+static void correlations(const Geometry *g, const FitSignal *signal, uint64_t wanted, float b[DIM][2]) {
+    const float (*x)[MAX_N] = signal->x;
+    const double level = signal->level;
     for (int i = 0; i < DIM; i++) {
+        if ((wanted & (UINT64_C(1) << (i / PAIRS))) == 0) continue;
         float now = 0, old = 0;
         for (int j = 0; j < g->n; j++) {
             now += g->basis[i][j] * x[0][j];
@@ -234,13 +320,12 @@ static bool correlations(const Geometry *g, const AcousticVoicing *v, uint64_t o
         b[i][0] = (float)(now / level);
         b[i][1] = (float)(old / level);
     }
-    return true;
 }
 
-// Cholesky solve for two right-hand sides. The positive ridge keeps overlapping
-// partials invertible; the objective gain is coef' * correlation.
+// A neighboring pitch adds its columns after the retained voices. Reuse
+// their factor and forward solve, then back-substitute the current model.
 static void fit(const Geometry *g, const float b[DIM][2], const int *pitches, int count, int skip, int extra,
-                Fit *f) {
+                FitFactor *factor, int prefix, Fit *f) {
     int n = 0;
     for (int i = 0; i <= count; i++) {
         int pitch = i == count ? extra : pitches[i];
@@ -248,24 +333,26 @@ static void fit(const Geometry *g, const float b[DIM][2], const int *pitches, in
         for (int k = 0; k < PAIRS; k++) f->ids[n++] = (pitch - LOW) * PAIRS + k;
     }
     f->count = n;
-    double l[MAX_FIT][MAX_FIT];
-    for (int i = 0; i < n; i++) {
-        int a = f->ids[i];
+    double (*l)[MAX_FIT] = factor->lower;
+    double (*y)[2] = factor->forward;
+    for (int i = prefix; i < n; i++) {
+        const int a = f->ids[i];
+        const float *gram = g->gram[a];
         for (int j = 0; j <= i; j++) {
-            double val = g->gram[a][f->ids[j]];
+            double val = gram[f->ids[j]];
             for (int k = 0; k < j; k++) val -= l[i][k] * l[j][k];
             l[i][j] = i == j ? sqrt(val + .04) : val / l[j][j];
         }
         for (int side = 0; side < 2; side++) {
             double val = b[a][side];
-            for (int j = 0; j < i; j++) val -= l[i][j] * f->coef[j][side];
-            f->coef[i][side] = val / l[i][i];
+            for (int j = 0; j < i; j++) val -= l[i][j] * y[j][side];
+            y[i][side] = val / l[i][i];
         }
     }
     f->gain[0] = f->gain[1] = 0;
     for (int i = n - 1; i >= 0; i--)
         for (int side = 0; side < 2; side++) {
-            double val = f->coef[i][side];
+            double val = y[i][side];
             for (int j = i + 1; j < n; j++) val -= l[j][i] * f->coef[j][side];
             f->coef[i][side] = val / l[i][i];
             f->gain[side] += f->coef[i][side] * b[f->ids[i]][side];
@@ -285,10 +372,21 @@ static double partial_growth(const Geometry *g, const float b[DIM][2], const Fit
         }
     return fmax(0, sqrt(mag[0]) - .8 * sqrt(mag[1]));
 }
-static double score(const AcousticVoicing *v, const Geometry *g, const float b[DIM][2],
+static uint64_t neighbor_mask(const AcousticVoicing *v) {
+    uint64_t pitches = 0;
+    for (int i = 0; i < v->voices; i++) pitches |= UINT64_C(1) << (v->pitches[i] - LOW);
+    return (pitches << 1) | (pitches >> 1) | pitches;
+}
+
+static double score(const AcousticVoicing *v, const Geometry *g, const FitSignal *signal,
                     AcousticVoicingHit *hit) {
+    float b[DIM][2];
+    // Most rejected windows only need the written pitches and neighboring frets.
+    uint64_t nearby = neighbor_mask(v);
+    correlations(g, signal, nearby, b);
     Fit full, base, other;
-    fit(g, b, v->pitches, v->voices, -1, -1, &full);
+    FitFactor full_factor, excluded_factor;
+    fit(g, b, v->pitches, v->voices, -1, -1, &full_factor, 0, &full);
     double now = sqrt(fmax(0, full.gain[0])), old = sqrt(fmax(0, full.gain[1]));
     if (now <= old) return 0;
     double fresh[MAX_VOICES], fund[MAX_VOICES], separate[MAX_VOICES], reference = 0;
@@ -296,7 +394,13 @@ static double score(const AcousticVoicing *v, const Geometry *g, const float b[D
     for (int i = 0; i < v->voices; i++) {
         int pitch = v->pitches[i];
         pcs |= 1u << (pitch % 12);
-        fit(g, b, v->pitches, v->voices, i, -1, &base);
+        // Omitting one voice leaves all the earlier matrix rows intact.
+        int prefix = i * PAIRS;
+        if (prefix) {
+            memcpy(excluded_factor.lower, full_factor.lower, prefix * sizeof(full_factor.lower[0]));
+            memcpy(excluded_factor.forward, full_factor.forward, prefix * sizeof(full_factor.forward[0]));
+        }
+        fit(g, b, v->pitches, v->voices, i, -1, &excluded_factor, prefix, &base);
         fresh[i] = growth(&full, &base);
         reference += v->weights[i] * fresh[i] * fresh[i];
         fund[i] = partial_growth(g, b, &base, (pitch - LOW) * PAIRS);
@@ -306,7 +410,7 @@ static double score(const AcousticVoicing *v, const Geometry *g, const float b[D
             if (p < LOW || p > HIGH || (i > 0 && p == v->pitches[i - 1]) ||
                 (i + 1 < v->voices && p == v->pitches[i + 1]))
                 continue;
-            fit(g, b, v->pitches, v->voices, i, p, &other);
+            fit(g, b, v->pitches, v->voices, i, p, &excluded_factor, base.count, &other);
             strongest = fmax(strongest, growth(&other, &base));
         }
         separate[i] = fresh[i] / fmax(.015, fresh[i] + strongest);
@@ -323,6 +427,8 @@ static double score(const AcousticVoicing *v, const Geometry *g, const float b[D
         }
     }
     if (hit->count < 2 || (v->voices > 2 && !(independent & (independent - 1)))) return 0;
+    // Only a viable target requires the rest of the dictionary.
+    correlations(g, signal, ~nearby, b);
     double top[3] = {0};
     int index[3] = {0};
     for (int p = LOW; p <= HIGH; p++) {
@@ -344,7 +450,7 @@ static double score(const AcousticVoicing *v, const Geometry *g, const float b[D
     }
     double extra = 0;
     for (int k = 0; k < 3 && top[k] > 0; k++) {
-        fit(g, b, v->pitches, v->voices, -1, index[k], &other);
+        fit(g, b, v->pitches, v->voices, -1, index[k], &full_factor, full.count, &other);
         double gain = growth(&other, &full);
         extra += gain * gain * fmin(1, top[k] / fmax(.015, gain));
     }
@@ -353,6 +459,21 @@ static double score(const AcousticVoicing *v, const Geometry *g, const float b[D
     return pow(coverage, 1.35) * (.25 + .75 * fmin(1, full.gain[0])) * (.5 + .5 * novelty) *
            exp(-4 * excess * excess);
 }
+
+// Keep successive estimates tied to one pick. Added voices must be supported
+// together with the earlier ones in the new observation window.
+static bool adds_voices(const AcousticVoicingHit *hit, uint64_t *reported) {
+    uint64_t mask = 0;
+    for (int i = 0; i < hit->count; i++)
+        mask |= UINT64_C(1) << (hit->midis[i] - LOW);
+    if ((mask & *reported) != *reported || mask == *reported) return false;
+    *reported = mask;
+    return true;
+}
+
+static bool rival_dominates(AcousticVoicing *v, const float *ring, int capacity, uint64_t end,
+                           uint64_t origin, const AcousticVoicingHit *hit);
+
 bool acoustic_voicing_poll(AcousticVoicing *v, const float *ring, int capacity, uint64_t total, bool gate_open,
                            AcousticVoicingHit *hit) {
     if (!v || v->voices < 2 || !v->onset_id || !ring || !hit || capacity <= 0) return false;
@@ -364,15 +485,18 @@ bool acoustic_voicing_poll(AcousticVoicing *v, const float *ring, int capacity, 
         if (!gate_open || v->origin - v->clean_start < count ||
             total - (v->origin - count) > (uint64_t)capacity)
             continue;
-        float b[DIM][2];
-        if (!correlations(g, v, v->origin, ring, capacity, b)) continue;
-        double result = score(v, g, b, hit);
-        if (result < .125) continue;
+        FitSignal signal;
+        if (!fit_signal(g, v, v->origin, ring, capacity, &signal)) continue;
+        double result = score(v, g, &signal, hit);
+        uint64_t reported = v->reported_voices;
+        if (result < .125 || !adds_voices(hit, &reported) ||
+            rival_dominates(v, ring, capacity, total, v->origin, hit)) continue;
+        v->reported_voices = reported;
         hit->score = (float)result;
         hit->onset_id = v->onset_id;
         hit->origin = v->origin;
         hit->last_frame = total - 1;
-        v->onset_id = 0;
+        if (v->voices < 3 || hit->count == v->voices) v->onset_id = 0;
         return true;
     }
     v->onset_id = 0;
@@ -385,13 +509,9 @@ static void repick_edge(AcousticVoicing *v, const float *ring, int capacity, uin
     Repick *r = &v->repick;
     uint64_t start = end - r->stride * REPICK_FFT;
     int cursor = (int)(start % capacity);
+    pcm_group_sums(ring, capacity, cursor, r->stride, r->real, REPICK_FFT);
     for (int i = 0; i < REPICK_FFT; i++) {
-        float average = 0;
-        for (int k = 0; k < r->stride; k++) {
-            average += ring[cursor];
-            if (++cursor == capacity) cursor = 0;
-        }
-        r->real[i] = average * r->taper[i] / r->stride;
+        r->real[i] = r->real[i] * r->taper[i] / r->stride;
         r->imag[i] = 0;
     }
     DSPSplitComplex z = {r->real, r->imag};
@@ -417,6 +537,7 @@ static void repick_edge(AcousticVoicing *v, const float *ring, int capacity, uin
     // High-band friction precedes coherent vibration across the strings.
     r->origin = end + (uint64_t)lround(.008 * v->rate);
     r->window_index = 0;
+    r->reported_voices = 0;
 }
 
 static bool poll_repick(AcousticVoicing *v, const float *ring, int capacity, uint64_t total,
@@ -451,15 +572,18 @@ static bool poll_repick(AcousticVoicing *v, const float *ring, int capacity, uin
         if (total < r->origin + n) return false;
         r->window_index++;
         if (r->origin < v->clean_start + n || total - (r->origin - n) > (uint64_t)capacity) continue;
-        float b[DIM][2];
-        if (!correlations(g, v, r->origin, ring, capacity, b)) continue;
-        double evidence = score(v, g, b, hit);
-        if (evidence < .125) continue;
+        FitSignal signal;
+        if (!fit_signal(g, v, r->origin, ring, capacity, &signal)) continue;
+        double evidence = score(v, g, &signal, hit);
+        uint64_t reported = r->reported_voices;
+        if (evidence < .125 || !adds_voices(hit, &reported) ||
+            rival_dominates(v, ring, capacity, total, r->origin, hit)) continue;
+        r->reported_voices = reported;
         hit->score = (float)evidence;
         hit->onset_id = 0;
         hit->origin = r->origin;
         hit->last_frame = total - 1;
-        r->origin = 0;
+        if (hit->count == v->voices) r->origin = 0;
         return true;
     }
     r->origin = 0;
@@ -470,16 +594,12 @@ static bool poll_repick(AcousticVoicing *v, const float *ring, int capacity, uin
 // to a single closest MIDI within each harmonic, including adjacent frets.
 static void change_spectrum(const AcousticVoicing *v, PickChange *c, const float *ring, int capacity, uint64_t end,
                             float mags[PITCHES][PARTIALS], float *highband, float *power) {
-    memset(c->real, 0, sizeof(c->real));
+    memset(c->real + c->n, 0, (CHANGE_FFT - c->n) * sizeof(*c->real));
     memset(c->imag, 0, sizeof(c->imag));
     int pos = (int)((end - (uint64_t)c->n * c->stride) % capacity);
+    pcm_group_sums(ring, capacity, pos, c->stride, c->real, c->n);
     for (int j = 0; j < c->n; j++) {
-        float sum = 0;
-        for (int k = 0; k < c->stride; k++) {
-            sum += ring[pos];
-            if (++pos == capacity) pos = 0;
-        }
-        c->real[j] = sum * c->taper[j] / c->stride;
+        c->real[j] = c->real[j] * c->taper[j] / c->stride;
     }
     DSPSplitComplex z = {c->real, c->imag};
     vDSP_fft_zip(v->repick.fft, &z, 1, CHANGE_LOG, FFT_FORWARD);
@@ -592,7 +712,8 @@ static bool change_frame(AcousticVoicing *v, const float *ring, int capacity, ui
         target[v->pitches[i] - LOW] = true;
     for (int i = 0; i < PITCHES; i++) {
         if (target[i]) target_peak = fmaxf(target_peak, rise[i]);
-        else extra = fmaxf(extra, rise[i]);
+        else if (v->voices != 1 || (i != mono_index + 12 && i != mono_index + 19 && i != mono_index + 24))
+            extra = fmaxf(extra, rise[i]);
     }
     unsigned observed = 0;
     unsigned classes = 0;
@@ -652,6 +773,8 @@ static bool change_frame(AcousticVoicing *v, const float *ring, int capacity, ui
     }
     if (rival || !hit->count) return false;
     if (v->voices == 1) {
+        // Interpret the target's second to fourth partials as one string.
+        // The fundamental, adjacent frets, and period still have to agree.
         float octave_below = mono_index >= 12 ? cur[mono_index - 12][0] : 0;
         float neighbour = fmaxf(mono_index ? cur[mono_index - 1][0] : 0,
                                 mono_index + 1 < PITCHES ? cur[mono_index + 1][0] : 0);
@@ -678,11 +801,12 @@ static bool change_frame(AcousticVoicing *v, const float *ring, int capacity, ui
         if (expected > .24 || expected > octave * 1.22 + .02 || expected > .85 * neighbour) return false;
     }
     bool same = c->claimed_origin && origin <= c->claimed_origin + (uint64_t)(v->rate * .043);
-    // A weak partner can become measurable a hop after a single-voice
-    // proposal was vetoed. Keep the physical identity when adding evidence.
-    if (same && (origin != c->claimed_origin || v->voices != 2 || hit->count <= c->claimed_count)) return false;
+    if (same && (origin != c->claimed_origin || v->voices == 1)) return false;
+    uint64_t reported = same ? c->reported_voices : 0;
+    if (!adds_voices(hit, &reported)) return false;
+    if (v->voices > 1 && rival_dominates(v, ring, capacity, end, origin, hit)) return false;
+    c->reported_voices = reported;
     c->claimed_origin = origin;
-    c->claimed_count = hit->count;
     hit->origin = origin;
     hit->onset_id = native ? c->native_id : 0;
     hit->score = target_peak / (target_peak + extra);
@@ -717,6 +841,236 @@ static bool poll_change(AcousticVoicing *v, const float *ring, int capacity, uin
     return found;
 }
 
+static float harmonic_spectrum(AcousticVoicing *v, const float *sums, int window, float magnitude[HARMONIC_BINS]) {
+    HarmonicAttack *a = &v->harmonic_attack;
+    int n = a->window_length[window], stride = a->stride;
+    memset(a->real + n, 0, (HARMONIC_FFT - n) * sizeof(*a->real));
+    memset(a->imag, 0, sizeof(a->imag));
+    for (int j = 0; j < n; j++) {
+        a->real[j] = sums[j] * a->taper[window][j] / stride;
+    }
+    DSPSplitComplex z = {a->real, a->imag};
+    vDSP_fft_zip(v->repick.fft, &z, 1, HARMONIC_LOG, FFT_FORWARD);
+    float top = 0.00007f;
+    for (int i = 0; i < HARMONIC_BINS; i++) {
+        float re = a->real[i], im = a->imag[i];
+        magnitude[i] = sqrtf(re * re + im * im) / a->window_sum[window];
+        top = fmaxf(top, magnitude[i]);
+    }
+    return top;
+}
+
+static void harmonic_hidden(const float *input, int width, const float *weight, const float *bias,
+                            float *output, int count) {
+    for (int i = 0; i < count; i++) {
+        float sum = bias[i];
+        for (int j = 0; j < width; j++) sum += weight[i * width + j] * input[j];
+        output[i] = fmaxf(0.0f, sum);
+    }
+}
+
+static float harmonic_score(const HarmonicAttack *a, int midi, float reference, float age) {
+    const HarmonicBin *bins = a->bins[midi - LOW];
+    float x[162], y[48], z[24];
+    for (int row = 0; row < 4; row++) {
+        for (int i = 0; i < HARMONIC_FEATURES; i++) {
+            int k = bins[i].index;
+            float mix = bins[i].mix, u = a->magnitude[row][k], v = a->magnitude[row][k + 1];
+            x[row * HARMONIC_FEATURES + i] = logf(.004f + (u + mix * (v - u)) / reference);
+        }
+    }
+    x[160] = (midi - 64) / 24.f;
+    x[161] = age * 10;
+    harmonic_hidden(x, 162, harmonic_w1, harmonic_b1, y, 48);
+    harmonic_hidden(y, 48, harmonic_w2, harmonic_b2, z, 24);
+    float score = harmonic_b3[0];
+    for (int i = 0; i < 24; i++) score += harmonic_w3[i] * z[i];
+    return 1 / (1 + expf(-score));
+}
+
+static float cached_harmonic_score(HarmonicAttack *a, int midi, float age) {
+    float *score = &a->pitch_scores[midi - LOW];
+    if (*score < 0) *score = harmonic_score(a, midi, a->observation_peak, age);
+    return *score;
+}
+
+static bool harmonic_observe(AcousticVoicing *v, const float *ring, int capacity, uint64_t end,
+                             uint64_t origin) {
+    HarmonicAttack *a = &v->harmonic_attack;
+    uint64_t pre = (uint64_t)llround(v->rate * .008);
+    uint64_t before = (uint64_t)a->window_length[1] * a->stride;
+    uint64_t latest = (uint64_t)a->window_length[2] * a->stride;
+    if (origin < v->clean_start + pre + before || end < origin || end - v->clean_start < latest ||
+        end - (origin - pre - before) > (uint64_t)capacity || latest > (uint64_t)capacity) return false;
+    // Both the veto and confirmation can use the same model inputs. Pitch
+    // results are reusable only when the attack and sample frontiers agree.
+    if (a->background_end != origin - pre || a->observation_end != end)
+        for (int i = 0; i < PITCHES; i++) a->pitch_scores[i] = -1.f;
+    float sums[HARMONIC_TAPS];
+    if (a->background_end != origin - pre) {
+        a->background_end = origin - pre;
+        int start = (int)((a->background_end - before) % capacity);
+        pcm_group_sums(ring, capacity, start, a->stride, sums, a->window_length[1]);
+        harmonic_spectrum(v, sums, 1, a->magnitude[0]);
+    }
+    if (a->observation_end != end) {
+        a->observation_end = end;
+        int count = a->window_length[2];
+        int start = (int)((end - latest) % capacity);
+        pcm_group_sums(ring, capacity, start, a->stride, sums, count);
+        harmonic_spectrum(v, sums + count - a->window_length[0], 0, a->magnitude[1]);
+        a->observation_peak = harmonic_spectrum(v, sums + count - a->window_length[1], 1, a->magnitude[2]);
+        harmonic_spectrum(v, sums, 2, a->magnitude[3]);
+    }
+    return true;
+}
+
+// Use the exact same audio frontier as the fitting route. A short fit can
+// explain the skirt of an adjacent fret; it cannot beat independent evidence
+// of the actual fret. The detector may try its next causal window after a veto.
+static bool rival_dominates(AcousticVoicing *v, const float *ring, int capacity, uint64_t end,
+                           uint64_t origin, const AcousticVoicingHit *hit) {
+    if (!harmonic_observe(v, ring, capacity, end, origin)) return false;
+    HarmonicAttack *a = &v->harmonic_attack;
+    float age = (float)((end - origin) / v->rate);
+    float floor = v->voices == 2 ? .10f : .16f;
+    float ratio = v->voices == 2 ? 2.25f : 1.75f;
+    uint64_t written = 0, fitted = 0;
+    for (int i = 0; i < v->voices; i++) written |= UINT64_C(1) << (v->pitches[i] - LOW);
+    for (int i = 0; i < hit->count; i++) fitted |= UINT64_C(1) << (hit->midis[i] - LOW);
+    for (int i = 0; i < v->voices; i++) {
+        int midi = v->pitches[i];
+        // A genuinely omitted upper string stays optional.
+        if (i > 0 && !(fitted & (UINT64_C(1) << (midi - LOW)))) continue;
+        float target = cached_harmonic_score(a, midi, age);
+        for (int offset = -2; offset <= 2; offset++) {
+            int rival = midi + offset;
+            if (rival < LOW || rival > HIGH || (written & (UINT64_C(1) << (rival - LOW)))) continue;
+            float competing = cached_harmonic_score(a, rival, age);
+            bool adjacent = abs(offset) == 1;
+            float minimum = adjacent ? floor : 2.f * floor;
+            float margin = adjacent ? ratio : 1.3f * ratio;
+            // Ratios alone hide a clear lead near the sigmoid ceiling.
+            if (competing >= fmaxf(minimum, margin * target) ||
+                (adjacent && competing >= .90f && competing - target >= .23f)) return true;
+        }
+    }
+    return false;
+}
+
+static bool poll_harmonic_attack(AcousticVoicing *v, const float *ring, int capacity, uint64_t total,
+                                 bool gate_open, AcousticVoicingHit *hit) {
+    static const int deadline_ms[] = {28, 40, 57, 73};
+    HarmonicAttack *a = &v->harmonic_attack;
+    if (v->voices < 3 || !a->onset_id) return false;
+    if (!gate_open || total < a->origin || total - a->origin > (uint64_t)(v->rate * .090)) {
+        a->onset_id = 0;
+        return false;
+    }
+    if (a->next_step >= 4) return false;
+    uint64_t age = total - a->origin;
+    if (age < (uint64_t)llround(v->rate * deadline_ms[a->next_step] / 1000.)) return false;
+    if (!harmonic_observe(v, ring, capacity, total, a->origin)) return false;
+    while (a->next_step < 4 && age >= (uint64_t)llround(v->rate * deadline_ms[a->next_step] / 1000.))
+        a->next_step++;
+    float seconds = (float)(age / v->rate);
+    uint64_t written = 0;
+    int strong = 0;
+    float minimum = 1, strongest = 0;
+    hit->count = 0;
+    for (int i = 0; i < v->voices; i++) {
+        int midi = v->pitches[i];
+        written |= UINT64_C(1) << (midi - LOW);
+        float score = cached_harmonic_score(a, midi, seconds);
+        strongest = fmaxf(strongest, score);
+        if (score >= .45f) strong++;
+        if (score >= .25f) {
+            hit->midis[hit->count++] = midi;
+            minimum = fminf(minimum, score);
+        }
+    }
+    // A set of uniformly ambiguous matches cannot certify a voicing.
+    if (strong < 2 || strongest < .70f) return false;
+    int bass = v->pitches[0];
+    if (a->pitch_scores[bass - LOW] <= .10f) return false;
+    // A substituted bass changes the voicing even when the upper notes agree.
+    // Require the neighboring frets to be quiet before using a learned fit.
+    for (int d = -2; d <= 2; d++) {
+        int rival = bass + d;
+        if (rival < LOW || rival > HIGH || (written & (UINT64_C(1) << (rival - LOW)))) continue;
+        if (cached_harmonic_score(a, rival, seconds) >= .12f) return false;
+    }
+    for (int i = 1; i < v->voices; i++) {
+        int midi = v->pitches[i];
+        for (int d = -2; d <= 2; d++) {
+            int rival = midi + d;
+            if (rival < LOW || rival > HIGH || (written & (UINT64_C(1) << (rival - LOW)))) continue;
+            float competing = cached_harmonic_score(a, rival, seconds);
+            // A quiet optional upper string may be omitted. A nearby voice
+            // with enough evidence to compete with the written one may not.
+            if (competing >= .10f && competing >= a->pitch_scores[midi - LOW]) return false;
+        }
+    }
+    hit->onset_id = a->onset_id;
+    hit->origin = a->origin;
+    hit->last_frame = total - 1;
+    hit->score = minimum;
+    return true;
+}
+
+// A damped envelope can also arise from beating. Require joint, simultaneous
+// growth on both pitches and check nearby alternatives before forwarding it.
+static bool poll_recovered_dyad(AcousticVoicing *v, const float *ring, int capacity, uint64_t total,
+                                bool gate, AcousticVoicingHit *hit) {
+    if (!v->recovery_id || total <= v->origin) return false;
+    double age = (total - v->origin) / v->rate;
+    if (age > .048) v->recovery_id = 0;
+    if (!gate || !v->recovery_id || age < .015) return false;
+    const Geometry *g = &v->windows[0];
+    uint64_t count = (uint64_t)g->n * v->stride;
+    if (total < count * 2 || total - count * 2 < v->clean_start || count * 2 > (uint64_t)capacity) return false;
+    FitSignal signal;
+    if (!fit_signal(g, v, total - count, ring, capacity, &signal)) return false;
+    float dots[DIM][2];
+    correlations(g, &signal, neighbor_mask(v), dots);
+    Fit full, other, competing;
+    FitFactor factor;
+    fit(g, dots, v->pitches, 2, -1, -1, &factor, 0, &full);
+    float strength = 1;
+    for (int voice = 0; voice < 2; voice++) {
+        fit(g, dots, v->pitches, 2, voice, -1, &factor, 0, &other);
+        float fresh = (float)growth(&full, &other);
+        if (fresh < .10f) return false;
+        int row = voice * PAIRS;
+        int increasing_partials = 0;
+        float strongest_harmonic = 0;
+        for (int h = 0; h < PARTIALS; h++) {
+            float current = hypotf(full.coef[row + 2 * h][0], full.coef[row + 2 * h + 1][0]);
+            float previous = hypotf(full.coef[row + 2 * h][1], full.coef[row + 2 * h + 1][1]);
+            if (h == 0 && current < .10f) return false;
+            if (h > 0) strongest_harmonic = fmaxf(strongest_harmonic, current);
+            if (current >= fmaxf(.013f, 1.40f * previous)) increasing_partials++;
+        }
+        if (increasing_partials < 3 || strongest_harmonic < .033f) return false;
+        for (int delta = -1; delta <= 1; delta += 2) {
+            int candidate = v->pitches[voice] + delta;
+            if (candidate < LOW || candidate > HIGH || candidate == v->pitches[1 - voice]) continue;
+            fit(g, dots, v->pitches, 2, voice, candidate, &factor, other.count, &competing);
+            if (growth(&competing, &other) > fresh * 1.20f) return false;
+        }
+        strength = fminf(strength, fresh);
+    }
+    hit->onset_id = v->recovery_id;
+    hit->origin = v->origin;
+    hit->last_frame = total - 1;
+    hit->count = 2;
+    hit->midis[0] = v->pitches[0];
+    hit->midis[1] = v->pitches[1];
+    hit->score = strength;
+    v->recovery_id = 0;
+    return true;
+}
+
 int acoustic_voicing_last_route(const AcousticVoicing *v) { return v ? v->last_route : 0; }
 bool acoustic_voicing_poll_game(AcousticVoicing *v, const float *ring, int capacity, uint64_t total,
                                 bool gate_open, AcousticVoicingHit *hit) {
@@ -731,6 +1085,14 @@ bool acoustic_voicing_poll_game(AcousticVoicing *v, const float *ring, int capac
     }
     if (poll_repick(v, ring, capacity, total, gate_open, hit)) {
         v->last_route = 1;
+        return true;
+    }
+    if (poll_harmonic_attack(v, ring, capacity, total, gate_open, hit)) {
+        v->last_route = 4;
+        return true;
+    }
+    if (poll_recovered_dyad(v, ring, capacity, total, gate_open, hit)) {
+        v->last_route = 5;
         return true;
     }
     return false;

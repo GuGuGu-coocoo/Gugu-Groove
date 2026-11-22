@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_career_view.gd" id="1_career"]
 
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/player_song_row.tscn" id="3_song"]
 
 [ext_resource type="PackedScene" path="res://scenes/player_avatar_crop.tscn" id="4_crop"]
+[ext_resource type="Script" path="res://scripts/stable_readout.gd" id="5_readout"]
 
 [ext_resource type="Shader" path="res://shaders/avatar_rim.gdshader" id="5_rim"]
 
@@ -200,9 +201,16 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "当前玩家"
+script = ExtResource("5_readout")
 metadata/ui_color_role = "muted"
 
-[node name="Switch" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile"]
+[node name="SwitchSlot" type="CenterContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile"]
+custom_minimum_size = Vector2(184, 42)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Switch" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/SwitchSlot"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(160, 42)
@@ -234,6 +242,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "3 首"
 horizontal_alignment = 1
+script = ExtResource("5_readout")
 metadata/ui_color_role = "ink"
 
 [node name="SongsLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Songs"]
@@ -255,6 +264,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "12 次"
 horizontal_alignment = 1
+script = ExtResource("5_readout")
 metadata/ui_color_role = "ink"
 
 [node name="PlaysLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Plays"]
@@ -276,6 +286,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "48 次"
 horizontal_alignment = 1
+script = ExtResource("5_readout")
 metadata/ui_color_role = "ink"
 
 [node name="ComboLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Combo"]
@@ -297,6 +308,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "104.7%"
 horizontal_alignment = 1
+script = ExtResource("5_readout")
 metadata/ui_color_role = "ink"
 
 [node name="HighScoreLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/HighScore"]
@@ -357,7 +369,8 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 26
 text = "小星星"
-autowrap_mode = 3
+mouse_filter = 1
+script = ExtResource("5_readout")
 metadata/ui_color_role = "accent"
 
 [node name="BackToCareer" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/DetailHeader"]
@@ -372,7 +385,9 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "最高成绩 104.7% · 完整演奏 12 次 · 最长连击 48 次"
-autowrap_mode = 3
+mouse_filter = 1
+script = ExtResource("5_readout")
+reserved_lines = 2
 metadata/ui_color_role = "ink"
 
 [node name="HistoryHeader" type="HBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
@@ -417,10 +432,11 @@ metadata/ui_color_role = "muted"
 
 [node name="Message" type="Label" parent="Margin/Center/Panel/Body"]
 unique_name_in_owner = true
-visible = false
 layout_mode = 2
+mouse_filter = 1
 theme_override_font_sizes/font_size = 16
-autowrap_mode = 3
+script = ExtResource("5_readout")
+reserved_lines = 2
 metadata/ui_color_role = "accent"
 
 [node name="NameDialog" type="ConfirmationDialog" parent="."]

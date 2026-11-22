@@ -1,5 +1,6 @@
 {
   "title": "空弦练习",
   "author": "Gugu Groove",
-  "description": "从一弦到六弦，每根空弦弹四拍，熟悉六根弦的音高与逐弦切换。"
+  "description": "从一弦到六弦，每根空弦弹四拍，熟悉六根弦的音高与逐弦切换。",
+  "default_notation": "tab"
 }

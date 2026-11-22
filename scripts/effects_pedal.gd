@@ -12,10 +12,13 @@ var effect_id := ""
 var definition: Dictionary = {}
 var _selected := false
 var _gate_face: Control
+var _hovered := false
 
 
 func _ready() -> void:
 	resized.connect(queue_redraw)
+	mouse_entered.connect(_set_hovered.bind(true))
+	mouse_exited.connect(_set_hovered.bind(false))
 
 
 func configure(node: Dictionary, info: Dictionary) -> void:
@@ -67,7 +70,7 @@ func set_selected(value: bool) -> void:
 
 
 func _draw() -> void:
-	if not _selected: return
+	if not _selected and not _hovered: return
 	var bounds := Rect2(Vector2.ZERO, size)
 	var radius := 0.0
 	if _gate_face != null:
@@ -79,7 +82,15 @@ func _draw() -> void:
 	halo.set_shader_parameter("shell_size", bounds.size)
 	halo.set_shader_parameter("corner_radius", radius)
 	var accent := get_theme_color("selection_glow", "EffectsPedal")
+	if _hovered:
+		if _selected: accent = accent.lightened(0.2)
+		else: accent.a *= 0.48
 	draw_rect(bounds.grow(8.0), accent)
+
+
+func _set_hovered(value: bool) -> void:
+	_hovered = value
+	queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:

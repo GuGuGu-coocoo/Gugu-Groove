@@ -46,16 +46,106 @@ func nearby(session: String, epoch: int, origin: float, sample: float, width: fl
 	return result
 
 
-func clustered(event: Dictionary, wanted: Array[int], root: int, floor_host: float) -> Dictionary:
+func clustered(event: Dictionary, wanted: Array[int], plan: Dictionary, floor_host: float) -> Dictionary:
 	var origin := float(event.estimated_host_seconds)
 	var witnesses := nearby(str(event.session_id), int(event.get("discontinuities", 0)), origin, float(event.source_host_seconds), 0.060, floor_host)
+	if wanted.size() == 2 and _older_neighbor_pair(witnesses, wanted): return {}
 	var voices := {}
 	for edge in witnesses:
 		voices[edge.midi] = maxf(float(edge.support), float(voices.get(edge.midi, 0.0)))
-	if not FastAttack.supported(wanted, root, voices, {}, true): return {}
+	if not FastAttack.supported(wanted, plan, voices, {}, true):
+		var frame := _same_frame_pair(event, wanted, witnesses)
+		return {} if frame.is_empty() else {"midis": wanted.duplicate(), "witnesses": frame}
+	# Let a written voice be silent only when no fresh adjacent attack
+	# contradicts that omission.
+	if not plan.is_empty():
+		for midi: int in voices:
+			if wanted.has(midi) or float(voices[midi]) < .60: continue
+			if wanted.any(func(target: int) -> bool: return not voices.has(target) and absi(midi - target) == 1):
+				return {}
 	var midis: Array[int] = []
 	midis.assign(voices.keys())
 	return {"midis": midis, "witnesses": witnesses}
+
+
+func _same_frame_pair(event: Dictionary, wanted: Array[int], witnesses: Array[Dictionary]) -> Array[Dictionary]:
+	if wanted.size() != 2: return []
+	var frontier := float(event.source_host_seconds)
+	var origin := float(event.estimated_host_seconds)
+	var frame: Array[Dictionary] = []
+	# Two measured rises in the same analysis frame can be a new pick even
+	# after an unrelated pair fell inside the broader rolling window.
+	for edge in witnesses:
+		var expected := wanted.has(int(edge.midi))
+		if float(edge.source_host_seconds) == frontier:
+			if not expected: return []
+			frame.append(edge)
+		elif not expected and absf(float(edge.estimated_host_seconds) - origin) <= .025:
+			return []
+	if frame.size() != 2: return []
+	return frame
+
+
+func _older_neighbor_pair(witnesses: Array[Dictionary], wanted: Array[int]) -> bool:
+	var first := -INF
+	var second := -INF
+	for edge in witnesses:
+		if int(edge.midi) == wanted[0]: first = maxf(first, float(edge.estimated_host_seconds))
+		elif int(edge.midi) == wanted[1]: second = maxf(second, float(edge.estimated_host_seconds))
+	if not is_finite(first) or not is_finite(second) or absf(first - second) <= ALIGN_SECONDS: return false
+	# A wide join must not borrow one voice from a preceding pair that has a
+	# simultaneous attack on an adjacent fret of the newer target.
+	var newer_target := wanted[1] if first < second else wanted[0]
+	var older_time := minf(first, second)
+	for edge in witnesses:
+		var midi := int(edge.midi)
+		if not wanted.has(midi) and absi(midi - newer_target) == 1 and absf(float(edge.estimated_host_seconds) - older_time) <= 0.000001:
+			return true
+	return false
+
+
+func has_adjacent_rival(witnesses: Array[Dictionary], wanted: Array[int]) -> bool:
+	# A two-tone waveform fit can match the side of an adjacent fret's
+	# spectral peak. Require the independent onset to favor the written
+	# tone before spending a contested pair.
+	for edge in witnesses:
+		var midi := int(edge.midi)
+		if wanted.has(midi) or float(edge.support) < .70: continue
+		for target in wanted:
+			if absi(midi - target) != 1: continue
+			var support := 0.0
+			for match_edge in witnesses:
+				if int(match_edge.midi) == target: support = maxf(support, float(match_edge.support))
+			if float(edge.support) > support + .10: return true
+	return false
+
+
+func has_wave_fret_rival(pitch: Dictionary, wanted: Array[int], origin: float, frontier: float) -> bool:
+	if pitch.is_empty(): return false
+	var sample := float(pitch.get("sample_host_seconds", INF))
+	if sample > frontier: return false
+	var present: Array[int] = []
+	present.assign(pitch.get("causal_model", {}).get("present_midis", []))
+	var attacked: Array[int] = []
+	attacked.assign(pitch.get("onset_notes", []))
+	var measured := {}
+	for voice: Dictionary in pitch.get("notes", []):
+		var observed := float(voice.get("observed_host_seconds", 0.0))
+		if observed >= origin and observed <= sample: measured[int(voice.midi)] = voice
+	# Reject an adjacent fret's spectral shoulder only when another route
+	# has independently established the stronger pitch.
+	for midi in wanted:
+		if present.has(midi) or attacked.has(midi): continue
+		var target: Dictionary = measured.get(midi, {})
+		if target.is_empty(): continue
+		for neighbor in [midi - 1, midi + 1]:
+			if wanted.has(neighbor): continue
+			var rival: Dictionary = measured.get(neighbor, {})
+			if not rival.get("stable", false) or absf(float(rival.get("cents", INF))) > 35.0: continue
+			if float(rival.get("level_db", -INF)) - float(target.get("level_db", INF)) < 6.0: continue
+			if present.has(neighbor) or (not target.get("stable", false) and float(rival.get("confidence", 0.0)) >= .90):
+				return true
+	return false
 
 
 func confirm(pitch: Dictionary, wanted: Array[int]) -> Dictionary:

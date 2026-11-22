@@ -130,24 +130,11 @@ func refresh_translation() -> void:
 		_set_text(status_label, source, preferred_device)
 	else:
 		_set_text(status_label, "")
-	status_label.visible = not status_label.text.is_empty()
-	_fit_device_width()
 
 
 func _set_text(node: Control, source: String, values: Variant = null) -> void:
 	node.set_meta("i18n_text", {"source": source, "values": values})
 	node.set("text", tr(source) % values if values != null else tr(source))
-
-
-func _fit_device_width() -> void:
-	var font := device_select.get_theme_font("font")
-	var font_size := device_select.get_theme_font_size("font_size")
-	var width := 0.0
-	for index in range(device_select.item_count):
-		width = maxf(width, font.get_string_size(device_select.get_item_text(index), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
-	var padding := device_select.get_theme_stylebox("normal").get_minimum_size().x
-	if device_select.has_theme_icon("arrow"): padding += device_select.get_theme_icon("arrow").get_width() * 2
-	device_select.custom_minimum_size.x = minf(420.0, width + padding + 12.0)
 
 
 func _on_visibility_changed() -> void:

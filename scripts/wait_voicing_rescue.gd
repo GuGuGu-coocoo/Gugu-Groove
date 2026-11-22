@@ -56,3 +56,87 @@ static func observed(pitch: Dictionary, wanted: Array[int], edges: Array[Diction
 				companion = true
 		if not companion: return []
 	return out
+
+
+# Distinct string attacks can share a broadband onset identity. Require
+# fresh growth on each pitch and agreement from the causal pitch model.
+static func rolled_attack(pitch: Dictionary, bass: int, upper: Array[int], spacing: float) -> float:
+	if upper.size() < 2 or bass >= upper.min(): return 0.0
+	if not pitch.get("recognition_measured", false) or pitch.get("attack_revision_only", false): return 0.0
+	var onset := int(pitch.get("onset_id", 0))
+	var origin := float(pitch.get("onset_host_seconds", 0.0))
+	var sample := float(pitch.get("sample_host_seconds", 0.0))
+	if onset <= 0 or origin <= 0.0 or sample < origin or sample - origin > .125: return 0.0
+	var wanted := upper.duplicate()
+	wanted.append(bass)
+	var attacks: Array[int] = []
+	attacks.assign(pitch.get("onset_notes", []))
+	if not attacks.has(bass) or not attacks.all(wanted.has): return 0.0
+	var present: Array[int] = []
+	present.assign(pitch.get("causal_model", {}).get("present_midis", []))
+	var stable := {}
+	for voice in pitch.get("notes", []):
+		if voice.get("stable", false) and absf(float(voice.get("cents", 99.0))) <= 35.0:
+			stable[int(voice.midi)] = true
+	var beginnings := {}
+	for row in pitch.get("onset_candidates", []):
+		var midi := int(row.midi)
+		if int(row.get("onset_id", 0)) != onset or not row.get("fundamental_growth", false): continue
+		if not stable.has(midi) or not present.has(midi): continue
+		var growth := int(row.get("growth_hops", 0))
+		if not wanted.has(midi):
+			if growth >= 3: return 0.0
+			continue
+		if growth < 4 or int(row.get("harmonic_support", 0)) < 3: continue
+		if not attacks.has(midi) and not row.get("actual_partial_support", false): continue
+		var start := float(row.get("first_observed_host_seconds", 0.0))
+		var end := float(row.get("last_observed_host_seconds", 0.0))
+		if start < origin or end < start or end > sample + .000001 or sample - end > .030: continue
+		beginnings[midi] = start
+	if beginnings.size() != wanted.size(): return 0.0
+	var upper_beginnings: Array[float] = []
+	for midi in upper: upper_beginnings.append(float(beginnings[midi]))
+	upper_beginnings.sort()
+	# The upper strings need their own later rise and a compact attack.
+	if upper_beginnings[0] - float(beginnings[bass]) < .014 or upper_beginnings[-1] - upper_beginnings[0] > .034: return 0.0
+	var upper_origin := upper_beginnings[upper_beginnings.size() >> 1]
+	return upper_origin if absf(upper_origin - origin - spacing) <= .030 else 0.0
+
+
+# Resolve a disputed extra pitch using the causal fit, stable pitch and fresh
+# harmonic growth on each written string. A real competing partial still vetoes.
+static func refined_voicing(pitch: Dictionary, wanted: Array[int]) -> bool:
+	if wanted.size() < 3 or not pitch.get("recognition_measured", false) or pitch.get("attack_revision_only", false): return false
+	var onset := int(pitch.get("onset_id", 0))
+	var origin := float(pitch.get("onset_host_seconds", 0.0))
+	var sample := float(pitch.get("sample_host_seconds", 0.0))
+	if onset <= 0 or origin <= 0.0 or sample < origin or sample - origin > .160: return false
+	var attacks: Array[int] = []
+	attacks.assign(pitch.get("onset_notes", []))
+	if attacks.all(wanted.has) or attacks.filter(wanted.has).size() < 2: return false
+	var model: Dictionary = pitch.get("causal_model", {})
+	var fit: Dictionary = model.get("refinement", {})
+	if not model.get("available", false) or not fit.get("applied", false) or not fit.get("coverage_used", false): return false
+	if int(fit.get("veto_midi", -1)) >= 0 or float(fit.get("coverage", 0.0)) < .90: return false
+	var modeled: Array[int] = []
+	modeled.assign(model.get("present_midis", []))
+	if modeled.size() != wanted.size() or not wanted.all(modeled.has): return false
+	var stable: Array[int] = []
+	for voice in pitch.get("notes", []):
+		if voice.get("stable", false) and absf(float(voice.get("cents", 100))) <= 35.0:
+			stable.append(int(voice.midi))
+	if not wanted.all(stable.has): return false
+	var growth: Array[int] = []
+	for row in pitch.get("onset_candidates", []):
+		var midi := int(row.midi)
+		if int(row.get("onset_id", 0)) != onset or not row.get("fundamental_growth", false): continue
+		if int(row.get("growth_hops", 0)) < 4 or int(row.get("harmonic_support", 0)) < 3: continue
+		var actual_partial: bool = row.get("actual_partial_support", false)
+		if not wanted.has(midi):
+			if actual_partial or stable.has(midi): return false
+			continue
+		if not attacks.has(midi) and not actual_partial: continue
+		var latest := float(row.get("last_observed_host_seconds", 0.0))
+		if latest >= origin and latest <= sample + .000001 and sample - latest <= .030:
+			growth.append(midi)
+	return wanted.all(growth.has)

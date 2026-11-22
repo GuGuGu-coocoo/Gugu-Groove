@@ -27,7 +27,7 @@ func _draw() -> void:
 	for i in range(5, 14, 2):
 		var point := (center + direction * unit * i).round()
 		draw_rect(Rect2(point, Vector2.ONE * maxf(2, 3 * unit)), Color("#f8cc61"))
-	if has_focus(): draw_rect(Rect2(center - Vector2.ONE * 20 * unit, Vector2.ONE * 40 * unit), scale_color, false, maxf(1, unit))
+	if UISelection.is_selected(self): draw_rect(Rect2(center - Vector2.ONE * 20 * unit, Vector2.ONE * 40 * unit), scale_color, false, maxf(1, unit))
 
 
 func _digit(number: int, origin: Vector2, unit: float) -> void:

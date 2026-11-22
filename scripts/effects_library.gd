@@ -3,6 +3,7 @@ const Chain = preload("res://scripts/effects_chain.gd")
 const Tile = preload("res://scenes/effects_library_tile.tscn")
 signal pedal_added(id: String)
 var chain: RefCounted
+var _at_pedal_limit := false
 
 
 func _ready() -> void:
@@ -32,12 +33,9 @@ func bind_chain(model: RefCounted) -> void:
 func _add_pedal(type: String) -> void:
 	if chain == null: return
 	var id: String = chain.add_pedal(type)
-	if id.is_empty():
-		$Hint.text = tr("最多添加 %d 个踏板") % Chain.MAX_PEDALS
-		$Hint.show()
-	else:
-		$Hint.hide()
-		pedal_added.emit(id)
+	_at_pedal_limit = id.is_empty()
+	_refresh_hint()
+	if not id.is_empty(): pedal_added.emit(id)
 
 
 func _notification(what: int) -> void:
@@ -48,12 +46,13 @@ func _notification(what: int) -> void:
 
 func _translate() -> void:
 	$Header.text = tr("效果器")
-	if $Hint.visible:
-		$Hint.text = tr("最多添加 %d 个踏板") % Chain.MAX_PEDALS
-	else:
-		$Hint.text = tr("拖入踏板板，或双击添加")
+	_refresh_hint()
 	var font_size := maxi(16, roundi(get_theme_font_size("font_size", "ChordLabel") * 0.9))
 	if $Hint.get_theme_font_size("font_size") != font_size: $Hint.add_theme_font_size_override("font_size", font_size)
+
+
+func _refresh_hint() -> void:
+	$Hint.text = tr("最多添加 %d 个踏板") % Chain.MAX_PEDALS if _at_pedal_limit else ""
 
 
 func _reflow() -> void:

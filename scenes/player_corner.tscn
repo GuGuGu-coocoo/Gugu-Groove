@@ -1,7 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/player_corner.gd" id="1_corner"]
 [ext_resource type="Shader" path="res://shaders/avatar_rim.gdshader" id="2_rim"]
+[ext_resource type="Script" path="res://scripts/stable_readout.gd" id="3_readout"]
 
 [sub_resource type="ShaderMaterial" id="Material_rim"]
 shader = ExtResource("2_rim")
@@ -84,7 +85,7 @@ visible = false
 layout_mode = 0
 offset_left = 0.0
 offset_top = 78.0
-offset_right = 238.0
+offset_right = 278.0
 offset_bottom = 192.0
 mouse_filter = 2
 
@@ -99,6 +100,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "生涯歌曲 3 首"
 horizontal_alignment = 1
+script = ExtResource("3_readout")
 
 [node name="CompletedCount" type="Label" parent="Preview/Body"]
 unique_name_in_owner = true
@@ -106,6 +108,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "生涯演奏 12 次"
 horizontal_alignment = 1
+script = ExtResource("3_readout")
 
 [node name="BestCombo" type="Label" parent="Preview/Body"]
 unique_name_in_owner = true
@@ -113,6 +116,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "最长连击 48 次"
 horizontal_alignment = 1
+script = ExtResource("3_readout")
 
 [node name="BestScore" type="Label" parent="Preview/Body"]
 unique_name_in_owner = true
@@ -120,3 +124,4 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "生涯最高评分 104.7%"
 horizontal_alignment = 1
+script = ExtResource("3_readout")

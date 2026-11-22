@@ -20,8 +20,8 @@ typedef struct {
  float delayed[GG_DENOISER_FRAME];
  uint32_t cursor;
  double reduction_db, sensitivity_db, protection;
- double noise_power, learning_energy, input_power, power_alpha;
- uint32_t quiet_samples;
+ double noise_power, learning_energy, input_power, power_alpha, power_gain, quiet_threshold;
+ uint32_t quiet_samples, quiet_hold;
  int adaptive, has_profile, tracking;
 } GGDenoiser;
 
@@ -30,18 +30,22 @@ static inline void gg_denoiser_load(GGDenoiser *s) {
   * the audited load path only copies scalars and updates existing filters. */
  s->parameters.learn_noise=s->learn_remaining?SPECBLEACH_LEARN_ALL:SPECBLEACH_LEARN_OFF;
  s->parameters.adaptive_noise=s->adaptive&&s->has_profile&&s->tracking&&!s->learn_remaining;
+ (void)specbleach_denoiser_load_parameters(s->engine,&s->parameters,sizeof(s->parameters));
+}
+
+static inline void gg_denoiser_tone_controls(GGDenoiser *s) {
  s->parameters.reduction_gain=(float)pow(10,-s->reduction_db/20);
  s->parameters.tonal_reduction_gain=s->parameters.reduction_gain;
  s->parameters.noise_profile_scale=(float)pow(10,s->sensitivity_db/10);
  s->parameters.tonal_noise_profile_scale=s->parameters.noise_profile_scale;
  s->parameters.masking_depth=(float)s->protection;
  s->parameters.transient_protection_enable=s->protection>0;
- (void)specbleach_denoiser_load_parameters(s->engine,&s->parameters,sizeof(s->parameters));
 }
 static inline GGDenoiser *gg_denoiser_create(double rate) {
  if(!isfinite(rate)||rate<8000||rate>192000||rate!=floor(rate))return NULL;
  GGDenoiser *s=(GGDenoiser*)calloc(1,sizeof(*s));if(!s)return NULL;
- s->rate=(uint32_t)rate;s->power_alpha=exp(-1/(.020*rate));
+ s->rate=(uint32_t)rate;s->power_alpha=exp(-1/(.020*rate));s->power_gain=1-s->power_alpha;
+ s->quiet_hold=s->rate/2;s->quiet_threshold=1e-14;
  /* Tiny upward rounding prevents ms-to-sample truncation to511 at44.1k.
   * Both public latency and hop are queried and validated, never assumed. */
  float ms=nextafterf(512000.f/(float)s->rate,INFINITY);
@@ -59,7 +63,7 @@ static inline GGDenoiser *gg_denoiser_create(double rate) {
  s->parameters.adaptive_noise=true;
  if(!specbleach_denoiser_load_parameters(s->engine,&s->parameters,sizeof(s->parameters))){specbleach_denoiser_free(s->engine);free(s);return NULL;}
  s->reduction_db=18;s->protection=.75;
- gg_denoiser_load(s);return s;
+ gg_denoiser_tone_controls(s);gg_denoiser_load(s);return s;
 }
 static inline void gg_denoiser_destroy(GGDenoiser *s) {
  if(s){specbleach_denoiser_free(s->engine);free(s);}
@@ -69,8 +73,11 @@ static inline void gg_denoiser_configure(GGDenoiser *s,double reduction_db,
  if(!s)return;
  if(s->reduction_db==reduction_db&&s->sensitivity_db==sensitivity_db&&
     s->protection==protection&&s->adaptive==adaptive&&s->learn_serial==learn_serial)return;
- s->reduction_db=reduction_db;s->sensitivity_db=sensitivity_db;
- s->protection=protection;s->adaptive=adaptive;
+ if(s->reduction_db!=reduction_db||s->sensitivity_db!=sensitivity_db||s->protection!=protection){
+  s->reduction_db=reduction_db;s->sensitivity_db=sensitivity_db;s->protection=protection;
+  gg_denoiser_tone_controls(s);
+ }
+ s->adaptive=adaptive;
  if(!adaptive){s->tracking=0;s->quiet_samples=0;}
  if(learn_serial!=s->learn_serial){
   s->learn_serial=learn_serial;
@@ -85,23 +92,24 @@ static inline void gg_denoiser_configure(GGDenoiser *s,double reduction_db,
 static inline double gg_denoiser_process(GGDenoiser *s,double sample) {
  if(!s)return sample;
  float input=(float)sample,output=0,delayed=s->delayed[s->cursor];
- s->delayed[s->cursor]=input;s->cursor=(s->cursor+1)%s->latency;
- s->input_power=s->power_alpha*s->input_power+(1-s->power_alpha)*sample*sample;
+ s->delayed[s->cursor]=input;s->cursor=(s->cursor+1)&(GG_DENOISER_FRAME-1);
+ s->input_power=s->power_alpha*s->input_power+s->power_gain*sample*sample;
  if(s->adaptive&&s->has_profile&&!s->learn_remaining){
   /* A speech-oriented adaptive estimator demonstrably absorbs held guitar
    * chords. Only let it update in a settled, low-level noise-only interval.
    * Loud/uncertain changes freeze estimation instead of learning a note.
    * A large change in the actual noise needs an explicit new capture. */
-  if(s->input_power>fmax(s->noise_power*4,1e-14))s->quiet_samples=0;
+  if(s->input_power>s->quiet_threshold)s->quiet_samples=0;
   else if(s->quiet_samples<s->rate)s->quiet_samples++;
-  int tracking=s->quiet_samples>=(uint32_t)(s->rate*.5);
+  int tracking=s->quiet_samples>=s->quiet_hold;
   if(tracking!=s->tracking){s->tracking=tracking;gg_denoiser_load(s);}
  }
  (void)specbleach_denoiser_process(s->engine,1,&input,&output);
  if(s->learn_remaining){
   s->learning_energy+=sample*sample;
   if(--s->learn_remaining==0){
-   s->noise_power=s->learning_energy/(2*s->rate);gg_denoiser_load(s);
+   s->noise_power=s->learning_energy/(2*s->rate);
+   s->quiet_threshold=fmax(s->noise_power*4,1e-14);gg_denoiser_load(s);
   }
   return delayed;
  }
@@ -130,16 +138,33 @@ static inline void gg_denoiser_process_block(GGDenoiser *s,const double *input,
  float converted[BLOCK],scratch[BLOCK];
  while(count){
   size_t n=count<BLOCK?count:BLOCK,begin=0;
+  if(s->has_profile&&!s->adaptive&&!s->learn_remaining&&s->reduction_db>0){
+   /* In the steady wet path only the FFT result is returned. Still record
+    * the dry history and input power for an immediate amount/tracking edit. */
+   uint32_t cursor=s->cursor;
+   double input_power=s->input_power;
+   for(size_t i=0;i<n;i++){
+    double sample=input[i];
+    float value=(float)sample;
+    converted[i]=value;s->delayed[cursor]=value;
+    cursor=(cursor+1)&(GG_DENOISER_FRAME-1);
+    input_power=s->power_alpha*input_power+s->power_gain*sample*sample;
+   }
+   s->cursor=cursor;s->input_power=input_power;
+   gg_denoiser_render_span(s,converted,scratch,output,n);
+   input+=n;output+=n;count-=n;
+   continue;
+  }
   int check_profile=!s->has_profile&&!s->learn_remaining;
   for(size_t i=0;i<n;i++){
    double sample=input[i];
    float value=(float)sample,delayed=s->delayed[s->cursor];
-   s->delayed[s->cursor]=value;s->cursor=(s->cursor+1)%s->latency;
-   s->input_power=s->power_alpha*s->input_power+(1-s->power_alpha)*sample*sample;
+   s->delayed[s->cursor]=value;s->cursor=(s->cursor+1)&(GG_DENOISER_FRAME-1);
+   s->input_power=s->power_alpha*s->input_power+s->power_gain*sample*sample;
    if(s->adaptive&&s->has_profile&&!s->learn_remaining){
-    if(s->input_power>fmax(s->noise_power*4,1e-14))s->quiet_samples=0;
+    if(s->input_power>s->quiet_threshold)s->quiet_samples=0;
     else if(s->quiet_samples<s->rate)s->quiet_samples++;
-    int tracking=s->quiet_samples>=(uint32_t)(s->rate*.5);
+    int tracking=s->quiet_samples>=s->quiet_hold;
     if(tracking!=s->tracking){
      gg_denoiser_render_span(s,converted+begin,scratch+begin,output+begin,i-begin);
      begin=i;s->tracking=tracking;gg_denoiser_load(s);
@@ -161,6 +186,7 @@ static inline void gg_denoiser_process_block(GGDenoiser *s,const double *input,
     if(--s->learn_remaining==0){
      gg_denoiser_render_span(s,converted+begin,scratch+begin,output+begin,i+1-begin);
      begin=i+1;s->noise_power=s->learning_energy/(2*s->rate);
+     s->quiet_threshold=fmax(s->noise_power*4,1e-14);
      gg_denoiser_load(s);check_profile=1;
     }
    }
@@ -182,7 +208,7 @@ static inline void gg_denoiser_clear_stream(GGDenoiser *s) {
  for(int i=0;i<2;i++)(void)specbleach_denoiser_process(s->engine,GG_DENOISER_FRAME,zero,discard);
  /* Switching away during capture cancels it. Finalizing the STFT above must
   * not accidentally turn a partial capture into an accepted noise profile. */
- if(interrupted){specbleach_denoiser_reset_noise_profile(s->engine);s->noise_power=0;s->learning_energy=0;}
+ if(interrupted){specbleach_denoiser_reset_noise_profile(s->engine);s->noise_power=0;s->learning_energy=0;s->quiet_threshold=1e-14;}
  s->has_profile=specbleach_denoiser_has_any_profile(s->engine);
  memset(s->delayed,0,sizeof(s->delayed));s->cursor=0;gg_denoiser_load(s);
 }

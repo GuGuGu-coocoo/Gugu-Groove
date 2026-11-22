@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/navigation_button.tscn" id="1_navigation"]
+[ext_resource type="Script" path="res://scripts/stable_readout.gd" id="readout"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_preview"]
 content_margin_left = 24.0
@@ -64,15 +65,17 @@ theme_override_font_sizes/font_size = 29
 text = "校准完成"
 horizontal_alignment = 1
 metadata/ui_color_role = "accent"
+script = ExtResource("readout")
 
 [node name="LatencyCaption" type="Label" parent="Center/Panel/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.67, 0.66, 0.62, 1)
 theme_override_font_sizes/font_size = 14
-text = "建议总补偿"
+text = "延迟补偿"
 horizontal_alignment = 1
 metadata/ui_color_role = "muted"
+script = ExtResource("readout")
 
 [node name="Latency" type="Label" parent="Center/Panel/Content"]
 unique_name_in_owner = true
@@ -82,52 +85,30 @@ theme_override_font_sizes/font_size = 54
 text = "+25.0 ms"
 horizontal_alignment = 1
 metadata/ui_color_role = "accent"
-
-[node name="Comparison" type="Label" parent="Center/Panel/Content"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "原补偿 +20.0 ms · 剩余偏差 +5.0 ms"
-horizontal_alignment = 1
-metadata/ui_color_role = "muted"
-
-[node name="LastTiming" type="Label" parent="Center/Panel/Content"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "最近未补偿偏差 +20.0 ms"
-horizontal_alignment = 1
-metadata/ui_color_role = "muted"
-
-[node name="Recognition" type="Label" parent="Center/Panel/Content"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "识别耗时中位数 18.0 ms"
-horizontal_alignment = 1
-metadata/ui_color_role = "muted"
-
-[node name="SampleCount" type="Label" parent="Center/Panel/Content"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "有效样本 24 / 24"
-horizontal_alignment = 1
-metadata/ui_color_role = "muted"
+script = ExtResource("readout")
 
 [node name="Apply" type="Button" parent="Center/Panel/Content"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 size_flags_horizontal = 4
-text = "应用校准 · 3弦"
+text = "应用延迟补偿 · 3弦"
+metadata/layout_caption_variants = ["应用延迟补偿 · 3弦", "已应用延迟补偿 · 3弦"]
+metadata/compact_shortcut_padding = true
 
 [node name="Retry" type="Button" parent="Center/Panel/Content"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 size_flags_horizontal = 4
-text = "重新校准 · 5弦"
+text = "重新校准 · 2弦"
+
+[node name="Settings" parent="Center/Panel/Content" instance=ExtResource("1_navigation")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "设置 · 5弦"
+metadata/navigation_action = "settings"
 
 [node name="Back" parent="Center/Panel/Content" instance=ExtResource("1_navigation")]
 unique_name_in_owner = true

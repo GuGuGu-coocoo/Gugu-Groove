@@ -9,6 +9,7 @@ const OPEN_STRING_MIDI := {64: 1, 59: 2, 55: 3, 50: 4, 45: 5, 40: 6}
 const MAX_ONSET_AGE_MS := 300.0
 const MAX_CENTS := 35.0
 const MENU_START_MARGIN_DB := 6.0
+const UISelection = preload("res://scripts/ui_selection.gd")
 
 var enabled := true:
 	set(value):
@@ -257,9 +258,9 @@ func _focused(controls: Array[Control]) -> Control:
 
 func _focus(control: Control) -> void:
 	if control is SpinBox:
-		control.get_line_edit().grab_focus()
+		UISelection.focus(control.get_line_edit())
 	else:
-		control.grab_focus()
+		UISelection.focus(control)
 	var ancestor := control.get_parent()
 	while ancestor != null:
 		if ancestor is ScrollContainer:

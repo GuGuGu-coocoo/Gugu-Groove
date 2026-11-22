@@ -50,10 +50,15 @@ void gg_monitor_observe_output_clock(GGMonitor *monitor, const GGMonitorClockObs
  * Cross-rate cubic conversion uses two input samples of lookahead on the worker.
  * Downsampling that can alias into the 0..20 kHz reference band applies a
  * causal anti-alias FIR; resampling_filter_delay_ms exposes its phase delay.
- * Untimed locked same-rate audio retains exact samples without this lookahead;
- * timed routes adapt scheduling reserve and fade in once per new stream. */
+ * Untimed locked same-rate audio retains in-range samples without this lookahead;
+ * timed routes adapt scheduling reserve and fade in once per new stream.
+ * The worker bounds physical PCM only after effects, gain and conversion. */
 void gg_monitor_render(GGMonitor *monitor, float *mono, uint32_t frames, double output_rate);
 void gg_monitor_set_output_rate(GGMonitor *monitor, double output_rate);
+/* Map the normalized fader to an amplitude multiplier before applying it. */
+float gg_monitor_gain_for_level(float level);
 void gg_monitor_set_active(GGMonitor *monitor, int active, float gain);
+/* Apply validated 0..1 output attenuation without reconfiguring the route. */
+void gg_monitor_set_master_volume(GGMonitor *monitor, float volume);
 int gg_monitor_configure_json(GGMonitor *monitor, const char *json, char *error, size_t capacity);
 GGMonitorStats gg_monitor_stats(GGMonitor *monitor);

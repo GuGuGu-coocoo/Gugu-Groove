@@ -5,6 +5,13 @@ extends Control
 signal opened
 
 const ThemeLibrary = preload("res://scripts/ui_theme_library.gd")
+const UISelection = preload("res://scripts/ui_selection.gd")
+const REHEARSAL_AVATARS := {
+	"pedalboard": Rect2(36, 33, 45, 45),
+	"clipboard": Rect2(28, 23, 41, 41),
+	"laminated": Rect2(31, 29, 47, 47),
+	"wayfinding": Rect2(26, 25, 45, 45)
+}
 
 var _profile: Dictionary = {}
 var _stats: Dictionary = {}
@@ -14,6 +21,7 @@ var _overrides: Dictionary = {}
 
 
 func _ready() -> void:
+	UISelection.bind_pointer(%AvatarButton)
 	%AvatarButton.pressed.connect(func() -> void:
 		%Preview.hide()
 		opened.emit())
@@ -23,6 +31,7 @@ func _ready() -> void:
 	%AvatarButton.focus_exited.connect(func() -> void: %Preview.hide())
 	visibility_changed.connect(func() -> void:
 		if not visible: %Preview.hide())
+	get_viewport().size_changed.connect(_layout_avatar)
 	_apply()
 
 
@@ -39,7 +48,22 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready(): _apply()
 
 
+func _layout_avatar() -> void:
+	var rect: Rect2 = REHEARSAL_AVATARS.get(_style_id, Rect2(22, 22, 68, 68))
+	if _style_id in REHEARSAL_AVATARS:
+		var viewport := get_viewport_rect().size
+		var scale := minf(viewport.x / 1672.0, viewport.y / 941.0)
+		rect.position *= scale
+		rect.size = Vector2.ONE * maxf(44.0, rect.size.x * scale)
+	position = rect.position
+	size = rect.size
+	%Initial.add_theme_font_size_override("font_size", roundi(rect.size.x * 0.44))
+	%Preview.offset_top = rect.size.y + 10.0
+	%Preview.offset_bottom = rect.size.y + 124.0
+
+
 func _apply() -> void:
+	_layout_avatar()
 	var player_name := str(_profile.get("name", "")).strip_edges()
 	%Initial.text = player_name.left(1).to_upper() if not player_name.is_empty() else "+"
 	if _profile.is_empty(): %Preview.hide()
@@ -53,17 +77,23 @@ func _apply() -> void:
 	var accent: Color = _colors.get("accent", Color("d5ad73"))
 	var ink: Color = _colors.get("ink", Color("f0e7d9"))
 	var panel: Color = _colors.get("panel", Color("211b17"))
+	var initial_color := accent
+	var rim_color := accent
+	if _style_id in REHEARSAL_AVATARS:
+		panel = Color(panel, maxf(panel.a, 0.86))
+		initial_color = ink
+		rim_color = Color(ink, 0.38)
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = panel.lightened(0.12) if state in ["hover", "focus"] else panel
 		box.set_border_width_all(0)
-		box.set_corner_radius_all(34)
+		box.set_corner_radius_all(roundi(size.x * 0.5))
 		box.corner_detail = 20
 		box.anti_aliasing = true
 		box.anti_aliasing_size = 1.5
 		%AvatarButton.add_theme_stylebox_override(state, box)
-	%AvatarRim.color = accent
-	%Initial.add_theme_color_override("font_color", accent)
+	%AvatarRim.color = rim_color
+	%Initial.add_theme_color_override("font_color", initial_color)
 	for label in [%SongCount, %CompletedCount, %BestCombo, %BestScore]: label.add_theme_color_override("font_color", ink)
 	var preview_style := ThemeLibrary.pause_panel_style(_style_id, _overrides)
 	preview_style.content_margin_left = 20

@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/score_preview.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/score_paper.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/score_track_mixer.tscn" id="mixer"]
 
 [node name="ScorePreview" type="VBoxContainer"]
 size_flags_horizontal = 3
@@ -9,43 +10,82 @@ size_flags_vertical = 3
 theme_override_constants/separation = 6
 script = ExtResource("1")
 
-[node name="Toolbar" type="HBoxContainer" parent="."]
+[node name="Toolbar" type="HFlowContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
-alignment = 1
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+
+[node name="PreviewPlay" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(156, 36)
+theme_type_variation = &"SettingsButton"
+text = "▶ 播放预览"
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="ToggleMixer" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 36)
+theme_type_variation = &"SettingsButton"
+toggle_mode = true
+text = "音轨混音 ▾"
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="PageTools" type="HBoxContainer" parent="Toolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 2
 theme_override_constants/separation = 4
 
-[node name="Previous" type="Button" parent="Toolbar"]
+[node name="Previous" type="Button" parent="Toolbar/PageTools"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(40, 36)
+custom_minimum_size = Vector2(34, 36)
+theme_type_variation = &"SettingsButton"
+flat = true
 text = "‹"
 tooltip_text = "上一页"
+metadata/layout_owned_width = true
 
-[node name="Page" type="Label" parent="Toolbar"]
+[node name="Page" type="Label" parent="Toolbar/PageTools"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "1 / 1"
 horizontal_alignment = 1
 
-[node name="Next" type="Button" parent="Toolbar"]
+[node name="Next" type="Button" parent="Toolbar/PageTools"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(40, 36)
+custom_minimum_size = Vector2(34, 36)
+theme_type_variation = &"SettingsButton"
+flat = true
 text = "›"
 tooltip_text = "下一页"
+metadata/layout_owned_width = true
 
-[node name="Separator" type="VSeparator" parent="Toolbar"]
+[node name="Separator" type="VSeparator" parent="Toolbar/PageTools"]
 layout_mode = 2
 
-[node name="Smaller" type="Button" parent="Toolbar"]
+[node name="Smaller" type="Button" parent="Toolbar/PageTools"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(40, 36)
+custom_minimum_size = Vector2(34, 36)
+theme_type_variation = &"SettingsButton"
+flat = true
 text = "−"
 tooltip_text = "缩小乐谱"
+metadata/layout_owned_width = true
 
-[node name="Zoom" type="Label" parent="Toolbar"]
+[node name="Zoom" type="Label" parent="Toolbar/PageTools"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "100%"
@@ -53,12 +93,15 @@ tooltip_text = "双指捏合缩放，双指滑动浏览"
 mouse_filter = 1
 horizontal_alignment = 1
 
-[node name="Larger" type="Button" parent="Toolbar"]
+[node name="Larger" type="Button" parent="Toolbar/PageTools"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(40, 36)
+custom_minimum_size = Vector2(34, 36)
+theme_type_variation = &"SettingsButton"
+flat = true
 text = "+"
 tooltip_text = "放大乐谱"
+metadata/layout_owned_width = true
 
 [node name="Scroll" type="ScrollContainer" parent="."]
 unique_name_in_owner = true
@@ -66,7 +109,21 @@ layout_mode = 2
 size_flags_vertical = 3
 vertical_scroll_mode = 4
 
-[node name="Paper" type="Control" parent="Scroll"]
+[node name="Content" type="VBoxContainer" parent="Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 1
+theme_override_constants/separation = 12
+
+[node name="Mixer" parent="Scroll/Content" instance=ExtResource("mixer")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+
+[node name="Paper" type="Control" parent="Scroll/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(320, 450)
@@ -75,8 +132,18 @@ size_flags_vertical = 0
 mouse_filter = 1
 script = ExtResource("2")
 
+[node name="Playhead" type="Control" parent="Scroll/Content/Paper"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="Empty" type="Label" parent="."]
+
+[node name="Empty" type="Label" parent="Scroll/Content"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -86,3 +153,8 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 metadata/font_role = "body"
+
+[node name="FollowDelay" type="Timer" parent="."]
+unique_name_in_owner = true
+wait_time = 3.0
+one_shot = true

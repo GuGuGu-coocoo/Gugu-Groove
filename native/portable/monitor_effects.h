@@ -17,6 +17,8 @@ int gg_effects_configure_prepared_json(GGEffects *chain, const char *json,
  char *error, size_t capacity);
 int gg_effects_prepare(GGEffects *chain, double sample_rate);
 void gg_effects_reset(GGEffects *chain);
+/* Float output can exceed full scale. Apply playback/encoding bounds after
+ * the caller's own gain and rate conversion. */
 void gg_effects_process(GGEffects *chain, const float *input, float *output, size_t count);
 /* Block-boundary ownership transfer, with no allocation or freeing. Prepared
  * has already been configured at the same rate on the control thread. Reuse

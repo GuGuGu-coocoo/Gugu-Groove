@@ -5,6 +5,7 @@ extends RefCounted
 const KINDS := ["bend", "vibrato", "palm_mute", "dead_note", "harmonic", "let_ring",
 	"staccato", "trill", "tremolo", "tap", "slap", "pop", "rasgueado", "grace",
 	"whammy", "ornament", "accent", "brush"]
+const LINKED_MARKS := [["hammer_origin_id", "hammer"], ["slide_origin_id", "slide"]]
 
 var _events: Array[Dictionary] = []
 var _event_keys: Dictionary = {}
@@ -15,9 +16,7 @@ var _completed: Dictionary = {}
 
 
 func configure(notes: Array[Dictionary], preserve_completed := false) -> void:
-	if not preserve_completed:
-		_hits.clear()
-		_completed.clear()
+	if not preserve_completed: reset_round()
 	_events.clear()
 	_event_keys.clear()
 	_by_index.clear()
@@ -52,7 +51,7 @@ func configure(notes: Array[Dictionary], preserve_completed := false) -> void:
 			var adjacent: Dictionary = last_in_lane.get(lane, {})
 			if not adjacent.is_empty() and int(adjacent.note.midi) == int(note.midi): tie_previous = adjacent
 		if not tie_previous.is_empty(): unit.chain = tie_previous.chain
-		for relation in [["hammer_origin_id", "hammer"], ["slide_origin_id", "slide"]]:
+		for relation in LINKED_MARKS:
 			var origin_id: Variant = note.get(relation[0])
 			if origin_id == null: continue
 			var origin: Dictionary = previous.get(lane + str(origin_id), {})
@@ -69,6 +68,7 @@ func configure(notes: Array[Dictionary], preserve_completed := false) -> void:
 	# unit and must all succeed before the source-head technique is complete.
 	for unit in units:
 		var marks: Dictionary = unit.marks
+		if marks.is_empty(): continue
 		var links: Dictionary = linked_kinds.get(unit.key, {})
 		for kind: String in KINDS:
 			if marks.has(kind) or (kind == "dead_note" and marks.has("dead_slap")):
@@ -93,6 +93,19 @@ func configure(notes: Array[Dictionary], preserve_completed := false) -> void:
 	for event in _events:
 		if _completed.has(event.key): current[event.key] = true
 	_completed = current
+
+
+func reset_round() -> void:
+	_hits.clear()
+	_completed.clear()
+
+
+func rewind_from(first_index: int) -> void:
+	for score_index: int in _note_keys:
+		if score_index >= first_index: _hits.erase(_note_keys[score_index])
+	for event in _events:
+		if _completed.has(event.key) and event.indices.any(func(index: int) -> bool: return index >= first_index):
+			_completed.erase(event.key)
 
 
 func award_hit(score_index: int) -> int:

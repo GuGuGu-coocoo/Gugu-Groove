@@ -8,6 +8,7 @@ final class NativeMonitorRoute {
     private var outputInfo = ProbeMonitorOutputInfo()
     private(set) var failed = false
     private(set) var volume: Float
+    private(set) var masterVolume: Float
     let streamID: Int
     let device: AudioDeviceID
     let requestedDevice: String
@@ -30,13 +31,14 @@ final class NativeMonitorRoute {
         return device
     }
 
-    init(capture: OpaquePointer, streamID: Int, deviceName: String, volume: Float,
+    init(capture: OpaquePointer, streamID: Int, deviceName: String, volume: Float, masterVolume: Float,
          configuration: String) throws {
         guard let runtime = probe_capture_monitor(capture) else {
             throw LabError.message("无法准备原生监听。")
         }
         self.runtime = runtime
         self.volume = volume
+        self.masterVolume = masterVolume
         self.streamID = streamID
         self.requestedDevice = deviceName
         self.device = try Self.outputDevice(named: deviceName)
@@ -53,7 +55,8 @@ final class NativeMonitorRoute {
         }
         self.output = output
         self.outputInfo = probe_monitor_output_info(output)
-        gg_monitor_set_active(runtime, 1, volume)
+        gg_monitor_set_master_volume(runtime, masterVolume)
+        gg_monitor_set_active(runtime, 1, gg_monitor_gain_for_level(volume))
     }
 
     deinit { close() }
@@ -65,9 +68,11 @@ final class NativeMonitorRoute {
         self.output = nil
     }
 
-    func setVolume(_ volume: Float) {
+    func setVolume(_ volume: Float, masterVolume: Float) {
         self.volume = volume
-        gg_monitor_set_active(runtime, 1, volume)
+        self.masterVolume = masterVolume
+        gg_monitor_set_master_volume(runtime, masterVolume)
+        gg_monitor_set_active(runtime, 1, gg_monitor_gain_for_level(volume))
     }
 
     /// Called with the existing one-second device health check, off the callback.

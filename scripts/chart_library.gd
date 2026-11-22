@@ -5,12 +5,14 @@ const ExternalBacking = preload("res://scripts/external_backing.gd")
 const Midi = preload("res://scripts/midi_chart.gd")
 const GuitarPro = preload("res://scripts/guitar_pro_chart.gd")
 const MusicXML = preload("res://scripts/musicxml_chart.gd")
+const CollectionCatalog = preload("res://scripts/collection_catalog.gd")
 const GUITAR_PRO_EXTENSIONS := ["gp3", "gp4", "gp5", "gpx", "gp"]
 const MUSICXML_EXTENSIONS := ["xml", "musicxml", "mxl"]
 const SCORE_EXTENSIONS := ["mid", "midi"] + GUITAR_PRO_EXTENSIONS + MUSICXML_EXTENSIONS
 const COVER_EXTENSIONS := ["png", "jpg", "jpeg"]
 const TEXT_FIELDS := ["title", "author", "artist", "album", "genre", "description"]
 const SCORE_INFO_FIELDS := ["bpm", "tuning", "duration_seconds", "note_count"]
+const NOTATION_MODES := ["tab", "staff", "both"]
 
 static func _is_score(path: String) -> bool:
 	return ExternalBacking.is_score(path)
@@ -22,7 +24,18 @@ static func load_song(path: String) -> Dictionary:
 		song["path"] = path
 		var sidecar := _metadata_path(path)
 		if not sidecar.is_empty(): song["metadata"] = _read_metadata(sidecar)
+		var entry := CollectionCatalog.score(path)
+		if entry.has("numbered_title"):
+			var info: Dictionary = song.get("metadata", {})
+			info["title"] = entry.numbered_title
+			song["metadata"] = info
 	return song
+
+
+static func history_id(path: String) -> String:
+	var book_score := CollectionCatalog.score(path)
+	if not book_score.is_empty(): return book_score.id
+	return "score:" + FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""
 
 
 ## The GP cache stores only compact per-track payloads; other formats still
@@ -71,6 +84,9 @@ static func _read_metadata(path: String) -> Dictionary:
 		if value is String and (field == "description" or not value.strip_edges().is_empty()):
 			# An explicit empty introduction clears source prose and hides the group.
 			info[field] = value.strip_edges()
+	var notation: Variant = data.get("default_notation")
+	if notation is String and notation in NOTATION_MODES:
+		info["default_notation"] = notation
 	for field in ["bpm", "duration_seconds", "note_count"]:
 		var value: Variant = data.get(field)
 		if not (value is float or value is int) or not is_finite(value): continue
@@ -97,7 +113,7 @@ static func _read_metadata(path: String) -> Dictionary:
 				image.resize(maxi(1, roundi(size.x * 512.0 / longest)), maxi(1, roundi(size.y * 512.0 / longest)))
 			info["cover"] = image
 	var invalid: PackedStringArray = []
-	for field in TEXT_FIELDS + ["cover"] + SCORE_INFO_FIELDS:
+	for field in TEXT_FIELDS + ["cover", "default_notation"] + SCORE_INFO_FIELDS:
 		if data.has(field) and not info.has(field): invalid.append(field)
 	if not invalid.is_empty(): push_warning("Ignoring invalid fields in %s: %s" % [path, ", ".join(invalid)])
 	return info
@@ -118,11 +134,8 @@ static func score_paths(path: String, depth := 0) -> Array[String]:
 
 
 static func list_entries(root: String, collection := "") -> Array[Dictionary]:
+	if not collection.is_empty(): return collection_entries(collection, score_paths(collection))
 	var entries: Array[Dictionary] = []
-	if not collection.is_empty():
-		for path in score_paths(collection):
-			entries.append({"kind": "song", "path": path, "title": path.get_file().get_basename()})
-		return entries
 	var directory := DirAccess.open(root)
 	if directory == null: return entries
 	for folder in directory.get_directories():
@@ -136,6 +149,21 @@ static func list_entries(root: String, collection := "") -> Array[Dictionary]:
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.kind != b.kind: return a.kind == "collection"
 		return str(a.title).naturalnocasecmp_to(str(b.title)) < 0)
+	return entries
+
+
+static func collection_entries(collection: String, paths: Array[String]) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	var book_collection := ProjectSettings.localize_path(collection).simplify_path() == CollectionCatalog.COLLECTION
+	for path in paths:
+		var book_score := CollectionCatalog.score(path) if book_collection else {}
+		var entry := {"kind": "song", "path": path, "title": book_score.get("title", path.get_file().get_basename())}
+		if book_collection: entry["order"] = int(book_score.get("order", 2147483647))
+		entries.append(entry)
+	if book_collection:
+		entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if a.order != b.order: return int(a.order) < int(b.order)
+			return str(a.path).naturalnocasecmp_to(str(b.path)) < 0)
 	return entries
 
 

@@ -1,0 +1,46 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/score_scroll_preview.gd" id="1_preview"]
+
+[node name="ScoreScrollPreview" type="VBoxContainer"]
+custom_minimum_size = Vector2(360, 0)
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 12
+script = ExtResource("1_preview")
+
+[node name="Fixed" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Fixed"]
+layout_mode = 2
+text = "固定速度"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "固定速度", "values": null}
+
+[node name="FixedHighway" type="Control" parent="Fixed"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Adaptive" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Adaptive"]
+layout_mode = 2
+text = "自适应缩放"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "自适应缩放", "values": null}
+
+[node name="AdaptiveHighway" type="Control" parent="Adaptive"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+mouse_filter = 2

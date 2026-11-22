@@ -9,4 +9,4 @@ func _draw() -> void:
 	var box := _fit(housing_texture, Rect2(Vector2.ZERO, size), 0.82)
 	if is_pressed(): box.position.y += pixel
 	draw_texture_rect(housing_texture, box, false)
-	if has_focus(): draw_rect(box.grow(pixel), Color("#f8cc61"), false, pixel)
+	if UISelection.is_selected(self): draw_rect(box.grow(pixel), Color("#f8cc61"), false, pixel)

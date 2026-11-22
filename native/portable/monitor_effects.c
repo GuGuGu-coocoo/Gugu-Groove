@@ -4,6 +4,7 @@
 #include "monitor_chiptune.h"
 #include "monitor_denoiser.h"
 #include "../third_party/cjson/cJSON.h"
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,17 +34,30 @@ static const Definition definitions[TYPES] = {
  {"chiptune", {{"waveform",0,0,2},{"octave",0,-1,1},{"mix",1,0,1},{"level_db",-6,-24,6}}},
  {"denoise", {{"reduction_db",18,0,36},{"sensitivity_db",0,-12,12},{"protection",.75,0,1},{"adaptive",0,0,1}}}
 };
+static const double chorus_base_delay_seconds=.012;
+static const double delay_transition_seconds=.012;
+typedef struct { double time, fraction; size_t frames; } DelayTap;
+static DelayTap delay_tap(double time) {
+ size_t frames=(size_t)ceil(time);
+ return (DelayTap){time,frames-time,frames};
+}
 typedef struct { double b0,b1,b2,a1,a2; } Coeff;
 typedef struct { Coeff c,target; double z1,z2; int moving; } Filter;
-typedef struct { Filter up[3],down[3]; } Oversampler;
+typedef struct { double b0,a1,a2,z1,z2; } OversampleLowpass;
+typedef struct { OversampleLowpass up[3],down[3]; } Oversampler;
 typedef struct {
  char id[65]; Kind kind; int enabled, moving;
+ int gate_open;
+ unsigned eq_gain_bands;
  double raw[PARAMS], p[PARAMS], target[PARAMS];
  double wet, env, gain, tone, previous, phase, dc_x, dc_y, cabinet_wet;
  double shape_input_drive, shape_drive, shape_normalization; int shape_ready;
  Filter filters[FILTERS];
  Oversampler oversampler;
  float *delay; size_t capacity, cursor;
+ DelayTap delay_current, delay_previous;
+ double delay_requested, delay_fade, delay_fade_step;
+ double chorus_sine, chorus_cosine;
  GGReverb *reverb;
  GGCabinet *cabinet;
  GGChiptune *chip;
@@ -84,12 +98,27 @@ static double filtered(Filter *f,double x,double smoothing) {
  }
  return filter_tick(f,x);
 }
+static OversampleLowpass oversample_lowpass(double hz,double q,double rate) {
+ Coeff lowpass=filter(0,hz,0,q,rate);
+ return (OversampleLowpass){.b0=lowpass.b0,.a1=lowpass.a1,.a2=lowpass.a2};
+}
+static double oversample_tick(OversampleLowpass *lowpass,double input) {
+ /* The fixed Butterworth sections share the LP numerator [b0, 2*b0, b0]. */
+ double weighted=lowpass->b0*input;
+ double output=weighted+lowpass->z1;
+ lowpass->z1=2*weighted-lowpass->a1*output+lowpass->z2;
+ lowpass->z2=weighted-lowpass->a2*output;
+ return output;
+}
 static void configure_node(Node *n,double rate,int immediate) {
  memcpy(n->target,n->raw,sizeof(n->raw));
  double *p=n->target;
  if(n->kind==GATE) {p[0]=db(p[0]);p[1]=pole(p[1],rate);p[2]=pole(p[2],rate);}
  if(n->kind==VOLUME) p[0]=db(p[0]);
- if(n->kind==COMPRESSOR) {p[2]=pole(p[2],rate);p[3]=pole(p[3],rate);p[4]=db(p[4]);p[5]=pole(5,rate);}
+ if(n->kind==COMPRESSOR) {
+  p[2]=pole(p[2],rate);p[3]=pole(p[3],rate);p[4]=db(p[4]);p[5]=pole(5,rate);
+  p[6]=pow(10,(p[0]-3)*.1);
+ }
  if(n->kind>=OVERDRIVE && n->kind<=FUZZ) {
   p[2]=db(p[2]);
   n->filters[0].target=filter(1,n->kind==OVERDRIVE?110:(n->kind==DISTORTION?80:40),0,.707,rate);
@@ -98,13 +127,20 @@ static void configure_node(Node *n,double rate,int immediate) {
   n->filters[3].target=filter(1,18,0,.707,rate);
  }
  if(n->kind==DELAY) {
-  p[0]=p[0]*rate*.001;
+  n->delay_requested=p[0]*rate*.001;
+  n->delay_fade_step=1.0/(rate*delay_transition_seconds);
+  if(immediate){
+   n->delay_current=delay_tap(n->delay_requested);
+   n->delay_fade=1;
+  }
+  p[0]=0; /* Time moves between fixed taps, outside the generic parameter ramp. */
   n->filters[0].target=filter(0,5500,0,.707,rate);
   n->filters[1].target=filter(1,100,0,.707,rate);
  }
  if(n->kind==CHORUS) {
   p[0]=p[0]*2*PI/rate;p[1]=p[1]*rate*.001;
-  n->filters[0].target=filter(0,7000,0,.707,rate);
+  if(immediate){n->phase=0;n->chorus_sine=0;n->chorus_cosine=1;}
+  n->filters[0].target=filter(0,5600,0,.707,rate);
   n->filters[1].target=filter(1,90,0,.707,rate);
  }
  if(n->kind==CHIPTUNE) {p[1]=p[1]<0?.5:(p[1]>0?2:1);p[3]=db(p[3]);}
@@ -116,6 +152,10 @@ static void configure_node(Node *n,double rate,int immediate) {
   n->filters[3].target=filter(4,3000,p[3],.707,rate);
  }
  if(n->kind==EQ) {
+  if(immediate)n->eq_gain_bands=0;
+  /* A band that has never moved off unity has no filter state to drain.
+   * Keep edited bands running through later changes to preserve their tails. */
+  for(int band=0;band<3;band++)if(p[band]!=0)n->eq_gain_bands|=1u<<band;
   n->filters[0].target=filter(1,p[4],0,.707,rate);
   n->filters[1].target=filter(3,180,p[0],.707,rate);
   n->filters[2].target=filter(2,p[3],p[1],.8,rate);
@@ -124,11 +164,16 @@ static void configure_node(Node *n,double rate,int immediate) {
  }
  if(n->kind==DENOISE)gg_denoiser_configure(n->denoiser,n->raw[0],n->raw[1],n->raw[2],n->raw[3]>=.5,n->learn_serial);
  if(immediate) {memcpy(n->p,n->target,sizeof(n->p));for(int i=0;i<FILTERS;i++)n->filters[i].c=n->filters[i].target;}
- n->moving=memcmp(n->p,n->target,sizeof(n->p))!=0;
+ /* EQ applies changes through its coefficient ramps and never reads p[]. */
+ n->moving=n->kind!=EQ && memcmp(n->p,n->target,sizeof(n->p))!=0;
  for(int i=0;i<FILTERS;i++)n->filters[i].moving=memcmp(&n->filters[i].c,&n->filters[i].target,sizeof(Coeff))!=0;
 }
 static int prepare_node(Node *n,double rate,int chain_bypassed) {
- size_t needed=(n->kind==DELAY || n->kind==CHORUS)?(size_t)ceil(rate*1.05)+2:0;
+ size_t needed=n->kind==DELAY?(size_t)ceil(rate*1.05)+2:0;
+ if(n->kind==CHORUS){
+  double maximum_delay=chorus_base_delay_seconds+definitions[CHORUS].p[1].max*.001;
+  needed=(size_t)ceil(rate*maximum_delay)+3;
+ }
  if(needed!=n->capacity) {
   float *data=needed?calloc(needed,sizeof(float)):NULL;
   if(needed && !data)return 0;
@@ -167,8 +212,8 @@ static int prepare_node(Node *n,double rate,int chain_bypassed) {
    * Only the small causal IIR group delay is added to these wet sounds. */
   const double q[]={.5176380902050415,.7071067811865476,1.9318516525781366};
   for(int i=0;i<3;i++){
-   n->oversampler.up[i].c=filter(0,fmin(rate*.43,18000),0,q[i],rate*OVERSAMPLE);
-   n->oversampler.down[i].c=filter(0,fmin(rate*.38,14000),0,q[i],rate*OVERSAMPLE);
+   n->oversampler.up[i]=oversample_lowpass(fmin(rate*.43,18000),q[i],rate*OVERSAMPLE);
+   n->oversampler.down[i]=oversample_lowpass(fmin(rate*.38,14000),q[i],rate*OVERSAMPLE);
   }
  }
  configure_node(n,rate,1);return 1;
@@ -178,7 +223,7 @@ static void destroy_node(Node *n) {if(n){free(n->delay);gg_reverb_destroy(n->rev
 void gg_effects_destroy(GGEffects *c) {if(!c)return;for(int i=0;i<c->count;i++)destroy_node(c->nodes[i]);free(c);}
 static void reset_node(Node *n,double rate,int fade) {
  n->cursor=0;n->env=n->tone=n->previous=n->phase=n->dc_x=n->dc_y=0;n->gain=1;
- n->wet=fade?0:(n->enabled?1:0);n->cabinet_wet=n->raw[5]>=.5?1:0;
+ n->wet=fade?0:(n->enabled?1:0);n->cabinet_wet=n->raw[5]>=.5?1:0;n->gate_open=0;
  gg_chiptune_reset(n->chip);
  gg_denoiser_clear_stream(n->denoiser);
  if(n->delay)memset(n->delay,0,n->capacity*sizeof(float));
@@ -257,6 +302,7 @@ static int configure_json(GGEffects *c,const char *json,char *error,size_t capac
   if(replacement[i]){gg_denoiser_destroy(n->denoiser);n->denoiser=replacement[i];}
   n->cursor=0;n->wet=n->env=n->tone=n->previous=n->phase=n->dc_x=n->dc_y=n->cabinet_wet=0;n->gain=1;
   memset(n->filters,0,sizeof(n->filters));
+  n->gate_open=0;
   for(int j=0;j<3;j++){
    n->oversampler.up[j].z1=n->oversampler.up[j].z2=0;
    n->oversampler.down[j].z1=n->oversampler.down[j].z2=0;
@@ -314,15 +360,35 @@ int gg_effects_denoiser_status(const GGEffects *c,const char *id,GGDenoiserStatu
  }
  return 0;
 }
-static double tap(Node *n,double distance) {
- double pos=n->cursor-clamp(distance,1,n->capacity-2);while(pos<0)pos+=n->capacity;
- size_t a=(size_t)pos,b=(a+1)%n->capacity;return n->delay[a]+(n->delay[b]-n->delay[a])*(pos-a);
+static double read_delay_tap(const Node *n, DelayTap tap) {
+ size_t first=(n->cursor>=tap.frames?n->cursor:n->cursor+n->capacity)-tap.frames;
+ size_t next=first+1<n->capacity?first+1:0;
+ return n->delay[first]+(n->delay[next]-n->delay[first])*tap.fraction;
+}
+static double delay_read(Node *n) {
+ if(n->delay_fade>=1&&n->delay_current.time!=n->delay_requested){
+  n->delay_previous=n->delay_current;
+  n->delay_current=delay_tap(n->delay_requested);
+  n->delay_fade=0;
+ }
+ double echo=read_delay_tap(n,n->delay_current);
+ if(n->delay_fade<1){
+  double fade=n->delay_fade;
+  double old_echo=read_delay_tap(n,n->delay_previous);
+  /* Blend stationary taps to avoid pitch bends when the time knob moves.
+   * Complete this short fade before taking a more recent request. */
+  echo=old_echo+(echo-old_echo)*fade*fade*(3-2*fade);
+  n->delay_fade+=n->delay_fade_step;
+ }
+ return echo;
 }
 static double chorus_tap(Node *n,double distance) {
- double pos=n->cursor-clamp(distance,2,n->capacity-3);while(pos<0)pos+=n->capacity;
- size_t i=(size_t)pos;double u=pos-i;
- double a=n->delay[(i+n->capacity-1)%n->capacity],b=n->delay[i];
- double c=n->delay[(i+1)%n->capacity],d=n->delay[(i+2)%n->capacity];
+ size_t frames=(size_t)ceil(distance);
+ size_t i=(n->cursor>=frames?n->cursor:n->cursor+n->capacity)-frames;
+ double u=frames-distance;
+ size_t previous=i>0?i-1:n->capacity-1;
+ size_t next=i+1<n->capacity?i+1:0,following=next+1<n->capacity?next+1:0;
+ double a=n->delay[previous],b=n->delay[i],c=n->delay[next],d=n->delay[following];
  /* Four-point cubic interpolation reduces modulation's high-band dulling
   * and interpolation images compared with the former linear read head. */
  return b+.5*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)+d-a)));
@@ -350,9 +416,9 @@ static double oversampled_shape(Node *n,double input,double drive) {
  double output=0;
  for(int k=0;k<OVERSAMPLE;k++){
   double up=k==0?input*OVERSAMPLE:0;
-  for(int j=0;j<3;j++)up=filter_tick(&n->oversampler.up[j],up);
+  for(int j=0;j<3;j++)up=oversample_tick(&n->oversampler.up[j],up);
   double down=shaped(n->kind,up,drive,normalization);
-  for(int j=0;j<3;j++)down=filter_tick(&n->oversampler.down[j],down);
+  for(int j=0;j<3;j++)down=oversample_tick(&n->oversampler.down[j],down);
   output=down;
  }
  return output;
@@ -365,17 +431,34 @@ static inline __attribute__((always_inline)) double sample(Node *n,double x,doub
  }
  double *p=n->p,y=x;
  switch(n->kind){
-  case GATE:{double a=fabs(x)>n->env?p[1]:p[2];n->env=a*n->env+(1-a)*fabs(x);double target=n->env>p[0]?1:0;double g=target>n->gain?p[1]:p[2];n->gain=g*n->gain+(1-g)*target;y=x*n->gain;break;}
+  case GATE:{
+   double level=fabs(x);
+   double envelope_pole=level>n->env?p[1]:p[2];
+   n->env=level+envelope_pole*(n->env-level);
+   /* Separate opening and closing by 2 dB so note tails near the threshold
+    * do not keep switching the gain envelope between attack and release. */
+   double threshold=n->gate_open?p[0]*.7943282347242815:p[0];
+   n->gate_open=n->env>threshold;
+   if(n->gate_open) n->gain=1+p[1]*(n->gain-1);
+   else n->gain=n->gain>1e-16?n->gain*p[2]:0;
+   y=x*n->gain;break;
+  }
   case VOLUME:y=x*p[0];break;
   case COMPRESSOR:{
    /* Giannoulis/Massberg/Reiss: causal IIR RMS level and6dB soft knee.
     * The gain reduction is smoothed in dB, without an analysis/lookahead buffer. */
    n->env=p[5]*n->env+(1-p[5])*x*x;
-   double above=10*log10(fmax(n->env,1e-20))-p[0],slope=1/p[1]-1,target=0;
-   if(above>3)target=slope*above;
-   else if(above>-3)target=slope*(above+3)*(above+3)/12;
+   double target=0;
+   /* The expanded knee threshold is valid once the controls are stationary.
+    * Below it, natural release needs no logarithm for the detector. */
+   if(p[1]!=1 && (n->moving || n->env>p[6])){
+    double above=10*log10(fmax(n->env,1e-20))-p[0],slope=1/p[1]-1;
+    if(above>3)target=slope*above;
+    else if(above>-3)target=slope*(above+3)*(above+3)/12;
+   }
    double a=target<n->tone?p[2]:p[3];n->tone=a*n->tone+(1-a)*target;
-   y=x*db(n->tone)*p[4];break;
+   if(fabs(n->tone)<1e-12)n->tone=0;
+   y=x*(n->tone==0?1:exp(n->tone*.11512925464970229))*p[4];break;
   }
   case OVERDRIVE:case DISTORTION:case FUZZ:{
    double voiced=filtered(&n->filters[0],x,smoothing);
@@ -385,23 +468,43 @@ static inline __attribute__((always_inline)) double sample(Node *n,double x,doub
    y=filtered(&n->filters[3],y,smoothing)*p[2];break;
   }
   case DELAY:{
-   double echo=tap(n,p[0]);
+   double echo=delay_read(n);
    /* Keep the first repeat/time exact; each feedback pass loses excess low
     * rumble and treble instead of recirculating an indefinitely brittle copy. */
    double feedback=filtered(&n->filters[0],echo,smoothing);
    feedback=filtered(&n->filters[1],feedback,smoothing);
-   n->delay[n->cursor]=(float)clamp(x+feedback*p[1],-4,4);n->cursor=(n->cursor+1)%n->capacity;
+   n->delay[n->cursor]=(float)clamp(x+feedback*p[1],-4,4);
+   if(++n->cursor==n->capacity)n->cursor=0;
    y=x*(1-p[2])+echo*p[2];break;
   }
   case CHORUS:{
-   double echo=chorus_tap(n,rate*.012+p[1]*(1+sin(n->phase))*.5);
+   /* Two offset read heads spread the sweep while sharing one short delay line. */
+   double phase_sine=n->chorus_sine,phase_cosine=n->chorus_cosine;
+   double base=rate*chorus_base_delay_seconds;
+   double echo=chorus_tap(n,base+p[1]*(1+phase_sine)*.5);
+   if(p[1]>0){
+    double offset_sine=.8660254037844386*phase_cosine-.5*phase_sine;
+    double second=chorus_tap(n,base+p[1]*(2+offset_sine)/3);
+    echo=.64*echo+.36*second;
+   }
    echo=filtered(&n->filters[0],echo,smoothing);echo=filtered(&n->filters[1],echo,smoothing);
-   n->delay[n->cursor]=(float)x;n->cursor=(n->cursor+1)%n->capacity;
-   n->phase+=p[0];if(n->phase>2*PI)n->phase-=2*PI;
+   n->delay[n->cursor]=(float)x;
+   if(++n->cursor==n->capacity)n->cursor=0;
+   /* A quadrature rotation avoids a pair of transcendentals per sample.
+    * The largest step is <.004 radians. Re-anchor once per cycle. */
+   double step=p[0],square=step*step;
+   double sine_step=step*(1-square/6),cosine_delta=square*(square/24-.5);
+   n->chorus_sine=phase_sine+(phase_sine*cosine_delta+phase_cosine*sine_step);
+   n->chorus_cosine=phase_cosine+(phase_cosine*cosine_delta-phase_sine*sine_step);
+   n->phase+=step;
+   if(n->phase>2*PI){
+    n->phase-=2*PI;
+    n->chorus_sine=sin(n->phase);n->chorus_cosine=cos(n->phase);
+   }
    y=x*(1-p[2])+echo*p[2];break;
   }
-  /* Freeverb's original wet control includes a3x scale. Keep that calibration
-   * here (outside the wet-only network), while mix0 remains exact dry. */
+  /* The wet-only network owns its voicing, while the existing blend keeps
+   * the immediate dry signal and an exact dry output at zero mix. */
   case REVERB:y=x*(1-p[2])+gg_reverb_process(n->reverb,x,p[0],p[1])*3*p[2];break;
   case AMP:{
    y=filtered(&n->filters[0],x,smoothing);y=oversampled_shape(n,y,p[0]);
@@ -411,7 +514,13 @@ static inline __attribute__((always_inline)) double sample(Node *n,double x,doub
    n->cabinet_wet+=smoothing*((n->raw[5]>=.5?1:0)-n->cabinet_wet);
    y+=(cabinet-y)*n->cabinet_wet;y*=p[4];break;
   }
-  case EQ:for(int i=0;i<5;i++)y=filtered(&n->filters[i],y,smoothing);break;
+  case EQ:
+   y=filtered(&n->filters[0],y,smoothing);
+   if(n->eq_gain_bands&1u)y=filtered(&n->filters[1],y,smoothing);
+   if((n->eq_gain_bands&2u)||n->filters[2].moving)y=filtered(&n->filters[2],y,smoothing);
+   if(n->eq_gain_bands&4u)y=filtered(&n->filters[3],y,smoothing);
+   y=filtered(&n->filters[4],y,smoothing);
+   break;
   case DENOISE:
    /* Spectral output is already latency-aligned. A dry/wet bypass fade would
     * comb the undelayed input against it; bypass is exact original PCM. */
@@ -422,6 +531,7 @@ static inline __attribute__((always_inline)) double sample(Node *n,double x,doub
  n->wet+=smoothing*((n->enabled?1:0)-n->wet);
  return x+(y-x)*n->wet;
 }
+
 void gg_effects_process(GGEffects *c,const float *input,float *output,size_t count) {
  if(!c || !input || !output)return;
  int active=0;for(int i=0;i<c->count;i++)if(c->nodes[i]->enabled||c->nodes[i]->wet>.00001)active=1;
@@ -438,12 +548,20 @@ void gg_effects_process(GGEffects *c,const float *input,float *output,size_t cou
    if(n->kind==DENOISE) {
     n->wet=n->enabled?1:0;
     if(n->enabled)gg_denoiser_process_block(n->denoiser,values,values,frames);
+   } else if(n->enabled && n->wet>=1-1e-12 && n->kind==VOLUME && !n->moving) {
+    n->wet=1;
+    if(n->p[0]!=1)for(size_t k=0;k<frames;k++)values[k]*=n->p[0];
    } else if(n->enabled) {
     for(size_t k=0;k<frames;k++)values[k]=sample(n,values[k],c->rate,c->smoothing);
    } else if(n->wet>.00001) {
     for(size_t k=0;k<frames&&n->wet>.00001;k++)values[k]=sample(n,values[k],c->rate,c->smoothing);
    }
   }
-  for(size_t k=0;k<frames;k++)output[offset+k]=(float)(isfinite(values[k])?clamp(values[k],-1,1):0);
+  /* Float PCM retains headroom until the listener's gain and output rate
+   * conversion. Limiting the pedal chain here flattens otherwise safe peaks. */
+  for(size_t k=0;k<frames;k++) {
+   double value=values[k];
+   output[offset+k]=(value>=-FLT_MAX&&value<=FLT_MAX)?(float)value:0;
+  }
  }
 }

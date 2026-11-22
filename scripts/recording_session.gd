@@ -51,7 +51,7 @@ static func inspect_reports(path: String) -> Dictionary:
 	return {"manifest": data, "finalizations": finalizations, "analyses": analyses}
 
 
-func begin(root_absolute: String, title: String, metadata: Dictionary = {}) -> bool:
+func begin(root_absolute: String, title: String, metadata: Dictionary = {}, defer_chart := false) -> bool:
 	error = ""
 	folder = ""
 	manifest = {}
@@ -87,7 +87,9 @@ func begin(root_absolute: String, title: String, metadata: Dictionary = {}) -> b
 		"started_at_unix": Time.get_unix_time_from_system(), "timezone_offset_minutes": zone.get("bias", 0),
 		"timezone_name": zone.get("name", ""), "status": "recording", "metadata": details,
 		"chart_file": "chart.json", "segments": []}
-	if not _write_json(folder.path_join("chart.json"), chart): return false
+	if not defer_chart:
+		error = write_chart_snapshot(folder, chart)
+		if not error.is_empty(): return false
 	return _save()
 
 
@@ -179,23 +181,26 @@ func _safe_filename_part(value: String, fallback: String, max_bytes: int) -> Str
 
 
 func _save() -> bool:
-	return _write_json(folder.path_join("session.json"), manifest)
+	error = _write_json(folder.path_join("session.json"), manifest, "\t")
+	return error.is_empty()
 
 
-func _write_json(path: String, value: Variant) -> bool:
+static func write_chart_snapshot(directory: String, chart: Variant) -> String:
+	return _write_json(directory.path_join("chart.json"), chart, "")
+
+
+static func _write_json(path: String, value: Variant, indent: String) -> String:
 	# Analysis can read this manifest while a take is finalized; replace a complete
 	# file so it never observes a partially written JSON document.
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
-		error = "Could not write %s: %s" % [path.get_file(), error_string(FileAccess.get_open_error())]
-		return false
-	file.store_string(JSON.stringify(value, "\t") + "\n")
+		return "Could not write %s: %s" % [path.get_file(), error_string(FileAccess.get_open_error())]
+	file.store_string(JSON.stringify(value, indent, not indent.is_empty()) + "\n")
 	file.flush()
 	var result := file.get_error()
 	file.close()
 	if result == OK: result = DirAccess.rename_absolute(temporary, path)
 	if result != OK:
-		error = "Could not save %s: %s" % [path.get_file(), error_string(result)]
-		return false
-	return true
+		return "Could not save %s: %s" % [path.get_file(), error_string(result)]
+	return ""

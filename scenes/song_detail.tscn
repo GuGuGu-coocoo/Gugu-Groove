@@ -1,9 +1,13 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/song_info_card.tscn" id="credits"]
-[ext_resource type="PackedScene" path="res://scenes/song_track_mixer.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/score_preview.tscn" id="preview"]
 [ext_resource type="PackedScene" path="res://scenes/practice_controls.tscn" id="practice"]
+[ext_resource type="Script" path="res://scripts/stable_readout.gd" id="readout"]
+[ext_resource type="Script" path="res://scripts/bpm_spin_box.gd" id="bpm_field"]
+[ext_resource type="PackedScene" path="res://scenes/lab_side_tab.tscn" id="side_tab"]
+
+[sub_resource type="ButtonGroup" id="score_tab_group"]
 
 [node name="SongDetail" type="HBoxContainer"]
 offset_right = 900.0
@@ -40,7 +44,8 @@ theme_override_font_sizes/font_size = 34
 unique_name_in_owner = true
 layout_mode = 2
 text = "Guitar Pro"
-autowrap_mode = 3
+mouse_filter = 1
+script = ExtResource("readout")
 metadata/ui_color_role = "accent"
 
 [node name="TrackRow" type="VBoxContainer" parent="Panel/Body/InfoScroll/Info"]
@@ -72,7 +77,9 @@ metadata/font_role = "body"
 theme_override_font_sizes/font_size = 24
 unique_name_in_owner = true
 layout_mode = 2
-autowrap_mode = 3
+mouse_filter = 1
+script = ExtResource("readout")
+reserved_lines = 3
 
 [node name="Tuning" type="Label" parent="Panel/Body/InfoScroll/Info"]
 visible = false
@@ -108,6 +115,7 @@ custom_minimum_size = Vector2(110, 0)
 min_value = 30.0
 max_value = 999.0
 value = 60.0
+script = ExtResource("bpm_field")
 
 [node name="BpmPlus" type="Button" parent="Panel/Body/InfoScroll/Info/BpmRow"]
 metadata/font_role = "button"
@@ -134,7 +142,10 @@ metadata/font_role = "caption"
 theme_override_font_sizes/font_size = 20
 unique_name_in_owner = true
 layout_mode = 2
-autowrap_mode = 3
+mouse_filter = 1
+vertical_alignment = 2
+script = ExtResource("readout")
+reserved_lines = 2
 metadata/ui_color_role = "muted"
 
 [node name="Start" type="Button" parent="Panel/Body"]
@@ -153,30 +164,29 @@ size_flags_vertical = 3
 size_flags_stretch_ratio = 1.1
 metadata/ui_panel = true
 
-[node name="Body" type="VBoxContainer" parent="BackingPanel"]
+[node name="Body" type="HBoxContainer" parent="BackingPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 12
+theme_override_constants/separation = 5
 
 [node name="ScoreTabs" type="TabContainer" parent="BackingPanel/Body"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
+tabs_visible = false
 
-[node name="乐谱预览" parent="BackingPanel/Body/ScoreTabs" instance=ExtResource("preview")]
+[node name="乐谱预览" type="VBoxContainer" parent="BackingPanel/Body/ScoreTabs"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="乐谱预览" parent="BackingPanel/Body/ScoreTabs/乐谱预览" instance=ExtResource("preview")]
 unique_name_in_owner = true
 layout_mode = 2
-
-[node name="音轨混音" type="VBoxContainer" parent="BackingPanel/Body/ScoreTabs"]
-layout_mode = 2
-
-[node name="Mixer" parent="BackingPanel/Body/ScoreTabs/音轨混音" instance=ExtResource("1")]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
 
 [node name="歌曲信息" type="ScrollContainer" parent="BackingPanel/Body/ScoreTabs"]
+visible = false
 layout_mode = 2
 horizontal_scroll_mode = 0
 
@@ -191,3 +201,30 @@ theme_override_constants/margin_bottom = 12
 [node name="SongInfoCard" parent="BackingPanel/Body/ScoreTabs/歌曲信息/Inset" instance=ExtResource("credits")]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="SideTabs" type="VBoxContainer" parent="BackingPanel/Body"]
+layout_mode = 2
+
+[node name="PreviewTab" parent="BackingPanel/Body/SideTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+layout_mode = 2
+custom_minimum_size = Vector2(32, 100)
+button_pressed = true
+button_group = SubResource("score_tab_group")
+page = NodePath("../../ScoreTabs/乐谱预览")
+
+[node name="Caption" parent="BackingPanel/Body/SideTabs/PreviewTab" index="0"]
+offset_bottom = 100.0
+text = "乐\n谱\n预\n览"
+
+[node name="InfoTab" parent="BackingPanel/Body/SideTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+layout_mode = 2
+custom_minimum_size = Vector2(32, 100)
+button_group = SubResource("score_tab_group")
+page = NodePath("../../ScoreTabs/歌曲信息")
+
+[node name="Caption" parent="BackingPanel/Body/SideTabs/InfoTab" index="0"]
+offset_bottom = 100.0
+text = "歌\n曲\n信\n息"
+
+[editable path="BackingPanel/Body/SideTabs/PreviewTab"]
+[editable path="BackingPanel/Body/SideTabs/InfoTab"]

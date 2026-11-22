@@ -304,6 +304,8 @@ final class SignalAnalyzer {
         if found {
             let path: String
             switch acoustic_voicing_last_route(voicing) {
+            case 5: path = "recovered_dyad"
+            case 4: path = "harmonic_attack"
             case 3: path = "single_change"
             case 2: path = "voicing_change"
             default: path = hit.onset_id == 0 ? "spectral_repick" : "acoustic_soft"
@@ -499,7 +501,7 @@ final class SignalAnalyzer {
         // partials. Keep that ambiguous case collapsed when the lower f0 is
         // more than 6 dB weaker than the upper shared frequency itself.
         let begin = (modelEndTotal - 2048) % ring.count
-        for index in 0..<2048 { scratch[index] = ring[(begin + index) % ring.count] }
+        copyRing(from: begin, count: 2048)
         return scratch.withUnsafeBufferPointer { samples in
             let lower = probe_tone_amplitude(samples.baseAddress!, 2048, rate, 440 * pow(2, Double(base - 69) / 12))
             let upper = probe_tone_amplitude(samples.baseAddress!, 2048, rate, 440 * pow(2, Double(midi - 69) / 12))
@@ -903,35 +905,56 @@ final class SignalAnalyzer {
                   "dsp_ms": (probe_host_seconds() - start) * 1000]
     }
 
+    private func copyRing(from start: Int, count: Int, into offset: Int = 0) {
+        guard count > 0 else { return }
+        let first = min(count, ring.count - start)
+        ring.withUnsafeBufferPointer { source in
+            scratch.withUnsafeMutableBufferPointer { destination in
+                let buffer = destination.baseAddress!.advanced(by: offset)
+                buffer.update(from: source.baseAddress!.advanced(by: start), count: first)
+                if first < count {
+                    buffer.advanced(by: first).update(from: source.baseAddress!, count: count - first)
+                }
+            }
+        }
+    }
+
     func copyWindow(_ count: Int) {
-        let start = (cursor - count + ring.count) % ring.count
-        let zeroCount = max(0, count - min(total, count))
-        for i in 0..<count { scratch[i] = i < zeroCount ? 0 : ring[(start + i) % ring.count] }
+        let available = min(total, count)
+        let zeroCount = count - available
+        if zeroCount > 0 {
+            scratch.withUnsafeMutableBufferPointer { $0.baseAddress!.update(repeating: 0, count: zeroCount) }
+        }
+        copyRing(from: (cursor - available + ring.count) % ring.count, count: available, into: zeroCount)
     }
 
     func feed(samples: UnsafePointer<Float>, times: UnsafePointer<Double>, count: Int,
               availableTimes: UnsafePointer<Double>? = nil) {
+        let samplePeriod = 1 / rate
         for i in 0..<count {
             let time = times[i]
-            if lastTime.isFinite && time.isFinite && abs(time - lastTime - 1 / rate) > 0.001 {
+            let available = availableTimes?[i] ?? time
+            let sample = samples[i]
+            let sampleIsFinite = sample.isFinite
+            if lastTime.isFinite && time.isFinite && abs(time - lastTime - samplePeriod) > 0.001 {
                 discontinuities += 1; resetHistory()
             }
             lastTime = time
-            let value = samples[i].isFinite ? samples[i] : 0
-            sampleTimes[cursor] = time; sampleAvailableTimes[cursor] = availableTimes?[i] ?? time
+            let value = sampleIsFinite ? sample : 0
+            sampleTimes[cursor] = time; sampleAvailableTimes[cursor] = available
             ring[cursor] = value; cursor = (cursor + 1) % ring.count
             total += 1; sincePitch += 1
-            if let bank = guitarBank, !samples[i].isFinite {
+            if let bank = guitarBank, !sampleIsFinite {
                 guitar_attack_bank_reset(bank); bankEpoch = total; bankFedTotal = total
             }
-            if !noiseGate.calibrating, let event = onset.feed(value, time: time, availableTime: availableTimes?[i] ?? time, rate: rate, gateDB: gateDB) {
+            if !noiseGate.calibrating, let event = onset.feed(value, time: time, availableTime: available, rate: rate, gateDB: gateDB) {
                 registerOnset(event)
             }
             if total >= 512 && sincePitch >= hop {
-                sincePitch = 0; analyzePitch(time: time, availableTime: availableTimes?[i] ?? time)
+                sincePitch = 0; analyzePitch(time: time, availableTime: available)
             }
             if scoreObserver != nil {
-                if !samples[i].isFinite || !time.isFinite || !(availableTimes?[i] ?? time).isFinite {
+                if !sampleIsFinite || !time.isFinite || !available.isFinite {
                     resetScoreHistory()
                 } else {
                     if total % 256 == 0 {
@@ -964,10 +987,12 @@ final class SignalAnalyzer {
         let currentTime = sampleTimes[(cursor - 1 + ring.count) % ring.count]
         partialOnsetFrame = total - 1 - max(0, Int(((currentTime - event.time) * rate).rounded()))
         if scoreObserver != nil && partialOnsetFrame >= 0 {
-            // Envelope dips from two beating strings can produce a recovery ID
-            // without any new pluck. Leave recovery to the independent pitch routes.
             let directAttack = event.reason == "energy_rise" || event.reason == "band_novelty"
-            acoustic_voicing_attack(voicing, directAttack ? Int32(onsetID) : 0, UInt64(partialOnsetFrame))
+            if event.reason == "damped_recovery" {
+                acoustic_voicing_recovery(voicing, Int32(onsetID), UInt64(partialOnsetFrame))
+            } else {
+                acoustic_voicing_attack(voicing, directAttack ? Int32(onsetID) : 0, UInt64(partialOnsetFrame))
+            }
             treble_score_attack(trebleScore, Int32(onsetID), UInt64(partialOnsetFrame))
             joint_dyad_attack(jointDyad, directAttack ? Int32(onsetID) : 0, UInt64(partialOnsetFrame))
         }
@@ -1068,7 +1093,7 @@ final class SignalAnalyzer {
             // ends strictly before the onset and never uses NMF coefficients.
             if !partialBaseline[index].isFinite {
                 let begin = (partialOnsetFrame - count) % ring.count
-                for k in 0..<count { scratch[k] = ring[(begin + k) % ring.count] }
+                copyRing(from: begin, count: count)
                 partialBaseline[index] = scratch.withUnsafeBufferPointer {
                     probe_tone_amplitude($0.baseAddress!, UInt32(count), rate, voice.reference_frequency)
                 }
@@ -1443,10 +1468,8 @@ final class SignalAnalyzer {
               onsetSamples >= count, total >= onsetSamples + count else { return false }
         let before = (cursor - onsetSamples - count + ring.count * 2) % ring.count
         let after = (cursor - count + ring.count) % ring.count
-        for index in 0..<count {
-            scratch[index] = ring[(before + index) % ring.count]
-            scratch[count + index] = ring[(after + index) % ring.count]
-        }
+        copyRing(from: before, count: count)
+        copyRing(from: after, count: count, into: count)
         return scratch.withUnsafeBufferPointer { samples in
             let old = probe_tone_amplitude(samples.baseAddress!, UInt32(count), rate, frequency)
             let fresh = probe_tone_amplitude(samples.baseAddress! + count, UInt32(count), rate, frequency)
@@ -1471,10 +1494,8 @@ final class SignalAnalyzer {
         guard total >= onsetSamples + count else { return false }
         let before = (cursor - onsetSamples - count + ring.count * 2) % ring.count
         let after = (cursor - count + ring.count) % ring.count
-        for i in 0..<count {
-            scratch[i] = ring[(before + i) % ring.count]
-            scratch[count + i] = ring[(after + i) % ring.count]
-        }
+        copyRing(from: before, count: count)
+        copyRing(from: after, count: count, into: count)
         let amplitudes = scratch.withUnsafeBufferPointer { values in
             let old = probe_tone_amplitude(values.baseAddress!, UInt32(count), rate, pitch.frequency)
             let fresh = probe_tone_amplitude(values.baseAddress! + count, UInt32(count), rate, pitch.frequency)
@@ -1551,7 +1572,7 @@ final class SignalAnalyzer {
         var trough = Double.infinity, prior = 0.0, troughOffset = 1
         for offset in [1, 2, 3, 4, 6] {
             let begin = (cursor - onsetSamples - offset * step - shortCount + ring.count * 2) % ring.count
-            for i in 0..<shortCount { scratch[i] = ring[(begin + i) % ring.count] }
+            copyRing(from: begin, count: shortCount)
             let amplitude = scratch.withUnsafeBufferPointer {
                 probe_tone_amplitude($0.baseAddress!, UInt32(shortCount), rate, pitch.frequency)
             }
@@ -1565,7 +1586,7 @@ final class SignalAnalyzer {
         for side in [-1, 1] {
             let distance = troughOffset * step + side * refinement
             let begin = (cursor - onsetSamples - distance - shortCount + ring.count * 2) % ring.count
-            for i in 0..<shortCount { scratch[i] = ring[(begin + i) % ring.count] }
+            copyRing(from: begin, count: shortCount)
             let amplitude = scratch.withUnsafeBufferPointer {
                 probe_tone_amplitude($0.baseAddress!, UInt32(shortCount), rate, pitch.frequency)
             }
@@ -1593,7 +1614,7 @@ final class SignalAnalyzer {
         for index in recoveryOffsets.indices {
             let shift = Int((Double(recoveryOffsets[index]) * rate / 1000).rounded())
             let begin = (cursor - shift - count + ring.count * 2) % ring.count
-            for i in 0..<count { scratch[i] = ring[(begin + i) % ring.count] }
+            copyRing(from: begin, count: count)
             let amplitude = scratch.withUnsafeBufferPointer {
                 probe_tone_amplitude($0.baseAddress!, UInt32(count), rate, pitch.frequency)
             }
@@ -1616,7 +1637,7 @@ final class SignalAnalyzer {
         for index in (riseIndex + 1)..<15 { fall = max(fall, recoveryAmplitudes[index + 1] - recoveryAmplitudes[index]) }
         guard rise > fall * 1.25 else { return nil }
         let begin = (cursor - count + ring.count) % ring.count
-        for i in 0..<count { scratch[i] = ring[(begin + i) % ring.count] }
+        copyRing(from: begin, count: count)
         let halfBin = rate / Double(count) * 0.5
         let localPeak = scratch.withUnsafeBufferPointer {
             fresh > max(probe_tone_amplitude($0.baseAddress!, UInt32(count), rate, pitch.frequency - halfBin),

@@ -37,6 +37,7 @@ func _ready() -> void:
 	%Subdivision.item_selected.connect(_on_subdivision_selected)
 	%Tap.pressed.connect(_on_tap)
 	%Preview.toggled.connect(_on_preview_toggled)
+	%Preview.theme_changed.connect(_fit_preview_button)
 	%ResetAccents.pressed.connect(_on_reset_accents)
 	_sync_controls()
 	refresh_translation()
@@ -130,6 +131,7 @@ func refresh_translation() -> void:
 	_set_text(%AccentCaption, "重音")
 	_set_text(%Tap, "轻点测速")
 	_set_text(%Preview, "停止" if _playing else "试听")
+	_fit_preview_button()
 	_set_text(%ResetAccents, "重置重音")
 	_tooltip(%Tempo, "速度按四分音符计")
 	_tooltip(%Tap, "按四分音符连续轻点至少五次，测得速度。")
@@ -140,6 +142,15 @@ func refresh_translation() -> void:
 		items[index] = {"source": SUBDIVISION_LABELS[index], "values": null}
 	%Subdivision.set_meta("i18n_items", items)
 	_refresh_chips()
+
+
+func _fit_preview_button() -> void:
+	var button: Button = %Preview
+	var font := button.get_theme_font("font")
+	var size := button.get_theme_font_size("font_size")
+	var width := maxf(font.get_string_size(tr("试听"), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x,
+		font.get_string_size(tr("停止"), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	button.custom_minimum_size.x = maxf(80.0, ceilf(width + button.get_theme_stylebox("normal").get_minimum_size().x))
 
 
 func _set_text(node: Control, source: String) -> void:

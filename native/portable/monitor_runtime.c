@@ -241,6 +241,7 @@ struct GGMonitor {
     double input_rate;
     _Atomic double output_rate;
     _Atomic float gain;
+    _Atomic float master_volume;
     _Atomic uint64_t state;
     _Atomic int stopping;
     float input[RING], output[RING];
@@ -365,15 +366,30 @@ static void adopt_configuration(GGMonitor *m) {
     Configuration *head=atomic_load_explicit(&m->retired,memory_order_acquire);
     do {old->next=head;} while(!atomic_compare_exchange_weak_explicit(&m->retired,&head,old,memory_order_release,memory_order_acquire));
 }
+static float physical_pcm(double sample, int boosted) {
+    if (!isfinite(sample)) return 0;
+    if (boosted) {
+        const double knee = .85;
+        const double headroom = 1.0 - knee;
+        double excess = fabs(sample) - knee;
+        /* Unit slope at the knee. Loud boosted peaks approach full scale
+         * smoothly, without inserting any samples into the monitor path. */
+        if (excess > 0) sample = copysign(knee + headroom * (excess / (headroom + excess)), sample);
+    }
+    if (sample > 1) return 1;
+    if (sample < -1) return -1;
+    return (float)sample;
+}
+
 /* Catmull-Rom cubic expressed as polynomial coefficients. This is the standard
  * four-point cubic family also used by Godot AudioStreamPlaybackResampled:
  * https://github.com/godotengine/godot/blob/master/scene/resources/audio/audio_stream.cpp
  * The interpolation interval is b..c; a and d supply the endpoint slopes. */
-static float cubic(double a,double b,double c,double d,double fraction) {
+static double cubic(double a,double b,double c,double d,double fraction) {
     double slope=(c-a)*.5;
     double quadratic=a-2.5*b+2*c-.5*d;
     double cubic_term=(d-a)*.5+1.5*(b-c);
-    return (float)(b+fraction*(slope+fraction*(quadratic+fraction*cubic_term)));
+    return b+fraction*(slope+fraction*(quadratic+fraction*cubic_term));
 }
 #ifndef _WIN32
 static void request_realtime(GGMonitor *m,double period) {
@@ -494,6 +510,7 @@ static void run_worker(GGMonitor *m) {
             }
             gg_effects_process(m->current->effects,in,processed,count);
             float gain=atomic_load_explicit(&m->gain,memory_order_relaxed);
+            int boosted = gain > 1.f;
             uint32_t produced=0;
             double step=m->input_rate/rate*(1+correction);
             for(uint32_t i=0;i<count;i++,position++) {
@@ -511,7 +528,7 @@ static void run_worker(GGMonitor *m) {
                 if(!position)for(int j=0;j<4;j++)history[j]=sample;
                 history[position&3]=sample;
                 if(step==1&&!resampling) {
-                    converted[produced++]=(float)sample;next_position=(double)position+1;
+                    converted[produced++]=physical_pcm(sample,boosted);next_position=(double)position+1;
                     continue;
                 }
                 resampling=1;
@@ -521,8 +538,8 @@ static void run_worker(GGMonitor *m) {
                 while(next_position<(double)position-1) {
                     uint64_t center=(uint64_t)next_position;
                     double a=center?history[(center-1)&3]:history[0];
-                    converted[produced++]=cubic(a,history[center&3],history[(center+1)&3],
-                                               history[(center+2)&3],next_position-center);
+                    converted[produced++]=physical_pcm(cubic(a,history[center&3],history[(center+1)&3],
+                                               history[(center+2)&3],next_position-center),boosted);
                     next_position+=step;
                 }
             }
@@ -664,6 +681,7 @@ GGMonitor *gg_monitor_create(double input_rate) {
     }
     GGMonitor *m=calloc(1,sizeof(*m));if(!m)return NULL;
     m->input_rate=input_rate;atomic_init(&m->output_rate,input_rate);atomic_init(&m->gain,.5f);
+    atomic_init(&m->master_volume,1.f);
     atomic_init(&m->input_block,BLOCK);atomic_init(&m->output_block,BLOCK);
     m->current=calloc(1,sizeof(*m->current));
     if(!m->current)goto fail;
@@ -768,6 +786,14 @@ void gg_monitor_render(GGMonitor *m,float *mono,uint32_t frames,double output_ra
         if(m->output_epoch[slot]==state)mono[prefix+copied++]=m->output[slot];
         r++;
     }
+    /* Apply the app fader to the already limited PCM. Muting still drains
+     * the ring, with no route restart or change to the effect chain. */
+    float master_volume = atomic_load_explicit(&m->master_volume, memory_order_relaxed);
+    if (master_volume == 0.f) {
+        memset(mono + prefix, 0, (size_t)copied * sizeof(float));
+    } else if (master_volume != 1.f) {
+        for (uint32_t i = prefix; i < prefix + copied; i++) mono[i] *= master_volume;
+    }
     if(atomic_load_explicit(&m->state,memory_order_acquire)!=state) {
         memset(mono,0,(size_t)frames*sizeof(float));return;
     }
@@ -788,11 +814,19 @@ void gg_monitor_set_output_rate(GGMonitor *m,double rate) {
     if(previous!=rate||atomic_load_explicit(&m->timed,memory_order_acquire))atomic_fetch_add_explicit(&m->state,2,memory_order_release);
     wake_worker(m);
 }
+float gg_monitor_gain_for_level(float level) {
+    if (!isfinite(level) || level <= 0) return 0;
+    if (level <= .5f) return level;
+    return .5f * exp2f(6.f * (fminf(level, 1.f) - .5f));
+}
 void gg_monitor_set_active(GGMonitor *m,int active,float gain) {
     atomic_store_explicit(&m->gain,gain,memory_order_relaxed);
     uint64_t state=atomic_load_explicit(&m->state,memory_order_relaxed);
     if((state&1)!=(active!=0))atomic_store_explicit(&m->state,((state&~UINT64_C(1))+2)|(active!=0),memory_order_release);
     collect_retired(m);wake_worker(m);
+}
+void gg_monitor_set_master_volume(GGMonitor *m, float volume) {
+    atomic_store_explicit(&m->master_volume, volume, memory_order_relaxed);
 }
 int gg_monitor_configure_json(GGMonitor *m,const char *json,char *error,size_t capacity) {
     collect_retired(m);

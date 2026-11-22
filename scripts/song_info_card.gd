@@ -23,7 +23,8 @@ func show_song(track: Dictionary, title: String, info: Dictionary) -> void:
 	_metric(%Duration, length_text)
 	_metric(%Summary, str(int(info.note_count)) if info.has("note_count") else "")
 	%DuraCaption.text = tr("时长")
-	_field(%NotesCaption, tr("音符数"))
+	%NotesCaption.text = tr("音符数")
+	$Score/Metrics.visible = %Tempo.visible or %Duration.visible or %Summary.visible
 	_field(%Tuning, tr("调弦（低 → 高） · %s") % "  ".join(info.tuning) if info.has("tuning") else "")
 	_field(%Capo, tr("变调夹 · %d 品") % int(track.capo) if track.has("capo") else "")
 	var has_score: bool = %Tempo.visible or %Duration.visible or %Summary.visible or %Tuning.visible or %Capo.visible
@@ -51,18 +52,21 @@ func show_status(title: String, kind: String, message: String) -> void:
 	$DescriptionGroup.hide()
 	$Rule.hide()
 	$Score.show()
+	$Score/Metrics.show()
 	%Section.hide()
-	_metric(%Tempo, "")
-	_metric(%Duration, "")
+	_metric(%Tempo, "", false)
+	_metric(%Duration, "", false)
 	_metric(%Summary, message)
 	%NotesCaption.hide()
 	%Tuning.hide()
 	%Capo.hide()
 
 
-func _metric(label: Label, value: String) -> void:
+func _metric(label: Label, value: String, reserve_column := true) -> void:
 	_field(label, value)
-	label.get_parent().visible = label.visible
+	var column := label.get_parent()
+	column.get_child(0).visible = label.visible
+	column.visible = reserve_column or label.visible
 
 
 func _field(label: Label, value: String) -> void:

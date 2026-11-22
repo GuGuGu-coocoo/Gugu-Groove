@@ -40,7 +40,12 @@ uniform float cue_release = 1.0;
 uniform float filament_reach = 0.0;
 // Fade the actual glass on the left, right, top or bottom respectively.
 uniform vec4 slide_fade = vec4(0.0);
+// Upcoming ordinary bricks share a material and carry their geometry in the mesh.
+uniform bool retained_bricks = false;
+uniform vec2 retained_window = vec2(0.0);
 varying vec2 glass_uv;
+varying flat vec2 retained_extent;
+varying flat vec3 retained_tint;
 
 float vibrato_y(float note_x) {
 	float strength = textureLod(vibrato_mask, vec2(note_x / max(vibrato_length, 1.0), 0.5), 0.0).r;
@@ -60,15 +65,25 @@ float pitch_y(float note_x) {
 
 // Reserve space for the outer halo and the wave, without scaling the glass.
 void vertex() {
-	float ripple_margin = harmonic_ripples ? brick_size.y * 0.40 : 0.0;
+	vec2 extent = brick_size;
+	bool outside_window = false;
+	if (retained_bricks) {
+		extent = CUSTOM0.xy;
+		retained_extent = extent;
+		retained_tint = COLOR.rgb;
+		float left = (MODEL_MATRIX * vec4(CUSTOM0.z, 0.0, 0.0, 1.0)).x;
+		float right = (MODEL_MATRIX * vec4(CUSTOM0.z + extent.x, 0.0, 0.0, 1.0)).x;
+		outside_window = left <= retained_window.x || right >= retained_window.y;
+	}
+	float ripple_margin = harmonic_ripples ? extent.y * 0.40 : 0.0;
 	float filament_margin = let_ring_flow ? filament_reach : 0.0;
-	float filament_halo = let_ring_flow ? brick_size.y * 0.60 : 0.0;
+	float filament_halo = let_ring_flow ? extent.y * 0.60 : 0.0;
 	float vertical_halo = max(max(2.5, halo_size), ripple_margin);
 	if (!cue_on_fretboard) {
 		vertical_halo = max(vertical_halo, filament_halo);
 	}
 	float margin = (UV.y * 2.0 - 1.0) * (vertical_halo + vibrato_amount + bend_margin
-			+ abs(pull_flex) * brick_size.y * 0.57);
+			+ abs(pull_flex) * extent.y * 0.57);
 	vec2 padding = vec2((UV.x * 2.0 - 1.0) * ripple_margin, margin);
 	if (cue_on_fretboard) {
 		padding.x += (UV.x * 2.0 - 1.0) * filament_halo;
@@ -76,8 +91,10 @@ void vertex() {
 	} else {
 		padding.x += UV.x * filament_margin;
 	}
-	VERTEX += padding;
-	glass_uv = UV + padding / max(vec2(1.0), brick_size);
+	// An edge/contact brick is drawn by the live layer until it has fully
+	// entered. Collapse the retained quad before rasterization in that interval.
+	VERTEX = outside_window ? vec2(0.0) : VERTEX + padding;
+	glass_uv = UV + padding / max(vec2(1.0), extent);
 }
 
 float segment_distance(vec2 point, vec2 start, vec2 end) {
@@ -174,7 +191,7 @@ vec2 string_filament(vec2 pos, vec2 body) {
 }
 
 void fragment() {
-	vec2 extent = max(brick_size, vec2(1.0));
+	vec2 extent = max(retained_bricks ? retained_extent : brick_size, vec2(1.0));
 	vec2 lens_uv = glass_uv;
 	float note_x = vibrato_offset + glass_uv.x * extent.x;
 	float full_width = note_length > 0.0 ? note_length : extent.x;
@@ -220,8 +237,9 @@ void fragment() {
 	edge_normal /= max(length(edge_normal), 0.001);
 	vec2 sample_uv = SCREEN_UV - edge_normal * bevel * SCREEN_PIXEL_SIZE * 7.5;
 	vec3 transmitted = textureLod(screen_texture, clamp(sample_uv, SCREEN_PIXEL_SIZE, vec2(1.0) - SCREEN_PIXEL_SIZE), 0.0).rgb;
-	float white = min(glass_tint.r, min(glass_tint.g, glass_tint.b)) * 0.8;
-	vec3 tint = clamp((glass_tint.rgb - vec3(white)) / max(0.01, 1.0 - white), vec3(0.0), vec3(1.0));
+	vec3 color = retained_bricks ? retained_tint : glass_tint.rgb;
+	float white = min(color.r, min(color.g, color.b)) * 0.8;
+	vec3 tint = clamp((color - vec3(white)) / max(0.01, 1.0 - white), vec3(0.0), vec3(1.0));
 	float visibility = (1.0 - missed * 0.65) * fade;
 	vec3 glass = transmitted * mix(vec3(1.0), tint, 0.38) * 0.74 + tint * mix(0.32, 0.10, missed);
 	float top = max(-edge_normal.y, 0.0);

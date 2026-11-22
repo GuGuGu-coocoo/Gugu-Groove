@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/audio_output_settings.gd" id="1"]
-[ext_resource type="PackedScene" path="res://scenes/monitor_volume.tscn" id="monitor_volume"]
+[ext_resource type="Script" path="res://scripts/stable_readout.gd" id="readout"]
 
 [node name="AudioOutputSettings" type="VBoxContainer"]
 offset_right = 540.0
@@ -16,6 +16,7 @@ layout_mode = 2
 auto_translate_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "声音输出设备"
+metadata/font_role = "body"
 metadata/ui_color_role = "accent"
 
 [node name="Controls" type="HBoxContainer" parent="."]
@@ -24,7 +25,7 @@ theme_override_constants/separation = 12
 
 [node name="DeviceSelect" type="OptionButton" parent="Controls"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 42)
+custom_minimum_size = Vector2(350, 42)
 layout_mode = 2
 size_flags_horizontal = 0
 auto_translate_mode = 2
@@ -37,6 +38,7 @@ selected = 0
 popup/item_0/text = "系统默认输出"
 popup/item_0/id = 0
 popup/item_0/metadata = "Default"
+metadata/layout_owned_width = true
 
 [node name="RefreshButton" type="Button" parent="Controls"]
 unique_name_in_owner = true
@@ -49,25 +51,14 @@ text = "刷新输出设备"
 
 [node name="StatusLabel" type="Label" parent="."]
 unique_name_in_owner = true
-visible = false
 layout_mode = 2
 auto_translate_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "所选输出设备不可用，暂用系统默认"
-autowrap_mode = 3
+mouse_filter = 1
 metadata/ui_color_role = "muted"
-
-[node name="MonitorVolume" parent="." instance=ExtResource("monitor_volume")]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="MetronomeVolume" parent="." instance=ExtResource("monitor_volume")]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="MenuVolume" parent="." instance=ExtResource("monitor_volume")]
-unique_name_in_owner = true
-layout_mode = 2
+script = ExtResource("readout")
+reserved_lines = 2
 
 [node name="RefreshTimer" type="Timer" parent="."]
 unique_name_in_owner = true

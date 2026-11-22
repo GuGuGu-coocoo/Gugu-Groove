@@ -19,9 +19,9 @@ var _epoch := -1
 
 
 static func route_for(note: Dictionary) -> Dictionary:
+	if not _has_bend_mark(note): return {}
 	var kind := int(note.get("bend_type", 0))
 	var bends: Array = note.get("bend_points", [])
-	if kind == 0 and bends.is_empty() and not note.get("techniques", []).has("bend"): return {}
 	if not bool(note.get("pitch_required", true)) or _other_motion(note): return {}
 	var duration := float(note.get("duration_beats", 0.0))
 	if duration <= 0.0: return {}
@@ -54,6 +54,11 @@ static func route_for(note: Dictionary) -> Dictionary:
 		"duration_beats": duration}
 
 
+static func _has_bend_mark(note: Dictionary) -> bool:
+	return int(note.get("bend_type", 0)) != 0 or not note.get("bend_points", []).is_empty() \
+		or note.get("techniques", []).has("bend")
+
+
 static func _other_motion(note: Dictionary) -> bool:
 	return not note.get("whammy_points", []).is_empty() or note.get("techniques", []).has("whammy") \
 		or int(note.get("slide_in_type", 0)) != 0 or int(note.get("slide_out_type", 0)) != 0 \
@@ -81,8 +86,10 @@ static func amount_at(route: Dictionary, relative_beat: float) -> float:
 
 func configure(notes: Array[Dictionary]) -> void:
 	_routes.clear()
-	_cursor = 0
-	clear_evidence()
+	reset_round()
+	# Ties can extend an authored bend. With no bend mark there is no path
+	# for the grouping pass to extend.
+	if not notes.any(_has_bend_mark): return
 	var groups := SustainGroups.build(notes)
 	var visited := {}
 	for note: Dictionary in notes:
@@ -103,6 +110,11 @@ func configure(notes: Array[Dictionary]) -> void:
 				chunk.append(member)
 		_append_group(chunk)
 	_routes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.origin.beat) < float(b.origin.beat))
+
+
+func reset_round() -> void:
+	_cursor = 0
+	clear_evidence()
 
 
 func _append_group(members: Array[Dictionary]) -> void:
@@ -168,7 +180,7 @@ func interrupt_input() -> void:
 func states_at(chart_usec: int, beat_clock: Callable, wall_usec: int, beat_at_time: Callable) -> Array[Dictionary]:
 	if wall_usec < 0: wall_usec = Time.get_ticks_usec()
 	# Drawing uses the current song time, while observations can arrive from
-	# an earlier sample. Only configure() resets a round; a late sample is not
+	# an earlier sample. Only reset_round() resets the cursor; a late sample is not
 	# a loop/seek signal and must not destroy a continuous measured bend.
 	while _cursor < _routes.size():
 		var route := _routes[_cursor]

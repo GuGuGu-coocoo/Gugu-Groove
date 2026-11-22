@@ -30,9 +30,11 @@ unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(150, 0)
 size_flags_horizontal = 0
+mouse_filter = 1
 text = "钢弦原声吉他"
 autowrap_mode = 0
 clip_text = true
+text_overrun_behavior = 3
 metadata/ui_color_role = "muted"
 
 [node name="Controls" type="HBoxContainer" parent="."]

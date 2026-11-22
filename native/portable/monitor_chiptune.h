@@ -43,11 +43,13 @@ typedef struct GGChiptune {
     double recent_tone[GG_CHIP_NOTES], reference_tone[GG_CHIP_NOTES];
     double held_amplitudes[GG_CHIP_NOTES];
     float history[GG_CHIP_SLOW], analysis[GG_CHIP_SLOW];
-    unsigned int cursor, filled, fast_hop, slow_hop;
+    unsigned int cursor, filled, fast_hop, slow_hop, fast_stride, slow_stride;
     double fast_amplitudes[GG_CHIP_NOTES], slow_amplitudes[GG_CHIP_NOTES];
     double fast_frequencies[GG_CHIP_NOTES], slow_frequencies[GG_CHIP_NOTES];
     unsigned char fast_confirmations[GG_CHIP_NOTES], fast_misses[GG_CHIP_NOTES], slow_confirmations[GG_CHIP_NOTES];
     GGChipOscillator oscillators[GG_CHIP_NOTES];
+    unsigned char active_oscillators[GG_CHIP_NOTES];
+    int active_count;
     GGChiptuneVoice selected[GG_CHIP_VOICES];
     int selected_count;
     unsigned long long samples, fast_analyses, slow_analyses;
@@ -60,7 +62,7 @@ static inline void gg_chiptune_reset(GGChiptune *s) {
     s->mono_note=s->mono_candidate=-1;s->mono_mode=s->mono_confirmations=0;
     s->cursor=s->filled=s->fast_hop=s->slow_hop=0;
     s->samples=s->fast_analyses=s->slow_analyses=0;
-    s->selected_count=0;
+    s->selected_count=s->active_count=0;
     memset(s->history,0,sizeof(s->history));
     memset(s->analysis,0,sizeof(s->analysis));
     memset(s->fast_amplitudes,0,sizeof(s->fast_amplitudes));
@@ -82,6 +84,8 @@ static inline int gg_chiptune_prepare(GGChiptune *s,double rate) {
     if (!s->fast_dsp || !s->slow_dsp) return 0;
     s->sample_rate=rate;
     s->analysis_rate=fmin(24000,rate);
+    s->fast_stride=(unsigned int)(s->analysis_rate*.008);
+    s->slow_stride=(unsigned int)(s->analysis_rate*.016);
     /* Warm both template/Gram caches before a processing sample is accepted. */
     probe_poly_prepare(s->fast_dsp,s->analysis_rate);
     probe_poly_prepare(s->slow_dsp,s->analysis_rate);
@@ -111,11 +115,11 @@ static inline GGChiptune *gg_chiptune_create(double rate) {
 }
 
 static inline void gg_chip_read_window(GGChiptune *s,unsigned int count) {
-    unsigned int index=(s->cursor+GG_CHIP_SLOW-count)%GG_CHIP_SLOW;
-    for (unsigned int i=0;i<count;i++) {
-        s->analysis[i]=s->history[index];
-        if (++index==GG_CHIP_SLOW) index=0;
-    }
+    const unsigned int start=(s->cursor+GG_CHIP_SLOW-count)%GG_CHIP_SLOW;
+    const unsigned int tail=GG_CHIP_SLOW-start;
+    const unsigned int first=count<tail?count:tail;
+    memcpy(s->analysis,s->history+start,first*sizeof(*s->history));
+    if (first<count) memcpy(s->analysis+first,s->history,(count-first)*sizeof(*s->history));
 }
 
 static inline void gg_chip_store_estimate(GGChiptune *s,ProbePoly *poly,int fast) {
@@ -240,8 +244,16 @@ static inline void gg_chip_select(GGChiptune *s) {
         else if (fabs(cents)>6) osc->target_frequency*=pow(2,cents*(fabs(cents)>50?.65:.35)/1200);
         if (osc->frequency==0) osc->frequency=voice->frequency;
     }
-    for (int i=0;i<GG_CHIP_NOTES;i++) if (!selected[i]) {
-        s->oscillators[i].target_amplitude=0;s->held_amplitudes[i]=0;
+    /* Update the render list on analysis hops. Keep released voices until
+     * their envelope ends and the original MIDI order for the audio sum. */
+    s->active_count=0;
+    for (int i=0;i<GG_CHIP_NOTES;i++) {
+        GGChipOscillator *osc=&s->oscillators[i];
+        if (!selected[i]) {
+            osc->target_amplitude=0;s->held_amplitudes[i]=0;
+        }
+        if (osc->target_amplitude>0 || osc->amplitude>0)
+            s->active_oscillators[s->active_count++]=(unsigned char)i;
     }
 }
 
@@ -304,27 +316,32 @@ static inline double gg_chiptune_process(GGChiptune *s,double input,double wavef
         if (++s->cursor==GG_CHIP_SLOW) s->cursor=0;
         if (s->filled<GG_CHIP_SLOW) s->filled++;
         s->fast_hop++;s->slow_hop++;
-        if (s->filled==GG_CHIP_FAST || (s->filled>=GG_CHIP_FAST && s->fast_hop>=(unsigned int)(s->analysis_rate*.008))) {
+        if (s->filled==GG_CHIP_FAST || (s->filled>=GG_CHIP_FAST && s->fast_hop>=s->fast_stride)) {
             s->fast_hop=0;gg_chip_analyze(s,1);
         }
         if (s->filled==GG_CHIP_SLOW && s->slow_analyses==0) {
             s->slow_hop=0;gg_chip_analyze(s,0);
-        } else if (s->filled>=GG_CHIP_SLOW && s->slow_hop>=(unsigned int)(s->analysis_rate*.016)) {
+        } else if (s->filled>=GG_CHIP_SLOW && s->slow_hop>=s->slow_stride) {
             s->slow_hop=0;gg_chip_analyze(s,0);
         }
     }
     s->previous_sample=s->low2;
     double sum=0,total_amplitude=0;
-    for (int note=0;note<GG_CHIP_NOTES;note++) {
+    const double shape_weights[]={fmax(0,1-fabs(waveform)),fmax(0,1-fabs(waveform-1)),fmax(0,1-fabs(waveform-2))};
+    int retained=0;
+    for (int voice=0;voice<s->active_count;voice++) {
+        int note=s->active_oscillators[voice];
         GGChipOscillator *osc=&s->oscillators[note];
         double envelope_step=osc->target_amplitude>osc->amplitude?s->attack_step:s->release_step;
         osc->amplitude+=envelope_step*(osc->target_amplitude-osc->amplitude);
         if (osc->amplitude<1e-8 && osc->target_amplitude==0) {osc->amplitude=0;continue;}
+        if (retained!=voice) s->active_oscillators[retained]=(unsigned char)note;
+        retained++;
         osc->frequency+=s->frequency_step*(osc->target_frequency-osc->frequency);
         double step=fmin(.4,fmax(0,osc->frequency*octave_multiplier/s->sample_rate)),wave=0;
         if (step<=0) continue;
         for (int shape=0;shape<3;shape++) {
-            double weight=fmax(0,1-fabs(waveform-shape));
+            double weight=shape_weights[shape];
             if (weight<1e-8) continue;
             if (shape==2) wave+=weight*(1-4*fabs(osc->phase-.5));
             else {
@@ -338,10 +355,11 @@ static inline double gg_chiptune_process(GGChiptune *s,double input,double wavef
         sum+=wave*osc->amplitude;
         total_amplitude+=osc->amplitude;
     }
+    s->active_count=retained;
     /* Keep each note's envelope and reserve summed-peak headroom. The fast
      * input envelope also stops old analysis windows sustaining a muted chord. */
     double dynamics=fmin(1,sqrt(fmax(0,s->input_power))/fmax(s->analysis_rms,1e-6));
-    double pulse_weight=fmax(0,1-fabs(waveform-1));
+    double pulse_weight=shape_weights[1];
     double ceiling=.82/(1+.5*pulse_weight);
     double headroom=fmin(1,ceiling/fmax(total_amplitude,1e-9));
     double output=sum*dynamics*headroom;

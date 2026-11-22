@@ -9,6 +9,8 @@ const BEND_HEIGHT := 22.0
 const LOWER_LABEL_SPACE := 13.0
 const INK := Color("#272421")
 const HARMONICS := {1: "N.H.", 2: "A.H.", 3: "P.H.", 4: "T.H.", 5: "S.H.", 6: "Fdbk."}
+const RANGE_LABELS := {"palm_mute": "P.M.", "let_ring": "let ring"}
+const EMPTY_FLAGS := []
 
 var _font: Font
 var _entries := {}
@@ -36,38 +38,49 @@ func configure(track: Dictionary, bars: Array, font: Font) -> void:
 	_column_times.clear()
 	_whammy_columns.clear()
 	var played: Array = track.get("notes", [])
-	var events: Array[Dictionary] = []
+	var event_columns := PackedInt32Array()
 	var time := 0.0
 	var column := -1
 	for bar_index in bars.size():
 		_bar_times.append(time)
 		var previous := Vector2i(-1, -1)
 		for event: Dictionary in bars[bar_index].events:
-			var position := Vector2i(roundi(float(event.beat) * 960), -int(event.get("grace_before", 0)))
+			var beat := float(event.beat)
+			var position := Vector2i(roundi(beat * 960), -int(event.get("grace_before", 0)))
+			var event_time := time + beat
 			if position != previous:
 				column += 1
-				_column_times.append(time + float(event.beat))
+				_column_times.append(event_time)
 				previous = position
-			var indexes: Array[int] = []
+			event_columns.append(column)
 			for note: Dictionary in event.notes:
 				var index := int(note.note_index)
 				var data: Dictionary = played[index] if index >= 0 and index < played.size() else note
 				var entry := {"index": index, "note": note, "data": data, "bar": bar_index,
-					"column": column, "time": time + float(event.beat), "width": Vector2.ZERO}
+					"column": column, "time": event_time, "width": Vector2.ZERO}
 				_entries[index] = entry
-				indexes.append(index)
 				if data.has("source_note_id"):
 					var source_id: int = data.source_note_id
 					if not _sources.has(source_id): _sources[source_id] = []
 					_sources[source_id].append(index)
-			events.append({"bar": bar_index, "column": column, "notes": indexes,
-				"time": time + float(event.beat), "end_time": time + float(event.beat) + float(event.duration_beats),
-				"voice": Vector2i(int(event.get("staff", 0)), int(event.voice))})
 		time += float(bars[bar_index].length_beats)
 	_bar_times.append(time)
-	for entry: Dictionary in _entries.values():
-		_build_note(entry)
-	_build_ranges(events)
+	var ranges := {}
+	for index: int in _entries:
+		var entry: Dictionary = _entries[index]
+		var flags: Array = entry.data.get("techniques", EMPTY_FLAGS)
+		if "palm_mute" in flags: ranges["palm_mute"] = true
+		if "let_ring" in flags: ranges["let_ring"] = true
+		_build_note(entry, flags)
+	if ranges.is_empty(): return
+	var printed_brackets: Array[Vector2] = []
+	for span: Dictionary in track.get("score_spans", []):
+		if span.kind != "bracket": continue
+		printed_brackets.append(Vector2(
+			_bar_times[int(span.start.bar)] + float(span.start.beat),
+			_bar_times[int(span.end.bar)] + float(span.end.beat)))
+	for flag: String in RANGE_LABELS:
+		if ranges.has(flag): _build_range(flag, event_columns, printed_brackets)
 
 
 func fret_label(note: Dictionary) -> String:
@@ -106,9 +119,8 @@ func _item(entry: Dictionary, kind: String, height: float, text := "") -> Dictio
 	return item
 
 
-func _build_note(entry: Dictionary) -> void:
+func _build_note(entry: Dictionary, flags: Array) -> void:
 	var data: Dictionary = entry.data
-	var flags: Array = data.get("techniques", [])
 	var target := _target(entry, data.get("hammer_destination_id"))
 	if target >= 0:
 		var label := "H" if int(_entries[target].note.fret) >= int(entry.note.fret) else "P"
@@ -141,13 +153,14 @@ func _build_note(entry: Dictionary) -> void:
 	var labels: Array[String] = []
 	var harmonic := int(data.get("harmonic_type", 0))
 	if HARMONICS.has(harmonic): labels.append(HARMONICS[harmonic])
-	for pair: Array in [["tap", "T"], ["slap", "S"], ["pop", "P"]]:
-		if pair[0] in flags: labels.append(pair[1])
+	if "tap" in flags: labels.append("T")
+	if "slap" in flags: labels.append("S")
+	if "pop" in flags: labels.append("P")
 	# Ornament playback is already expanded. A source hint appears only once.
-	var first_source := not data.has("source_note_id") or int(_sources[int(data.source_note_id)][0]) == int(entry.index)
-	if first_source:
-		if "trill" in flags: labels.append("tr.")
-		if "tremolo" in flags: labels.append("trem.")
+	if "trill" in flags or "tremolo" in flags:
+		if not data.has("source_note_id") or int(_sources[int(data.source_note_id)][0]) == int(entry.index):
+			if "trill" in flags: labels.append("tr.")
+			if "tremolo" in flags: labels.append("trem.")
 	if not labels.is_empty():
 		var text := " ".join(labels)
 		_item(entry, "text", 13, text)
@@ -155,41 +168,48 @@ func _build_note(entry: Dictionary) -> void:
 		_width(entry, maxf(0, half - 4), half + 4)
 
 
-func _build_ranges(events: Array[Dictionary]) -> void:
-	for flag: String in ["palm_mute", "let_ring"]:
-		var active := {}
-		for event: Dictionary in events:
-			var voice: Vector2i = event.voice
+func _build_range(flag: String, event_columns: PackedInt32Array, printed_brackets: Array[Vector2]) -> void:
+	var active := {}
+	var first := _items.size()
+	var event_index := -1
+	for bar_index in _bars.size():
+		for event: Dictionary in _bars[bar_index].events:
+			event_index += 1
+			var voice := Vector2i(int(event.get("staff", 0)), int(event.voice))
 			var marked := -1
-			for index: int in event.notes:
-				if flag in _entries[index].data.get("techniques", []):
-					marked = index
-					break
-			if active.has(voice) and (marked < 0 or float(event.time) > float(active[voice].end_time) + 0.00001):
-				active[voice].end_time = minf(float(active[voice].end_time), float(event.time))
+			var beat := _bar_times[bar_index] + float(event.beat)
+			var printed := flag == "let_ring" and printed_brackets.any(func(span: Vector2) -> bool:
+				return span.x <= beat and beat < span.y)
+			if not printed:
+				for note: Dictionary in event.notes:
+					var index := int(note.note_index)
+					if flag in _entries[index].data.get("techniques", EMPTY_FLAGS):
+						marked = index
+						break
+			if active.has(voice) and (marked < 0 or beat > float(active[voice].end_time) + 0.00001):
+				active[voice].end_time = minf(float(active[voice].end_time), beat)
 				active.erase(voice)
 			if marked < 0: continue
+			var end_time := beat + float(event.duration_beats)
 			if not active.has(voice):
 				var entry: Dictionary = _entries[marked]
-				var item := _item(entry, "range", 13, "P.M." if flag == "palm_mute" else "let ring")
+				var item := _item(entry, "range", 13, RANGE_LABELS[flag])
 				active[voice] = item
-				item.end_time = float(event.end_time)
+				item.end_time = end_time
 				var width := _font.get_string_size(item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE).x
 				_width(entry, 0, width + 8)
 			var run: Dictionary = active[voice]
 			run.to = marked
-			run.last = float(event.column) + 0.8
-			run.end_time = maxf(float(run.end_time), float(event.end_time))
-		for item: Dictionary in _items:
-			if item.kind == "range":
-				item.end = _bar_at(float(item.end_time) - 0.00001)
-				item.last = maxf(float(item.last), float(_column_times.bsearch(float(item.end_time))) - 0.2)
+			run.last = float(event_columns[event_index]) + 0.8
+			run.end_time = maxf(float(run.end_time), end_time)
+	for index in range(first, _items.size()):
+		var item: Dictionary = _items[index]
+		item.end = _bar_at(float(item.end_time) - 0.00001)
+		item.last = maxf(float(item.last), float(_column_times.bsearch(float(item.end_time))) - 0.2)
 
 
 func _bar_at(time: float) -> int:
-	for index in range(1, _bar_times.size()):
-		if time < _bar_times[index]: return index - 1
-	return maxi(0, _bars.size() - 1)
+	return clampi(_bar_times.bsearch(time, false) - 1, 0, maxi(0, _bars.size() - 1))
 
 
 func _layout(start: int, end: int) -> Dictionary:

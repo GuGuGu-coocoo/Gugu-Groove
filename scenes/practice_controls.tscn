@@ -33,12 +33,15 @@ metadata/font_role = "caption"
 theme_override_font_sizes/font_size = 20
 metadata/ui_color_role = "muted"
 
-[node name="Choices" type="HFlowContainer" parent="."]
+[node name="ChoiceRow" type="MarginContainer" parent="."]
+layout_mode = 2
+
+[node name="Choices" type="HFlowContainer" parent="ChoiceRow"]
 layout_mode = 2
 theme_override_constants/h_separation = 18
 theme_override_constants/v_separation = 2
 
-[node name="Mode" type="OptionButton" parent="Choices"]
+[node name="Mode" type="OptionButton" parent="ChoiceRow/Choices"]
 theme_type_variation = &"PreparationOption"
 unique_name_in_owner = true
 layout_mode = 2
@@ -53,7 +56,7 @@ popup/item_1/id = 1
 metadata/font_role = "caption"
 theme_override_font_sizes/font_size = 20
 
-[node name="Loop" type="CheckBox" parent="Choices"]
+[node name="Loop" type="CheckBox" parent="ChoiceRow/Choices"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "小节循环"

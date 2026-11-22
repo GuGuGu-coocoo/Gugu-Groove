@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/navigation_button.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/stable_readout.gd" id="readout"]
 
 [node name="NavigationHeader" type="HBoxContainer"]
 offset_right = 1328.0
@@ -10,12 +11,14 @@ theme_override_constants/separation = 12
 
 [node name="BackButton" parent="." instance=ExtResource("1")]
 metadata/font_role = "caption"
+metadata/layout_owned_height = true
 theme_override_font_sizes/font_size = 20
 layout_mode = 2
 size_flags_vertical = 4
 
 [node name="HomeButton" parent="." instance=ExtResource("1")]
 metadata/font_role = "caption"
+metadata/layout_owned_height = true
 theme_override_font_sizes/font_size = 20
 layout_mode = 2
 size_flags_vertical = 4
@@ -27,11 +30,10 @@ metadata/font_role = "page_title"
 theme_override_font_sizes/font_size = 32
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 1
+size_flags_vertical = 4
 text = "设置"
-autowrap_mode = 3
-clip_text = true
-max_lines_visible = 2
+mouse_filter = 1
+script = ExtResource("readout")
 
 [node name="PauseButton" type="Button" parent="."]
 layout_mode = 2

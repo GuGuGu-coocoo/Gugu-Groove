@@ -4,6 +4,7 @@
 #include <mach/mach_time.h>
 #include <stdatomic.h>
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
 
 #define RING_SIZE 131072u
@@ -228,13 +229,20 @@ uint32_t probe_capture_read(ProbeCapture *c, float *samples, double *times,
                             double *available_times, uint64_t *frame_positions, uint32_t capacity) {
     uint64_t r = atomic_load_explicit(&c->read, memory_order_relaxed);
     uint64_t w = atomic_load_explicit(&c->write, memory_order_acquire);
-    uint32_t count = (uint32_t)fmin(capacity, w - r);
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t slot = (uint32_t)(r + i) & (RING_SIZE - 1);
-        samples[i] = c->samples[slot];
-        times[i] = c->times[slot];
-        available_times[i] = c->available_times[slot];
-        if (frame_positions) frame_positions[i] = c->frame_positions[slot];
+    uint32_t count = capacity < w - r ? capacity : (uint32_t)(w - r);
+    if (!count) return 0;
+    uint32_t slot = (uint32_t)r & (RING_SIZE - 1);
+    uint32_t first = count < RING_SIZE - slot ? count : RING_SIZE - slot;
+    memcpy(samples, c->samples + slot, first * sizeof(*samples));
+    memcpy(times, c->times + slot, first * sizeof(*times));
+    memcpy(available_times, c->available_times + slot, first * sizeof(*available_times));
+    if (frame_positions) memcpy(frame_positions, c->frame_positions + slot, first * sizeof(*frame_positions));
+    if (first < count) {
+        uint32_t tail = count - first;
+        memcpy(samples + first, c->samples, tail * sizeof(*samples));
+        memcpy(times + first, c->times, tail * sizeof(*times));
+        memcpy(available_times + first, c->available_times, tail * sizeof(*available_times));
+        if (frame_positions) memcpy(frame_positions + first, c->frame_positions, tail * sizeof(*frame_positions));
     }
     atomic_store_explicit(&c->read, r + count, memory_order_release);
     return count;

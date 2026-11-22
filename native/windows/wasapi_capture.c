@@ -236,10 +236,15 @@ int32_t win_capture_read(WinCapture *capture, float *samples, uint32_t capacity,
         packet->clock_residual_seconds = 0;
     }
     packet->sample_period_seconds = 1.0 / capture->format.sample_rate;
-    const uint32_t bytes = capture->format.bits_per_sample / 8;
-    for (uint32_t i = 0; i < frames; ++i) {
-        float value = 0;
-        if (!(flags & AUDCLNT_BUFFERFLAGS_SILENT)) {
+    if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {
+        memset(samples, 0, frames * sizeof(*samples));
+    } else if (capture->format.is_float && capture->format.channels == 1) {
+        // The selected mono channel already has the engine's PCM layout.
+        memcpy(samples, data, frames * sizeof(*samples));
+    } else {
+        const uint32_t bytes = capture->format.bits_per_sample / 8;
+        for (uint32_t i = 0; i < frames; ++i) {
+            float value;
             const BYTE *p = data + i * capture->wave->nBlockAlign + capture->channel * bytes;
             if (capture->format.is_float) memcpy(&value, p, sizeof(value));
             else if (bytes == 2) { int16_t v; memcpy(&v, p, sizeof(v)); value = v / 32768.0f; }
@@ -248,8 +253,8 @@ int32_t win_capture_read(WinCapture *capture, float *samples, uint32_t capacity,
                 if (v & 0x800000) v |= (int32_t)0xff000000;
                 value = v / 8388608.0f;
             } else { int32_t v; memcpy(&v, p, sizeof(v)); value = (float)(v / 2147483648.0); }
+            samples[i] = value;
         }
-        samples[i] = value;
     }
     hr = IAudioCaptureClient_ReleaseBuffer(capture->reader, frames);
     return hr;

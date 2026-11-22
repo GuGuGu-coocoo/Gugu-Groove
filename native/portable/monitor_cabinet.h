@@ -6,7 +6,7 @@
 #include <math.h>
 #include <string.h>
 #define GG_CABINET_TAPS 512
-typedef struct { double coeff[2][GG_CABINET_TAPS], history[GG_CABINET_TAPS]; int taps, cursor; } GGCabinet;
+typedef struct { double coeff[2][GG_CABINET_TAPS], history[2*GG_CABINET_TAPS]; int taps, cursor; } GGCabinet;
 static const double gg_cabinet_source_0[] = {
  0, 1.3181968080140456, 1.3773828412612792, 1.0995763722531162, 0.62025358899656258,
  0.12926194402137478, -0.28927985011367602, -0.56518146339033448, -0.59843200696815069, -0.45219971861789204,
@@ -73,14 +73,29 @@ static inline void gg_cabinet_prepare(GGCabinet *s,double rate) {
   if(gain>1e-9)for(int i=0;i<count;i++)s->coeff[p][i]/=gain;
  }
 }
-static inline double gg_cabinet_process(GGCabinet *s,double input,double closed_blend) {
- s->history[s->cursor]=input;
- double open=0,closed=0;int index=s->cursor;
- for(int i=0;i<s->taps;i++) {
-  double sample=s->history[index];open+=sample*s->coeff[0][i];closed+=sample*s->coeff[1][i];
-  if(--index<0)index=GG_CABINET_TAPS-1;
+static inline double gg_cabinet_dot(const double *history,const double *coeff,int count) {
+ double sums[4]={0};
+ int i=0;
+ for(;i+3<count;i+=4) {
+  sums[0]+=history[i]*coeff[i];
+  sums[1]+=history[i+1]*coeff[i+1];
+  sums[2]+=history[i+2]*coeff[i+2];
+  sums[3]+=history[i+3]*coeff[i+3];
  }
- if(++s->cursor==GG_CABINET_TAPS)s->cursor=0;
- double blend=fmin(1,fmax(0,closed_blend));
- return open+(closed-open)*blend;
+ double output=(sums[0]+sums[1])+(sums[2]+sums[3]);
+ for(;i<count;i++)output+=history[i]*coeff[i];
+ return output;
+}
+static inline double gg_cabinet_process(GGCabinet *s,double input,double closed_blend) {
+ /* Mirrored writes keep the newest-to-oldest FIR input contiguous at wrap. */
+ int newest=s->cursor==0?GG_CABINET_TAPS-1:s->cursor-1;
+ s->cursor=newest;
+ s->history[newest]=s->history[newest+GG_CABINET_TAPS]=input;
+ const double *history=s->history+newest;
+ /* Parameter smoothing settles within roundoff of either speaker. */
+ if(closed_blend<=1e-12)return gg_cabinet_dot(history,s->coeff[0],s->taps);
+ if(closed_blend>=1-1e-12)return gg_cabinet_dot(history,s->coeff[1],s->taps);
+ double open=gg_cabinet_dot(history,s->coeff[0],s->taps);
+ double closed=gg_cabinet_dot(history,s->coeff[1],s->taps);
+ return open+(closed-open)*closed_blend;
 }

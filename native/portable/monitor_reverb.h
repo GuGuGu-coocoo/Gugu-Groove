@@ -1,9 +1,9 @@
 #ifndef GG_MONITOR_REVERB_H
 #define GG_MONITOR_REVERB_H
 
-/* Mono adaptation of the original public-domain Freeverb by Jezar at
- * Dreampoint (June 2000). Original notice and pinned sources are retained in
- * native/third_party/freeverb/. This is not the later Freeverb3 library.
+/* Mono diffused feedback delay network. The previously used Freeverb delay
+ * tunings are retained. Householder mixing follows the published Signalsmith
+ * Audio design (https://signalsmith-audio.com/writing/2021/lets-write-a-reverb/).
  *
  * The consumer thread owns this object. Create/prepare/destroy may allocate;
  * process/reset do not. Process returns wet sound only: the monitoring chain
@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { GG_REVERB_COMBS = 8, GG_REVERB_DIFFUSERS = 4, GG_REVERB_LINES = 12 };
+enum { GG_REVERB_TANK = 8, GG_REVERB_LINES = 12 };
 
 typedef struct GGReverb {
     float *storage;
@@ -23,7 +23,9 @@ typedef struct GGReverb {
     double sample_rate;
     size_t offset[GG_REVERB_LINES];
     unsigned int length[GG_REVERB_LINES], cursor[GG_REVERB_LINES];
-    double damp_history[GG_REVERB_COMBS];
+    double damp_history[GG_REVERB_TANK];
+    double short_gain[GG_REVERB_TANK], gain_range[GG_REVERB_TANK];
+    double gain[GG_REVERB_TANK], gain_room;
 } GGReverb;
 
 static inline void gg_reverb_reset(GGReverb *reverb) {
@@ -60,6 +62,14 @@ static inline int gg_reverb_prepare(GGReverb *reverb, double sample_rate) {
     reverb->sample_rate = sample_rate;
     memcpy(reverb->length, lengths, sizeof(lengths));
     memcpy(reverb->offset, offsets, sizeof(offsets));
+    for (int i = 0; i < GG_REVERB_TANK; ++i) {
+        double traversal = lengths[i] / sample_rate;
+        /* Convert the two decay times to per-traversal feedback. Interpolate
+         * between the gains while moving the room control. */
+        reverb->short_gain[i] = pow(0.001, traversal / 0.64);
+        reverb->gain_range[i] = pow(0.001, traversal / 5.5) - reverb->short_gain[i];
+    }
+    reverb->gain_room = -1;
     gg_reverb_reset(reverb);
     return 1;
 }
@@ -85,34 +95,54 @@ static inline double gg_reverb_flush(double value) {
     return fabs(value) < 1e-20 ? 0.0 : value;
 }
 
+static inline double gg_reverb_read(const GGReverb *reverb, int line) {
+    return reverb->storage[reverb->offset[line] + reverb->cursor[line]];
+}
+
+static inline void gg_reverb_write(GGReverb *reverb, int line, double value) {
+    unsigned int cursor = reverb->cursor[line];
+    /* Ring writes already flush below the numerical noise floor. */
+    reverb->storage[reverb->offset[line] + cursor] = (float)gg_reverb_flush(value);
+    reverb->cursor[line] = cursor + 1 < reverb->length[line] ? cursor + 1 : 0;
+}
+
 static inline double gg_reverb_process(GGReverb *reverb, double input, double room, double damp) {
     if (!reverb || !reverb->storage) return 0;
-    const double feedback = 0.7 + 0.28 * room;
-    const double damping = 0.4 * damp;
-    const double excitation = input * 0.015;
+    if (reverb->gain_room != room) {
+        for (int i = 0; i < GG_REVERB_TANK; ++i)
+            reverb->gain[i] = reverb->short_gain[i] + room * reverb->gain_range[i];
+        reverb->gain_room = room;
+    }
+    static const double early_weights[] = {0.018, -0.012, 0.010, -0.006};
+    static const int input_sign[GG_REVERB_TANK] = {1, 1, -1, 1, -1, -1, 1, -1};
+    static const int output_sign[GG_REVERB_TANK] = {1, -1, 1, -1, 1, 1, -1, -1};
+    double early = 0;
+    for (int i = GG_REVERB_TANK; i < GG_REVERB_LINES; ++i) {
+        double delayed = gg_reverb_read(reverb, i);
+        double diffused = delayed - 0.5 * input;
+        gg_reverb_write(reverb, i, input + 0.5 * diffused);
+        early += delayed * early_weights[i - GG_REVERB_TANK];
+        input = diffused;
+    }
+
+    const double damping = 0.45 * damp;
+    double filtered[GG_REVERB_TANK], sum = 0;
     double output = 0;
-    for (int i = 0; i < GG_REVERB_COMBS; ++i) {
-        float *line = reverb->storage + reverb->offset[i];
-        const unsigned int cursor = reverb->cursor[i];
-        const double delayed = gg_reverb_flush(line[cursor]);
-        const double filtered = gg_reverb_flush(delayed * (1.0 - damping) + reverb->damp_history[i] * damping);
-        reverb->damp_history[i] = filtered;
-        line[cursor] = (float)gg_reverb_flush(excitation + feedback * filtered);
-        reverb->cursor[i] = cursor + 1 < reverb->length[i] ? cursor + 1 : 0;
-        output += delayed;
+    for (int i = 0; i < GG_REVERB_TANK; ++i) {
+        double delayed = gg_reverb_read(reverb, i);
+        filtered[i] = gg_reverb_flush(delayed + damping * (reverb->damp_history[i] - delayed));
+        reverb->damp_history[i] = filtered[i];
+        sum += filtered[i];
+        output += delayed * output_sign[i];
     }
-    /* Preserve the original four Freeverb diffuser recurrences and their
-     * 0.5 feedback. These are the original allpass-like sections, rather than
-     * a claim that their optimized transfer function is a unity-gain allpass. */
-    for (int i = GG_REVERB_COMBS; i < GG_REVERB_LINES; ++i) {
-        float *line = reverb->storage + reverb->offset[i];
-        const unsigned int cursor = reverb->cursor[i];
-        const double delayed = gg_reverb_flush(line[cursor]);
-        line[cursor] = (float)gg_reverb_flush(output + delayed * 0.5);
-        output = delayed - output;
-        reverb->cursor[i] = cursor + 1 < reverb->length[i] ? cursor + 1 : 0;
+    /* Householder reflection couples all the delay lines with a shared sum.
+     * The matrix preserves energy before the separate damping and decay. */
+    double coupling = sum * (2.0 / GG_REVERB_TANK);
+    double excitation = input * 0.10;
+    for (int i = 0; i < GG_REVERB_TANK; ++i) {
+        gg_reverb_write(reverb, i, excitation * input_sign[i] + reverb->gain[i] * (filtered[i] - coupling));
     }
-    return output;
+    return early + output * 0.353553390593274; /* Mono projection with unit energy. */
 }
 
 #endif

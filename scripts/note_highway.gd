@@ -11,8 +11,10 @@ const HIT_FLASH_USEC := 150000
 const BOARD_DEFAULT_FRETS := 6.0
 const BOARD_MIN_FRETS := 4.0
 const BOARD_RESPONSE := 12.0
+const MAX_SPARE_GLASS := 32
 const MIN_HEAD_FONT_SIZE := 14
 const VIBRATO_WAVELENGTH := 96.0
+const BOARD_VIBRATO_PERIOD_USEC := 480000.0
 const GLASS_SHADER := preload("res://shaders/note_glass.gdshader")
 const NumberMetrics = preload("res://scripts/string_badge.gd")
 const SlideGlass = preload("res://scripts/slide_glass_fx.gd")
@@ -23,6 +25,7 @@ const BendPitch = preload("res://scripts/bend_pitch_tracker.gd")
 const SustainGroups = preload("res://scripts/sustain_visual_groups.gd")
 const StaffScene = preload("res://scenes/performance_staff.tscn")
 const Spacing = preload("res://scripts/performance_spacing.gd")
+const RetainedGlass = preload("res://scripts/retained_tab_glass.gd")
 
 class GlassMaterial extends ShaderMaterial:
 	var applied := {}
@@ -41,12 +44,19 @@ var controller: GuitarFeelLab
 var progress_anchor: Control
 var notation_mode := "tab"
 var notation_order := "staff_top"
+var scroll_mode := "fixed"
 var _score_track: Dictionary = {}
+var _staff_prepared: Dictionary = {}
+var _staff_track_dirty := false
 var _staff: Control
 var _judgment_line: Foreground
 var _tab_horizon_s := 6.0
-var _spacing := Spacing.new()
+var _scroll_speed := 0.0
 var _spacing_key := ""
+var _adaptive_spacing := Spacing.new()
+var _adaptive_reference_usec := -1
+var _adaptive_reference_origin := -1
+var _adaptive_reference_distance := 0.0
 var single_string := false:
 	set(value):
 		if single_string != value:
@@ -55,9 +65,17 @@ var single_string := false:
 var _paused_frame_ready := false
 var _boxes: Dictionary = {}
 var _bricks: Dictionary = {}
+var _spare_bricks: Array[ColorRect] = []
 var _glass_layer: Control
+var _retained_glass: Node2D
+var _retained_chart: Array = []
+var _retained_layout: Array = []
+var _retained_rects: Array[Rect2] = []
+var _visible_retained_bricks := {}
+var use_retained_tab_glass := true
 var _line_contacts := {}
 var _slide_heads := {}
+var _spare_slide_heads: Array[ColorRect] = []
 var _slide_levels := {}
 var _tie_groups := {}
 var _joined_by_score_index := {}
@@ -71,6 +89,8 @@ var _slide_head_layer: Control
 var _slide_connectors: Foreground
 var _board_glass_layer: Control
 var _board_tiles := {}
+var _spare_board_tiles: Array[ColorRect] = []
+var _board_vibrato_contacts := {}
 var _legato_destinations := {}
 var _board_impacts: Foreground
 var _tile_lights: Array[Dictionary] = []
@@ -79,13 +99,19 @@ var _foreground: Foreground
 var _background_copy: BackBufferCopy
 var _default_judgment_font := SystemFont.new()
 var _judgment_font: Font = _default_judgment_font
+var _tab_fret_font: FontVariation
 var _feedback: Dictionary = {}
 var _pending_feedback: Dictionary = {}
 var _active_chart := -1
+var _active_chart_revision := -1
 var _slide_states: Array[Dictionary] = []
+var _board_slide_states: Array[Dictionary] = []
 var _slide_routes: Dictionary = {}
 var _slide_destinations: Dictionary = {}
-var _slide_routes_revision := -1
+var _slide_draw_routes: Array[Dictionary] = []
+var _slide_end_prefix := PackedInt64Array()
+var _slide_end_offsets := {}
+var _slide_draw_bpm := NAN
 var _visual_chart: Array = []
 var _board_number_metrics: Dictionary = {}
 var _note_text_widths: Dictionary = {}
@@ -115,15 +141,19 @@ func set_ui_font(font: Font) -> void:
 
 
 func _ready() -> void:
+	if controller != null: _tab_horizon_s = controller.scroll_horizon_s
 	# One copy, after the board/grid but before every glass brick and its labels.
 	# The shader therefore sees future background art without feeding back itself.
 	_background_copy = BackBufferCopy.new()
 	_background_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	_background_copy.hide()
 	add_child(_background_copy)
 	_glass_layer = Control.new()
 	_glass_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_glass_layer.clip_contents = true
 	add_child(_glass_layer)
+	_retained_glass = RetainedGlass.new()
+	_glass_layer.add_child(_retained_glass)
 	_slide_connectors = Foreground.new()
 	_slide_connectors.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slide_connectors.draw_content = _draw_slide_connectors
@@ -146,7 +176,6 @@ func _ready() -> void:
 	_staff = StaffScene.instantiate()
 	_staff.highway = self
 	add_child(_staff)
-	if not _score_track.is_empty(): _staff.set_track(_score_track)
 	_sync_notation_layout()
 	_judgment_line = Foreground.new()
 	_judgment_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -163,6 +192,7 @@ func _ready() -> void:
 	resized.connect(_invalidate_paused_frame)
 	visibility_changed.connect(_invalidate_paused_frame)
 	theme_changed.connect(_invalidate_paused_frame)
+	if is_instance_valid(progress_anchor): progress_anchor.item_rect_changed.connect(_invalidate_paused_frame)
 	if controller != null:
 		controller.judged.connect(_on_judged)
 		controller.changed.connect(_invalidate_paused_frame)
@@ -181,21 +211,29 @@ func _invalidate_paused_frame() -> void:
 	if _staff != null: _staff.queue_redraw()
 
 
-func set_score_track(track: Dictionary) -> void:
+func set_score_track(track: Dictionary, prepared_staff: Dictionary = {}) -> void:
 	if is_same(_score_track, track): return
 	_score_track = track
+	_staff_prepared = prepared_staff
+	_staff_track_dirty = true
 	_spacing_key = ""
-	if _staff != null: _staff.set_track(track)
 	_invalidate_paused_frame()
 
 
 func set_notation_display(mode: String, order: String = "staff_top") -> void:
-	if controller != null and notation_mode == "tab": _tab_horizon_s = controller.scroll_horizon_s
 	notation_mode = mode if mode in ["tab", "staff", "both"] else "tab"
 	notation_order = order if order in ["staff_top", "tab_top"] else "staff_top"
-	_sync_scroll_horizon()
-	if controller != null and controller.follow_active: controller._schedule(controller._now())
 	_sync_notation_layout()
+	_invalidate_paused_frame()
+	if is_node_ready(): _process(0.0)
+
+
+func set_scroll_mode(mode: String) -> void:
+	var selected := "adaptive" if mode == "adaptive" else "fixed"
+	if selected == scroll_mode: return
+	scroll_mode = selected
+	_spacing_key = ""
+	_retained_layout.clear()
 	_invalidate_paused_frame()
 	if is_node_ready(): _process(0.0)
 
@@ -258,103 +296,87 @@ func _sync_notation_layout() -> void:
 		if layer != null: layer.visible = tab_visible
 	if _staff != null:
 		_staff.visible = notation_mode != "tab"
+		if not _staff.visible: return
+		if _staff_track_dirty and is_visible_in_tree():
+			_staff_track_dirty = false
+			_staff.set_track(_score_track, _staff_prepared)
+			_staff_prepared = {}
 		var area := staff_rect()
 		_staff.position = area.position
 		_staff.size = area.size
 
 
-func _sync_scroll_horizon() -> void:
-	if controller != null:
-		var horizon := _tab_horizon_s
-		if notation_mode != "tab" and controller.follow_active:
-			var now := controller._now()
-			var beat := controller.beat_at_time(now)
-			var meter := controller.bar_at_beat(beat)
-			var beats := float(meter.numerator) * 4.0 / float(meter.denominator)
-			horizon = maxf(0.1, float(controller.time_at_beat(beat + beats * 4.0) - now) / 1000000.0)
-		# The existing scheduler prefetches this same display range; gameplay
-		# judgment windows and the song clock are unchanged.
-		controller.scroll_horizon_s = horizon
-
-
 func _sync_spacing() -> void:
-	if controller == null or not controller.follow_active or _staff == null: return
-	var area := staff_rect()
-	var key := str([notation_mode, area.size, size, controller.chart_revision,
-		controller.bpm, controller.practice_start_beat, controller._loop_beats, _tab_horizon_s])
-	if key == _spacing_key: return
+	if controller == null or _staff == null: return
+	if not controller.follow_active:
+		_spacing_key = ""
+		_scroll_speed = 0.0
+		return
+	var width := maxf(1.0, score_end_x() - _hit_x())
+	var line_space: float = 0.0 if notation_mode == "tab" else _staff.line_spacing()
+	var key := str([notation_mode, scroll_mode, width, line_space, _staff.size,
+		controller.bpm, controller.practice_start_beat, controller._loop_beats])
+	if key == _spacing_key and is_same(_visual_chart, controller._chart): return
 	_spacing_key = key
-	var line_space: float = _staff.line_spacing()
-	var columns: Array[Dictionary] = _staff.spacing_columns()
-	var width := score_end_x() - _hit_x()
-	var windows := _spacing_horizon_samples()
-	var longest_window := 0.0
-	for meter: Dictionary in controller.meter_map:
-		longest_window = maxf(longest_window, float(meter.numerator) * 16.0 / float(meter.denominator))
-	var prepared: Array[Dictionary] = []
-	var previous_beat := 0.0
-	var previous_seconds := 0.0
-	for column: Dictionary in columns:
-		var beat := float(column.beat)
-		if beat < controller.practice_start_beat or beat >= controller._loop_beats: continue
-		var seconds := float(controller.time_at_beat(beat) - controller.chart_start_usec) / 1000000.0
-		var horizon := _tab_horizon_s
-		if notation_mode != "tab":
-			# A fast future bar may already be visible while the current four-bar
-			# horizon is longer. Reserve against the largest local viewing range,
-			# including tempo/meter breakpoints, rather than only that future bar.
-			var earliest := maxf(controller.practice_start_beat, previous_beat - longest_window)
-			horizon = maxf(_spacing_horizon_at(earliest), _spacing_horizon_at(previous_beat))
-			for sample: Vector2 in windows:
-				if sample.x < earliest: continue
-				if sample.x > previous_beat: break
-				horizon = maxf(horizon, sample.y)
-			if earliest <= controller.practice_start_beat:
-				horizon = maxf(horizon, 240.0 / controller.count_in_tempo() + 1.0)
-		var left := float(column.left_spaces) * line_space if notation_mode != "tab" else 0.0
-		var right := float(column.right_spaces) * line_space if notation_mode != "tab" else 0.0
-		if notation_mode != "staff":
-			# Reserve enough room for a two-digit fret at its normal font size.
-			right = maxf(right, _note_text_width("12", 24) + 12.0)
-		prepared.append({"seconds": seconds, "left_px": left, "right_px": right,
-			"base_gap": (seconds - previous_seconds) / maxf(0.1, horizon) * width})
-		previous_beat = beat
-		previous_seconds = seconds
-	_spacing.configure(prepared, maxf(8.0, line_space * 0.4))
+	var start := controller.practice_start_beat
+	var end := controller._loop_beats
+	var base_horizon := _tab_horizon_s
+	if notation_mode != "tab":
+		var meter := controller.bar_at_beat(start)
+		var four_bars := float(meter.numerator) * 16.0 / float(meter.denominator)
+		base_horizon = maxf(0.1, float(controller.time_at_beat(start + four_bars)
+			- controller.time_at_beat(start)) / 1000000.0)
+	_scroll_speed = width / base_horizon
+	var tab_columns: Array[Dictionary] = []
+	var staff_columns: Array[Dictionary] = []
+	if notation_mode != "staff":
+		tab_columns = _tab_spacing_columns()
+	if notation_mode != "tab":
+		for column: Dictionary in _staff.spacing_columns():
+			var beat := float(column.beat)
+			if beat < start or beat >= end: continue
+			staff_columns.append({"seconds": controller._local_beat_seconds(beat),
+				"left_px": float(column.left_spaces) * line_space,
+				"right_px": float(column.right_spaces) * line_space})
+	var staff_padding := maxf(8.0, line_space * 0.4)
+	if scroll_mode == "adaptive":
+		_adaptive_spacing.configure(tab_columns, 8.0, _scroll_speed, staff_columns, staff_padding)
+		_adaptive_reference_usec = -1
+	else:
+		_scroll_speed = maxf(_scroll_speed, Spacing.minimum_speed(tab_columns, 8.0))
+		_scroll_speed = maxf(_scroll_speed, Spacing.minimum_speed(staff_columns, staff_padding))
+	# Keep the base scheduler lookahead. Fitting dense passages can make
+	# the visible window shorter, so it never needs fewer scheduled targets.
+	controller.scroll_horizon_s = base_horizon
+	controller._schedule(controller._now())
 	_bend_profiles.clear()
 	_vibrato_profiles.clear()
 
 
-func _spacing_horizon_at(beat: float) -> float:
-	var meter := controller.bar_at_beat(beat)
-	var beats := float(meter.numerator) * 16.0 / float(meter.denominator)
-	return maxf(0.1, float(controller.time_at_beat(beat + beats) - controller.time_at_beat(beat)) / 1000000.0)
-
-
-func _spacing_horizon_samples() -> Array[Vector2]:
-	# H(b)=time(b+four_bars)-time(b) is piecewise linear. Its extrema occur
-	# at tempo boundaries, shifted tempo boundaries, or either side of a meter.
-	var positions := {}
-	for meter: Dictionary in controller.meter_map:
-		positions[float(meter.beat)] = true
-		positions[maxf(0.0, float(meter.beat) - 0.00001)] = true
-		var window := float(meter.numerator) * 16.0 / float(meter.denominator)
-		for tempo: Dictionary in controller._tempo_map:
-			positions[float(tempo.beat)] = true
-			positions[maxf(0.0, float(tempo.beat) - window)] = true
-	var beats := positions.keys()
-	beats.sort()
-	var result: Array[Vector2] = []
-	for beat: float in beats:
-		result.append(Vector2(beat, _spacing_horizon_at(beat)))
-	return result
+func _tab_spacing_columns() -> Array[Dictionary]:
+	var columns: Array[Dictionary] = []
+	var groups := {}
+	var previous_beat := -1.0
+	var right := _note_text_width("12", 24) + 12.0
+	for note: Dictionary in controller._chart:
+		var marks: Array = note.get("techniques", [])
+		if note.get("tie_continuation", false) or note.get("carry_in", false) or int(note.get("grace_type", 0)) > 0 or marks.has("grace"): continue
+		if marks.has("legato_slide") and not note.get("attack_required", true): continue
+		var beat := float(note.beat)
+		if absf(beat - previous_beat) < 0.000001: continue
+		var group := str(note.get("attack_group", ""))
+		if not group.is_empty():
+			if groups.has(group): continue
+			groups[group] = true
+		columns.append({"seconds": controller._local_beat_seconds(beat), "left_px": 0.0, "right_px": right})
+		previous_beat = beat
+	return columns
 
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
-	var frozen := controller != null and controller.follow_active and controller.paused
+	var frozen := controller == null or not controller.follow_active or controller.paused
 	if frozen and _paused_frame_ready: return
-	_sync_scroll_horizon()
 	_sync_notation_layout()
 	_sync_spacing()
 	_update_slide_routes()
@@ -367,10 +389,11 @@ func _process(delta: float) -> void:
 	else:
 		_bend_states.clear()
 	if controller != null:
-		if not controller.follow_active or _active_chart != controller.chart_start_usec:
+		if not controller.follow_active or _active_chart != controller.chart_start_usec or _active_chart_revision != controller.chart_revision:
 			_feedback.clear()
 			_pending_feedback.clear()
 			_active_chart = controller.chart_start_usec
+			_active_chart_revision = controller.chart_revision
 		var now := controller._now()
 		var wall := int(controller.clock_usec.call())
 		for string_index in _pending_feedback.keys():
@@ -382,11 +405,15 @@ func _process(delta: float) -> void:
 			if wall - int(_feedback[string_index]["visible_wall"]) >= FEEDBACK_USEC:
 				_feedback.erase(string_index)
 	_sync_visual_notes()
-	_update_fret_window(delta)
+	var board_focus := _board_focus_notes()
+	_sync_board_slide_states(board_focus)
+	_update_fret_window(delta, board_focus)
 	_sync_bricks()
 	_sync_slide_heads()
-	_sync_board_tiles()
-	_sync_notation_layout()
+	_sync_board_tiles(board_focus)
+	# There's no screen texture consumer when all three glass layers are empty.
+	_background_copy.visible = not (_bricks.is_empty() and _visible_retained_bricks.is_empty()
+		and _slide_heads.is_empty() and _board_tiles.is_empty())
 	if _staff != null and _staff.visible: _staff.queue_redraw()
 	if _judgment_line != null: _judgment_line.queue_redraw()
 	_board_impacts.queue_redraw()
@@ -407,10 +434,11 @@ func _on_judged(event: Dictionary) -> void:
 	_paused_frame_ready = false
 	if controller == null or not controller.follow_active:
 		return
-	if _active_chart != controller.chart_start_usec:
+	if _active_chart != controller.chart_start_usec or _active_chart_revision != controller.chart_revision:
 		_feedback.clear()
 		_pending_feedback.clear()
 		_active_chart = controller.chart_start_usec
+		_active_chart_revision = controller.chart_revision
 	var string_index := int(event.get("string", -1))
 	if string_index < 0 or string_index >= _string_count():
 		return
@@ -556,6 +584,9 @@ func _draw_board() -> void:
 		if not bend.is_empty():
 			BendGlass.draw_board_string(self, board, x, fret_marker_layout(int(bend.fret), index), bend,
 				_string_color(index), string_width, _board_bend_travel(), _board_bend_direction(index))
+		elif _board_vibrato_contacts.has(index):
+			BendGlass.draw_board_contact(self, board, x, _board_vibrato_contacts[index], minf(step * 0.22, 18.0),
+				_string_color(index), string_width, step * 0.55)
 		else:
 			draw_line(Vector2(x, board.position.y), Vector2(x, board.end.y), Color(_string_color(index), 0.7), string_width, true)
 		var number := _string_count() - index
@@ -565,7 +596,7 @@ func _draw_board() -> void:
 	draw_line(board.position, Vector2(board.end.x, board.position.y), Color(BLUE, 0.65), 2, true)
 	for light: Dictionary in _tile_lights:
 		draw_texture_rect(_halo_texture, light.rect, false, light.color)
-	for state: Dictionary in _slide_states:
+	for state: Dictionary in _board_slide_states:
 		if not _visible_string(int(state.string)): continue
 		var source := fret_marker_layout(state.from_fret, state.string)
 		var target := fret_marker_layout(state.to_fret, state.string)
@@ -580,7 +611,9 @@ static func _marked_fret(fret: int) -> bool:
 func _board_focus_notes() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if controller == null or not controller.follow_active: return result
+	if controller.waiting_for_input: return controller.waiting_targets()
 	var now := controller._now()
+	var focus_until := now + roundi(_fretboard_horizon_seconds(now) * 1000000.0)
 	var first_due := -1
 	var ringing_strings := {}
 	for note: Dictionary in controller.target_notes:
@@ -590,10 +623,10 @@ func _board_focus_notes() -> Array[Dictionary]:
 		# Keep a held chord's hand position until its sustain is nearly finished.
 		var duration := int(note.get("duration_usec", 0))
 		var marks: Array = note.get("techniques", [])
-		var resonance := marks.has("let_ring") or marks.has("harmonic")
+		var resonance := marks.has("let_ring") or marks.has("harmonic") or _pure_vibrato(note)
 		var release_lead := mini(100000, roundi(duration * 0.5))
 		if due + duration <= now + (0 if resonance else release_lead): continue
-		if due > now + int(_view_horizon_seconds(now) * 1000000): break
+		if due > focus_until: break
 		# Resonance cues keep only their written span while another string enters.
 		if resonance and due <= now and note.status == "hit":
 			result.append(note)
@@ -605,8 +638,32 @@ func _board_focus_notes() -> Array[Dictionary]:
 		elif due > now: break
 	return result
 
+func _sync_board_slide_states(focus: Array[Dictionary]) -> void:
+	_board_slide_states.clear()
+	if _slide_states.is_empty(): return
+	var now := controller._now()
+	var wall := int(controller.clock_usec.call())
+	for state: Dictionary in _slide_states:
+		var route: Dictionary = state.route
+		var from_focus := false
+		var to_focus := false
+		for note: Dictionary in focus:
+			if int(note.string) != int(state.string): continue
+			if int(note.score_index) == int(route.origin.score_index) and int(note.due_usec) == int(state.origin_due_usec):
+				from_focus = true
+			if int(note.score_index) == int(route.target.score_index) and int(note.due_usec) == int(state.target_due_usec):
+				to_focus = true
+		var playing := bool(state.has_pitch) and now >= int(state.origin_due_usec) and now <= int(state.target_due_usec)
+		var flashing := SlideGlass.arrival_strength(state, wall) > 0.0
+		# A different waiting group must never be obscured by a nearby route.
+		if not (from_focus or to_focus or (not controller.waiting_for_input and (playing or flashing))): continue
+		var cue := state.duplicate()
+		cue["from_focus"] = from_focus
+		cue["to_focus"] = to_focus
+		_board_slide_states.append(cue)
 
-func _update_fret_window(delta: float) -> void:
+
+func _update_fret_window(delta: float, focus: Array[Dictionary]) -> void:
 	if controller == null or not controller.follow_active:
 		_board_chart = -1
 		_board_start_fret = 0
@@ -620,10 +677,10 @@ func _update_fret_window(delta: float) -> void:
 		_board_goal_fret = 0
 		_board_goal_span = BOARD_DEFAULT_FRETS
 		_board_range_key = ""
-	var focus := _board_focus_notes()
 	var highest := 0
 	var lowest := 1000
 	for note: Dictionary in focus:
+		if not _visible_string(int(note.string)): continue
 		var fret := int(note["fret"])
 		if fret <= 0: continue
 		highest = maxi(highest, fret)
@@ -631,9 +688,8 @@ func _update_fret_window(delta: float) -> void:
 	var focus_due := int(focus.back().due_usec) if not focus.is_empty() else -1
 	# Keep both ends of a marked slide in the hand window during its traversal,
 	# including shifts longer than the usual four-fret fingering.
-	for state: Dictionary in _slide_states:
-		if _visible_string(state.string) and (
-				state.has_pitch or focus_due in [state.origin_due_usec, state.target_due_usec]):
+	for state: Dictionary in _board_slide_states:
+		if _visible_string(state.string):
 			for endpoint: int in [state.from_fret, state.to_fret]:
 				if endpoint > 0:
 					highest = maxi(highest, endpoint)
@@ -660,7 +716,8 @@ func _update_fret_window(delta: float) -> void:
 		# Reserve the normal width for other frets already on screen, even
 		# while a held note keeps the shorter hand-position lookahead anchored.
 		# Otherwise a brief four-fret zoom reverses as soon as that hold ends.
-		var visible_until := controller._now() + int(_view_horizon_seconds(controller._now()) * 1000000)
+		var now := controller._now()
+		var visible_until := now + roundi(_fretboard_horizon_seconds(now) * 1000000.0)
 		for note: Dictionary in controller.target_notes:
 			if str(note.get("status", "pending")) not in ["pending", "hit"] or not _visible_string(int(note["string"])): continue
 			if int(note["due_usec"]) < focus_due or int(note["due_usec"]) > visible_until: continue
@@ -669,7 +726,6 @@ func _update_fret_window(delta: float) -> void:
 				upcoming_position_change = true
 				break
 		var range_key := "%d:%d" % [lowest, highest]
-		var now := controller._now()
 		if range_key != _board_range_key:
 			_board_range_key = range_key
 			_board_range_since = now
@@ -735,25 +791,17 @@ func fret_marker_layout(fret: int, string_index: int) -> Dictionary:
 	return layout
 
 
-func _board_number_layout(number: int, center: Vector2, maximum_size: int, area: Vector2, radius: float = 0.0) -> Dictionary:
+func _board_number_layout(number: int, center: Vector2, maximum_size: int, area: Vector2) -> Dictionary:
 	var font := get_theme_default_font()
 	var text := str(number)
 	var slot := Rect2(center - area * 0.5, area)
-	var result: Dictionary = {}
 	for font_size in range(maximum_size, 0, -1):
-		var key := "%d:%d:%s" % [font.get_instance_id(), font_size, text]
-		if not _board_number_metrics.has(key):
-			_board_number_metrics[key] = NumberMetrics.ink_bounds(font, font_size, text)
-		var bounds: Rect2 = _board_number_metrics[key]
+		var bounds := _note_ink_bounds(font, font_size, text)
 		var origin := (center - bounds.get_center()).round()
 		var ink := Rect2(bounds.position + origin, bounds.size)
-		result = {"center": center, "origin": origin, "font_size": font_size, "ink_rect": ink, "slot_rect": slot}
-		var fits := slot.encloses(ink)
-		if radius > 0:
-			for corner in [ink.position, Vector2(ink.end.x, ink.position.y), ink.end, Vector2(ink.position.x, ink.end.y)]:
-				if center.distance_to(corner) > radius: fits = false
-		if fits: break
-	return result
+		if font_size == 1 or slot.encloses(ink):
+			return {"center": center, "origin": origin, "font_size": font_size, "ink_rect": ink, "slot_rect": slot}
+	return {}
 
 
 func board_fret_count() -> float:
@@ -802,7 +850,13 @@ func _draw_grid_tick(beat: float, caption: String, measure: bool, now: int, hit_
 	_text(Vector2(x + 5, bottom + 17), caption, MUTED if measure else Color("8293a3"), 13)
 
 
-func _new_glass(parent: Control) -> ColorRect:
+func _acquire_glass(parent: Control, spare: Array[ColorRect]) -> ColorRect:
+	if not spare.is_empty():
+		var reused: ColorRect = spare.pop_back()
+		# Keep new pieces after existing ones, as with a newly added child.
+		parent.move_child(reused, -1)
+		reused.show()
+		return reused
 	var piece := ColorRect.new()
 	piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var glass := GlassMaterial.new()
@@ -886,12 +940,14 @@ func _set_resonance(piece: ColorRect, note: Dictionary, marks: Array, board: boo
 	material_glass.apply("let_ring_flow", let_ring)
 
 
-func _board_tile(key: Variant, center: Vector2, radius: float, tint: Color, text: String, font_size: int, energy: float, flash: float, visible_tiles: Dictionary, note: Dictionary = {}) -> void:
+func _board_tile(key: Variant, center: Vector2, radius: float, tint: Color, text: String, font_size: int, energy: float, flash: float,
+		visible_tiles: Dictionary, note: Dictionary = {}, opacity := 1.0) -> void:
 	visible_tiles[key] = true
 	var tile: ColorRect = _board_tiles.get(key)
 	if tile == null:
-		tile = _new_glass(_board_glass_layer)
+		tile = _acquire_glass(_board_glass_layer, _spare_board_tiles)
 		_board_tiles[key] = tile
+	if tile.get_child_count() == 0:
 		var new_caption := Label.new()
 		new_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		new_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -903,11 +959,13 @@ func _board_tile(key: Variant, center: Vector2, radius: float, tint: Color, text
 		new_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tile.size = Vector2.ONE * radius * 2.0
 	tile.position = center - tile.size * 0.5
-	tile.material.set_shader_parameter("brick_size", tile.size)
-	tile.material.set_shader_parameter("corner_radius", tile.size.y * 0.31)
-	tile.material.set_shader_parameter("glass_tint", tint)
-	tile.material.set_shader_parameter("sounding", energy)
-	tile.material.set_shader_parameter("edge_flash", flash)
+	tile.modulate.a = opacity
+	var glass: GlassMaterial = tile.material
+	glass.apply("brick_size", tile.size)
+	glass.apply("corner_radius", tile.size.y * 0.31)
+	glass.apply("glass_tint", tint)
+	glass.apply("sounding", energy)
+	glass.apply("edge_flash", flash)
 	var flex := _set_glass_cues(tile, note, true)
 	var caption: Label = tile.get_child(0)
 	var lift := LegatoImpact.flex_offset(flex, radius, tile.size.x, tile.size.y) if flex != 0.0 else 0.0
@@ -915,25 +973,28 @@ func _board_tile(key: Variant, center: Vector2, radius: float, tint: Color, text
 	caption.offset_bottom = lift
 	var dead := not bool(note.get("pitch_required", true))
 	caption.text = "×" if dead else text
-	caption.add_theme_color_override("font_color", DEAD_NOTE_INK if dead else Color.WHITE)
+	var font_color := DEAD_NOTE_INK if dead else Color.WHITE
+	if caption.get_theme_color("font_color") != font_color: caption.add_theme_color_override("font_color", font_color)
 	if caption.get_theme_font("font") != get_theme_default_font(): caption.add_theme_font_override("font", get_theme_default_font())
 	if caption.get_theme_font_size("font_size") != font_size: caption.add_theme_font_size_override("font_size", font_size)
 	var spread := tile.size * (1.70 + 0.62 * energy + 0.55 * flash)
-	_tile_lights.append({"rect": Rect2(center - spread * 0.5, spread), "color": Color(tint, 0.18 + 0.48 * energy + 0.32 * flash)})
+	_tile_lights.append({"rect": Rect2(center - spread * 0.5, spread), "color": Color(tint, (0.18 + 0.48 * energy + 0.32 * flash) * opacity)})
 
 
-func _target_at(index: int, due: int) -> Dictionary:
+func _target_at(index: int, due: int, score_index := -1) -> Dictionary:
 	for note: Dictionary in controller.target_notes:
-		if int(note.string) == index and int(note.due_usec) == due: return note
+		if int(note.string) == index and int(note.due_usec) == due and (score_index < 0 or int(note.score_index) == score_index):
+			return note
 	return {}
 
 
-func _sync_board_tiles() -> void:
+func _sync_board_tiles(focus: Array[Dictionary]) -> void:
 	if _board_glass_layer == null: return
 	var visible_tiles := {}
 	_tile_lights.clear()
+	_board_vibrato_contacts.clear()
 	var slide_frets := {}
-	for state: Dictionary in _slide_states:
+	for state: Dictionary in _board_slide_states:
 		if not _visible_string(int(state.string)): continue
 		var slide_string := int(state.string)
 		var route_id := int(state.route_index)
@@ -944,19 +1005,28 @@ func _sync_board_tiles() -> void:
 			var tint := _string_color(slide_string)
 			var flash := SlideGlass.arrival_strength(state, int(controller.clock_usec.call()))
 			var moving := bool(state.has_pitch) and int(state.arrival_usec) < 0
-			var cursor: Vector2 = origin.center.lerp(target.center, float(state.progress))
-			var start_note := _target_at(slide_string, int(state.origin_due_usec))
-			var end_note := _target_at(slide_string, int(state.target_due_usec))
-			var at_origin := moving and cursor.distance_to(origin.center) <= float(origin.radius) * 1.7
-			var at_target := moving and cursor.distance_to(target.center) <= float(target.radius) * 1.7
+			var progress := float(state.progress)
+			var cursor: Vector2 = origin.center.lerp(target.center, progress)
+			var played_fret := lerpf(float(state.from_fret), float(state.to_fret), progress)
+			var start_note := _target_at(slide_string, int(state.origin_due_usec), int(state.route.origin.score_index))
+			var end_note := _target_at(slide_string, int(state.target_due_usec), int(state.route.target.score_index))
+			var at_origin := moving and absf(played_fret - float(state.from_fret)) < 0.18
+			var at_target := moving and absf(played_fret - float(state.to_fret)) < 0.18
+			var origin_focused := bool(state.from_focus) and not bool(state.to_focus)
+			var target_focused := bool(state.to_focus)
+			var quiet_opacity := 0.58 if controller.waiting_for_input else 1.0
 			if not at_origin:
-				_board_tile("slide_start:%d" % route_id, origin.center, origin.radius, tint, str(state.from_fret), origin.font_size, 0.2, 0.0, visible_tiles, start_note)
+				var focus_light := 0.7 if origin_focused else 0.2
+				_board_tile("slide_start:%d" % route_id, origin.center, origin.radius, tint, str(state.from_fret), origin.font_size,
+					focus_light, 0.0, visible_tiles, start_note, 1.0 if origin_focused else quiet_opacity)
 			if not at_target:
-				_board_tile("slide_end:%d" % route_id, target.center, target.radius, tint, str(state.to_fret), target.font_size, flash, flash, visible_tiles, end_note)
+				var focus_light := 0.7 if target_focused else 0.2
+				_board_tile("slide_end:%d" % route_id, target.center, target.radius, tint, str(state.to_fret), target.font_size,
+					maxf(flash, focus_light), flash, visible_tiles, end_note, 1.0 if target_focused else quiet_opacity)
 			if moving:
-				var played_fret := lerpf(float(state.from_fret), float(state.to_fret), float(state.progress))
 				var nearest := roundi(played_fret)
-				var text := str(nearest) if absf(played_fret - nearest) < 0.18 else ""
+				var at_fret := absf(played_fret - nearest) < 0.18
+				var text := str(nearest) if at_fret and (not controller.waiting_for_input or nearest in [state.from_fret, state.to_fret]) else ""
 				_board_tile("played:%d" % route_id, cursor, minf(origin.radius, target.radius), tint, text, origin.font_size, 1.0, 0.12, visible_tiles, start_note if at_origin else {})
 	var bent_frets := {}
 	for state: Dictionary in _bend_states:
@@ -967,7 +1037,7 @@ func _sync_board_tiles() -> void:
 		var contact: Vector2 = BendGlass.contact_position(marker, state, _board_bend_travel(), _board_bend_direction(index))
 		_board_tile("bend:%d" % index, contact, marker.radius, _string_color(index), str(state.fret), marker.font_size, 1.0, 0.0, visible_tiles, _target_at(index, int(state.origin_due_usec)))
 		bent_frets[index] = int(state.fret)
-	for note: Dictionary in _board_focus_notes():
+	for note: Dictionary in focus:
 		var index := int(note.string)
 		var fret := int(note.fret)
 		if not _visible_string(index) or slide_frets.get(index, []).has(fret): continue
@@ -976,8 +1046,33 @@ func _sync_board_tiles() -> void:
 		if marker.visible:
 			if _shattered(note): continue
 			var held := str(note.get("status", "pending")) == "hit" and controller.is_note_sounding(note)
-			_board_tile(Vector2i(index, fret), marker.center, marker.radius, _string_color(index), str(fret), marker.font_size, 1.0 if held else 0.2, 0.0, visible_tiles, note)
-	_clear_unused(_board_tiles, visible_tiles)
+			var center: Vector2 = marker.center
+			var flash := 0.0
+			if not bent_frets.has(index) and not slide_frets.has(index) and _pure_vibrato(note):
+				var swing := _board_vibrato_swing(note)
+				if not is_zero_approx(swing):
+					center.x += swing * _board_bend_travel()
+					var contact := center
+					if fret == 0: contact.y += 10.0 # The open string stays anchored at the nut.
+					_board_vibrato_contacts[index] = contact
+					flash = absf(swing) * (0.52 if held else 0.23)
+			_board_tile(Vector2i(index, fret), center, marker.radius, _string_color(index), str(fret), marker.font_size, 1.0 if held else 0.2, flash, visible_tiles, note)
+	_clear_unused(_board_tiles, visible_tiles, _spare_board_tiles)
+
+
+func _board_vibrato_swing(note: Dictionary) -> float:
+	if controller.paused or controller.phase == "complete": return 0.0
+	var age := float(controller._now() - int(note.due_usec))
+	var duration := float(note.duration_usec)
+	if duration <= 0.0 or age < -320000.0 or age >= duration: return 0.0
+	var fade := minf(110000.0, duration * 0.35)
+	var envelope := smoothstep(-320000.0, -80000.0, age) * smoothstep(0.0, fade, duration - age)
+	var played_age := age - maxf(0.0, float(note.get("timing_ms", 0.0)) * 1000.0)
+	var played := smoothstep(0.0, fade, played_age) if note.status == "hit" else 0.0
+	var strength := lerpf(0.18, 0.68, played)
+	# An unanswered waiting target still has a quiet cue while the score is stopped.
+	var phase_usec := fposmod(float(controller.clock_usec.call()), BOARD_VIBRATO_PERIOD_USEC) if controller.waiting_for_input else age
+	return sin(TAU * phase_usec / BOARD_VIBRATO_PERIOD_USEC) * envelope * strength
 
 
 func _board_bend_state(index: int) -> Dictionary:
@@ -1015,9 +1110,8 @@ func _bend_profile(route: Dictionary) -> Dictionary:
 	var key := _slide_key(route.origin)
 	var first := controller.time_at_beat(float(route.origin.beat))
 	var last := controller.time_at_beat(float(route.origin.beat) + float(route.duration_beats))
-	var horizon := _profile_horizon(first, last)
 	var cached: Dictionary = _bend_profiles.get(key, {})
-	if not cached.is_empty() and is_equal_approx(float(cached.get("horizon", 0.0)), horizon): return cached
+	if not cached.is_empty(): return cached
 	var minimum := minf(0.0, route.min_semitones)
 	var span := maxf(1.0, float(route.max_semitones) - minimum)
 	var points: Array[Vector2] = []
@@ -1037,7 +1131,7 @@ func _bend_profile(route: Dictionary) -> Dictionary:
 	var texture := GradientTexture1D.new()
 	texture.width = 1024
 	texture.gradient = gradient
-	var profile := {"texture": texture, "minimum": minimum, "span": span, "horizon": horizon}
+	var profile := {"texture": texture, "minimum": minimum, "span": span}
 	_bend_profiles[key] = profile
 	return profile
 
@@ -1134,38 +1228,117 @@ func _draw_bend_feedback(canvas: Control, hit_x: float) -> void:
 			_draw_contact_sparks(canvas, played, tint, int(state.audio_usec), int(note.id), 0.65, _brick_height(), center - spacing * 0.5, center + spacing * 0.5)
 
 
-func _clear_unused(pieces: Dictionary, visible_ids: Dictionary) -> void:
+func _clear_unused(pieces: Dictionary, visible_ids: Dictionary, spare: Array[ColorRect]) -> void:
 	for id in pieces.keys():
 		if not visible_ids.has(id):
-			pieces[id].hide()
-			pieces[id].queue_free()
+			var piece: ColorRect = pieces[id]
+			piece.hide()
+			if spare.size() < MAX_SPARE_GLASS: spare.append(piece)
+			else: piece.queue_free()
 			pieces.erase(id)
+
+
+func drawn_brick_rect(id: int) -> Rect2:
+	if _visible_retained_bricks.has(id): return _visible_retained_bricks[id]
+	var brick: ColorRect = _bricks.get(id)
+	return Rect2(brick.position + _glass_layer.position, brick.size) if brick != null else Rect2()
+
+
+func _rebuild_retained_bricks() -> void:
+	var chart: Array = controller._chart
+	_retained_rects.clear()
+	_retained_rects.resize(chart.size())
+	# Overlapping authored voices can cover one another. Leave those notes on
+	# the existing draw path so their ordering remains the same.
+	var overlaps := {}
+	var lane_tails := {}
+	for index in chart.size():
+		var note: Dictionary = chart[index]
+		var lane := int(note.string)
+		var start := float(note.beat)
+		var end := start + float(note.duration_beats)
+		var previous: Vector2 = lane_tails.get(lane, Vector2(-INF, -1))
+		if start < previous.x - 0.000001:
+			overlaps[index] = true
+			overlaps[int(previous.y)] = true
+		if end > previous.x: lane_tails[lane] = Vector2(end, index)
+	var rectangles: Array[Rect2] = []
+	var colors := PackedColorArray()
+	var origin := controller.chart_start_usec
+	var height := _brick_height()
+	for index in chart.size():
+		var note: Dictionary = chart[index]
+		var lane := int(note.string)
+		if overlaps.has(index) or not _visible_string(lane) or not note.get("pitch_required", true) \
+				or note.get("carry_in", false) or not note.get("techniques", []).is_empty(): continue
+		var key := _slide_key(note)
+		if _slide_routes.has(key) or _slide_destinations.has(key) or _bend_routes.has(key) \
+				or _legato_destinations.has(index) or _tie_groups.has(key): continue
+		var begin := controller.time_at_beat(float(note.beat))
+		var end := controller.time_at_beat(float(note.beat) + float(note.duration_beats))
+		var length := float(end - begin) * _scroll_speed / 1000000.0
+		var width := length - minf(5.0, length * 0.08)
+		if width < 1.0: continue
+		var rect := Rect2(float(begin - origin) * _scroll_speed / 1000000.0, _string_y(lane) - height * 0.5, width, height)
+		_retained_rects[index] = rect
+		rectangles.append(rect)
+		colors.append(_string_color(lane))
+	_retained_glass.replace(rectangles, colors)
+
+
+func _update_retained_bricks(now: int, hit_x: float, end_x: float) -> Vector2:
+	# Leave an early calibrated judgment just ahead of the line on the live
+	# handler, along with the clipped entry and actual note contact.
+	var cutoff := hit_x + maxf(0.1, -controller.active_timing_offset_ms * _scroll_speed / 1000.0)
+	var layout := [_scroll_speed, controller.bpm, _brick_height(), _string_y(0),
+		_string_y(_string_count() - 1), _string_count(), single_string]
+	if not is_same(_retained_chart, controller._chart) or layout != _retained_layout:
+		_retained_chart = controller._chart
+		_retained_layout = layout
+		_rebuild_retained_bricks()
+	var window := Vector2(cutoff, end_x - 0.1)
+	var transform := get_global_transform()
+	_retained_glass.scroll(-float(now - controller.chart_start_usec) * _scroll_speed / 1000000.0,
+		(transform * Vector2(window.x, 0)).x, (transform * Vector2(window.y, 0)).x)
+	_retained_glass.show()
+	return window
 
 
 func _sync_bricks() -> void:
 	if _glass_layer == null: return
 	_line_contacts.clear()
+	_visible_retained_bricks.clear()
 	var visible_ids := {}
 	var active := controller != null and controller.follow_active
-	_background_copy.visible = active
 	var hit_x := _hit_x()
 	var end_x := score_end_x()
 	_glass_layer.position = Vector2(hit_x, 0)
 	_glass_layer.size = Vector2(maxf(end_x - hit_x, 0.0), size.y)
+	var retain := active and notation_mode != "staff" and use_retained_tab_glass \
+		and scroll_mode == "fixed" and not controller._looping and _scroll_speed > 0.0
+	if not retain: _retained_glass.hide()
 	if active and notation_mode != "staff":
 		var now := controller._now()
 		var visible_until := now + ceili(_view_horizon_seconds(now) * 1000000.0)
+		var window := _update_retained_bricks(now, hit_x, end_x) if retain else Vector2.ZERO
+		var batch_offset := _retained_glass.position.x + hit_x
 		for note: Dictionary in _visual_notes:
 			if int(note.due_usec) >= visible_until or int(note.due_usec) + int(note.duration_usec) <= now: continue
+			var id := int(note.id)
+			if retain:
+				var batch_rect := _retained_rects[int(note.score_index)]
+				batch_rect.position.x += batch_offset
+				if batch_rect.size.x > 0.0 and batch_rect.position.x > window.x and batch_rect.end.x < window.y:
+					_visible_retained_bricks[id] = batch_rect
+					continue
 			var index := int(note.string)
 			if not _visible_string(index) or (not _slide_routes.is_empty() and _slide_routes.has(_slide_key(note))): continue
 			var rect := brick_rect(note, now, hit_x, end_x)
 			if rect.size.x <= 0: continue
-			var id := int(note.id)
 			visible_ids[id] = true
 			var brick: ColorRect = _bricks.get(id)
 			if brick == null:
-				brick = _new_glass(_glass_layer)
+				brick = _acquire_glass(_glass_layer, _spare_bricks)
 				_bricks[id] = brick
 			var glass: GlassMaterial = brick.material
 			brick.position = rect.position - _glass_layer.position
@@ -1224,7 +1397,7 @@ func _sync_bricks() -> void:
 					if index == int(state.string) and note.due_usec == state.target_due_usec and note.fret == state.to_fret:
 						flash = maxf(flash, SlideGlass.arrival_strength(state, int(controller.clock_usec.call())))
 			glass.apply("edge_flash", flash)
-	_clear_unused(_bricks, visible_ids)
+	_clear_unused(_bricks, visible_ids, _spare_bricks)
 
 
 func _draw_note_details(canvas: Control, hit_x: float, end_x: float) -> void:
@@ -1237,9 +1410,8 @@ func _draw_note_details(canvas: Control, hit_x: float, end_x: float) -> void:
 		if not _visible_string(index) or _slide_routes.has(_slide_key(note)): continue
 		# The glass has already resolved this frame's clipped body. Its ink
 		# must use that same rectangle, rather than recomputing it twice.
-		var brick: ColorRect = _bricks.get(int(note.id))
-		if brick == null: continue
-		var rect := Rect2(brick.position + _glass_layer.position, brick.size)
+		var rect := drawn_brick_rect(int(note.id))
+		if not rect.has_area(): continue
 		_draw_tied_techniques(canvas, note, now, hit_x, end_x)
 		var font_size := _note_font_size(note, rect.size.x)
 		var label := fret_label_rect(note, now, hit_x, end_x, rect, font_size)
@@ -1270,7 +1442,8 @@ func _inside_technique_caption(note: Dictionary) -> String:
 
 func _draw_note_ink(canvas: Control, note: Dictionary, area: Rect2, fret: String, fret_size: int, center_fret: bool = false) -> void:
 	var font := get_theme_default_font()
-	var bounds := _note_ink_bounds(font, fret_size, fret) if not fret.is_empty() else Rect2()
+	var fret_font := _note_text_font(fret)
+	var bounds := _note_ink_bounds(fret_font, fret_size, fret) if not fret.is_empty() else Rect2()
 	var origin := area.position + Vector2(-bounds.position.x, (area.size.y - bounds.size.y) * 0.5 - bounds.position.y)
 	if center_fret: origin.x += (area.size.x - bounds.size.x) * 0.5
 	var caption := _inside_technique_caption(note)
@@ -1296,10 +1469,10 @@ func _draw_note_ink(canvas: Control, note: Dictionary, area: Rect2, fret: String
 			caption = ""
 	var missed := str(note.get("status", "pending")) == "miss"
 	if not fret.is_empty():
-		canvas.draw_string_outline(font, origin, fret, HORIZONTAL_ALIGNMENT_LEFT, -1, fret_size, 3, Color(0.025, 0.04, 0.07, 0.85))
+		canvas.draw_string_outline(fret_font, origin, fret, HORIZONTAL_ALIGNMENT_LEFT, -1, fret_size, 3, Color(0.025, 0.04, 0.07, 0.85))
 		var ink := Color("bb8f96") if missed else Color("eef4fa")
 		if not bool(note.get("pitch_required", true)): ink = DEAD_NOTE_INK
-		canvas.draw_string(font, origin, fret, HORIZONTAL_ALIGNMENT_LEFT, -1, fret_size, ink)
+		canvas.draw_string(fret_font, origin, fret, HORIZONTAL_ALIGNMENT_LEFT, -1, fret_size, ink)
 	if caption.is_empty(): return
 	var tint := Color("bb8f96") if missed else _string_color(int(note.string))
 	for layer: Vector2 in [Vector2(5, 0.10), Vector2(3, 0.20), Vector2(1, 0.55)]:
@@ -1352,8 +1525,18 @@ func _note_font_size(note: Dictionary, available_width: float = INF) -> int:
 	return font_size
 
 
-func _note_text_width(text: String, font_size: int) -> float:
+func _note_text_font(text: String) -> Font:
 	var font := get_theme_default_font()
+	if not text.is_valid_int(): return font
+	if _tab_fret_font == null or _tab_fret_font.base_font != font:
+		_tab_fret_font = FontVariation.new()
+		_tab_fret_font.base_font = font
+		_tab_fret_font.variation_embolden = 0.7
+	return _tab_fret_font
+
+
+func _note_text_width(text: String, font_size: int) -> float:
+	var font := _note_text_font(text)
 	var key := "%d:%d:%s" % [font.get_instance_id(), font_size, text]
 	if not _note_text_widths.has(key):
 		_note_text_widths[key] = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
@@ -1365,12 +1548,15 @@ func _slide_key(note: Dictionary, beat_offset: float = 0.0) -> String:
 
 
 func _update_slide_routes() -> void:
-	var revision := controller.chart_revision if controller != null and controller.follow_active else -1
-	if revision == _slide_routes_revision and (revision < 0 or is_same(_visual_chart, controller._chart)): return
-	_slide_routes_revision = revision
-	_visual_chart = controller._chart if revision >= 0 else []
+	var chart: Array = controller._chart if controller != null and controller.follow_active else []
+	if is_same(_visual_chart, chart) or (_visual_chart.is_empty() and chart.is_empty()): return
+	_visual_chart = chart
 	_slide_routes.clear()
 	_slide_destinations.clear()
+	_slide_draw_routes.clear()
+	_slide_end_prefix.clear()
+	_slide_end_offsets.clear()
+	_slide_draw_bpm = NAN
 	_slide_levels.clear()
 	_legato_destinations.clear()
 	_tie_groups.clear()
@@ -1379,7 +1565,7 @@ func _update_slide_routes() -> void:
 	_vibrato_profiles.clear()
 	_bend_routes.clear()
 	_bend_profiles.clear()
-	if revision < 0: return
+	if chart.is_empty(): return
 	_legato_destinations = GlassCues.legato_destinations(controller._chart)
 	_tie_groups = SustainGroups.build(controller._chart)
 	for route: Dictionary in controller.bend_visual_routes():
@@ -1404,6 +1590,27 @@ func _update_slide_routes() -> void:
 		var delta := int(note.fret) - int(group.fret)
 		var span := int(group.max) - int(group.fret) if delta > 0 else int(group.fret) - int(group.min)
 		_slide_levels[key] = -float(delta) / maxf(1, span)
+
+
+func _prepare_slide_timing() -> void:
+	if _slide_draw_bpm == controller.bpm: return
+	_slide_draw_bpm = controller.bpm
+	_slide_draw_routes.clear()
+	_slide_end_prefix.clear()
+	_slide_end_offsets.clear()
+	var latest_end := 0
+	var chart_origin := controller.chart_start_usec
+	# Routes are inserted in source beat order. Use relative times to reuse the
+	# index after pauses and repeats. The latest end keeps overlapping slides.
+	for key: String in _slide_routes:
+		var route: Dictionary = _slide_routes[key]
+		var start := controller.time_at_beat(float(route.origin.beat)) - chart_origin
+		var end := controller.time_at_beat(float(route.target.beat)) - chart_origin
+		latest_end = maxi(latest_end, end)
+		_slide_draw_routes.append({"route": route, "start": start, "end": end,
+			"linked_target": _slide_routes.has(_slide_key(route.target))})
+		_slide_end_prefix.append(latest_end)
+		_slide_end_offsets[key] = end
 
 
 func _joined_group(score_index: int) -> Dictionary:
@@ -1481,15 +1688,14 @@ func _vibrato_profile(note: Dictionary, full_length: float) -> GradientTexture1D
 		return null
 	var key := _slide_key(source)
 	var length := maxf(1.0, roundf(full_length))
-	var head_width := get_theme_default_font().get_string_size(str(note.fret), HORIZONTAL_ALIGNMENT_LEFT, -1, _note_font_size(note)).x + 12.0
+	var head_width := _note_text_width(str(note.fret), _note_font_size(note)) + 12.0
 	var segments: Array = note.get("_visual_members", [source])
 	var first := controller.time_at_beat(float(segments[0].beat))
 	var last := controller.time_at_beat(float(segments[-1].beat) + float(segments[-1].duration_beats))
 	var cached: Dictionary = _vibrato_profiles.get(key, {})
-	var horizon := _profile_horizon(first, last)
-	if cached.get("length", 0.0) == length and cached.get("head_width", 0.0) == head_width and is_equal_approx(float(cached.get("horizon", 0.0)), horizon):
+	if cached.get("length", 0.0) == length and cached.get("head_width", 0.0) == head_width:
 		return cached.get("texture")
-	_vibrato_profiles[key] = {"length": length, "head_width": head_width, "horizon": horizon, "texture": null}
+	_vibrato_profiles[key] = {"length": length, "head_width": head_width, "texture": null}
 	var spans: Array[Vector2] = []
 	for segment: Dictionary in segments:
 		if not _pure_vibrato(segment): continue
@@ -1558,9 +1764,12 @@ func _slide_head_rect(note: Dictionary, now_usec: int, hit_x: float, end_x: floa
 func _sync_slide_heads() -> void:
 	var visible_heads := {}
 	if notation_mode != "staff" and controller != null and controller.follow_active and not _slide_levels.is_empty():
+		_prepare_slide_timing()
 		var now := controller._now()
 		var hit_x := _hit_x()
 		var end_x := score_end_x()
+		var chart_origin := controller.chart_start_usec
+		var local_now := now - chart_origin
 		_slide_head_layer.position = Vector2(board_rect().end.x + 2.0, 0)
 		_slide_head_layer.size = Vector2(maxf(0.0, end_x - _slide_head_layer.position.x), size.y)
 		for note: Dictionary in controller.target_notes:
@@ -1570,7 +1779,7 @@ func _sync_slide_heads() -> void:
 			# inside that body. Only a slide origin needs a separate small head.
 			if _slide_destinations.has(key) and not _slide_routes.has(key): continue
 			var end := int(note.due_usec) + int(note.duration_usec)
-			if _slide_routes.has(key): end = controller.time_at_beat(float(_slide_routes[key].target.beat))
+			if _slide_end_offsets.has(key): end = chart_origin + int(_slide_end_offsets[key])
 			if now >= end: continue
 			var rect := _slide_head_rect(note, now, hit_x, end_x)
 			if rect.end.x <= _slide_head_layer.position.x or rect.position.x >= end_x: continue
@@ -1578,8 +1787,9 @@ func _sync_slide_heads() -> void:
 			visible_heads[id] = true
 			var head: ColorRect = _slide_heads.get(id)
 			if head == null:
-				head = _new_glass(_slide_head_layer)
+				head = _acquire_glass(_slide_head_layer, _spare_slide_heads)
 				_slide_heads[id] = head
+			if head.get_child_count() == 0:
 				head.clip_contents = true
 				var new_ink := Foreground.new()
 				new_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1590,47 +1800,55 @@ func _sync_slide_heads() -> void:
 			var status := str(note.get("status", "pending"))
 			var tint := Color("c7848e") if status == "miss" else _string_color(int(note.string))
 			var contact := now >= int(note.due_usec)
-			head.material.set_shader_parameter("brick_size", rect.size)
+			var glass: GlassMaterial = head.material
+			glass.apply("brick_size", rect.size)
 			_set_glass_cues(head, note, false)
-			head.material.set_shader_parameter("glass_tint", tint)
-			head.material.set_shader_parameter("line_contact", 1.0 if contact else 0.0)
-			head.material.set_shader_parameter("halo_size", 5.0 if contact else 0.0)
+			glass.apply("glass_tint", tint)
+			glass.apply("line_contact", 1.0 if contact else 0.0)
+			glass.apply("halo_size", 5.0 if contact else 0.0)
 			var ink: Foreground = head.get_child(0)
 			ink.draw_content = func(canvas: Control) -> void:
 				_draw_note_ink(canvas, note, Rect2(Vector2(4, 3), rect.size - Vector2(8, 6)), str(note.fret), _note_font_size(note), true)
 			ink.queue_redraw()
 		# The connector outlives its tiny moving head on a slow slide.
-		var connector_id := -1
-		for route: Dictionary in _slide_routes.values():
-			connector_id -= 1
+		for i in range(_slide_end_prefix.bsearch(local_now, false), _slide_draw_routes.size()):
+			var entry := _slide_draw_routes[i]
+			var start_time := int(entry.start)
+			if local_now < start_time: break
+			var end_time := int(entry.end)
+			if local_now >= end_time: continue
+			var route: Dictionary = entry.route
 			if not _visible_string(int(route.origin.string)): continue
-			var start_time := controller.time_at_beat(float(route.origin.beat))
-			var end_time := controller.time_at_beat(float(route.target.beat))
-			if now < start_time or now >= end_time: continue
-			var fraction := float(now - start_time) / (end_time - start_time)
+			var fraction := float(local_now - start_time) / (end_time - start_time)
 			var y := lerpf(_slide_note_y(route.origin), _slide_note_y(route.target), fraction)
-			_line_contacts[connector_id] = {"point": Vector2(hit_x, y), "color": _string_color(int(route.origin.string)),
+			_line_contacts[-2 - i] = {"point": Vector2(hit_x, y), "color": _string_color(int(route.origin.string)),
 				"height": _slide_head_height(), "strength": 1.0}
-	_clear_unused(_slide_heads, visible_heads)
+	_clear_unused(_slide_heads, visible_heads, _spare_slide_heads)
 
 
 func _draw_slide_connectors(canvas: Control) -> void:
-	if notation_mode == "staff" or controller == null or not controller.follow_active: return
+	if notation_mode == "staff" or controller == null or not controller.follow_active or _slide_draw_routes.is_empty(): return
 	var now := controller._now()
+	var chart_origin := controller.chart_start_usec
+	var local_now := now - chart_origin
 	var hit_x := _hit_x()
 	var end_x := score_end_x()
-	for route: Dictionary in _slide_routes.values():
+	var visible_until := local_now + ceili(_view_horizon_seconds(now) * 1000000.0)
+	for i in range(_slide_end_prefix.bsearch(local_now, false), _slide_draw_routes.size()):
+		var entry := _slide_draw_routes[i]
+		if int(entry.start) >= visible_until: break
+		if local_now >= int(entry.end): continue
+		var route: Dictionary = entry.route
 		var index := int(route.origin.string)
 		if not _visible_string(index): continue
-		var target_due := controller.time_at_beat(float(route.target.beat))
-		if now >= target_due: continue
-		var start_time := controller.time_at_beat(float(route.origin.beat))
+		var target_due := chart_origin + int(entry.end)
+		var start_time := chart_origin + int(entry.start)
 		var start := Vector2(_time_x(start_time, now, hit_x, end_x), _slide_note_y(route.origin))
 		var finish := Vector2(_time_x(target_due, now, hit_x, end_x), _slide_note_y(route.target))
 		var direction := start.direction_to(finish)
 		var inset := minf(17.0, start.distance_to(finish) * 0.35)
 		start += direction * inset
-		if _slide_routes.has(_slide_key(route.target)): finish -= direction * inset
+		if entry.linked_target: finish -= direction * inset
 		if start.x >= end_x or finish.x <= hit_x: continue
 		# Join the landing's continuous brick; its fret number sits inside it.
 		var from := clampf((hit_x - start.x) / (finish.x - start.x), 0.0, 1.0)
@@ -1718,34 +1936,41 @@ func _draw_contact_sparks(canvas: Control, point: Vector2, color: Color, now_use
 
 
 func _time_x(time_usec: int, now_usec: int, hit_x: float, end_x: float) -> float:
-	var linear := float(time_usec - now_usec) / (_view_horizon_seconds(now_usec) * 1000000.0) * (end_x - hit_x)
-	if controller == null: return hit_x + linear
-	var origin := controller.chart_start_usec
-	var extra := _spacing.extra_at(float(time_usec - origin) / 1000000.0) \
-		- _spacing.extra_at(float(now_usec - origin) / 1000000.0)
-	return hit_x + linear + extra
+	if scroll_mode == "adaptive" and controller != null and _scroll_speed > 0.0:
+		if now_usec != _adaptive_reference_usec or controller.chart_start_usec != _adaptive_reference_origin:
+			_adaptive_reference_usec = now_usec
+			_adaptive_reference_origin = controller.chart_start_usec
+			_adaptive_reference_distance = _adaptive_distance(now_usec)
+		return hit_x + (_adaptive_distance(time_usec) - _adaptive_reference_distance)
+	var speed := _scroll_speed if _scroll_speed > 0.0 else (end_x - hit_x) / _tab_horizon_s
+	return hit_x + float(time_usec - now_usec) * speed / 1000000.0
+
+
+func _adaptive_distance(time_usec: int) -> float:
+	var seconds := float(time_usec - controller.chart_start_usec) / 1000000.0
+	if controller._looping and seconds >= controller._chart_seconds:
+		var cycle := floorf(seconds / controller._chart_seconds)
+		var local := seconds - cycle * controller._chart_seconds
+		return cycle * _adaptive_spacing.distance_at(controller._chart_seconds) + _adaptive_spacing.distance_at(local)
+	return _adaptive_spacing.distance_at(seconds)
 
 
 func _display_fraction(first: int, last: int, at: int) -> float:
-	var now := controller._now()
-	var start := _time_x(first, now, _hit_x(), score_end_x())
-	var finish := _time_x(last, now, _hit_x(), score_end_x())
-	var point := _time_x(at, now, _hit_x(), score_end_x())
-	return clampf((point - start) / maxf(1.0, finish - start), 0.0, 1.0)
+	if scroll_mode == "adaptive" and _scroll_speed > 0.0:
+		var start := _adaptive_distance(first)
+		return clampf((_adaptive_distance(at) - start) / maxf(1.0, _adaptive_distance(last) - start), 0.0, 1.0)
+	return clampf(float(at - first) / maxf(1.0, float(last - first)), 0.0, 1.0)
 
 
-func _profile_horizon(first: int, last: int) -> float:
-	var origin := controller.chart_start_usec
-	var extra := _spacing.extra_at(float(last - origin) / 1000000.0) - _spacing.extra_at(float(first - origin) / 1000000.0)
-	# Without expansion, fractions are independent of the base horizontal scale.
-	return _view_horizon_seconds(controller._now()) if extra > 0.001 else 0.0
+func _view_horizon_seconds(_now_usec: int) -> float:
+	if _scroll_speed <= 0.0: return _tab_horizon_s
+	return maxf(1.0, score_end_x() - _hit_x()) / _scroll_speed
 
 
-func _view_horizon_seconds(now_usec: int) -> float:
-	# Extra display distance only expands dense intervals. This unchanged base
-	# horizon remains a conservative prefetch bound for both score renderers.
-	var preparation := maxf(0, float(controller.count_in_until - now_usec) / 1000000.0)
-	return maxf(controller.scroll_horizon_s, preparation + 1.0) if preparation > 0 else controller.scroll_horizon_s
+func _fretboard_horizon_seconds(now_usec: int) -> float:
+	# The hand can see an opening position before its first note enters the lane.
+	var preparation := float(controller.count_in_until - now_usec) / 1000000.0
+	return maxf(controller.scroll_horizon_s, preparation + 1.0) if preparation > 0.0 else controller.scroll_horizon_s
 
 
 func _draw_feedback(canvas: Control, hit_x: float, _end_x: float) -> void:

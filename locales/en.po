@@ -19,13 +19,19 @@ msgid "显示方式"
 msgstr "Display mode"
 
 msgid "仅六线谱"
-msgstr "Tablature only"
+msgstr "Tablature"
 
 msgid "仅五线谱"
-msgstr "Staff only"
+msgstr "Staff Notation"
 
 msgid "同时显示"
-msgstr "Both"
+msgstr "Tablature & Staff Notation"
+
+msgid "接受曲谱默认设置"
+msgstr "Use Song Notation Defaults"
+
+msgid "曲谱未指定谱式时，使用这里选择的显示方式。"
+msgstr "Your display choice applies when a song has no notation default."
 
 msgid "上下顺序"
 msgstr "Vertical order"
@@ -38,6 +44,21 @@ msgstr "Tablature on top"
 
 msgid "音轨混音"
 msgstr "Track Mixer"
+
+msgid "播放预览"
+msgstr "Play preview"
+
+msgid "停止预览"
+msgstr "Stop preview"
+
+msgid "此处开始"
+msgstr "Start Here"
+
+msgid "试听当前混音"
+msgstr "Preview current mix"
+
+msgid "停止试听当前混音"
+msgstr "Stop mix preview"
 
 msgid "全部恢复"
 msgstr "Reset"
@@ -138,14 +159,35 @@ msgstr "Interface style"
 msgid "界面语言"
 msgstr "Language"
 
-msgid "A · 音乐戏票"
-msgstr "A · Concert ticket"
+msgid "通用"
+msgstr "General"
 
-msgid "B · 黑胶弧幕"
-msgstr "B · Vinyl arc"
+msgid "语言与显示"
+msgstr "Language and display"
 
-msgid "C · 开放谱线"
-msgstr "C · Open staff"
+msgid "曲库"
+msgstr "Song library"
+
+msgid "音乐戏票"
+msgstr "Concert ticket"
+
+msgid "黑胶弧幕"
+msgstr "Vinyl arc"
+
+msgid "开放谱线"
+msgstr "Open staff"
+
+msgid "踏板铭牌"
+msgstr "Pedalboard"
+
+msgid "排练谱夹"
+msgstr "Score clipboard"
+
+msgid "玻璃夹层"
+msgstr "Laminated glass"
+
+msgid "室内导视"
+msgstr "Studio signs"
 
 msgid "字体名称"
 msgstr "Font family"
@@ -168,8 +210,8 @@ msgstr "Panel color"
 msgid "恢复默认颜色"
 msgstr "Reset colors"
 
-msgid " · %d 个文件无法读取\n%s"
-msgstr " · %d unreadable files\n%s"
+msgid " · %d 个文件无法读取"
+msgstr " · %d unreadable files"
 
 msgid " · 放入 MIDI 后点击刷新曲库"
 msgstr " · Add MIDI files, then refresh songs"
@@ -384,6 +426,33 @@ msgstr "Ready to start"
 msgid "判定宽容度（近似）"
 msgstr "Timing tolerance (approximate)"
 
+msgid "判定宽容度"
+msgstr "Timing tolerance"
+
+msgid "严格"
+msgstr "Strict"
+
+msgid "标准"
+msgstr "Standard"
+
+msgid "宽松"
+msgstr "Lenient"
+
+msgid "自定义"
+msgstr "Custom"
+
+msgid "谱面滚动"
+msgstr "Score scrolling"
+
+msgid "固定速度"
+msgstr "Constant speed"
+
+msgid "自适应缩放"
+msgstr "Adaptive spacing"
+
+msgid "数值越大越宽松，下一局生效。\nPERFECT ±%.0f ms，GOOD ±%.0f ms，最外层 ±%.0f ms。"
+msgstr "Higher values are more forgiving and apply on the next run.\nPERFECT ±%.0f ms, GOOD ±%.0f ms, outer window ±%.0f ms."
+
 msgid "刷新曲库"
 msgstr "Refresh songs"
 
@@ -472,6 +541,12 @@ msgstr "Recognizing sustain"
 msgid "已应用游戏校准：%+.1f ms"
 msgstr "Game calibration applied: %+.1f ms"
 
+msgid "已应用延迟补偿"
+msgstr "Compensation applied"
+
+msgid "已应用延迟补偿 · 3弦"
+msgstr "Compensation applied · String 3"
+
 msgid "已应用（%+.1f ms）"
 msgstr "Applied (%+.1f ms)"
 
@@ -480,6 +555,12 @@ msgstr "Paused"
 
 msgid "应用校准"
 msgstr "Apply calibration"
+
+msgid "应用延迟补偿"
+msgstr "Apply compensation"
+
+msgid "应用延迟补偿 · 3弦"
+msgstr "Apply compensation · String 3"
 
 msgid "应用校准（%+.1f ms）· 3弦"
 msgstr "Apply (%+.1f ms) · String 3"
@@ -492,6 +573,15 @@ msgstr "Noise %.1f · Open %.1f · Sustain close %.1f dBFS"
 
 msgid "延迟校准 · 一弦空弦"
 msgstr "Latency calibration · Open string 1"
+
+msgid "延迟补偿"
+msgstr "Latency compensation"
+
+msgid "延迟补偿 %+.1f ms"
+msgstr "Latency compensation %+.1f ms"
+
+msgid "延迟补偿 — ms"
+msgstr "Latency compensation — ms"
 
 msgid "开启"
 msgstr "Open"
@@ -511,8 +601,17 @@ msgstr "The native capture module currently supports macOS and Windows. The Godo
 msgid "当前输入尚未应用游戏校准"
 msgstr "No game calibration applied to this input"
 
+msgid "当前延迟补偿：%+.1f ms"
+msgstr "Current compensation: %+.1f ms"
+
+msgid "当前延迟补偿：未设置"
+msgstr "Current compensation: not set"
+
 msgid "得分 %d / %d · 最高连击 %d"
 msgstr "Score %d / %d · Best combo %d"
+
+msgid "得分 %d / %d · 最高连击 %d\n输入设置已更改，本轮将重新开始。"
+msgstr "Score %d / %d · Best combo %d\nInput settings changed. This attempt will restart."
 
 msgid "得分 %d · 连击 %d"
 msgstr "Score %d · Combo %d"
@@ -670,6 +769,9 @@ msgstr "Could not open the audio lab."
 msgid "清除当前输入的游戏校准"
 msgstr "Clear calibration for this input"
 
+msgid "清除当前延迟补偿"
+msgstr "Clear delay compensation"
+
 msgid "清除校准"
 msgstr "Clear calibration"
 
@@ -757,6 +859,12 @@ msgstr "Menu cue volume"
 msgid "节拍器声音"
 msgstr "Metronome sound"
 
+msgid "本音偏差 %+.1f ms"
+msgstr "Note offset %+.1f ms"
+
+msgid "本音偏差 — ms"
+msgstr "Note offset — ms"
+
 msgid "补偿 %+.1f ms；按设备、通道、采样率、缓冲和识别窗口分别保存。"
 msgstr "Offset %+.1f ms; saved separately by device, channel, sample rate, buffer and analysis window."
 
@@ -765,6 +873,9 @@ msgstr "Let both inputs hear the same pluck."
 
 msgid "设备在初始化时断开，请重新连接。"
 msgstr "The device disconnected during initialization. Reconnect it."
+
+msgid "延迟补偿已应用，但保存失败；重启后需重新填写。"
+msgstr "Compensation applied in this session, but saving failed. Enter it again after restarting."
 
 msgid "设置"
 msgstr "Settings"
@@ -789,6 +900,9 @@ msgstr "Analysis window"
 
 msgid "请先完成系统麦克风权限提示，再停止或重新开始。"
 msgstr "Respond to the system microphone permission prompt before stopping or restarting."
+
+msgid "请先选择有效的输入设备。"
+msgstr "Select a valid input device first."
 
 msgid "请在设置中选择输入 A 和输入 B。"
 msgstr "Select input A and input B in Settings."
@@ -1166,6 +1280,9 @@ msgstr "Select an input device in Settings."
 msgid "请安静 2 秒，正在识别底噪…"
 msgstr "Stay quiet for 2 seconds while the noise floor is measured…"
 
+msgid "吉他输入过大，容易破音。请调低吉他音量或声卡输入增益。"
+msgstr "Guitar input is near clipping. Turn down the guitar or interface input gain."
+
 msgid "调音器"
 msgstr "Tuner"
 
@@ -1199,11 +1316,26 @@ msgstr "%.1f%%"
 msgid "命中率 %.1f%% · 延音完成率 %.1f%%"
 msgstr "Hits %.1f%% · Sustain %.1f%%"
 
+msgid "命中率 %.1f%% · 延音完成率 —"
+msgstr "Hits %.1f%% · Sustain —"
+
+msgid "命中率 %.1f%% · 延音完成率 —\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Hits %.1f%% · Sustain —\nTechniques %d / %d · %d bonus pts"
+
+msgid "命中率 — · 延音完成率 —"
+msgstr "Hits — · Sustain —"
+
 msgid "曲目进度"
 msgstr "Song progress"
 
 msgid "演奏评分"
 msgstr "Performance score"
+
+msgid "当前演奏评分"
+msgstr "Current performance score"
+
+msgid "截至暂停位置，按已到达的音符和延音计算。"
+msgstr "Calculated from the notes and sustain reached before pausing."
 
 msgid "全 Good、延音完整且技巧全部完成 = 100%；Perfect 可超过 100%。"
 msgstr "All Good with full sustain and every technique completed = 100%; Perfect can exceed 100%."
@@ -2345,6 +2477,9 @@ msgstr "Four beats between loops"
 msgid "跳过当前音符"
 msgstr "Skip this note"
 
+msgid "上一个音符"
+msgstr "Previous note"
+
 msgid "第 %d 轮 · 演奏评分"
 msgstr "Round %d · Performance"
 
@@ -2398,6 +2533,9 @@ msgstr "Section complete"
 
 msgid "%d BPM · %s 拍 · %d 个音符\n时长 %s"
 msgstr "%d BPM · %s time · %d notes\nLength %s"
+
+msgid "%d BPM · %s 拍\n%d 个音符 · 时长 %s"
+msgstr "%d BPM · %s time\n%d notes · Length %s"
 
 msgid "变调夹 · %d 品"
 msgstr "Capo · fret %d"
@@ -3032,26 +3170,29 @@ msgstr "Sound and effects"
 msgid "舞台与美术"
 msgstr "Stage and artwork"
 
-msgid "许可与来源"
-msgstr "Licenses and sources"
+msgid "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\n游戏引擎。[url=source:godot]项目来源[/url] · [url=license:godot]许可正文[/url] · [url=license:godot_third_party]引擎第三方声明[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\n用于曲谱导入和生成伴奏 MIDI。修正了回跳后的结尾选择和延音时值。[url=source:alphatab]项目来源[/url] · [url=license:alphatab]许可正文[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\n用于低延迟降噪。跳过未启用的滤波器初始化，并调整了 Windows 的 AVX 检测。[url=source:specbleach]项目来源[/url] · [url=license:specbleach]许可正文[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\n采用 S-s3 模型的音高、辅助起音参数和校准数据，由本项目以原生 C 实现推理。[url=source:jit_mpe]项目来源[/url] · [url=license:jit_mpe]许可正文[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]项目来源[/url] · [url=license:cjson]许可正文[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling；TinySoundFont 基于 Steve Folta 的 SFZero\n歌曲伴奏与 MIDI 读取；分别采用 MIT 与 zlib 许可。[url=source:tinysoundfont]项目来源[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\n随 libspecbleach 使用，保留其独立版权与许可。[url=license:pffft]许可正文[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\n乐谱符号字体。[url=source:bravura]项目来源[/url] · [url=license:bravura]许可正文[/url]"
+msgstr "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\nGame engine. [url=source:godot]Source[/url] · [url=license:godot]License[/url] · [url=license:godot_third_party]Engine third-party notices[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\nImports scores and generates accompaniment MIDI. Patched repeat endings and tied-note durations. [url=source:alphatab]Source[/url] · [url=license:alphatab]License[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\nLow-latency noise reduction. Skips setup for unused filters and uses revised AVX detection on Windows. [url=source:specbleach]Source[/url] · [url=license:specbleach]License[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\nUses the S-s3 model's pitch and auxiliary onset parameters and calibration data, with inference implemented in native C. [url=source:jit_mpe]Source[/url] · [url=license:jit_mpe]License[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]Source[/url] · [url=license:cjson]License[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling; TinySoundFont is based on SFZero by Steve Folta\nSong accompaniment and MIDI reading; MIT and zlib respectively. [url=source:tinysoundfont]Source[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\nUsed with libspecbleach; retains its own copyright and license. [url=license:pffft]License[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\nMusic notation font. [url=source:bravura]Source[/url] · [url=license:bravura]License[/url]"
 
-msgid "舞台来源记录"
-msgstr "Stage source records"
+msgid "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\n轻量伴奏音源，取自 alphaTab 1.8.4，音源文件未修改。[url=source:sonivox]来源[/url] · [url=license:sonivox]许可声明[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\n每根空弦只取 800 毫秒做菜单提示音，调整了电平和淡入淡出。[url=source:menu_strings]采样来源[/url] · [url=license:menu_strings]许可正文[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\n箱体音色只取 LargeCombo 和 HighPowerStack 的静态左声道响应，重新采样并统一电平。[url=source:airwindows]项目来源[/url] · [url=license:airwindows]许可正文[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\n混响沿用 Freeverb 的 12 组延迟长度，反馈网络重新实现，混合方式参考 [url=source:signalsmith]Geraint Luff（Signalsmith Audio）[/url]。[url=source:freeverb]原始实现镜像[/url] · [url=license:freeverb]作者声明[/url]"
+msgstr "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\nLightweight accompaniment sound bank from alphaTab 1.8.4, used without modifying the sound bank file. [url=source:sonivox]Source[/url] · [url=license:sonivox]License notice[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\nMenu cues use an 800 ms excerpt from each open-string recording, with adjusted levels and fades. [url=source:menu_strings]Sample source[/url] · [url=license:menu_strings]License[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\nCabinet sounds use the static left-channel responses from LargeCombo and HighPowerStack, resampled and level-matched. [url=source:airwindows]Source[/url] · [url=license:airwindows]License[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\nThe reverb retains Freeverb's 12 delay lengths. Its feedback network was rebuilt with mixing based on [url=source:signalsmith]Geraint Luff's Signalsmith Audio design[/url]. [url=source:freeverb]Original implementation mirror[/url] · [url=license:freeverb]Author’s notice[/url]"
 
-msgid "此版本未包含该许可文件。"
-msgstr "This build does not include this license file."
-
-msgid "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\n游戏引擎。[url=source:godot]项目来源[/url] · [url=license:godot]许可正文[/url] · [url=license:godot_third_party]引擎第三方声明[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\n用于曲谱导入。[url=source:alphatab]项目来源[/url] · [url=license:alphatab]许可正文[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\n音频降噪，包含本项目的低延迟修改。[url=source:specbleach]项目来源[/url] · [url=license:specbleach]许可与修改说明[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\n吉他音高识别。[url=source:jit_mpe]项目来源[/url] · [url=license:jit_mpe]许可与来源记录[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]项目来源[/url] · [url=license:cjson]许可正文[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling；TinySoundFont 基于 Steve Folta 的 SFZero\n歌曲伴奏与 MIDI 读取；分别采用 MIT 与 zlib 许可。[url=source:tinysoundfont]项目来源[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\n随 libspecbleach 使用，保留其独立版权与许可。[url=license:pffft]许可正文[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\n乐谱符号字体。[url=source:bravura]项目来源[/url] · [url=license:bravura]许可正文[/url]"
-msgstr "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\nGame engine. [url=source:godot]Source[/url] · [url=license:godot]License[/url] · [url=license:godot_third_party]Engine third-party notices[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\nUsed for score import. [url=source:alphatab]Source[/url] · [url=license:alphatab]License[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\nAudio noise reduction, including low-latency changes for this game. [url=source:specbleach]Source[/url] · [url=license:specbleach]License and changes[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\nGuitar pitch recognition. [url=source:jit_mpe]Source[/url] · [url=license:jit_mpe]License and provenance[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]Source[/url] · [url=license:cjson]License[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling; TinySoundFont is based on SFZero by Steve Folta\nSong accompaniment and MIDI reading; MIT and zlib respectively. [url=source:tinysoundfont]Source[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\nUsed with libspecbleach; retains its own copyright and license. [url=license:pffft]License[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\nMusic notation font. [url=source:bravura]Source[/url] · [url=license:bravura]License[/url]"
-
-msgid "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\n轻量伴奏音源，取自 alphaTab 1.8.4，音源文件未修改。[url=source:sonivox]来源[/url] · [url=license:sonivox]许可与声明[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\n六根弦的真实录音用于菜单提示音；已裁剪、调整电平并加入淡入淡出。[url=source:menu_strings]采样来源[/url] · [url=license:menu_strings]许可正文[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\n箱体音色，采用并调整了两组静态响应。[url=source:airwindows]项目来源[/url] · [url=license:airwindows]许可与修改说明[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\n混响音色，改编自原始混响网络。[url=source:freeverb]原始实现镜像[/url] · [url=license:freeverb]作者声明与改编记录[/url]"
-msgstr "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\nLightweight accompaniment sound bank from alphaTab 1.8.4, used without modifying the sound bank file. [url=source:sonivox]Source[/url] · [url=license:sonivox]License and notices[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\nRecordings of all six strings provide menu cues, with trimming, level adjustment and fades. [url=source:menu_strings]Sample source[/url] · [url=license:menu_strings]License[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\nCabinet sound, using two adapted static responses. [url=source:airwindows]Source[/url] · [url=license:airwindows]License and changes[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\nReverb sound, adapted from the original reverb network. [url=source:freeverb]Original implementation mirror[/url] · [url=license:freeverb]Author’s notice and adaptation notes[/url]"
-
-msgid "爵士酒吧背景由本项目布景、调整材质灯光并渲染为视频。下面列出其中使用的模型、贴图和美术来源。\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\n导入后调整为红色漆面并修改摆位。[url=source:es335]模型来源[/url] · [url=source:ccby]CC BY 4.0[/url] · [url=license:es335]署名记录[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\n本地来源记录为 CC0；场景中调整部分材质与摆位。[url=source:piano]钢琴[/url] · [url=source:drums]鼓组[/url] · [url=source:table_lamp]桌灯[/url]\n\n[b]Double Bass[/b] · Grab3D\n本地来源记录为 CC0。[url=source:bass]模型来源[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet：Rico Cilliers、colormass；Plank Flooring 与 Dark Wood：Dario Barresi、Dimitrios Savva、Rico Cilliers。另使用 Red Brick 与 Dining Chair 02，现有记录未列个人作者。\n[url=source:velvet]绒布[/url] · [url=source:flooring]地板[/url] · [url=source:dark_wood]深色木纹[/url] · [url=source:brick]砖墙[/url] · [url=source:chair]座椅[/url] · [url=source:polyhaven_license]许可[/url]\n\n[b]效果器美术[/b]\n生图模型：GPT Image 2。外壳、字标、旋钮与开关分层制作。"
-msgstr "The jazz-bar background was staged, relit and rendered into video for this project. The models, textures and artwork used in it are credited below.\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\nAdjusted to a red lacquer finish and repositioned after import. [url=source:es335]Model source[/url] · [url=source:ccby]CC BY 4.0[/url] · [url=license:es335]Attribution record[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\nLocal source records identify these as CC0; some materials and positions were adjusted for the scene. [url=source:piano]Piano[/url] · [url=source:drums]Drums[/url] · [url=source:table_lamp]Table lamp[/url]\n\n[b]Double Bass[/b] · Grab3D\nLocal source records identify this as CC0. [url=source:bass]Model source[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet: Rico Cilliers and colormass. Plank Flooring and Dark Wood: Dario Barresi, Dimitrios Savva and Rico Cilliers. Red Brick and Dining Chair 02 are also used; the existing records do not name individual authors for these two assets.\n[url=source:velvet]Velvet[/url] · [url=source:flooring]Flooring[/url] · [url=source:dark_wood]Dark wood[/url] · [url=source:brick]Brick[/url] · [url=source:chair]Chair[/url] · [url=source:polyhaven_license]License[/url]\n\n[b]Effects artwork[/b]\nImage generation model: GPT Image 2. Layered enclosure, wordmark, knob and switch assets."
+msgid "[b]排练棚背景[/b]\n室内和乐器由本项目建模并在 Blender 渲染。电吉他琴体正面和琴头取自同一幅生成的絮状枫木贴图，分别取样，另做深绿染色与透明亮漆。\n\n[b]排练棚贴图与天光[/b] · Poly Haven · [url=license:polyhaven]CC0[/url]\n[url=source:studio_oak]White Oak Veneer[/url] · Jenelle van Heerden。逐板调整木纹方向。\n[url=source:studio_carpet]Dirty Carpet[/url] · Rohit Seervi。地毯贴图上叠加了建模的绒圈。\n[url=source:studio_sky]Kloofendal Overcast (Pure Sky)[/url] · Greg Zaal。用作天光，另加暖阳。\n\n[b]排练棚主题[/b]\n原稿生成模型为 GPT Image 2。四套主题的字标均重绘为矢量。\n[b]踏板铭牌[/b]取金属卷边和选中灯透镜，烤漆颗粒重新着色。\n[b]排练谱夹[/b]裁取金属夹、绿夹签与纸纹。\n[b]玻璃夹层[/b]的折射与选中亮光在 Godot 中实时绘制。\n[b]室内导视[/b]取样牌面纹理并重新着色。\n\n[b]音乐戏票主题[/b]\n从生成的纸面截取纤维样本，拼接成设置和音频实验室使用的纸纹。\n\n[b]爵士酒吧背景[/b]\n本项目布置场景、调整材质与灯光，再渲染为视频。\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\n导入后调整为红色漆面并修改摆位。[url=source:es335]模型来源[/url] · [url=license:es335]CC BY 4.0[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\n本地来源记录为 CC0；场景中调整部分材质与摆位。[url=source:piano]钢琴[/url] · [url=source:drums]鼓组[/url] · [url=source:table_lamp]桌灯[/url]\n\n[b]Double Bass[/b] · Grab3D\n本地来源记录为 CC0。[url=source:bass]模型来源[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet（Rico Cilliers、colormass）的颜色贴图用于幕布。Plank Flooring 与 Dark Wood（Dario Barresi、Dimitrios Savva、Rico Cilliers）的木纹用于地板和桌面。另使用 Red Brick（Rob Tuytel）与 Dining Chair 02（James Ray Cock）。\n[url=source:velvet]绒布[/url] · [url=source:flooring]地板[/url] · [url=source:dark_wood]深色木纹[/url] · [url=source:brick]砖墙[/url] · [url=source:chair]座椅[/url] · [url=license:polyhaven]许可[/url]\n\n[b]效果器美术[/b]\n生图模型：GPT Image 2。外壳、字标、旋钮和开关分层制作。表针和指示灯随音频或开关状态绘制。"
+msgstr "[b]Rehearsal studio background[/b]\nThe room and instruments were modeled for the game and rendered in Blender. The electric guitar body and headstock use separate crops of the same generated quilted maple texture, with a dark green stain and glossy clear coat added in Blender.\n\n[b]Rehearsal studio textures and skylight[/b] · Poly Haven · [url=license:polyhaven]CC0[/url]\n[url=source:studio_oak]White Oak Veneer[/url] · Jenelle van Heerden. Wood grain was oriented for each panel.\n[url=source:studio_carpet]Dirty Carpet[/url] · Rohit Seervi. Modeled yarn loops were added over the carpet texture.\n[url=source:studio_sky]Kloofendal Overcast (Pure Sky)[/url] · Greg Zaal. Used for ambient light, with warm sunlight added separately.\n\n[b]Rehearsal studio themes[/b]\nConcept art generated with GPT Image 2. The four wordmarks were redrawn as vectors.\n[b]Pedalboard[/b] uses the rolled metal edges and indicator lens, with recolored enamel grain.\n[b]Score clipboard[/b] uses crops of the metal clip, green tab and paper grain.\n[b]Laminated glass[/b] has real-time refraction and selection glints drawn by Godot.\n[b]Studio signs[/b] uses a recolored sample of the sign texture.\n\n[b]Concert ticket theme[/b]\nCropped fibers from a generated paper sample were blended into the paper texture used in Settings and the Audio Lab.\n\n[b]Jazz bar background[/b]\nThe scene was staged, relit and rendered into video for the game.\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\nAdjusted to a red lacquer finish and repositioned after import. [url=source:es335]Model source[/url] · [url=license:es335]CC BY 4.0[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\nLocal source records identify these as CC0; some materials and positions were adjusted for the scene. [url=source:piano]Piano[/url] · [url=source:drums]Drums[/url] · [url=source:table_lamp]Table lamp[/url]\n\n[b]Double Bass[/b] · Grab3D\nLocal source records identify this as CC0. [url=source:bass]Model source[/url]\n\n[b]Poly Haven[/b] · CC0\nThe curtains use the color map from Velour Velvet (Rico Cilliers and colormass). The floor and tabletops use wood textures from Plank Flooring and Dark Wood (Dario Barresi, Dimitrios Savva and Rico Cilliers). The scene also uses Red Brick (Rob Tuytel) and Dining Chair 02 (James Ray Cock).\n[url=source:velvet]Velvet[/url] · [url=source:flooring]Flooring[/url] · [url=source:dark_wood]Dark wood[/url] · [url=source:brick]Brick[/url] · [url=source:chair]Chair[/url] · [url=license:polyhaven]License[/url]\n\n[b]Effects artwork[/b]\nImage generation model: GPT Image 2. Enclosures, wordmarks, knobs and switches are layered assets. Meter needles and indicator lights are drawn in response to audio or switch state."
 
 msgid "声音与设备"
 msgstr "Audio"
+
+msgid "音频设备"
+msgstr "Audio devices"
+
+msgid "总音量"
+msgstr "Master volume"
+
+msgid "恢复默认音量"
+msgstr "Restore default volume"
+
+msgid "伴奏"
+msgstr "Accompaniment"
 
 msgid "游戏"
 msgstr "Gameplay"
@@ -3104,6 +3245,9 @@ msgstr "Programming"
 msgid "美术"
 msgstr "Art"
 
+msgid "音频引擎"
+msgstr "Audio Engine"
+
 msgid "测试"
 msgstr "Testing"
 
@@ -3121,6 +3265,15 @@ msgstr "Windowed"
 
 msgid "全屏模式"
 msgstr "Fullscreen"
+
+msgid "背景视频"
+msgstr "Background video"
+
+msgid "爵士酒吧"
+msgstr "Jazz Bar"
+
+msgid "排练棚"
+msgstr "Rehearsal Studio"
 
 msgid "吉他1"
 msgstr "Guitar 1"

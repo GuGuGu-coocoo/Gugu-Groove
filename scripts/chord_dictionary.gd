@@ -22,6 +22,7 @@ func _ready() -> void:
 	search.text_changed.connect(func(_text: String) -> void: _set_search_error(false))
 	%Find.pressed.connect(func() -> void: _search_for(search.text))
 	gallery.minimum_size_changed.connect(_fit_first_row, CONNECT_DEFERRED)
+	gallery_scroll.resized.connect(_fit_card_widths)
 	_style_controls()
 	_translate_controls()
 	_refresh_chord_names()
@@ -46,6 +47,15 @@ func _style_controls() -> void:
 		for control in [picker, popup]:
 			if control.get_theme_font_size("font_size") != font_size:
 				control.add_theme_font_size_override("font_size", font_size)
+	var root_width := 0.0
+	var chord_width := 0.0
+	for root_index in Chords.ROOTS.size():
+		root_width = maxf(root_width, symbol_font.get_string_size(Chords.ROOTS[root_index], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+		for symbol: String in Chords.MOVABLE:
+			var chord_name := Chords.chord_name(root_index, symbol)
+			chord_width = maxf(chord_width, symbol_font.get_string_size(chord_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	_fit_picker(tonic, root_width)
+	_fit_picker(chord_index, chord_width)
 	var search_size := roundi(font_size * 0.8)
 	for control in [search, %Find]:
 		if control.get_theme_font_size("font_size") != search_size:
@@ -57,6 +67,12 @@ func _style_controls() -> void:
 			control.add_theme_font_size_override("font_size", footnote_size)
 	# One upright symbol per line keeps even a single C readable from the side.
 	%Name.custom_minimum_size.x = ceilf(symbol_font.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x) + 4
+
+
+func _fit_picker(picker: OptionButton, caption_width: float) -> void:
+	var arrow := picker.get_theme_icon("arrow")
+	var padding := picker.get_theme_stylebox("normal").get_minimum_size().x + picker.get_theme_constant("arrow_margin")
+	picker.custom_minimum_size.x = ceilf(caption_width + padding + (arrow.get_width() if arrow != null else 0))
 
 
 func _translate_controls() -> void:
@@ -94,6 +110,7 @@ func _refresh_chord_names() -> void:
 func _select_chord() -> void:
 	_set_search_error(false)
 	%Name.text = chord_index.get_item_text(chord_index.selected)
+	%Name.tooltip_text = %Name.text
 	_set_shapes(Chords.voicings(tonic.selected, chord_index.get_item_metadata(chord_index.selected)))
 
 
@@ -107,7 +124,19 @@ func _set_shapes(shapes: Array[Dictionary]) -> void:
 		gallery.add_child(card)
 	gallery_scroll.scroll_vertical = 0
 	_translate_cards()
+	_fit_card_widths()
 	_fit_first_row()
+
+
+func _fit_card_widths() -> void:
+	if gallery.get_child_count() == 0: return
+	var gaps := gallery.get_theme_constant("h_separation") * (gallery.columns - 1)
+	var diagram: Control = gallery.get_child(0).get_node("%Diagram")
+	var min_width := diagram.get_combined_minimum_size().x
+	var bar_width := gallery_scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	gallery_scroll.custom_minimum_size.x = min_width * gallery.columns + gaps + bar_width
+	var width := maxf(min_width, floorf((gallery_scroll.size.x - gaps - bar_width) / gallery.columns))
+	for card: Control in gallery.get_children(): card.custom_minimum_size.x = width
 
 
 func _fit_first_row() -> void:
@@ -120,9 +149,9 @@ func _fit_first_row() -> void:
 
 func _translate_cards() -> void:
 	for card in gallery.get_children():
-		card.get_node("RootCaption/Lead").text = tr("根音在")
 		var shape: Dictionary = card.get_node("%Diagram").shape
 		var numbers := PackedStringArray()
 		for string: int in shape.root_strings:
 			numbers.append(str(6 - string))
-		card.get_node("%RootPosition").text = tr_n("第 %s 弦", "第 %s 弦", numbers.size()) % tr("、", "chord strings").join(numbers)
+		var strings := tr_n("第 %s 弦", "第 %s 弦", numbers.size()) % tr("、", "chord strings").join(numbers)
+		card.get_node("%RootPosition").text = tr("根音在") + " " + strings

@@ -11,14 +11,18 @@ const COLORS := [Color("f18b9c"), Color("e4ca77"), Color("88b9f0"), Color("efb68
 const INK := Color("e8e9e7")
 const RULE := Color("a8bdce", 0.62)
 const HIT := Color("bee3fa")
+const MAX_SIGNATURE_GLYPHS := 14
 const SHARP_LINES := [0, 3, -1, 2, 5, 1, 4]
 const FLAT_LINES := [4, 1, 5, 2, 6, 3, 7]
+const TECHNIQUE_CAPTIONS := [["palm_mute", "P.M."], ["let_ring", "l.r."], ["tap", "T"], ["slap", "S"],
+	["pop", "P"], ["trill", "tr."], ["tremolo", "trem."]]
 
 @export var editor_demo := true
 var highway
 var _notation := Notation.new()
 var _symbols := Markings.new()
 var _events: Array[Dictionary] = []
+var _ending_keys := PackedInt32Array()
 var _minimum_step := 37
 var _maximum_step := 45
 var _space := 18.0
@@ -26,6 +30,15 @@ var _top := 0.0
 var _hit := 108.0
 var _score_right := 1000.0
 var _timeline_right := 1000.0
+var _left_beat := 0.0
+var _right_beat := 0.0
+var _head_beat_offsets := Vector2.ZERO
+var _beat_positions := {}
+var _staff_from_global := Transform2D.IDENTITY
+var _highway_to_global := Transform2D.IDENTITY
+var _highway_hit := 0.0
+var _highway_end := 0.0
+var _drawing_scroll := false
 var _canvas: Control
 var _now := 0
 var _wall := 0
@@ -48,29 +61,54 @@ var _defer_captions := false
 
 
 func _ready() -> void:
+	set_process(Engine.is_editor_hint())
 	_chord_font.font_names = PackedStringArray(["Times New Roman", "Liberation Serif", "Noto Serif"])
 	_chord_font.font_weight = 700
 	if editor_demo and highway == null and _events.is_empty(): _set_demo()
 
 
-func set_track(track: Dictionary) -> void:
+func set_track(track: Dictionary, prepared: Dictionary = {}) -> void:
+	if prepared.is_empty(): prepared = prepare_track(track)
 	_runtime_by_id.clear()
-	_notation.configure(track)
-	_events.clear()
-	_minimum_step = 25 if _notation.clef == "bass" else 37
-	_maximum_step = _minimum_step + 8
-	for bar: Dictionary in _notation.bars:
-		for event: Dictionary in bar.get("events", []):
-			_events.append(event)
-			for note: Dictionary in event.get("notes", []):
-				_minimum_step = mini(_minimum_step, int(note.step))
-				_maximum_step = maxi(_maximum_step, int(note.step))
-	_events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.beat) < float(b.beat))
+	_notation = prepared.notation
+	_events = prepared.events
+	_ending_keys = prepared.ending_keys
+	_head_beat_offsets = prepared.head_offsets
+	_minimum_step = prepared.minimum_step
+	_maximum_step = prepared.maximum_step
 	queue_redraw()
 
 
+static func prepare_track(track: Dictionary) -> Dictionary:
+	var notation := Notation.new()
+	notation.configure(track)
+	var events: Array[Dictionary] = []
+	var ending_keys := PackedInt32Array()
+	var offsets := Vector2.ZERO
+	var minimum := 25 if notation.clef == "bass" else 37
+	var maximum := minimum + 8
+	for bar: Dictionary in notation.bars:
+		var key_changes: Array = bar.get("key_changes", [])
+		ending_keys.append(int(bar.get("key_fifths", 0)) if key_changes.is_empty() else int(key_changes.back().get("key_fifths", 0)))
+		for event: Dictionary in bar.get("events", []):
+			events.append(event)
+			var heads: Array = event.get("notes", []).duplicate()
+			heads.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.step) < int(b.step))
+			event["ordered_staff_heads"] = heads
+			for note: Dictionary in heads:
+				var offset := _head_beat(note, event) - float(event.beat)
+				offsets.x = minf(offsets.x, offset)
+				offsets.y = maxf(offsets.y, offset)
+				minimum = mini(minimum, int(note.step))
+				maximum = maxi(maximum, int(note.step))
+	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.beat) < float(b.beat))
+	return {"notation": notation, "events": events, "ending_keys": ending_keys,
+		"head_offsets": offsets, "minimum_step": minimum, "maximum_step": maximum}
+
+
 func _process(_delta: float) -> void:
-	if is_visible_in_tree() and (Engine.is_editor_hint() or highway != null): queue_redraw()
+	# During play, the Highway redraws the staff after updating the shared view.
+	if Engine.is_editor_hint() and is_visible_in_tree(): queue_redraw()
 
 
 func _set_demo() -> void:
@@ -89,8 +127,17 @@ func _draw() -> void:
 	var controller: GuitarFeelLab = highway.controller if highway != null else null
 	_now = controller._now() if controller != null else 0
 	_wall = int(controller.clock_usec.call()) if controller != null else 0
-	_hit = _local_x(highway._hit_x()) if highway != null else 108.0
-	_timeline_right = _local_x(highway.score_end_x()) if highway != null else size.x
+	if highway != null:
+		_staff_from_global = get_global_transform().affine_inverse()
+		_highway_to_global = highway.get_global_transform()
+		_highway_hit = highway._hit_x()
+		_highway_end = highway.score_end_x()
+		_hit = _local_x(_highway_hit)
+		_timeline_right = _local_x(_highway_end)
+	else:
+		_hit = 108.0
+		_timeline_right = size.x
+	_beat_positions.clear()
 	_targets.clear()
 	_source_targets.clear()
 	if controller != null:
@@ -114,14 +161,18 @@ func _draw() -> void:
 	# Preserve the four-bar x scale. Only clip scrolling ink at the left edge
 	# of the fixed time signature; staff rules continue to the screen edge.
 	_score_right = _draw_header(controller) - 6.0
+	_left_beat = _beat_at_x(_hit, controller)
+	_right_beat = _beat_at_x(_score_right, controller)
 	_scroll_clip.size = Vector2(maxf(1.0, _score_right), size.y)
 	_scroll_content.queue_redraw()
 
 
 func draw_scroll(canvas: Control) -> void:
 	_canvas = canvas
+	_drawing_scroll = true
 	var controller: GuitarFeelLab = highway.controller if highway != null else null
 	_draw_bars(controller)
+	_draw_sustain_glows(controller)
 	_anchors.clear()
 	_source_anchors.clear()
 	_visible_events.clear()
@@ -130,7 +181,11 @@ func draw_scroll(canvas: Control) -> void:
 	_defer_captions = true
 	var left_beat := controller.beat_at_time(_now) if controller != null else -1.0
 	var right_beat := controller.beat_at_time(_now + roundi((controller.scroll_horizon_s + 5.0) * 1000000.0)) if controller != null else 8.0
-	for i in range(_first_event(left_beat - 2.0), _events.size()):
+	# Written event times can precede or follow individual heads in a brush,
+	# tie or grace group. Keep those offsets when rejecting offscreen events.
+	left_beat = maxf(left_beat - 2.0, _beat_at_x(_hit - 28.0, controller) - _head_beat_offsets.y - 0.0001)
+	right_beat = minf(right_beat, _right_beat - _head_beat_offsets.x + 0.0001)
+	for i in range(_first_at_or_after(_events, left_beat), _events.size()):
 		var event := _events[i]
 		if float(event.beat) > right_beat: break
 		if controller != null and (float(event.beat) < controller.practice_start_beat - 0.0001 or float(event.beat) >= controller._loop_beats): continue
@@ -153,6 +208,42 @@ func draw_scroll(canvas: Control) -> void:
 		_canvas.draw_line(Vector2(_hit, 14), Vector2(_hit, size.y - 14), Color(HIT, 0.10), 7.0, true)
 		_canvas.draw_line(Vector2(_hit, 14), Vector2(_hit, size.y - 14), Color(HIT, 0.90), 2.5, true)
 	_draw_judgements()
+	_drawing_scroll = false
+
+
+func _draw_sustain_glows(controller: GuitarFeelLab) -> void:
+	if controller == null or not controller.follow_active or controller.phase == "complete": return
+	for note: Dictionary in controller.target_notes:
+		var due := int(note.due_usec)
+		if due > _now: break
+		var end := due + int(note.duration_usec)
+		if end <= _now or note.status != "hit" or note.get("score_assist", false): continue
+		var marks: Array = note.get("techniques", [])
+		var harmonic := marks.has("harmonic")
+		var vibrato: bool = highway._pure_vibrato(note)
+		if not (harmonic or vibrato or marks.has("let_ring")): continue
+		var info := _notation.note_info(note)
+		var point := Vector2(_hit + 1.0, _step_y(float(info.step)))
+		var age := float(_now - due) / 1000000.0
+		var release := minf(0.26, float(end - due) / 1000000.0 * 0.60)
+		var strength := smoothstep(0.0, release, float(end - _now) / 1000000.0)
+		strength *= 1.0 if controller.is_note_sounding(note) else 0.66
+		var tint: Color = COLORS[clampi(int(note.string), 0, COLORS.size() - 1)]
+		if vibrato:
+			var cycle := TAU * age * 1000000.0 / float(highway.BOARD_VIBRATO_PERIOD_USEC)
+			point.x += sin(cycle) * _space * 0.12
+		_draw_sustain_light(point, tint, strength, age, harmonic)
+
+
+func _draw_sustain_light(point: Vector2, tint: Color, strength: float, age: float, harmonic: bool) -> void:
+	var radius := _space * (0.58 + 0.10 * sin(TAU * age * 1.9))
+	var size_px := Vector2(radius * 2.7, radius * 2.1)
+	_canvas.draw_texture_rect(highway._halo_texture, Rect2(point - size_px * 0.5, size_px), false, Color(tint, strength * 0.92))
+	_canvas.draw_circle(point, _space * 0.10, Color(tint.lerp(Color.WHITE, 0.70), strength * 0.90), true, -1.0, true)
+	if harmonic:
+		var phase := fposmod(age * 1.8, 1.0)
+		var ripple := lerpf(_space * 0.22, _space * 0.82, phase)
+		_canvas.draw_arc(point, ripple, 0.0, TAU, 30, Color(tint, sin(PI * phase) * strength * 0.52), 1.2, true)
 
 
 func _layout_staff() -> void:
@@ -180,7 +271,8 @@ func line_spacing() -> float:
 
 func spacing_columns() -> Array[Dictionary]:
 	# Normalized ink widths are independent of the live horizontal mapping.
-	# Merge simultaneous voices instead of counting a chord as several attacks.
+	# Reserve full spacing for played headings. Rests, attached graces and
+	# continuations keep their positions without setting the whole chart scale.
 	var unit := 20.0
 	var columns := {}
 	var base := 25 if _notation.clef == "bass" else 37
@@ -188,15 +280,13 @@ func spacing_columns() -> Array[Dictionary]:
 		var denominator := int(event.get("denominator", 4))
 		var dots := int(event.get("dots", 0))
 		var grace := int(event.get("grace_type", 0)) > 0 or int(event.get("grace_before", 0)) > 0
-		var note_scale := 0.68 if grace else 1.0
-		var notes: Array = event.get("notes", [])
-		if notes.is_empty():
-			var width := MUSIC.get_char_size(_rest_glyph(denominator), roundi(unit * 4.0)).x / unit
-			if dots > 0: width = maxf(width, 1.4 + (dots - 1) * 0.32)
-			_merge_spacing_column(columns, float(event.beat), 0.0, width)
-			continue
+		if grace: continue
+		var notes: Array = event.get("notes", []).filter(func(info: Dictionary) -> bool:
+			return not info.get("tie_in", false) and not info.get("score_assist", false) \
+				and not (info.get("techniques", []).has("legato_slide") and not info.get("attack_required", true)))
+		if notes.is_empty(): continue
 		var head := 0xE0A2 if denominator == 1 else (0xE0A3 if denominator == 2 else 0xE0A4)
-		var head_width := MUSIC.get_char_size(head, roundi(unit * 4.0 * note_scale)).x / unit
+		var head_width := MUSIC.get_char_size(head, roundi(unit * 4.0)).x / unit
 		var ordered := notes.duplicate()
 		ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.step) < float(b.step))
 		var up := (float(ordered.front().step) + float(ordered.back().step)) * 0.5 < base + 4
@@ -206,18 +296,13 @@ func spacing_columns() -> Array[Dictionary]:
 		var event_beat := INF
 		var finger_heads: Array[Dictionary] = []
 		for info: Dictionary in ordered:
-			if not bool(info.get("tie_in", false)) or not str(info.get("left_hand_finger", "")).is_empty():
-				event_beat = minf(event_beat, _head_beat(info, event))
-		if event_beat == INF: continue
+			event_beat = minf(event_beat, _head_beat(info, event))
 		for info: Dictionary in ordered:
 			var y := (4.0 - (float(info.step) - base) * 0.5) * unit
-			if bool(info.get("tie_in", false)):
-				finger_heads.append({"info": info, "point": Vector2(0, y), "scale": note_scale, "width": head_width * unit})
-				continue
 			var beat := _head_beat(info, event)
 			shifted = absf(previous_step - float(info.step)) == 1.0 and is_equal_approx(previous_beat, beat) and not shifted
 			var offset := head_width * (0.82 if up else -0.82) if shifted else 0.0
-			finger_heads.append({"info": info, "point": Vector2(offset * unit, y), "scale": note_scale, "width": head_width * unit})
+			finger_heads.append({"info": info, "point": Vector2(offset * unit, y), "scale": 1.0, "width": head_width * unit})
 			previous_step = float(info.step)
 			previous_beat = beat
 			var left := minf(0.0, offset)
@@ -226,7 +311,7 @@ func spacing_columns() -> Array[Dictionary]:
 				left = minf(left, offset - 0.23)
 				right = maxf(right, offset + head_width + 0.23)
 			if bool(info.get("show_accidental", false)):
-				left = minf(left, offset - note_scale)
+				left = minf(left, offset - (1.7 if info.get("accidental_parentheses", false) else 1.0))
 			if dots > 0: right = maxf(right, offset + head_width + (dots - 1) * 0.32 + 0.10)
 			if info.get("techniques", []).has("harmonic"):
 				# A high-ledger harmonic may sit beside the head to keep the
@@ -236,8 +321,8 @@ func spacing_columns() -> Array[Dictionary]:
 			var flags := maxi(0, roundi(log(float(denominator)) / log(2.0)) - 2)
 			if flags > 0:
 				var flag := 0xE240 + (flags - 1) * 2 + int(not up)
-				var flag_width := MUSIC.get_char_size(flag, roundi(unit * 4.0 * note_scale)).x / unit
-				right = maxf(right, (1.05 if up else 0.0625) * note_scale + flag_width)
+				var flag_width := MUSIC.get_char_size(flag, roundi(unit * 4.0)).x / unit
+				right = maxf(right, (1.05 if up else 0.0625) + flag_width)
 			# Brushed strings retain their original drawing times, but belong to
 			# one attack column rather than six separately expanded attacks.
 			_merge_spacing_column(columns, event_beat, -left, right)
@@ -251,7 +336,7 @@ func spacing_columns() -> Array[Dictionary]:
 		for finger: Dictionary in _layout_fingerings(right_heads, unit, size.y * unit / _space, INF, true):
 			_merge_spacing_column(columns, event_beat, 0, maxf(0, float(finger.ink.end.x) / unit))
 	for mark: Dictionary in _notation.marks:
-		if mark.get("kind", "") != "chord": continue
+		if mark.get("kind", "") != "chord" or not columns.has(roundi(float(mark.beat) * 1000000.0)): continue
 		var font_size := roundi(clampf(unit * 0.74, 10, 17) * 1.5)
 		var width := _chord_font.get_string_size(str(mark.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x / unit
 		_merge_spacing_column(columns, float(mark.beat), 0.0, width + 1.0 / unit)
@@ -309,7 +394,7 @@ func _layout_fingerings(heads: Array, unit: float, clip_height := 0.0, clip_righ
 		var width := float(head.get("width", MUSIC.get_char_size(0xE0A4, maxi(16, roundi(_space * 4.0 * float(head.scale)))).x * scale))
 		after = maxf(after, point.x + width)
 		if bool(head.info.get("show_accidental", false)):
-			right = minf(right, point.x - unit * (float(head.scale) + 0.375))
+			right = minf(right, point.x - unit * (float(head.scale) * (1.7 if head.info.get("accidental_parentheses", false) else 1.0) + 0.375))
 	for head: Dictionary in heads:
 		var label := str(head.info.get("left_hand_finger", ""))
 		if label.is_empty(): continue
@@ -363,23 +448,35 @@ func _step_y(step: float) -> float:
 
 
 func _local_x(value: float) -> float:
-	return (get_global_transform().affine_inverse() * (highway.get_global_transform() * Vector2(value, 0))).x
+	return (_staff_from_global * (_highway_to_global * Vector2(value, 0))).x
 
 
 func _beat_x(beat: float) -> float:
 	if highway == null: return _hit + (beat + 0.5) * (_timeline_right - _hit) / 8.0
 	var controller: GuitarFeelLab = highway.controller
-	return _local_x(highway._time_x(controller.time_at_beat(beat),
-		_now, highway._hit_x(), highway.score_end_x()))
+	if not _drawing_scroll:
+		var x: float = highway._time_x(controller.time_at_beat(beat), _now, highway._hit_x(), highway.score_end_x())
+		return (get_global_transform().affine_inverse() * (highway.get_global_transform() * Vector2(x, 0))).x
+	if _beat_positions.has(beat): return _beat_positions[beat]
+	var x := _local_x(highway._time_x(controller.time_at_beat(beat), _now, _highway_hit, _highway_end))
+	_beat_positions[beat] = x
+	return x
 
 
-func _first_event(beat: float) -> int:
+func _beat_at_x(x: float, controller: GuitarFeelLab) -> float:
+	var fraction := (x - _hit) / maxf(1.0, _timeline_right - _hit)
+	if controller == null: return fraction * 8.0 - 0.5
+	return controller.beat_at_time(_now + roundi(fraction * highway._view_horizon_seconds(_now) * 1000000.0))
+
+
+static func _first_at_or_after(entries: Array[Dictionary], beat: float, after_equal := false) -> int:
 	var low := 0
-	var high := _events.size()
+	var high := entries.size()
 	while low < high:
 		@warning_ignore("integer_division")
 		var middle := (low + high) / 2
-		if float(_events[middle].beat) < beat: low = middle + 1
+		var at := float(entries[middle].beat)
+		if at < beat or (after_equal and at == beat): low = middle + 1
 		else: high = middle
 	return low
 
@@ -392,7 +489,7 @@ func _source_key(note: Dictionary) -> String:
 	return "%s/%.7f" % [note.get("source_note_id", -1), float(note.get("beat", 0.0))]
 
 
-func _head_beat(info: Dictionary, event: Dictionary) -> float:
+static func _head_beat(info: Dictionary, event: Dictionary) -> float:
 	# Written tied continuations have their own staff head, but still point
 	# to the original sustained gameplay target. Brush/grace keep real timing.
 	if bool(info.get("tie_in", false)) and float(info.beat) < float(event.beat): return float(info.get("written_beat", event.beat))
@@ -413,11 +510,10 @@ func _glyph(code: int, point: Vector2, tint := INK, scale := 1.0) -> void:
 
 
 func _draw_header(controller: GuitarFeelLab) -> float:
-	var current: Dictionary = _notation.bars[0] if not _notation.bars.is_empty() else {}
 	var beat := controller.beat_at_time(_now) if controller != null else 0.0
-	for bar: Dictionary in _notation.bars:
-		if float(bar.beat) > beat: break
-		current = bar
+	var bars := _notation.bars
+	var index := _first_at_or_after(bars, beat, true) - 1
+	var current: Dictionary = bars[maxi(0, index)] if not bars.is_empty() else {}
 	var bass := _notation.clef == "bass"
 	var fifths := int(current.get("key_fifths", 0))
 	for change: Dictionary in current.get("key_changes", []):
@@ -453,21 +549,28 @@ func _meter(value: int, x: float, y: float, scale := 1.0) -> void:
 
 
 func _draw_bars(controller: GuitarFeelLab) -> void:
-	var previous: Dictionary = {}
-	for bar: Dictionary in _notation.bars:
+	var bars := _notation.bars
+	var practice_start := controller.practice_start_beat - 0.0001 if controller != null else -INF
+	var song_end := controller._loop_beats if controller != null else INF
+	var practice_first := _first_at_or_after(bars, practice_start)
+	# Include the preceding measure for key changes within it. A change may
+	# also start past the right edge while its cancellation signs still fit.
+	var first := maxi(practice_first, _first_at_or_after(bars, _left_beat - 0.0001) - 1)
+	var signature_margin := MAX_SIGNATURE_GLYPHS * _space * 0.46 + 5.0
+	var last_beat := minf(song_end, _beat_at_x(_score_right + signature_margin, controller) + 0.0001)
+	for i in range(first, bars.size()):
+		var bar := bars[i]
 		var beat := float(bar.beat)
-		if controller != null and (beat < controller.practice_start_beat - 0.0001 or beat > controller._loop_beats): continue
+		if beat > last_beat: break
+		var previous: Dictionary = bars[i - 1] if i > practice_first else {}
 		var key := int(bar.get("key_fifths", 0))
-		if not previous.is_empty(): _draw_key_change(int(previous.get("key_fifths", 0)), key, beat)
+		if not previous.is_empty(): _draw_key_change(_ending_keys[i - 1], key, beat)
 		for change: Dictionary in bar.get("key_changes", []):
 			var next_key := int(change.get("key_fifths", 0))
 			_draw_key_change(key, next_key, float(change.beat))
 			key = next_key
-		var ending_key := bar.merged({"key_fifths": key}, true)
 		var x := _beat_x(beat)
-		if x < _hit or x > _score_right:
-			previous = ending_key
-			continue
+		if x < _hit or x > _score_right: continue
 		_canvas.draw_line(Vector2(x, _top), Vector2(x, _top + 4 * _space), Color(INK, 0.3), 1.0, true)
 		if not previous.is_empty() and (bar.get("numerator", 4) != previous.get("numerator", 4) or bar.get("denominator", 4) != previous.get("denominator", 4)):
 			_meter(int(bar.get("numerator", 4)), x + 5, _top + _space)
@@ -480,7 +583,6 @@ func _draw_bars(controller: GuitarFeelLab) -> void:
 			if right >= _hit and right <= _score_right:
 				_canvas.draw_line(Vector2(right, _top), Vector2(right, _top + 4 * _space), INK, 2.0, true)
 				for y in [1.5, 2.5]: _canvas.draw_circle(Vector2(right - 6, _top + y * _space), _space * 0.11, INK, true, -1, true)
-		previous = ending_key
 
 
 func _draw_key_change(previous: int, current: int, beat: float) -> void:
@@ -506,13 +608,15 @@ func _draw_event(event: Dictionary, x: float) -> void:
 			for dot in dots: _canvas.draw_circle(Vector2(x + _space * (1.3 + dot * 0.32), _top + 1.5 * _space), _space * 0.1, INK, true, -1, true)
 		return
 	var highest := INF
+	var event_beat := float(event.beat)
+	var printed_bracket := false
+	var checked_bracket := false
 	var lowest := -INF
 	var captions: Array[String] = []
 	var tint := INK
 	var head_code := 0xE0A2 if denominator == 1 else (0xE0A3 if denominator == 2 else 0xE0A4)
 	var head_width := MUSIC.get_char_size(head_code, maxi(16, roundi(_space * 4.0 * note_scale))).x
-	var ordered := notes.duplicate()
-	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.step) < float(b.step))
+	var ordered: Array = event.ordered_staff_heads
 	var up := _step_y((float(ordered.front().step) + float(ordered.back().step)) * 0.5) > _top + 2 * _space
 	var previous_step := INF
 	var previous_x := INF
@@ -540,6 +644,10 @@ func _draw_event(event: Dictionary, x: float) -> void:
 		var string_index := int(info.get("string", note.get("string", 0)))
 		tint = COLORS[clampi(string_index, 0, COLORS.size() - 1)]
 		var marks: Array = note.get("techniques", info.get("techniques", []))
+		if not checked_bracket and marks.has("let_ring"):
+			printed_bracket = _notation.spans.any(func(span: Dictionary) -> bool:
+				return span.kind == "bracket" and float(span.beat) <= event_beat and event_beat < float(span.end_beat))
+			checked_bracket = true
 		var gesture := ""
 		var flex := 0.0
 		if not note.is_empty() and highway != null:
@@ -552,7 +660,11 @@ func _draw_event(event: Dictionary, x: float) -> void:
 			int(note.get("slide_out_type", info.get("slide_out_type", 0))) in [3, 4, 5, 6], dead, note_scale)
 		if bool(info.get("show_accidental", false)) and not dead:
 			var accidental: int = [0xE264, 0xE260, 0xE261, 0xE262, 0xE263][clampi(int(info.get("alter", 0)) + 2, 0, 4)]
-			_glyph(accidental, point + Vector2(-_space * note_scale, 0), tint, 0.9 * note_scale)
+			var sign_x := point.x - _space * note_scale
+			if info.get("accidental_parentheses", false):
+				_glyph(0xE26A, Vector2(sign_x - _space * note_scale * 0.65, point.y), tint, 0.9 * note_scale)
+				_glyph(0xE26B, Vector2(sign_x + _space * note_scale * 0.58, point.y), tint, 0.9 * note_scale)
+			_glyph(accidental, Vector2(sign_x, point.y), tint, 0.9 * note_scale)
 		for dot in dots: _canvas.draw_circle(point + Vector2(head_width + dot * _space * 0.32, -_space * 0.3), _space * 0.10, tint, true, -1, true)
 		highest = minf(highest, point.y)
 		lowest = maxf(lowest, point.y)
@@ -565,7 +677,8 @@ func _draw_event(event: Dictionary, x: float) -> void:
 			_source_anchors[source].append(anchor)
 		if marks.has("harmonic"): _glyph(0xE614, _harmonic_mark_point(point, head_width), tint, 0.7)
 		if marks.has("vibrato"): _glyph(0xEAB0, point + Vector2(-_space * 0.4, -_space * 1.3), tint, 0.8)
-		for pair: Array in [["palm_mute", "P.M."], ["let_ring", "l.r."], ["tap", "T"], ["slap", "S"], ["pop", "P"], ["trill", "tr."], ["tremolo", "trem."]]:
+		for pair: Array in TECHNIQUE_CAPTIONS:
+			if pair[0] == "let_ring" and printed_bracket: continue
 			if marks.has(pair[0]) and not captions.has(pair[1]): captions.append(pair[1])
 	_draw_fingerings(finger_heads)
 	if highest == INF: return
@@ -726,7 +839,13 @@ func _draw_bend_preview(note: Dictionary, info: Dictionary, start: Vector2, tint
 				_canvas.draw_line(previous, endpoint, Color(tint, 0.65), 1.0, true)
 			_arrow(endpoint, Vector2(0.35, -signf(midi - previous_midi)), tint)
 			if not labelled and is_equal_approx(midi, maximum):
-				_caption(_notation._paper._techniques._bend_amount(maximum - float(note.midi)), endpoint + Vector2(4, -4), tint)
+				var amount := maximum - float(note.midi)
+				# The arrow belongs to this note; the label includes its tied bend.
+				if highway != null:
+					var route: Dictionary = highway._bend_route_for(note)
+					if route.get("members", []).size() > 1:
+						amount = float(route.min_semitones if amount < 0.0 else route.max_semitones)
+				_caption(_notation._paper._techniques._bend_amount(amount), endpoint + Vector2(4, -4), tint)
 				labelled = true
 		previous = endpoint
 		previous_midi = midi
@@ -772,21 +891,19 @@ func _arc(start: Vector2, end: Vector2, rise: float, tint: Color) -> void:
 func _draw_markings() -> void:
 	var lowest_ink := _top + 4 * _space
 	for anchor: Dictionary in _anchors.values(): lowest_ink = maxf(lowest_ink, float(anchor.ink_bottom))
-	var above_rows := {}
-	for mark: Dictionary in _notation.marks:
+	var caption_bands := {}
+	var marks := _notation.marks
+	for i in range(_first_at_or_after(marks, _left_beat - 0.0001), marks.size()):
+		var mark := marks[i]
+		if float(mark.beat) > _right_beat + 0.0001: break
 		var kind := str(mark.get("kind", ""))
 		if kind == "tempo": continue
 		var x := _beat_x(float(mark.beat))
 		if x < _hit or x > _score_right: continue
-		var below: bool = mark.get("placement", "above") == "below" or kind in ["dynamic", "lyric"]
+		var below: bool = mark.get("placement", "below" if kind in ["dynamic", "lyric"] else "above") == "below"
 		var y := _top + 6 * _space if below else _top - 1.5 * _space
 		if below:
 			y = maxf(y, lowest_ink + _space * (2.2 if kind == "dynamic" else 1.2))
-		elif kind in ["text", "marker", "rehearsal", "jump"]:
-			var beat_key := roundi(float(mark.beat) * 1000000.0)
-			var row := int(above_rows.get(beat_key, 0))
-			y -= row * (get_theme_default_font().get_height(roundi(clampf(_space * 0.74, 10, 17))) + 5.0)
-			above_rows[beat_key] = row + 1
 		if kind == "chord":
 			# One song-wide chord row stays above pitches/techniques even when
 			# the chord change lands during a rest or a merged sustained note.
@@ -798,13 +915,43 @@ func _draw_markings() -> void:
 			_canvas.draw_string_outline(MUSIC, Vector2(x, y), glyphs, HORIZONTAL_ALIGNMENT_LEFT, _score_right - x, font_size, 1, INK)
 			_canvas.draw_string(MUSIC, Vector2(x, y), glyphs, HORIZONTAL_ALIGNMENT_LEFT, _score_right - x, font_size, INK)
 		else:
-			_caption(str(mark.get("text", "")), Vector2(x, y), INK, 1.5 if kind == "chord" else 1.0)
+			var text := str(mark.get("text", ""))
+			if text.is_empty(): continue
+			var align := str(mark.get("align", "left"))
+			var font := get_theme_default_font()
+			var font_size := roundi(clampf(_space * 0.74, 10, 17))
+			var line_height := font.get_height(font_size) + 4.0
+			var lines := text.split("\n")
+			var width := 0.0
+			for line: String in lines:
+				width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+			x += float(mark.get("offset_x", 0.0)) * _space
+			x += float(mark.get("measure_x", 0.0)) * _space
+			if align == "center": x -= width / 2
+			if align == "right": x -= width
+			x = maxf(_hit, x)
+			y -= float(mark.get("offset_y", 0.0)) * _space
+			if not below: y -= (lines.size() - 1) * line_height
+			if kind in ["text", "marker", "rehearsal", "jump", "circled_string"]:
+				var key := Vector2i(roundi(float(mark.beat) * 1000000.0), int(below))
+				var band: Array = caption_bands.get(key, [])
+				var interval := Vector2(x, x + width)
+				for existing: Dictionary in band:
+					if interval.x >= existing.right or interval.y <= existing.left: continue
+					if below: y = maxf(y, float(existing.bottom) + line_height)
+					else: y = minf(y, float(existing.top) - lines.size() * line_height)
+				band.append({"left": interval.x, "right": interval.y, "top": y, "bottom": y + (lines.size() - 1) * line_height})
+				caption_bands[key] = band
+			for line: String in lines:
+				_caption(line, Vector2(x, y), INK, 1.5 if kind == "chord" else 1.0)
+				y += line_height
 	for span: Dictionary in _notation.spans:
+		if float(span.beat) > _right_beat + 0.0001 or float(span.end_beat) < _left_beat - 0.0001: continue
 		var left := maxf(_hit, _beat_x(float(span.beat)))
 		var right := minf(_score_right, _beat_x(float(span.end_beat)))
 		if right <= left: continue
 		var kind := str(span.get("kind", ""))
-		var below: bool = span.get("placement", "above") == "below" or kind in ["hairpin", "lyric_extend"]
+		var below: bool = span.get("placement", "below" if kind in ["hairpin", "lyric_extend"] else "above") == "below"
 		var y := clampf(_top + 5.8 * _space if below else _top - 2 * _space, 18, size.y - 8)
 		if kind == "slur":
 			var source_index := int(span.start.get("note_index", -1))
@@ -828,6 +975,16 @@ func _draw_markings() -> void:
 			_caption(str(span.get("text", "")), Vector2(left + 4, y - 3), INK)
 		elif kind == "lyric_extend":
 			_canvas.draw_line(Vector2(left, y), Vector2(right, y), Color(INK, 0.65), 1.0, true)
+		elif kind == "bracket":
+			if below: y = maxf(y, lowest_ink + _space * 2.2)
+			var tint := Color(INK, 0.8)
+			_canvas.draw_line(Vector2(left, y), Vector2(right, y), tint, 1.0, true)
+			for edge in ["start", "end"]:
+				var hook := str(span.get(edge + "_hook", "none"))
+				var x := left if edge == "start" else right
+				var original := _beat_x(float(span.beat if edge == "start" else span.end_beat))
+				if hook in ["up", "down"] and is_equal_approx(x, original) and not span.get("continued_before" if edge == "start" else "continued_after", false):
+					_canvas.draw_line(Vector2(x, y), Vector2(x, y + _space * (-0.5 if hook == "up" else 0.5)), tint, 1.0, true)
 
 
 func _span_point(point: Dictionary, fallback: Vector2) -> Vector2:

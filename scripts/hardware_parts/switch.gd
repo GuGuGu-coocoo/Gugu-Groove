@@ -2,6 +2,7 @@
 extends BaseButton
 ## Each switch exposes BaseButton.toggled; adapt it to the effect parameter at the owner.
 
+const UISelection = preload("res://scripts/ui_selection.gd")
 enum Kind { LEVER, SLIDE, FOOT }
 @export var kind: Kind = Kind.LEVER
 @export var housing_texture: Texture2D
@@ -15,7 +16,12 @@ var _slide_moved := false
 
 
 func _ready() -> void:
+	UISelection.bind_pointer(self)
 	toggled.connect(func(_state: bool): queue_redraw())
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_FOCUS_ENTER, NOTIFICATION_FOCUS_EXIT]: queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -66,7 +72,7 @@ func _draw() -> void:
 		Kind.FOOT:
 			housing = _fit(housing_texture, box, 0.68 if is_pressed() else 0.71)
 			draw_texture_rect(housing_texture, housing, false)
-	if has_focus():
+	if UISelection.is_selected(self):
 		draw_rect(housing.grow(4), focus_color, false, 1.25, true)
 
 

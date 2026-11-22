@@ -23,6 +23,7 @@ var _effects_request := -1
 var _effects_send_at := 0
 var _monitor_wanted := false
 var _monitor_volume := DEFAULT_MONITOR_VOLUME
+var _monitor_master_volume := 1.0
 var _monitor: MonitorOutput
 var _native_monitor_stream := 0
 var _native_monitor_serial := 0
@@ -107,8 +108,13 @@ func _process(delta: float) -> void:
 	_boot_age += delta
 	_heartbeat += delta
 	var newest: Dictionary = {}
-	for unused in range(mini(_peer.get_available_packet_count(), 120)):
+	# Keep draining in order when the engine publishes another observation
+	# during dispatch. A snapshot of the pending count defers it by a frame.
+	for _packet in 120:
 		var bytes := _peer.get_packet()
+		if bytes.is_empty():
+			if _peer.get_packet_error() != OK: break
+			continue
 		if _peer.get_packet_ip() != "127.0.0.1":
 			continue
 		var parsed: Variant = JSON.parse_string(bytes.get_string_from_utf8())
@@ -344,7 +350,13 @@ func set_monitoring_enabled(enabled: bool) -> void:
 func set_monitor_volume(volume: float) -> void:
 	if not is_finite(volume): return
 	_monitor_volume = clampf(volume, 0.0, 1.0)
-	if is_instance_valid(_monitor): _monitor.volume_linear = _monitor_volume
+	if is_instance_valid(_monitor): _monitor.set_level(_monitor_volume)
+	if _native_monitor_stream != 0: _send_native_monitor(true)
+
+
+func set_monitor_master_volume(level: float) -> void:
+	if not is_finite(level): return
+	_monitor_master_volume = clampf(level, 0.0, 1.0)
 	if _native_monitor_stream != 0: _send_native_monitor(true)
 
 
@@ -372,7 +384,8 @@ func _send_native_monitor(enabled: bool) -> void:
 	_pending.erase(_monitor_request)
 	_monitor_request = _request_id + 1
 	_command({"command": "monitor", "backend": "native", "enabled": enabled,
-		"stream_id": _native_monitor_stream, "output_device": AudioServer.output_device, "volume": _monitor_volume})
+		"stream_id": _native_monitor_stream, "output_device": AudioServer.output_device,
+		"volume": _monitor_volume, "master_volume": _monitor_master_volume})
 
 
 func _sync_monitor() -> void:
@@ -393,7 +406,7 @@ func _sync_monitor() -> void:
 		return
 	if not is_instance_valid(_monitor):
 		_monitor = MonitorOutput.new()
-		_monitor.volume_linear = _monitor_volume
+		_monitor.set_level(_monitor_volume)
 		add_child(_monitor)
 	if _monitor.stream_id != 0: return
 	var port := _monitor.open_route()
@@ -468,7 +481,7 @@ func start_capture(lanes: Array[Dictionary], rate := 44100, buffer := 128,
 	_prepare_capture()
 	_set_state("starting", TranslationServer.translate("正在打开设备 · 首次使用请允许麦克风权限…"))
 	_command({"command": "start", "lanes": lanes, "rate": rate, "buffer": buffer,
-		"window": window, "gate_db": gate_db, "chords": chords, "tuning": tuning})
+		"window": window, "gate_db": gate_db, "chords": chords, "tuning": tuning, "compact_pitch": true})
 
 
 func start_demo(rate := 44100, tuning := false) -> void:
@@ -476,7 +489,7 @@ func start_demo(rate := 44100, tuning := false) -> void:
 		return
 	_prepare_capture()
 	_set_state("starting", TranslationServer.translate("正在生成测试信号…"))
-	_command({"command": "demo", "rate": rate, "tuning": tuning})
+	_command({"command": "demo", "rate": rate, "tuning": tuning, "compact_pitch": true})
 
 
 func stop_capture() -> void:

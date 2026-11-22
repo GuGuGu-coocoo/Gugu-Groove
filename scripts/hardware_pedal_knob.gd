@@ -79,5 +79,5 @@ func _draw() -> void:
 	else:
 		var direction := Vector2.from_angle(angle)
 		draw_line(center + direction * radius * 0.52, center + direction * radius * 0.86, pointer_color, 2.4, true)
-	if has_focus():
+	if UISelection.is_selected(self):
 		draw_arc(center, radius + 1.5, 0, TAU, 56, Color("#f3cc80"), 1.5, true)

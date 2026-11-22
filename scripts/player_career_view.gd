@@ -35,6 +35,7 @@ var _copy_button: Button
 @onready var player_list: OptionButton = %Players
 @onready var name_edit: LineEdit = %PlayerName
 @onready var history_list: ScrollContainer = %History
+@onready var _switch_slot_min: Vector2 = %Switch.get_parent().custom_minimum_size
 var _colors: Dictionary = {}
 
 
@@ -44,6 +45,7 @@ func _ready() -> void:
 	player_list.item_selected.connect(_select_player)
 	%Manage.get_popup().id_pressed.connect(_manage)
 	%Portrait.pressed.connect(_choose_avatar)
+	%Switch.minimum_size_changed.connect(_reserve_switch_slot)
 	%Switch.pressed.connect(func() -> void:
 		if _can_switch and not selected_id.is_empty(): switch_requested.emit(selected_id))
 	%CreatePlayer.pressed.connect(begin_create)
@@ -88,6 +90,7 @@ func _ready() -> void:
 			for dialog in _dialogs(): dialog.hide()
 			_avatar_crop_id = "")
 	_refresh_labels()
+	_reserve_switch_slot()
 	_update_actions()
 
 
@@ -141,7 +144,6 @@ func apply_colors(colors: Dictionary) -> void:
 
 func show_message(message: String) -> void:
 	%Message.text = message
-	%Message.visible = not message.is_empty()
 
 
 func show_import_conflict() -> void:
@@ -264,9 +266,13 @@ func _refresh_records() -> void:
 		title.text = group.title
 		title.set_meta("i18n_text", {"source": "%s", "values": title.text})
 		row.tooltip_text = group.title
-		row.get_node("%BestResult").text = tr("最高成绩 %.1f%%") % float(group.best_rating) if float(group.best_rating) >= 0.0 else tr("最高成绩 —")
+		var rating: Label = row.get_node("%BestResult")
+		rating.text = tr("最高成绩 %.1f%%") % float(group.best_rating) if float(group.best_rating) >= 0.0 else tr("最高成绩 —")
 		row.pressed.connect(_show_song.bind(id))
 		%SongRows.add_child(row)
+		var sample := tr("最高成绩 %.1f%%") % 888.8
+		var width := rating.get_theme_font("font").get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, rating.get_theme_font_size("font_size")).x
+		rating.custom_minimum_size.x = ceilf(width)
 		_color_song(row)
 	%SongsEmpty.visible = _song_groups.is_empty()
 	_show_song(_song_id)
@@ -283,6 +289,10 @@ func _color_song(row: Button) -> void:
 func _fit_panel() -> void:
 	var available := get_viewport_rect().size - Vector2(40, 36)
 	%Panel.custom_minimum_size = Vector2(minf(560, available.x), minf(720, available.y))
+
+
+func _reserve_switch_slot() -> void:
+	%Switch.get_parent().custom_minimum_size = %Switch.get_combined_minimum_size().max(_switch_slot_min)
 
 
 func _show_song(id: String) -> void:

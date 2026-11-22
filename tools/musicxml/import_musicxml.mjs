@@ -7,7 +7,7 @@ import * as alphaTab from '../guitar_pro/node_modules/@coderline/alphatab/dist/a
 import { convertScore, PPQN } from '../guitar_pro/import_guitar_pro.mjs';
 import { MusicXmlNotation } from './score_notation.mjs';
 
-export const IMPORT_VERSION = 'musicxml-v11';
+export const IMPORT_VERSION = 'musicxml-v13';
 const MAX_INPUT = 16 * 1024 * 1024;
 const MAX_EXPANDED = 64 * 1024 * 1024;
 const MAX_ENTRIES = 256;
@@ -247,6 +247,13 @@ function readWrittenScore(xml) {
         const note = importedNotes.at(-1), staff = note.beat.voice.bar.staff;
         const duration = element.findChildElement('duration');
         if (duration) durations.set(note, reader._parseDuration(duration));
+        const accidental = element.findChildElement('accidental');
+        const written = pitches.get(note);
+        if (written && accidental?.getAttribute('print-object', 'yes') !== 'no' &&
+            ['flat', 'natural', 'sharp', 'double-sharp', 'flat-flat'].includes(accidental?.innerText.trim())) {
+            written.written_accidental = true;
+            if (accidental.getAttribute('parentheses', 'no') === 'yes') written.accidental_parentheses = true;
+        }
         const notations = element.findChildElement('notations');
         for (const technical of notations?.childElements() ?? []) if (technical.localName === 'technical') {
             for (const mark of technical.childElements()) if (['hammer-on', 'pull-off'].includes(mark.localName)) {

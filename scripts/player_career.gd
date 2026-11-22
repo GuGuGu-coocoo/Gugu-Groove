@@ -3,11 +3,15 @@ extends RefCounted
 ## Owns one player's active attempt; only finalized results reach the profile file.
 
 const ProfileStore = preload("res://scripts/player_profile_store.gd")
+const CollectionCatalog = preload("res://scripts/collection_catalog.gd")
 var store := ProfileStore.new()
 var active_id := ""
 var attempt: Dictionary = {}
 var pending_record: Dictionary = {}
 var error := ""
+var _active_stats: Dictionary = {}
+var _stats_player := ""
+var _stats_revision := -1
 
 
 func initialize(folder: String, preferred_id := "") -> bool:
@@ -15,7 +19,7 @@ func initialize(folder: String, preferred_id := "") -> bool:
 	var loaded: bool = store.load_profiles()
 	var profiles: Array[Dictionary] = store.list_profiles()
 	active_id = ""
-	if not store.get_profile(preferred_id).is_empty():
+	if store.has_profile(preferred_id):
 		active_id = preferred_id
 	elif not profiles.is_empty():
 		active_id = str(profiles[0]["id"])
@@ -24,7 +28,7 @@ func initialize(folder: String, preferred_id := "") -> bool:
 
 
 func select_player(id: String) -> bool:
-	if store.get_profile(id).is_empty(): return false
+	if not store.has_profile(id): return false
 	if not pending_record.is_empty():
 		error = "上一轮成绩尚未保存，请先处理存档错误。"
 		return false
@@ -41,7 +45,7 @@ func begin_attempt(context: Dictionary) -> bool:
 		return false
 	if bool(context.get("simulation", false)) or str(context.get("kind", "")) != "song":
 		return false
-	if store.get_profile(active_id).is_empty():
+	if not store.has_profile(active_id):
 		error = "请先创建或选择玩家。"
 		return false
 	var id := Crypto.new().generate_random_bytes(16).hex_encode()
@@ -117,6 +121,16 @@ func all_stats() -> Dictionary:
 	return result
 
 
+## Read-only projection for the home and song list. Successful store writes
+## replace their profile, so idle page changes can reuse the previous result.
+func active_stats() -> Dictionary:
+	if _stats_player != active_id or _stats_revision != store.revision:
+		_active_stats = stats(store.get_profile(active_id))
+		_stats_player = active_id
+		_stats_revision = store.revision
+	return _active_stats
+
+
 static func stats(profile: Dictionary) -> Dictionary:
 	var result := {"songs": _empty_stats(), "history": [], "best_by_song": []}
 	var songs := {}
@@ -129,7 +143,7 @@ static func stats(profile: Dictionary) -> Dictionary:
 		var record := saved.duplicate(true)
 		record["kind"] = "song"
 		var totals: Dictionary = result["songs"]
-		result["history"].push_front(record)
+		result["history"].append(record)
 		if record.get("status", "") != "complete":
 			totals["unfinished_count"] += 1
 			continue
@@ -140,14 +154,20 @@ static func stats(profile: Dictionary) -> Dictionary:
 		totals["best_score"] = maxi(int(totals["best_score"]), int(record.get("score", 0)))
 		totals["best_combo"] = maxi(int(totals["best_combo"]), int(record.get("best_combo", 0)))
 		var song_id := str(record.get("song_id", ""))
+		var book_score := CollectionCatalog.history_entry(song_id)
+		if not book_score.is_empty(): song_id = book_score.id
 		songs[song_id] = true
-		var key := song_id
 		var rating := primary_rating(record)
 		if rating >= 0.0:
 			totals["best_performance_percent"] = maxf(float(totals["best_performance_percent"]), rating)
-			if not bests.has(key) or rating > primary_rating(bests[key]):
-				bests[key] = record.duplicate(true)
+			if not bests.has(song_id) or rating > primary_rating(bests[song_id]):
+				var best := record.duplicate(true)
+				if not book_score.is_empty():
+					best["song_id"] = song_id
+					best["title"] = book_score.title
+				bests[song_id] = best
 	result["songs"]["song_count"] = songs.size()
+	result["history"].reverse()
 	for record: Dictionary in bests.values(): result["best_by_song"].append(record)
 	result["best_by_song"].sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return str(a.get("title", "")).naturalnocasecmp_to(str(b.get("title", ""))) < 0)

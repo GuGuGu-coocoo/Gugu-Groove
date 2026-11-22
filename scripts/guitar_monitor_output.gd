@@ -14,6 +14,7 @@ var _finish := Semaphore.new()
 var _lock := Mutex.new()
 var _stats: Dictionary = {}
 var _clock_offset := NAN
+var _gain := 0.5
 var _queue_target_seconds := 0.0
 var _smoothed_depth := 0.0
 var _mix_period := 0.0
@@ -26,6 +27,13 @@ var _wasapi_stable_seconds := 0.0
 func set_host_clock(offset: float) -> void:
 	_lock.lock()
 	_clock_offset = offset
+	_lock.unlock()
+
+
+func set_level(level: float) -> void:
+	# Match the native fader for simulated inputs on this legacy route.
+	_lock.lock()
+	_gain = level if level <= 0.5 else 0.5 * pow(2.0, 6.0 * (level - 0.5))
 	_lock.unlock()
 
 
@@ -165,6 +173,7 @@ func _receive(playback: AudioStreamGeneratorPlayback, rate: int, capacity: int, 
 			continue
 		_lock.lock()
 		var offset := _clock_offset
+		var gain := _gain
 		_lock.unlock()
 		for unused in range(packets):
 			var packet := _peer.get_packet()
@@ -190,7 +199,11 @@ func _receive(playback: AudioStreamGeneratorPlayback, rate: int, capacity: int, 
 			var stereo := PackedVector2Array()
 			stereo.resize(count)
 			for i in range(count):
-				stereo[i] = Vector2(mono[i], mono[i])
+				var sample := mono[i] * gain
+				if gain > 1.0 and absf(sample) > 0.85:
+					var excess := absf(sample) - 0.85
+					sample = signf(sample) * (0.85 + 0.15 * excess / (0.15 + excess))
+				stereo[i] = Vector2(sample, sample)
 			playback.push_buffer(stereo)
 			pushed += count
 		var current_skips := playback.get_skips()

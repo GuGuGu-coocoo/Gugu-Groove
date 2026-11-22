@@ -10,34 +10,48 @@
 [sub_resource type="ButtonGroup" id="tool_tabs"]
 resource_local_to_scene = true
 
-[node name="AudioLab" type="VBoxContainer"]
+[node name="AudioLab" type="ScrollContainer"]
 offset_right = 1180.0
 offset_bottom = 640.0
 size_flags_horizontal = 3
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 4
+follow_focus = true
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 14
 
-[node name="Upper" type="HBoxContainer" parent="."]
+[node name="Upper" type="HBoxContainer" parent="Content"]
 layout_mode = 2
 size_flags_vertical = 3
 size_flags_stretch_ratio = 0.9
 theme_override_constants/separation = 18
 
-[node name="InputPanel" type="PanelContainer" parent="Upper"]
+[node name="InputPanel" type="PanelContainer" parent="Content/Upper"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.76
 metadata/ui_panel = true
 
-[node name="Body" type="VBoxContainer" parent="Upper/InputPanel"]
+[node name="Body" type="VBoxContainer" parent="Content/Upper/InputPanel"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Header" type="HBoxContainer" parent="Upper/InputPanel/Body"]
+[node name="Header" type="HFlowContainer" parent="Content/Upper/InputPanel/Body"]
 layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+
+[node name="Identity" type="HBoxContainer" parent="Content/Upper/InputPanel/Body/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="InputTitle" type="Label" parent="Upper/InputPanel/Body/Header"]
+[node name="InputTitle" type="Label" parent="Content/Upper/InputPanel/Body/Header/Identity"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "当前输入"
@@ -45,46 +59,69 @@ vertical_alignment = 1
 theme_override_font_sizes/font_size = 20
 metadata/ui_color_role = "accent"
 
-[node name="MonitorSlot" type="HBoxContainer" parent="Upper/InputPanel/Body/Header"]
+[node name="device" type="Label" parent="Content/Upper/InputPanel/Body/Header/Identity"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(72, 0)
+size_flags_horizontal = 3
+text = "—"
+max_lines_visible = 1
+clip_text = true
+text_overrun_behavior = 3
+vertical_alignment = 1
+mouse_filter = 1
+theme_override_font_sizes/font_size = 15
+metadata/ui_color_role = "muted"
+
+[node name="Meter" type="HBoxContainer" parent="Content/Upper/InputPanel/Body/Header"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LevelCaption" type="Label" parent="Content/Upper/InputPanel/Body/Header/Meter"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "输入端音量"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 14
+metadata/ui_color_role = "muted"
+
+[node name="level" type="Label" parent="Content/Upper/InputPanel/Body/Header/Meter"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "— dBFS"
+clip_text = true
+horizontal_alignment = 2
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 14
+metadata/ui_color_role = "muted"
+
+[node name="MonitorSlot" type="HBoxContainer" parent="Content/Upper/InputPanel/Body/Header"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 alignment = 2
 
-[node name="Scroll" type="ScrollContainer" parent="Upper/InputPanel/Body"]
-layout_mode = 2
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-follow_focus = true
-
-[node name="Input" type="VBoxContainer" parent="Upper/InputPanel/Body/Scroll"]
+[node name="Input" type="VBoxContainer" parent="Content/Upper/InputPanel/Body"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 3
 
-[node name="device" type="Label" parent="Upper/InputPanel/Body/Scroll/Input"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "—"
-max_lines_visible = 1
-clip_text = true
-theme_override_font_sizes/font_size = 15
-metadata/ui_color_role = "muted"
-
-[node name="PitchRow" type="HBoxContainer" parent="Upper/InputPanel/Body/Scroll/Input"]
+[node name="PitchRow" type="HBoxContainer" parent="Content/Upper/InputPanel/Body/Input"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="note" type="Label" parent="Upper/InputPanel/Body/Scroll/Input/PitchRow"]
+[node name="note" type="Label" parent="Content/Upper/InputPanel/Body/Input/PitchRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "—"
 custom_minimum_size = Vector2(116, 56)
+clip_text = true
+max_lines_visible = 1
 theme_override_font_sizes/font_size = 40
 metadata/ui_color_role = "ink"
 
-[node name="frequency" type="Label" parent="Upper/InputPanel/Body/Scroll/Input/PitchRow"]
+[node name="frequency" type="Label" parent="Content/Upper/InputPanel/Body/Input/PitchRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -92,88 +129,89 @@ text = "— Hz"
 autowrap_mode = 3
 max_lines_visible = 2
 clip_text = true
+text_overrun_behavior = 3
+mouse_filter = 1
 vertical_alignment = 1
 theme_override_font_sizes/font_size = 18
 metadata/ui_color_role = "muted"
 
-[node name="chord" type="Label" parent="Upper/InputPanel/Body/Scroll/Input"]
+[node name="chord" type="Label" parent="Content/Upper/InputPanel/Body/Input"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "和弦 —"
 autowrap_mode = 3
 max_lines_visible = 2
 clip_text = true
+text_overrun_behavior = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 23
 metadata/ui_color_role = "accent"
 
-[node name="poly" type="Label" parent="Upper/InputPanel/Body/Scroll/Input"]
+[node name="poly" type="Label" parent="Content/Upper/InputPanel/Body/Input"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "识别到的音 —"
 autowrap_mode = 3
 max_lines_visible = 2
 clip_text = true
+text_overrun_behavior = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 18
 metadata/ui_color_role = "accent"
 
-[node name="recognition" type="Label" parent="Upper/InputPanel/Body/Scroll/Input"]
+[node name="recognition" type="Label" parent="Content/Upper/InputPanel/Body/Input"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "单音识别延迟 — ms"
 autowrap_mode = 3
 max_lines_visible = 2
 clip_text = true
+text_overrun_behavior = 3
+mouse_filter = 1
 theme_override_font_sizes/font_size = 19
 metadata/ui_color_role = "accent"
 
-[node name="level" type="Label" parent="Upper/InputPanel/Body/Scroll/Input"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "— dBFS"
-theme_override_font_sizes/font_size = 14
-metadata/ui_color_role = "muted"
-
-[node name="ToolsPanel" type="MarginContainer" parent="Upper"]
+[node name="ToolsPanel" type="MarginContainer" parent="Content/Upper"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.24
 
-[node name="Frame" type="PanelContainer" parent="Upper/ToolsPanel"]
+[node name="Frame" type="PanelContainer" parent="Content/Upper/ToolsPanel"]
 layout_mode = 2
 mouse_filter = 2
 metadata/ui_panel = true
 
-[node name="Inset" type="MarginContainer" parent="Upper/ToolsPanel"]
+[node name="Inset" type="MarginContainer" parent="Content/Upper/ToolsPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 10
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_top = 6
 theme_override_constants/margin_bottom = 6
 
-[node name="Workspace" type="HBoxContainer" parent="Upper/ToolsPanel/Inset"]
+[node name="Workspace" type="HBoxContainer" parent="Content/Upper/ToolsPanel/Inset"]
 layout_mode = 2
 theme_override_constants/separation = 5
 
-[node name="Tools" type="TabContainer" parent="Upper/ToolsPanel/Inset/Workspace"]
+[node name="Tools" type="TabContainer" parent="Content/Upper/ToolsPanel/Inset/Workspace"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 tabs_visible = false
 theme_override_styles/panel = SubResource("workspace")
 
-[node name="和弦指法表" parent="Upper/ToolsPanel/Inset/Workspace/Tools" instance=ExtResource("dictionary")]
+[node name="和弦指法表" parent="Content/Upper/ToolsPanel/Inset/Workspace/Tools" instance=ExtResource("dictionary")]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="EffectsLibrary" parent="Upper/ToolsPanel/Inset/Workspace/Tools" instance=ExtResource("effects_library")]
+[node name="EffectsLibrary" parent="Content/Upper/ToolsPanel/Inset/Workspace/Tools" instance=ExtResource("effects_library")]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false
 
-[node name="ToolTabs" type="VBoxContainer" parent="Upper/ToolsPanel/Inset/Workspace"]
+[node name="ToolTabs" type="VBoxContainer" parent="Content/Upper/ToolsPanel/Inset/Workspace"]
 layout_mode = 2
 
-[node name="DictionaryTab" parent="Upper/ToolsPanel/Inset/Workspace/ToolTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+[node name="DictionaryTab" parent="Content/Upper/ToolsPanel/Inset/Workspace/ToolTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(32, 120)
@@ -183,7 +221,7 @@ tooltip_text = "和弦指法表"
 accessibility_name = "和弦指法表"
 page = NodePath("../../Tools/和弦指法表")
 
-[node name="Caption" parent="Upper/ToolsPanel/Inset/Workspace/ToolTabs/DictionaryTab" index="0"]
+[node name="Caption" parent="Content/Upper/ToolsPanel/Inset/Workspace/ToolTabs/DictionaryTab" index="0"]
 layout_mode = 0
 offset_right = 32.0
 offset_bottom = 120.0
@@ -193,7 +231,7 @@ vertical_alignment = 1
 text = "和\n弦\n指\n法\n表"
 theme_override_constants/line_spacing = 0
 
-[node name="EffectsTab" parent="Upper/ToolsPanel/Inset/Workspace/ToolTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+[node name="EffectsTab" parent="Content/Upper/ToolsPanel/Inset/Workspace/ToolTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(32, 90)
@@ -201,7 +239,7 @@ button_group = SubResource("tool_tabs")
 page = NodePath("../../Tools/EffectsLibrary")
 caption_key = "效果器"
 
-[node name="Caption" parent="Upper/ToolsPanel/Inset/Workspace/ToolTabs/EffectsTab" index="0"]
+[node name="Caption" parent="Content/Upper/ToolsPanel/Inset/Workspace/ToolTabs/EffectsTab" index="0"]
 layout_mode = 0
 offset_right = 32.0
 offset_bottom = 90.0
@@ -211,13 +249,13 @@ vertical_alignment = 1
 text = "效\n果\n器"
 theme_override_constants/line_spacing = 0
 
-[node name="EffectsChainArea" type="PanelContainer" parent="."]
+[node name="EffectsChainArea" type="PanelContainer" parent="Content"]
 layout_mode = 2
 size_flags_vertical = 3
 size_flags_stretch_ratio = 1.1
 mouse_filter = 2
 metadata/ui_panel = true
 
-[node name="EffectsEditor" parent="EffectsChainArea" instance=ExtResource("effects_editor")]
+[node name="EffectsEditor" parent="Content/EffectsChainArea" instance=ExtResource("effects_editor")]
 unique_name_in_owner = true
 layout_mode = 2

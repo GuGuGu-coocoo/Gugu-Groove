@@ -1,12 +1,15 @@
 extends Control
 const GlowStroke = preload("res://scripts/ui_glow.gd")
 const UISelection = preload("res://scripts/ui_selection.gd")
+const RehearsalHome = preload("res://scripts/ui_rehearsal_home.gd")
 ## Reusable circular hint for an open-string menu shortcut.
 
 const DIAMETER := 30.0
 const SELECTION_SECONDS := 0.22
 var number := 1
 var disabled := false
+static var _rehearsal_fonts: Dictionary[String, SystemFont] = {}
+var use_rehearsal_numerals := false
 var home_style := false
 var _last_disabled := false
 var _last_selected := false
@@ -86,7 +89,9 @@ func _selection_amount() -> float:
 static func ink_bounds(font: Font, font_size: int, text: String) -> Rect2:
 	# Advance widths include side bearings; ascent/descent includes unused space
 	# above and below digits. Measure the shaped glyphs' visible atlas pixels so
-	# both the baseline and horizontal origin follow the chosen font's ink.
+	# the vertical baseline follows the chosen font's ink. Horizontal centering
+	# uses the advance width in _draw(), because ink bounds make the "1" stem
+	# look off-centre.
 	var line := TextLine.new()
 	line.add_string(text, font, font_size)
 	var server := TextServerManager.get_primary_interface()
@@ -160,6 +165,56 @@ func _draw_ring(center: Vector2, radius: float, accent: Color, style: String, ri
 	RenderingServer.canvas_item_add_polyline(get_canvas_item(), points, colors, 2.1 * ring_scale, true)
 
 
+static func _numeral_font(style: String) -> SystemFont:
+	if not _rehearsal_fonts.has(style):
+		var face := SystemFont.new()
+		face.font_names = PackedStringArray(["Verdana", "Arial"]) if style == "wayfinding" else PackedStringArray(["Arial", "Helvetica Neue"])
+		face.font_weight = 700 if style in ["pedalboard", "laminated"] else 500
+		_rehearsal_fonts[style] = face
+	return _rehearsal_fonts[style]
+
+
+func _draw_rehearsal_ring(center: Vector2, radius: float, style: String, ink: Color) -> Color:
+	var selected := _selection_amount()
+	var accent := get_theme_color("accent", "RehearsalHome")
+	var fill := Color.TRANSPARENT
+	var rim := ink
+	match style:
+		"pedalboard":
+			var dark := Color("2a261f")
+			var cream := Color("f1e4c9")
+			fill = dark.lerp(cream, selected)
+			ink = cream.lerp(dark, selected)
+			rim = Color("ede9df").lerp(Color("cfb893"), selected)
+		"laminated":
+			fill = Color("e5e9e0").lerp(accent.lightened(0.19), selected)
+			fill.a = lerpf(0.27, 0.40, selected)
+			rim = Color("526058", 0.56).lerp(Color(accent.darkened(0.4), 0.62), selected)
+		"wayfinding":
+			fill = Color("333534")
+			ink = Color("f6e9d4")
+			rim = Color.TRANSPARENT
+	if not home_style:
+		# Outside the home assembly the shortcut sits directly on the control.
+		# Its ink and outline follow that live control instead of the badge plate.
+		fill = Color.TRANSPARENT
+		rim = ink.lerp(accent, selected * 0.62)
+	if fill.a > 0.0: draw_circle(center, radius, fill, true, -1.0, true)
+	if rim.a > 0.0:
+		var ring_width := radius * (0.05 if style == "pedalboard" and home_style else 0.075)
+		draw_circle(center, radius, rim, false, maxf(0.75, ring_width), true)
+	if home_style and style == "laminated":
+		# Light catches the upper rim of the inset lens and exits at the opposite bevel.
+		var unit := radius / 22.0
+		draw_arc(center + Vector2(0.5, 0.65) * unit, radius + 0.65 * unit, -0.18, 2.02, 32,
+			Color(0.10, 0.19, 0.17, 0.32), maxf(0.7, 1.15 * unit), true)
+		draw_arc(center - Vector2(0.45, 0.55) * unit, radius - 0.15 * unit, 2.57, 5.96, 48,
+			Color(0.95, 1.0, 0.98, lerpf(0.61, 0.94, selected)), maxf(0.85, 1.35 * unit), true)
+		draw_arc(center, radius - 0.65 * unit, 0.49, 1.78, 21,
+			Color(0.83, 1.0, 0.94, lerpf(0.30, 0.74, selected)), maxf(0.7, 1.1 * unit), true)
+	return ink
+
+
 func _draw() -> void:
 	var button := get_parent() as Button
 	var font: Font
@@ -181,11 +236,19 @@ func _draw() -> void:
 	var radius := maxf(0.0, diameter / 2.0 - 1.0)
 	font_size = maxi(1, int(diameter * 0.65))
 	var style := _style_id()
+	var is_rehearsal := style in RehearsalHome.STYLES
+	if is_rehearsal and home_style:
+		if use_rehearsal_numerals:
+			font = _numeral_font(style)
+		font_size = maxi(1, roundi(diameter * (0.74 if style == "laminated" or style == "wayfinding" else 0.67)))
 	if not _effective_disabled():
-		var accent := button.get_theme_color("caret_color", "LineEdit") if button != null else color
-		_draw_ring(center, radius, accent, style, diameter / 48.0)
-		var idle_number := Color("fff0cf")
-		color = _tint_reference(idle_number.lerp(Color("fff4ba"), _selection_amount()), accent, style)
+		if is_rehearsal:
+			color = _draw_rehearsal_ring(center, radius, style, color)
+		else:
+			var accent := button.get_theme_color("caret_color", "LineEdit") if button != null else color
+			_draw_ring(center, radius, accent, style, diameter / 48.0)
+			var idle_number := Color("fff0cf")
+			color = _tint_reference(idle_number.lerp(Color("fff4ba"), _selection_amount()), accent, style)
 	else:
 		draw_arc(center, radius, 0.0, TAU, 64, color, 1.8 if home_style else 1.5, true)
 	if font != _number_font or font_size != _number_font_size or number != _number_value:
@@ -193,13 +256,16 @@ func _draw() -> void:
 		_number_font_size = font_size
 		_number_value = number
 		_number_bounds = ink_bounds(font, font_size, str(number))
-	# Godot snaps glyph baselines to whole local pixels. Round explicitly so
-	# fractional ring sizes do not consistently truncate the number up/left.
-	var origin := (center - _number_bounds.get_center()).round()
-	if not _effective_disabled() and _selection_mix > 0.0:
+	# Center digits by their advance width, not their ink bounding box. The "1"
+	# glyph's flag/base makes the ink box wider on one side; ink-centering then
+	# leaves the vertical stem visibly off-centre. Advance centering puts all
+	# tabular digits on the same optical centreline.
+	var text := str(number)
+	var text_origin := Vector2(0.0, roundf(center.y - _number_bounds.get_center().y))
+	if not is_rehearsal and not _effective_disabled() and _selection_mix > 0.0:
 		var accent := button.get_theme_color("caret_color", "LineEdit") if button != null else color
 		var ember := _tint_reference(Color(1.0, 0.24, 0.02), accent, style)
 		for layer in [[6, 0.04], [4, 0.08], [2, 0.22]]:
-			draw_string_outline(font, origin, str(number), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			draw_string_outline(font, text_origin, text, HORIZONTAL_ALIGNMENT_CENTER, diameter,
 				font_size, maxi(1, roundi(float(layer[0]) * diameter / 48.0)), Color(ember, float(layer[1]) * _selection_amount()))
-	draw_string(font, origin, str(number), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	draw_string(font, text_origin, text, HORIZONTAL_ALIGNMENT_CENTER, diameter, font_size, color)

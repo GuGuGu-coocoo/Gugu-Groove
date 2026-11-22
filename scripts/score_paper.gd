@@ -20,15 +20,19 @@ const PAPER := Color("#fffcf5")
 const INK := Color("#272421")
 const SECONDARY := Color("#635d55")
 const RULE := Color("#635f57")
+const PREVIEW_SELECTION := Color("#248448")
+const PREVIEW_CURSOR := Color("#126ea0")
 const DIATONIC := [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]
 const NATURAL_PITCHES := [0, 2, 4, 5, 7, 9, 11]
 const SHARP_ORDER := [3, 0, 4, 1, 5, 2, 6] # F C G D A E B
 const SHARP_LINES := [0, 3, -1, 2, 5, 1, 4] # Half-spaces below the treble staff's top line.
 const FLAT_LINES := [4, 1, 5, 2, 6, 3, 7]
 const ACCIDENTAL_GLYPHS := [57956, 57952, 57953, 57954, 57955] # Double flat through double sharp.
+const ACCIDENTAL_PARENS := [0xE26A, 0xE26B]
 const SIGN_WIDTH := 8.0
 const FINGER_SIZE := 10
 const BEFORE_GRACE_NOTES := -2147483648
+const NO_KEY_CHANGES := []
 const TONES := ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
 # Movable-do names in circle-of-fifths order, from seven flats to seven sharps.
 const DO_NAMES := ["C♭", "G♭", "D♭", "A♭", "E♭", "B♭", "F", "C", "G", "D", "A", "E", "B", "F♯", "C♯"]
@@ -39,6 +43,7 @@ var pages: Array = []
 var _page_transform := Transform2D.IDENTITY
 var _paper_width := PAGE_WIDTH
 var _layouts: Array[Dictionary] = []
+var _bar_regions: Array[Rect2] = []
 var _layout_font: Font
 var _first_visible := 0
 var _last_visible := 0
@@ -55,6 +60,8 @@ var _tuplets: Array[Dictionary] = []
 var _source_endings := false
 var _opening_extra := 0.0
 var _finger_ink := {}
+var _fret_widths := {}
+var _music_widths := {}
 
 
 func _ready() -> void:
@@ -117,6 +124,73 @@ func set_visible_region(top: float, height: float) -> void:
 	queue_redraw()
 
 
+func bar_at_position(position: Vector2) -> int:
+	if pages.is_empty() or position.y < 0: return -1
+	var unscaled := position / sheet_scale
+	for row: Dictionary in pages[page_at(position.y)]:
+		for index in range(row.start, row.end):
+			if _bar_regions[index].has_point(unscaled): return index
+	return -1
+
+
+func bar_region(index: int) -> Rect2:
+	if index < 0 or index >= _bar_regions.size(): return Rect2()
+	var region := _bar_regions[index]
+	return Rect2(region.position * sheet_scale, region.size * sheet_scale)
+
+
+func draw_preview_cursor(canvas: Control, selected_bar: int, playing_bar: int, local_beat: float, next_bar: int) -> void:
+	var selection := bar_region(selected_bar).grow(-sheet_scale)
+	var playback := bar_region(playing_bar).grow(-sheet_scale)
+	if selection.has_area(): canvas.draw_rect(selection, Color(PREVIEW_SELECTION, 0.14))
+	if playback.has_area(): canvas.draw_rect(playback, Color(PREVIEW_CURSOR, 0.16))
+	if selection.has_area():
+		var marker := Rect2(selection.position, Vector2(maxf(2.0, 2.5 * sheet_scale), selection.size.y))
+		canvas.draw_rect(marker, PREVIEW_SELECTION)
+	if not playback.has_area(): return
+	var x := preview_cursor_x(playing_bar, local_beat, next_bar)
+	var guide_top := Vector2(x, playback.position.y + 6.0 * sheet_scale)
+	var guide_bottom := Vector2(x, playback.end.y - 6.0 * sheet_scale)
+	var width := maxf(2.0, 2.5 * sheet_scale)
+	canvas.draw_line(guide_top, guide_bottom, Color(PAPER, 0.85), width + 2.0, true)
+	canvas.draw_line(guide_top, guide_bottom, PREVIEW_CURSOR, width, true)
+	canvas.draw_circle(guide_top, maxf(2.0, 3.0 * sheet_scale), PREVIEW_CURSOR, true, -1.0, true)
+
+
+func preview_cursor_x(index: int, local_beat: float, next_bar := -1) -> float:
+	return _playhead_x(index, local_beat, next_bar) * sheet_scale
+
+
+func _playhead_start_x(index: int) -> float:
+	var layout := _layouts[index]
+	return float(layout.columns.get(Vector2i.ZERO, _bar_regions[index].position.x + float(layout.header.inset)))
+
+
+func _playhead_x(index: int, local_beat: float, next_bar := -1) -> float:
+	var region := _bar_regions[index]
+	var positions: Dictionary = _layouts[index].columns
+	var previous_beat := 0.0
+	var previous_x := _playhead_start_x(index)
+	var end_beat := float(bars[index].length_beats)
+	if end_beat <= 0.0: return previous_x
+	var beat := clampf(local_beat, 0.0, end_beat)
+	var end_tick := roundi(end_beat * 960.0)
+	# Sounding beats stay aligned to the printed columns. On the same system,
+	# the last beat interval also traverses the gap to the next measure's start.
+	for column: Vector2i in positions:
+		if column.y != 0 or column.x <= 0 or column.x >= end_tick: continue
+		var next_beat := float(column.x) / 960.0
+		var next_x := float(positions[column])
+		if beat <= next_beat:
+			return remap(beat, previous_beat, next_beat, previous_x, next_x)
+		previous_beat = next_beat
+		previous_x = next_x
+	var end_x := float(positions[Vector2i(end_tick, 0)])
+	if next_bar == index + 1 and next_bar < _bar_regions.size() and _bar_regions[next_bar].position.y == region.position.y:
+		end_x = _playhead_start_x(next_bar)
+	return remap(beat, previous_beat, end_beat, previous_x, end_x)
+
+
 func _key_alter(letter: int, fifths: int) -> int:
 	var order := SHARP_ORDER.find(letter)
 	if order < fifths: return 1
@@ -151,7 +225,7 @@ func _note_y(step: int) -> float:
 
 func _key_at(bar: Dictionary, beat: float) -> int:
 	var fifths := int(bar.get("key_fifths", 0))
-	for change: Dictionary in bar.get("key_changes", []):
+	for change: Dictionary in bar.get("key_changes", NO_KEY_CHANGES):
 		if float(change.beat) > beat: break
 		fifths = int(change.get("key_fifths", 0))
 	return fifths
@@ -159,16 +233,6 @@ func _key_at(bar: Dictionary, beat: float) -> int:
 
 func _column(event: Dictionary) -> Vector2i:
 	return Vector2i(roundi(float(event.beat) * 960), -int(event.get("grace_before", 0)))
-
-
-func _onsets(events: Array, signature_columns: Dictionary) -> Array:
-	var ticks := {}
-	for column: Vector2i in signature_columns: ticks[column] = true
-	for e: Dictionary in events:
-		ticks[_column(e)] = true
-	var times := ticks.keys()
-	times.sort()
-	return times
 
 
 func _meter_change(index: int) -> bool:
@@ -212,7 +276,7 @@ func _header(index: int, line_start: bool) -> Dictionary:
 		var symbol := str(bar.get("time_symbol", ""))
 		if symbol in ["common", "cut"]:
 			glyph = 0xE08A if symbol == "common" else 0xE08B
-			x += MUSIC.get_char_size(glyph, MUSIC_SIZE).x + 6
+			x += _music_width(glyph) + 6
 		else:
 			digits = maxi(str(int(bar.numerator)).length(), str(int(bar.denominator)).length())
 			x += 10 * digits + 9
@@ -227,22 +291,22 @@ func _header(index: int, line_start: bool) -> Dictionary:
 func _measure_bar(bar: Dictionary, bar_index := 0) -> Dictionary:
 	var signatures := {}
 	var key := int(bar.get("key_fifths", 0))
-	for change: Dictionary in bar.get("key_changes", []):
+	for change: Dictionary in bar.get("key_changes", NO_KEY_CHANGES):
 		var next_key := int(change.get("key_fifths", 0))
 		if next_key != key:
 			signatures[Vector2i(roundi(float(change.beat) * 960), BEFORE_GRACE_NOTES)] = _signature(key, next_key)
 		key = next_key
-	var times := _onsets(bar.events, signatures)
-	for column in _markings.bar_columns(bar_index):
-		if not times.has(column): times.append(column)
-	times.sort()
 	var bounds := {}
+	var columns := {}
+	for column: Vector2i in signatures: columns[column] = true
+	for column: Vector2i in _markings.bar_columns(bar_index): columns[column] = true
 	var voices := {}
 	var rhythms := {}
 	var keys_at := {}
 	var accidentals := {}
 	var marks := {}
 	var marked_at := {}
+	var fingering_events: Array[Dictionary] = []
 	var has_tuplets := false
 	for event: Dictionary in bar.events:
 		var voice := Vector2i(int(event.get("staff", 0)), int(event.voice))
@@ -254,6 +318,7 @@ func _measure_bar(bar: Dictionary, bar_index := 0) -> Dictionary:
 		rhythms[voice].append(rhythm)
 		has_tuplets = has_tuplets or rhythm.z > 0
 		var column := _column(event)
+		columns[column] = true
 		var event_key := _key_at(bar, float(event.beat))
 		if key != event_key: accidentals.clear()
 		key = event_key
@@ -261,16 +326,18 @@ func _measure_bar(bar: Dictionary, bar_index := 0) -> Dictionary:
 		var ink: Vector2 = bounds.get(column, Vector2.ZERO)
 		if event.notes.is_empty():
 			var rest := 58595 + roundi(log(rhythm.x) / log(2))
-			ink.y = maxf(ink.y, MUSIC.get_char_size(rest, MUSIC_SIZE).x)
+			ink.y = maxf(ink.y, _music_width(rest))
 		else:
 			ink.x = maxf(ink.x, 3)
 			ink.y = maxf(ink.y, 11)
 		if rhythm.y > 0: ink.y = maxf(ink.y, 15.0 + (rhythm.y - 1) * 3.5)
 		if event.notes.size() > 1: ink.y = maxf(ink.y, 18.0)
 		if column.y < 0: ink.y = maxf(ink.y, 17.0)
+		var has_fingering := false
 		for note: Dictionary in event.notes:
+			has_fingering = has_fingering or note.has("left_hand_finger")
 			var label := _fret_label(note)
-			var half_width := _layout_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x / 2 + 1
+			var half_width := _fret_width(label) / 2 + 1
 			ink.x = maxf(ink.x, half_width - 4)
 			ink.y = maxf(ink.y, half_width + 4)
 			var technique_ink: Vector2 = _techniques.ink(note)
@@ -278,21 +345,25 @@ func _measure_bar(bar: Dictionary, bar_index := 0) -> Dictionary:
 			ink.y = maxf(ink.y, technique_ink.y)
 			if bool(note.tie_in) or not bool(note.get("pitch_required", true)): continue
 			var pitch := _spelling(note, key)
-			if pitch.y == int(accidentals.get(pitch.x, _key_alter(posmod(pitch.x, 7), key))): continue
+			if not note.get("written_accidental", false) and pitch.y == int(accidentals.get(pitch.x, _key_alter(posmod(pitch.x, 7), key))): continue
 			var code := int(ACCIDENTAL_GLYPHS[pitch.y + 2])
 			var offset := 1.0
 			if not marked_at.has(column): marked_at[column] = []
 			for other: Vector2 in marked_at[column]:
 				if absf(pitch.x - other.x) < 6: offset = maxf(offset, other.y + 1)
-			offset += MUSIC.get_char_size(code, MUSIC_SIZE).x
+			offset += _music_width(code)
+			var parentheses := bool(note.get("accidental_parentheses", false))
+			if parentheses:
+				for glyph: int in ACCIDENTAL_PARENS: offset += _music_width(glyph)
 			marked_at[column].append(Vector2(pitch.x, offset))
-			marks[Vector3i(column.x, column.y, pitch.x * 5 + pitch.y)] = Vector2i(code, ceili(offset))
+			marks[Vector3i(column.x, column.y, pitch.x * 5 + pitch.y)] = Vector3i(code, ceili(offset), int(parentheses))
 			ink.x = maxf(ink.x, ceilf(offset))
 			accidentals[pitch.x] = pitch.y
 		bounds[column] = ink
+		if has_fingering: fingering_events.append(event)
 
 	var fingerings := {}
-	for event: Dictionary in bar.events:
+	for event: Dictionary in fingering_events:
 		var column := _column(event)
 		if not fingerings.has(column): fingerings[column] = []
 		var entries: Array = fingerings[column]
@@ -326,9 +397,11 @@ func _measure_bar(bar: Dictionary, bar_index := 0) -> Dictionary:
 			var up: bool = voice.y == 0 if voices.size() > 1 else (high + low) / 2 > 2 * SPACE
 			var ink: Vector2 = bounds[column]
 			var flag := 57920 + 2 * (roundi(log(rhythms[voice][i].x) / log(2)) - 3) + (0 if up else 1)
-			ink.y = maxf(ink.y, (8.4 if up else 0.5) + MUSIC.get_char_size(flag, MUSIC_SIZE).x)
+			ink.y = maxf(ink.y, (8.4 if up else 0.5) + _music_width(flag))
 			bounds[column] = ink
 
+	var times := columns.keys()
+	times.sort()
 	var before: Array[float] = []
 	var after: Array[float] = []
 	var weights: Array[float] = []
@@ -401,6 +474,18 @@ func _fret_label(note: Dictionary) -> String:
 	return _techniques.fret_label(note)
 
 
+func _fret_width(label: String) -> float:
+	if not _fret_widths.has(label):
+		_fret_widths[label] = _layout_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	return _fret_widths[label]
+
+
+func _music_width(glyph: int) -> float:
+	if not _music_widths.has(glyph):
+		_music_widths[glyph] = MUSIC.get_char_size(glyph, MUSIC_SIZE).x
+	return _music_widths[glyph]
+
+
 # Original tuplet spans own both the label and beam grouping. Beat-based grouping
 # remains only for files such as MIDI which contain no written tuplet groups.
 func _tuplet_at(bar_index: int, event: Dictionary) -> int:
@@ -455,8 +540,10 @@ func _paginate() -> void:
 	pages.clear()
 	_tied_spellings.clear()
 	_layouts.clear()
+	_bar_regions.clear()
 	_layout_font = get_theme_default_font()
 	_finger_ink.clear()
+	_fret_widths.clear()
 	_techniques.configure(_track, bars, _layout_font)
 	_markings.configure(_track, bars, _layout_font)
 	_opening_extra = maxf(0, _markings.opening_tempo_height() - 28) if not bars.is_empty() else 0.0
@@ -513,6 +600,15 @@ func _paginate() -> void:
 		y += float(row.height)
 		start = end
 	if not rows.is_empty(): pages.append(rows)
+	for page: int in pages.size():
+		var page_y := page * (PAGE_HEIGHT + PAGE_GAP)
+		for row: Dictionary in pages[page]:
+			var x := MARGIN + CLEF_WIDTH
+			for width: float in row.widths:
+				var index := _bar_regions.size()
+				_bar_regions.append(Rect2(x, page_y + float(row.y), width, float(row.height)))
+				_layouts[index].columns = _column_positions(index, x, x + width)
+				x += width
 
 
 func _system(start: int, end: int, open_ties: Dictionary) -> Dictionary:
@@ -706,17 +802,9 @@ func _draw_bar(index: int, x: float, width: float, top: float, tab: float, numbe
 		if index == bars.size() - 1:
 			_line(right - 3, top, right - 3, top + 4 * SPACE, 2.0)
 			_line(right - 3, tab, right - 3, bottom, 2.0)
-	var positions := {}
-	var pos_x := content
-	var extra := maxf(0, right - float(layout.trailing) - content - float(layout.ink_width))
-	for i in layout.times.size():
-		var column: Vector2i = layout.times[i]
-		pos_x += float(layout.before[i])
-		positions[column] = pos_x
-		if layout.signatures.has(column): _draw_signature(layout.signatures[column], pos_x, top)
-		pos_x += float(layout.after[i]) + extra * float(layout.weights[i])
-	var ending_column := Vector2i(roundi(float(bar.length_beats) * 960), 0)
-	if not positions.has(ending_column): positions[ending_column] = right - 5
+	var positions: Dictionary = layout.columns
+	for column: Vector2i in layout.signatures:
+		_draw_signature(layout.signatures[column], float(positions[column]), top)
 	columns[index] = positions
 	var marks: Dictionary = layout.marks.duplicate()
 	var voices: Dictionary = layout.voices
@@ -774,7 +862,7 @@ func _draw_bar(index: int, x: float, width: float, top: float, tab: float, numbe
 	_draw_tab_labels(tab_labels, tab)
 	for string: int in tab_labels:
 		for entry: Dictionary in tab_labels[string]:
-			var half_width := _layout_font.get_string_size(entry.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x / 2 + 1
+			var half_width := _fret_width(entry.label) / 2 + 1
 			anchors[entry.note_index] = {"x": entry.x, "y": tab + (_strings - 1 - string) * TAB_SPACE,
 				"staff_y": entry.staff_y, "left": entry.x - half_width, "right": entry.x + half_width, "bar": index,
 				"column": entry.column, "staff": entry.staff, "voice": entry.voice}
@@ -782,12 +870,28 @@ func _draw_bar(index: int, x: float, width: float, top: float, tab: float, numbe
 				anchors[entry.note_index].merge({"stem_y": entry.stem_y, "stem_up": entry.stem_up})
 
 
+func _column_positions(index: int, x: float, right: float) -> Dictionary:
+	var layout := _layouts[index]
+	var positions := {}
+	var content := x + float(layout.header.inset)
+	var pos_x := content
+	var extra := maxf(0, right - float(layout.trailing) - content - float(layout.ink_width))
+	for i in layout.times.size():
+		var column: Vector2i = layout.times[i]
+		pos_x += float(layout.before[i])
+		positions[column] = pos_x
+		pos_x += float(layout.after[i]) + extra * float(layout.weights[i])
+	var ending := Vector2i(roundi(float(bars[index].length_beats) * 960), 0)
+	if not positions.has(ending): positions[ending] = right - 5.0
+	return positions
+
+
 func _draw_tab_labels(labels: Dictionary, tab_y: float) -> void:
 	var font := get_theme_default_font()
 	for string: int in labels:
 		var y := tab_y + (_strings - 1 - string) * TAB_SPACE
 		for entry: Dictionary in labels[string]:
-			var width := font.get_string_size(entry.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			var width := _fret_width(entry.label)
 			var x := float(entry.x) - width / 2
 			draw_rect(Rect2(x - 1, y - 5, width + 2, 10), PAPER)
 			draw_string(font, Vector2(x, y + 4.5), entry.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, INK)
@@ -857,8 +961,15 @@ func _draw_notes(event: Dictionary, x: float, top: float, column: Vector2i, key:
 			_line(head_x, y + 3.5, head_x + 8, y - 3.5, 1.4)
 		var mark := Vector3i(column.x, column.y, pitch.x * 5 + pitch.y)
 		if marks.has(mark) and bool(note.get("pitch_required", true)):
-			var sign_data: Vector2i = marks[mark]
-			_glyph(sign_data.x, x - sign_data.y, y, note_scale)
+			var sign_data: Vector3i = marks[mark]
+			var sign_x := x - sign_data.y
+			if sign_data.z:
+				_glyph(ACCIDENTAL_PARENS[0], sign_x, y, note_scale)
+				sign_x += _music_width(ACCIDENTAL_PARENS[0]) * note_scale
+			_glyph(sign_data.x, sign_x, y, note_scale)
+			if sign_data.z:
+				sign_x += _music_width(sign_data.x) * note_scale
+				_glyph(ACCIDENTAL_PARENS[1], sign_x, y, note_scale)
 			marks.erase(mark)
 		var tie_key := Vector4i(int(event.get("staff", 0)), int(event.voice), int(note.string), midi)
 		if bool(note.tie_in):

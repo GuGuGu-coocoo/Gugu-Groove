@@ -2,13 +2,21 @@ extends VBoxContainer
 const GlowStroke = preload("res://scripts/ui_glow.gd")
 const ButtonFeedback = preload("res://scripts/ui_button_feedback.gd")
 const UISelection = preload("res://scripts/ui_selection.gd")
-## Home menu container. Only the vinyl style offsets the action rows.
+const Rehearsal = preload("res://scripts/ui_rehearsal_home.gd")
+## Home menu container. The artwork follows reference geometry while the
+## buttons and their captions stay bound to the real navigation actions.
 
 @export var style_id := "ticket":
 	set(value):
 		if style_id == value:
 			return
+		if uses_rehearsal_layout():
+			for child in get_children():
+				if child is Label: child.self_modulate = Color.WHITE
 		style_id = value
+		var glass := get_node_or_null("LaminatedPlates") as Node2D
+		if glass != null: glass.visible = style_id == "laminated"
+		_rehearsal_selection.fill(0.0)
 		if is_inside_tree() and get_parent() is Container:
 			get_parent().queue_sort()
 		queue_sort()
@@ -34,6 +42,14 @@ var _layout_pending := false
 var _ticket_refresh_pending := false
 var _record_art: RecordArtwork
 var _vinyl_focus := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+var _rehearsal := Rehearsal.new()
+var _rehearsal_selection := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+var _rehearsal_disabled: Array[bool] = [false, false, false, false, false, false]
+var _rehearsal_base_font: Font
+var _rehearsal_typeface: FontVariation
+var _windows_caption_font: SystemFont
+var _rehearsal_text_scale := 1.0
+var _rehearsal_default_font := true
 
 
 class RecordArtwork extends Node2D:
@@ -126,6 +142,9 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
+	if uses_rehearsal_layout():
+		_update_rehearsal_selection(delta)
+		return
 	if style_id == "vinyl":
 		var buttons := _buttons()
 		for i in range(buttons.size()):
@@ -160,6 +179,13 @@ func _process(delta: float) -> void:
 
 func apply_caption_color(button: Button, amount: float = 0.0) -> void:
 	var states := ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]
+	if style_id == "pedalboard":
+		var index := clampi(int(button.get_meta("string_shortcut", 1)) - 1, 0, 5)
+		var blend := smoothstep(0.0, 1.0, _rehearsal_selection[index])
+		var normal := get_theme_color("font_color", "HomeButton")
+		var active := get_theme_color("selected_ink", "RehearsalHome")
+		for state in states: button.add_theme_color_override(state, normal.lerp(active, blend))
+		return
 	if style_id != "staff":
 		for state in states: button.remove_theme_color_override(state)
 		return
@@ -235,13 +261,25 @@ func _sync_ticket_layers() -> void:
 func content_center_y(button: Button) -> float:
 	# Both pairs of C's lines share this axis. Derive every row from it rather
 	# than preserving tiny per-row offsets in the generated reference.
+	if style_id == "pedalboard":
+		# Keep text and string shortcuts aligned to the horizontal face when
+		# the focus shoulder rises, inside a stable maximum-sized hit area.
+		return (button.size.y + Rehearsal.PEDAL_SHOULDER * _reference_scale()) * 0.5
 	return button.size.y * 0.5
 
 
 func _align_caption(button: Button) -> void:
 	var base := StyleBoxEmpty.new()
 	base.set_content_margin_all(12.0)
-	if style_id == "ticket":
+	if uses_rehearsal_layout():
+		var index := clampi(int(button.get_meta("string_shortcut", 1)) - 1, 0, 5)
+		var slot: Rect2 = Rehearsal.SLOTS[style_id][index]
+		base.set_content_margin(SIDE_TOP, 1.0)
+		base.set_content_margin(SIDE_BOTTOM, 1.0)
+		base.set_content_margin(SIDE_LEFT, (float(Rehearsal.LABEL_X[style_id]) - slot.position.x) * _reference_scale())
+		var unused_width := 78.0 if style_id == "wayfinding" else 15.0
+		base.set_content_margin(SIDE_RIGHT, unused_width * _reference_scale())
+	elif style_id == "ticket":
 		var library = preload("res://scripts/ui_theme_library.gd")
 		var inset: float = library.ticket_button_geometry(button.size, library.ticket_badge_diameter(button.size)).text_start
 		base.set_content_margin(SIDE_LEFT, inset)
@@ -278,6 +316,7 @@ func _buttons() -> Array[Button]:
 
 func _reference_scale() -> float:
 	var viewport := get_viewport_rect().size
+	if uses_rehearsal_layout(): return Rehearsal.reference_scale(viewport)
 	# Preserve the selected 16:9 composition, while keeping the complete menu
 	# within taller windows instead of scaling it from their height alone.
 	return minf(viewport.y / VINYL_REFERENCE_SIZE.y, viewport.x / 1400.0)
@@ -298,6 +337,11 @@ func _vinyl_geometry(buttons: Array[Button]) -> Dictionary:
 func _apply_arc_layout() -> void:
 	_layout_pending = false
 	if not is_inside_tree():
+		return
+	if uses_rehearsal_layout():
+		_apply_rehearsal_layout()
+		if is_instance_valid(_record_art): _record_art.hide()
+		queue_redraw()
 		return
 	if style_id != "vinyl" and get_parent() is CenterContainer:
 		var parent := get_parent() as CenterContainer
@@ -379,6 +423,9 @@ func _apply_arc_layout() -> void:
 
 
 func _draw() -> void:
+	if uses_rehearsal_layout():
+		_rehearsal.paint(self, style_id, _rehearsal_selection, _rehearsal_disabled, _rehearsal_default_font)
+		return
 	if style_id == "ticket":
 		_draw_ticket_title_rule()
 	if style_id != "vinyl":
@@ -423,6 +470,105 @@ func _draw() -> void:
 		var pin: Vector2 = VINYL_REFERENCE_PINS[i] * layout_scale - global_position
 		draw_circle(pin, 4.2 * layout_scale, Color(accent.lightened(0.35), 1.0), true)
 		draw_circle(pin, 2.25 * layout_scale, Color(0.02, 0.014, 0.01, 1.0), true)
+
+
+func uses_rehearsal_layout() -> bool:
+	return style_id in Rehearsal.STYLES
+
+
+func set_rehearsal_typography(scale_factor: float, default_font: bool) -> void:
+	if is_equal_approx(_rehearsal_text_scale, scale_factor) and _rehearsal_default_font == default_font: return
+	_rehearsal_text_scale = scale_factor
+	_rehearsal_default_font = default_font
+	if uses_rehearsal_layout(): _queue_layout()
+
+
+func _rehearsal_font_size(font: Font, text: String, intended: float, bounds: Vector2) -> int:
+	var font_size := maxi(1, roundi(intended * _rehearsal_text_scale))
+	while font_size > 1 and (font.get_height(font_size) > bounds.y
+			or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > bounds.x):
+		font_size -= 1
+	return font_size
+
+
+func _rehearsal_caption_font(base_font: Font) -> Font:
+	if not _rehearsal_default_font:
+		return base_font
+	if OS.has_feature("windows"):
+		# Use a regular Chinese UI face directly. Emboldening the system fallback
+		# made the smaller gaps in Chinese glyphs disappear on Windows.
+		if _windows_caption_font == null:
+			_windows_caption_font = SystemFont.new()
+			_windows_caption_font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI"])
+		return _windows_caption_font
+	if base_font != _rehearsal_base_font:
+		_rehearsal_base_font = base_font
+		_rehearsal_typeface = FontVariation.new()
+		_rehearsal_typeface.base_font = base_font
+	_rehearsal_typeface.variation_embolden = Rehearsal.LABEL_WEIGHT[style_id]
+	return _rehearsal_typeface
+
+
+func _apply_rehearsal_layout() -> void:
+	var scale := _reference_scale()
+	var origin := Rehearsal.reference_origin(get_viewport_rect().size) - global_position
+	var base_font := get_theme_default_font()
+	var font := _rehearsal_caption_font(base_font)
+	for button in _buttons():
+		var index := clampi(int(button.get_meta("string_shortcut", 1)) - 1, 0, 5)
+		var slot: Rect2 = Rehearsal.SLOTS[style_id][index]
+		button.custom_minimum_size = Vector2.ZERO
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.add_theme_font_override("font", font)
+		var text_left := float(Rehearsal.LABEL_X[style_id]) - slot.position.x
+		var text_right := 78.0 if style_id == "wayfinding" else 15.0
+		var text_area := (slot.size - Vector2(text_left + text_right, 14.0)) * scale
+		var font_size := _rehearsal_font_size(font, button.text, float(Rehearsal.LABEL_SIZE[style_id]) * scale, text_area)
+		button.add_theme_font_size_override("font_size", font_size)
+		_align_caption(button)
+		var shoulder := Rehearsal.PEDAL_SHOULDER if style_id == "pedalboard" else 0.0
+		button.position = origin + (slot.position - Vector2(0, shoulder)) * scale
+		button.size = (slot.size + Vector2(0, shoulder)) * scale
+		if style_id == "pedalboard": apply_caption_color(button)
+		var badge := button.get_node_or_null("StringBadge") as Control
+		if badge != null: position_rehearsal_badge(button, badge)
+	for child in get_children():
+		if child is Label:
+			var title_rect: Rect2 = Rehearsal.TITLE_BOUNDS[style_id]
+			child.position = origin + title_rect.position * scale
+			child.size = title_rect.size * scale
+			child.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			var title_font_size := _rehearsal_font_size(base_font, child.text, 52.0 * scale, title_rect.size * scale)
+			child.add_theme_font_size_override("font_size", title_font_size)
+			var hand_lettered := _rehearsal_default_font and _rehearsal.title_texture(style_id) != null
+			child.self_modulate.a = 0.0 if hand_lettered else 1.0
+			break
+
+
+func position_rehearsal_badge(button: Button, badge: Control) -> void:
+	var index := clampi(int(button.get_meta("string_shortcut", 1)) - 1, 0, 5)
+	var slot: Rect2 = Rehearsal.SLOTS[style_id][index]
+	var diameter := float(Rehearsal.BADGE_SIZE[style_id]) * _reference_scale()
+	var center_x := (Rehearsal.badge_center_x(style_id, index) - slot.position.x) * _reference_scale()
+	badge.use_rehearsal_numerals = _rehearsal_default_font
+	badge.custom_minimum_size = Vector2.ONE * diameter
+	badge.size = badge.custom_minimum_size
+	badge.position = Vector2(center_x, content_center_y(button)) - badge.size * 0.5
+	badge.queue_redraw()
+
+
+func _update_rehearsal_selection(delta: float) -> void:
+	var changed := false
+	for button in _buttons():
+		var index := clampi(int(button.get_meta("string_shortcut", 1)) - 1, 0, 5)
+		var target := 1.0 if UISelection.is_selected(button) else 0.0
+		var amount := move_toward(_rehearsal_selection[index], target, delta / TICKET_FADE_SECONDS)
+		if not is_equal_approx(amount, _rehearsal_selection[index]) or _rehearsal_disabled[index] != button.disabled:
+			changed = true
+			_rehearsal_selection[index] = amount
+			_rehearsal_disabled[index] = button.disabled
+			if style_id == "pedalboard": apply_caption_color(button)
+	if changed: queue_redraw()
 
 
 func _draw_ticket_title_rule() -> void:
