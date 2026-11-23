@@ -39,6 +39,8 @@ const StableReadout = preload("res://scripts/stable_readout.gd")
 const StatusNotice = preload("res://scenes/status_notice.tscn")
 const AudioOutputSettings = preload("res://scenes/audio_output_settings.tscn")
 const SettingsPage = preload("res://scenes/settings_page.tscn")
+const OnboardingGuide = preload("res://scenes/onboarding_guide.tscn")
+const ONBOARDING_SONG := "热身/空弦练习/空弦练习.mid"
 const DEFAULT_SETTINGS_VOLUME := 0.5
 const TIMING_TOLERANCE_PRESETS := [80.0, 100.0, 150.0]
 const SongLibraryNavigation = preload("res://scenes/song_library_navigation.tscn")
@@ -60,11 +62,13 @@ const PlayerCareerScene = preload("res://scenes/player_career.tscn")
 const PlayerCornerScene = preload("res://scenes/player_corner.tscn")
 const ENGLISH_TEXT = preload("res://locales/en.po")
 const SONG_FOLDER := "res://songs"
+const PRIVATE_PLAYTEST_ROOT := "user://private_playtest"
 const NOTATION_MODES := ChartLibrary.NOTATION_MODES
 const SCORE_SCROLL_MODES := ["fixed", "adaptive"]
 const BACKGROUND_VIDEOS := ["jazz_bar", "rehearsal_studio"]
 const NOTATION_ORDERS := ["staff_top", "tab_top"]
 enum InteractionState { MENU, TESTING, PAUSED, EXIT_CONFIRM }
+enum OnboardingStep { DEVICE, TUNER, SONG, CALIBRATION, LAB, SETTINGS }
 const BG := Color("17151a")
 const PANEL := Color(0.065, 0.075, 0.095, 0.88)
 const LINE := Color(0.56, 0.64, 0.74, 0.28)
@@ -95,6 +99,7 @@ var rate_select: OptionButton
 var output_settings: VBoxContainer
 var buffer_select: OptionButton
 var window_select: OptionButton
+var _default_input_format: Vector2i
 var feel_tolerance: SpinBox
 var feel_tolerance_preset: OptionButton
 var settings_capture: Button
@@ -104,6 +109,7 @@ var notation_order := "staff_top"
 var score_scroll_mode := "fixed"
 var score_scroll_select: OptionButton
 var accept_song_notation := true
+var hide_staff_string_colors := false
 var accept_song_notation_switch: CheckBox
 var notation_mode_select: OptionButton
 var notation_order_select: OptionButton
@@ -229,6 +235,14 @@ var _monitor_volume_rows: Array[HBoxContainer] = []
 var _audio_level_handlers: Array[Callable] = []
 var monitor_status_label: Label
 var _settings_return_page := ""
+var _onboarding_guide: Control
+var _onboarding_library_explained := false
+var _onboarding_step := -1
+var _onboarding_auto_device := false
+var _onboarding_scan_due := 0
+var _onboarding_device_name := ""
+var _onboarding_profile_prompted := false
+var _onboarding_return_from_profile := false
 var _pause_return_focus: Control
 var _resume_needs_restart := false
 var _restart_when_backing_ready := false
@@ -262,6 +276,7 @@ var recalibrate_button: Button
 var diagnostic_record_switch: CheckBox
 var diagnostic_settings_status: Label
 var diagnostic_recordings_folder := "res://recordings"
+var _private_playtest := false
 var _diagnostic_wav_path := ""
 var _game_recording: FileAccess
 var _recording_initial_chart: Dictionary = {}
@@ -332,10 +347,13 @@ var _pending_profile_import := ""
 
 
 func _ready() -> void:
+	if "--private-playtest" in OS.get_cmdline_user_args():
+		_configure_private_playtest()
 	_warm_audio_lab_textures()
 	if settings_store_path == "user://app_settings.cfg" and calibration_store_path == "user://input_calibration.cfg":
 		var migration := AppIdentity.migrate_preferences()
 		for message: String in migration.errors: push_warning(message)
+	var fresh_settings := not FileAccess.file_exists(settings_store_path)
 	_load_language()
 	_apply_window_mode()
 	if ui_style == "ticket": UIThemeLibrary.PanelGrain.prepare()
@@ -389,6 +407,16 @@ func _ready() -> void:
 	_check_library_changes.call_deferred()
 	get_window().focus_entered.connect(_check_library_changes)
 	get_window().files_dropped.connect(_import_dropped_scores)
+	_start_onboarding_if_needed(fresh_settings)
+
+
+func _configure_private_playtest(data_root := PRIVATE_PLAYTEST_ROOT) -> void:
+	_private_playtest = true
+	note_control_enabled = false
+	settings_store_path = data_root.path_join("app_settings.cfg")
+	calibration_store_path = data_root.path_join("input_calibration.cfg")
+	player_store_root = data_root.path_join("players")
+	diagnostic_recordings_folder = data_root.path_join("recordings")
 
 
 func _connect_performance_signals() -> void:
@@ -401,20 +429,29 @@ func _connect_performance_signals() -> void:
 
 func _load_language() -> void:
 	_interface_settings.load(settings_store_path)
-	var saved := str(_interface_settings.get_value("interface", "language", "zh_CN"))
-	var saved_style := str(_interface_settings.get_value("interface", "style", "ticket"))
+	_apply_interface_preferences()
+
+
+func _apply_interface_preferences() -> void:
+	var default_language := "zh_CN"
+	if _private_playtest and OS.get_locale_language() != "zh":
+		default_language = "en"
+	var default_style := "clipboard" if _private_playtest else "ticket"
+	var default_background := "rehearsal_studio" if _private_playtest else "jazz_bar"
+	var saved := str(_interface_settings.get_value("interface", "language", default_language))
+	var saved_style := str(_interface_settings.get_value("interface", "style", default_style))
 	if saved_style == "skylight":
 		saved_style = "pedalboard"
 		_interface_settings.set_value("interface", "style", saved_style)
 		if _interface_settings.save(settings_store_path) != OK:
 			push_warning("Could not save the replacement interface style preference.")
-	ui_style = saved_style if saved_style in UIThemeLibrary.STYLES else "ticket"
+	ui_style = saved_style if saved_style in UIThemeLibrary.STYLES else default_style
 	_load_ui_colors()
 	ui_font_family = str(_interface_settings.get_value("interface", "font_family", ""))
 	ui_text_scale = clampf(float(_interface_settings.get_value("interface", "text_scale", 1.0)), 1.0, 1.5)
 	window_mode = "fullscreen" if str(_interface_settings.get_value("interface", "window_mode", "windowed")) == "fullscreen" else "windowed"
-	var saved_background := str(_interface_settings.get_value("interface", "background_video", "jazz_bar"))
-	background_video = saved_background if saved_background in BACKGROUND_VIDEOS else "jazz_bar"
+	var saved_background := str(_interface_settings.get_value("interface", "background_video", default_background))
+	background_video = saved_background if saved_background in BACKGROUND_VIDEOS else default_background
 	var saved_notation := str(_interface_settings.get_value("interface", "notation_mode", "tab"))
 	var saved_order := str(_interface_settings.get_value("interface", "notation_order", "staff_top"))
 	notation_mode = saved_notation if saved_notation in NOTATION_MODES else "tab"
@@ -422,6 +459,7 @@ func _load_language() -> void:
 	var saved_scroll := str(_interface_settings.get_value("interface", "score_scroll_mode", "fixed"))
 	score_scroll_mode = saved_scroll if saved_scroll in SCORE_SCROLL_MODES else "fixed"
 	accept_song_notation = bool(_interface_settings.get_value("interface", "accept_song_notation", true))
+	hide_staff_string_colors = bool(_interface_settings.get_value("interface", "hide_staff_string_colors", false))
 	current_language = "en" if saved.begins_with("en") else "zh_CN"
 	TranslationServer.set_locale(current_language)
 
@@ -502,7 +540,7 @@ func _set_string_badge(button: Button, number: int) -> void:
 	var is_home := is_instance_valid(home_menu) and button.get_parent() == home_menu
 	badge.set_home_style(is_home)
 	badge.show()
-	if ui_style == "ticket" and button.theme_type_variation != "SettingsButton":
+	if ui_style == "ticket" and button.theme_type_variation not in ["SettingsButton", "OnboardingPrimary"]:
 		button.icon = null
 		_position_string_badge(button)
 		return
@@ -533,7 +571,7 @@ func _position_string_badge(button: Button) -> void:
 	if is_home:
 		# Every home theme uses the same 72px reference-row proportion.
 		diameter = 72.0 * 0.616 * reference_scale + 2.0
-	if ui_style == "ticket" and button.theme_type_variation != "SettingsButton":
+	if ui_style == "ticket" and button.theme_type_variation not in ["SettingsButton", "OnboardingPrimary"]:
 		diameter = UIThemeLibrary.ticket_badge_diameter(button.size)
 	var left := 12.0
 	if is_home and ui_style == "vinyl":
@@ -544,7 +582,7 @@ func _position_string_badge(button: Button) -> void:
 	badge.size = Vector2(diameter, diameter)
 	if is_home and ui_style == "staff":
 		badge.position.x = 33.0 * reference_scale - diameter * 0.5
-	if ui_style == "ticket" and button.theme_type_variation != "SettingsButton":
+	if ui_style == "ticket" and button.theme_type_variation not in ["SettingsButton", "OnboardingPrimary"]:
 		var geometry := UIThemeLibrary.ticket_button_geometry(button.size, diameter)
 		badge.position = Vector2(geometry.badge_center_x - diameter * 0.5, geometry.center_y - diameter * 0.5)
 
@@ -709,6 +747,7 @@ func _refresh_localized_ui() -> void:
 	_refresh_library_captions()
 	_update_library_status()
 	_refresh_library_preview_text()
+	_sync_onboarding_guide()
 	if not selected_song.is_empty():
 		_refresh_track_captions()
 		_update_song_info()
@@ -737,7 +776,11 @@ func _song_title(song: Dictionary) -> String:
 
 
 func _is_bundled_song(song: Dictionary) -> bool:
-	return str(song.get("path", "")) in ["res://songs/MIDI Test/空弦练习.mid", "res://tests/fixtures/songs/小星星.mid", "res://tests/fixtures/songs/欢乐颂_慢速换把练习.mid", "res://songs/MIDI Test/爬格子_全指板.mid", "res://songs/MIDI Test/爬格子_1234组合_1至12把位.mid", "res://tests/fixtures/songs/小星星_多轨示例.gp"]
+	return str(song.get("path", "")) in [
+		"res://songs/热身/空弦练习/空弦练习.mid",
+		"res://songs/热身/爬格子_全指板/爬格子_全指板.mid",
+		"res://songs/热身/爬格子_1234组合_1至12把位/爬格子_1234组合_1至12把位.mid",
+	]
 
 
 func _song_row_caption(song: Dictionary, title: String) -> String:
@@ -823,6 +866,7 @@ func _refresh_score_preview() -> void:
 
 
 func _process(delta: float) -> void:
+	_poll_onboarding_input()
 	_poll_recording_header()
 	_poll_library_import()
 	_poll_chart_load()
@@ -851,7 +895,7 @@ func _process(delta: float) -> void:
 			_set_interaction_state(InteractionState.MENU)
 	_update_recording_analysis_status()
 	var input_ready := feel.capture_active and not feel.calibrating
-	navigation.enabled = (note_control_enabled or interaction_state == InteractionState.PAUSED) and input_ready and _allows_note_navigation()
+	navigation.enabled = _note_navigation_ready()
 	if pause_overlay.visible: _update_pause_actions(input_ready)
 	pause_button.disabled = not input_ready or (current_page in ["game", "calibration"] and not feel.follow_active)
 
@@ -964,6 +1008,7 @@ func set_ui_text_scale(value: float) -> void:
 	if is_instance_valid(ui_text_scale_select):
 		ui_text_scale_select.select(UITypography.USER_SCALES.find(ui_text_scale) if ui_text_scale in UITypography.USER_SCALES else 0)
 	_apply_typography()
+	if _onboarding_visible(): _sync_onboarding_guide()
 
 
 func set_window_mode(mode: String) -> void:
@@ -1082,6 +1127,7 @@ func _apply_ui_theme(rebuild := true) -> void:
 	_style_calibration_results()
 	_apply_typography()
 	_refresh_player_ui()
+	if _onboarding_visible(): _sync_onboarding_guide()
 
 
 func _style_home_typography() -> void:
@@ -1117,6 +1163,8 @@ func _apply_ui_colors(node: Node, colors: Dictionary = {}) -> void:
 		var panel_style: StyleBox = UIThemeLibrary.settings_panel_style(ui_style, ui_color_overrides) if node.has_meta("settings_panel") else UIThemeLibrary.panel_style(ui_style, ui_color_overrides)
 		if node.has_meta("pause_panel"):
 			panel_style = UIThemeLibrary.pause_panel_style(ui_style, ui_color_overrides, node.has_meta("translucent_pause_panel"))
+		if node.has_meta("onboarding_surface") and ui_style in ["ticket", "staff", "vinyl"]:
+			panel_style.fill = Color(panel_style.fill, 0.96)
 		node.add_theme_stylebox_override("panel", panel_style)
 	if node == game_progress:
 		node.queue_redraw()
@@ -2225,6 +2273,19 @@ func _build_ui() -> void:
 	_set_text(notice, "")
 	notice.hide()
 	add_child(status_notice)
+	_onboarding_guide = OnboardingGuide.instantiate()
+	_onboarding_guide.hide()
+	_onboarding_guide.get_node("Placement/Card").set_meta("onboarding_surface", true)
+	_onboarding_guide.previous_requested.connect(_move_onboarding.bind(-1))
+	_onboarding_guide.next_requested.connect(_move_onboarding.bind(1))
+	_onboarding_guide.skipped.connect(_finish_onboarding)
+	_onboarding_guide.input_settings_requested.connect(func() -> void:
+		if _onboarding_device_page() and current_page == "home": _show_page("settings"))
+	_onboarding_guide.library_requested.connect(_browse_onboarding_library)
+	for button: Button in [_onboarding_guide.get_node("%Previous"), _onboarding_guide.get_node("%Next")]:
+		UISelection.bind_pointer(button)
+		button.pressed.connect(_play_menu_button_sound.bind(button))
+	add_child(_onboarding_guide)
 
 
 func _build_home(parent: Node) -> void:
@@ -2465,8 +2526,9 @@ func _style_action_button(button: Button) -> void:
 		best_result.offset_right = -inset
 		best_result.offset_left = -inset - width
 		safe_right = inset + width + font_size * 0.65
-	feedback.configure(normal,
-		theme.get_stylebox("focus" if ui_style == "staff" and type in ["Button", "NavigationButton"] else "hover", type), theme.get_stylebox("disabled", type), safe_left, safe_right)
+	var hover := theme.get_stylebox("focus" if ui_style == "staff" and type in ["Button", "NavigationButton"] else "hover", type)
+	var pedalboard_pressed := theme.get_stylebox("pressed", type) if ui_style == "pedalboard" and type != "OnboardingPrimary" else null
+	feedback.configure(normal, hover, theme.get_stylebox("disabled", type), safe_left, safe_right, pedalboard_pressed)
 	_fit_button_width.call_deferred(button)
 
 
@@ -2478,6 +2540,7 @@ func _set_interaction_state(state: InteractionState) -> void:
 	if is_instance_valid(jazz_background):
 		jazz_background.motion_enabled = state not in [InteractionState.PAUSED, InteractionState.EXIT_CONFIRM]
 	_sync_session_overlay()
+	_sync_onboarding_guide()
 	_update_note_button_labels()
 	_configure_navigation()
 	_sync_monitor_access()
@@ -2714,7 +2777,7 @@ func _resume_test() -> void:
 
 func _update_note_button_labels() -> void:
 	if not is_instance_valid(back_button): return
-	var menu := interaction_state == InteractionState.MENU
+	var menu := interaction_state == InteractionState.MENU and not _onboarding_visible()
 	_set_button_caption(back_button, "返回上一页 · 4弦" if menu else "返回上一页")
 	_set_button_caption(home_button, "返回主菜单 · 6弦" if menu else "返回主菜单")
 	pause_button.visible = interaction_state == InteractionState.TESTING and current_page != "game"
@@ -3588,6 +3651,16 @@ func _apply_master_volume(level: float) -> void:
 
 
 func _bind_metronome_meter_settings() -> void:
+	_apply_metronome_preferences()
+	metronome_meter_settings.meter_changed.connect(_on_metronome_meter_changed)
+	metronome_meter_settings.bpm_changed.connect(_on_metronome_preview_bpm_changed)
+	metronome_meter_settings.pattern_changed.connect(_on_metronome_pattern_changed)
+	metronome_meter_settings.preview_toggled.connect(_on_metronome_preview_toggled)
+
+
+func _apply_metronome_preferences() -> void:
+	metronome.enabled = bool(_interface_settings.get_value("audio", "metronome_enabled", true))
+	metronome_switch.set_pressed_no_signal(metronome.enabled)
 	metronome_meter_settings.set_meter(
 		int(_interface_settings.get_value("audio", "metronome_numerator", 4)),
 		int(_interface_settings.get_value("audio", "metronome_denominator", 4)))
@@ -3598,10 +3671,6 @@ func _bind_metronome_meter_settings() -> void:
 	metronome_meter_settings.set_pattern(accents if accents is Array else [],
 		str(_interface_settings.get_value("audio", "metronome_subdivision", "beat")))
 	metronome.set_preview_pattern(metronome_meter_settings.get_accents(), metronome_meter_settings.get_subdivision())
-	metronome_meter_settings.meter_changed.connect(_on_metronome_meter_changed)
-	metronome_meter_settings.bpm_changed.connect(_on_metronome_preview_bpm_changed)
-	metronome_meter_settings.pattern_changed.connect(_on_metronome_pattern_changed)
-	metronome_meter_settings.preview_toggled.connect(_on_metronome_preview_toggled)
 
 
 func _on_metronome_meter_changed(numerator: int, denominator: int) -> void:
@@ -3679,10 +3748,84 @@ func _on_monitor_volume_changed(percent: float, save := true) -> void:
 
 
 func _reset_settings_volume() -> void:
+	_apply_default_audio_levels()
+	_save_audio_preferences()
+
+
+func _apply_default_audio_levels() -> void:
 	var percent := DEFAULT_SETTINGS_VOLUME * 100.0
 	for change_volume in _audio_level_handlers: change_volume.call(percent, false)
 	_on_monitor_volume_changed(percent, false)
-	_save_audio_preferences()
+
+
+func _restore_default_settings() -> void:
+	var defaults := ConfigFile.new()
+	defaults.parse(_interface_settings.encode_to_text())
+	for section in defaults.get_sections():
+		if section in ["interface", "audio", "gameplay", "diagnostics"] or section.begins_with("ui_colors_"):
+			defaults.erase_section(section)
+	if _interface_settings.has_section_key("interface", "onboarding_seen"):
+		defaults.set_value("interface", "onboarding_seen", _interface_settings.get_value("interface", "onboarding_seen"))
+	if defaults.save(settings_store_path) != OK:
+		_set_text(notice, "无法保存默认设置。")
+		notice.show()
+		return
+	_interface_settings = defaults
+	output_settings.settings_config = defaults
+	_stop_metronome_preview()
+	output_settings.reload_preference()
+	_apply_default_audio_levels()
+	_apply_metronome_preferences()
+	monitor_switch.set_pressed_no_signal(true)
+	_sync_monitor_access()
+	feel_tolerance.set_value_no_signal(100.0)
+	feel.timing_scale = feel_tolerance.value / 100.0
+	_update_tolerance_hint()
+	diagnostic_record_switch.set_pressed_no_signal(false)
+	_stop_diagnostic_recording("disabled")
+	_apply_interface_preferences()
+	ui_font_field.text = ui_font_family
+	ui_text_scale_select.select(0)
+	window_mode_select.select(0)
+	settings_view.get_node("%BackgroundVideo").select(BACKGROUND_VIDEOS.find(background_video))
+	jazz_background.set_background_choice(background_video)
+	notation_mode_select.select(NOTATION_MODES.find(notation_mode))
+	notation_order_select.select(NOTATION_ORDERS.find(notation_order))
+	accept_song_notation_switch.set_pressed_no_signal(accept_song_notation)
+	settings_view.get_node("%HideStaffStringColors").set_pressed_no_signal(hide_staff_string_colors)
+	game_highway.staff_string_colors_enabled = not hide_staff_string_colors
+	_apply_game_notation()
+	score_scroll_select.select(SCORE_SCROLL_MODES.find(score_scroll_mode))
+	settings_view.get_node("%ScoreScrollPreview").set_selected_mode(score_scroll_mode)
+	game_highway.set_scroll_mode(score_scroll_mode)
+	_restore_default_input_format()
+	_apply_window_mode()
+	_apply_ui_theme()
+	_refresh_localized_ui()
+	_set_text(notice, "已恢复默认设置。")
+	notice.show()
+
+
+func _restore_default_input_format() -> void:
+	# Reopening capture would end the current take if Settings was opened from a pause.
+	if feel.follow_active and feel.phase != "complete": return
+	var before := _current_profile_key()
+	var device: OptionButton = input_settings[0]["device"]
+	var devices: Array[Dictionary] = []
+	for index in device.item_count: devices.append(device.get_item_metadata(index))
+	_manual_input_uid = ""
+	_reconnect_uid = ""
+	buffer_select.select(_default_input_format.x)
+	window_select.select(_default_input_format.y)
+	var preferred := InputDeviceConfig.preferred_index(devices)
+	if device.selected != preferred:
+		device.select(preferred)
+		_update_channels(0)
+	else:
+		_update_sample_rates()
+	var channel: OptionButton = input_settings[0]["channel"]
+	channel.select(0)
+	if _current_profile_key() != before: _input_config_changed()
 
 
 func _save_audio_preferences() -> void:
@@ -3833,6 +3976,7 @@ func _build_game(parent: Node) -> void:
 	game_highway.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(game_highway)
 	game_highway.set_notation_display(notation_mode, notation_order)
+	game_highway.staff_string_colors_enabled = not hide_staff_string_colors
 	game_highway.set_scroll_mode(score_scroll_mode)
 	calibration_readout_slot = Control.new()
 	calibration_readout_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3863,12 +4007,17 @@ func _build_settings(parent: Node) -> void:
 	about_view = settings_view.get_node("%AboutPage")
 	about_view.layout_updated.connect(_queue_typography)
 	settings_view.section_changed.connect(_on_settings_section_changed)
+	settings_view.get_node("%StartOnboarding").pressed.connect(_start_onboarding)
+	settings_view.get_node("%RestoreDefaultSettings").pressed.connect(_restore_default_settings)
 	notation_mode_select = settings_view.get_node("%NotationMode")
 	notation_order_select = settings_view.get_node("%NotationOrder")
 	accept_song_notation_switch = settings_view.get_node("%AcceptSongNotation")
 	_set_text(accept_song_notation_switch, "曲谱未指定谱式时，使用这里选择的显示方式。", null, "tooltip_text")
 	accept_song_notation_switch.set_pressed_no_signal(accept_song_notation)
 	accept_song_notation_switch.toggled.connect(_set_accept_song_notation)
+	var hide_staff_colors: CheckBox = settings_view.get_node("%HideStaffStringColors")
+	hide_staff_colors.set_pressed_no_signal(hide_staff_string_colors)
+	hide_staff_colors.toggled.connect(_set_hide_staff_string_colors)
 	notation_mode_select.select(NOTATION_MODES.find(notation_mode))
 	notation_order_select.select(NOTATION_ORDERS.find(notation_order))
 	_update_notation_order_access()
@@ -3929,8 +4078,6 @@ func _build_settings(parent: Node) -> void:
 
 	metronome_switch = settings_view.get_node("%MetronomeSwitch")
 	_set_text(metronome_switch, "四拍预备使用设定的节拍器音量。关闭此开关后，演奏中只显示节拍灯。", null, "tooltip_text")
-	metronome.enabled = bool(_interface_settings.get_value("audio", "metronome_enabled", metronome.enabled))
-	metronome_switch.button_pressed = metronome.enabled
 	metronome_switch.toggled.connect(func(enabled: bool) -> void:
 		metronome.enabled = enabled
 		_interface_settings.set_value("audio", "metronome_enabled", enabled)
@@ -3974,6 +4121,7 @@ func _build_settings(parent: Node) -> void:
 		_input_config_changed())
 	_refresh_buffer_labels()
 	window_select = settings_view.get_node("%WindowSize")
+	_default_input_format = Vector2i(buffer_select.selected, window_select.selected)
 	window_select.item_selected.connect(func(_index: int) -> void: _input_config_changed())
 	settings_capture = settings_view.get_node("%Capture")
 	settings_capture.pressed.connect(func() -> void:
@@ -3987,7 +4135,7 @@ func _build_settings(parent: Node) -> void:
 
 	diagnostic_record_switch = settings_view.get_node("%RecordSwitch")
 	_set_text(diagnostic_record_switch, "每次开始按时间与曲名保存原始输入、曲谱、识别和判定。暂停后分段续录，结束后自动分析。", null, "tooltip_text")
-	diagnostic_record_switch.button_pressed = bool(_interface_settings.get_value("diagnostics", "record_sessions", true))
+	diagnostic_record_switch.set_pressed_no_signal(bool(_interface_settings.get_value("diagnostics", "record_sessions", false)))
 	diagnostic_record_switch.toggled.connect(func(enabled: bool) -> void:
 		_interface_settings.set_value("diagnostics", "record_sessions", enabled)
 		_interface_settings.save(settings_store_path)
@@ -4027,6 +4175,14 @@ func _set_accept_song_notation(enabled: bool) -> void:
 	if _interface_settings.save(settings_store_path) != OK:
 		push_warning("Could not save song notation preference.")
 	_apply_game_notation()
+
+
+func _set_hide_staff_string_colors(hidden: bool) -> void:
+	hide_staff_string_colors = hidden
+	game_highway.staff_string_colors_enabled = not hidden
+	_interface_settings.set_value("interface", "hide_staff_string_colors", hidden)
+	if _interface_settings.save(settings_store_path) != OK:
+		push_warning("Could not save the staff string color preference.")
 
 
 func _update_notation_order_access() -> void:
@@ -4081,7 +4237,7 @@ func _style_settings_controls(node: Node) -> void:
 	elif node is CheckBox:
 		node.theme_type_variation = "SettingsCheckBox"
 	elif node is Button and not node.has_meta("navigation_action"):
-		node.theme_type_variation = "SettingsButton"
+		node.theme_type_variation = "OnboardingPrimary" if node.has_meta("onboarding_primary") else "SettingsButton"
 	elif node is LineEdit:
 		node.theme_type_variation = "SettingsLineEdit"
 	for child in node.get_children(): _style_settings_controls(child)
@@ -4096,7 +4252,222 @@ func _set_settings_header_style(_active: bool) -> void:
 		_fit_button_width(button)
 
 
-func _show_page(page_key: String) -> void:
+func _start_onboarding_if_needed(fresh_settings: bool) -> void:
+	if bool(_interface_settings.get_value("interface", "onboarding_seen", not fresh_settings)): return
+	_interface_settings.set_value("interface", "onboarding_seen", false)
+	if _interface_settings.save(settings_store_path) != OK:
+		push_warning("Could not save onboarding progress.")
+	_start_onboarding.call_deferred()
+
+
+func _start_onboarding() -> void:
+	if _onboarding_step >= 0 or not _settings_return_page.is_empty(): return
+	_onboarding_auto_device = true
+	_onboarding_scan_due = 0
+	_onboarding_device_name = ""
+	_onboarding_profile_prompted = false
+	_onboarding_library_explained = false
+	_open_onboarding_step(OnboardingStep.DEVICE)
+	if _onboarding_input_uid().is_empty() and probe.state in ["starting", "running"]:
+		_refresh_inputs()
+
+
+func _open_onboarding_step(step: int) -> void:
+	_onboarding_step = step
+	match step:
+		OnboardingStep.DEVICE: _show_page("home", true)
+		OnboardingStep.TUNER: _show_page("tuner")
+		OnboardingStep.SONG:
+			if not _onboarding_profile_prompted and not career.store.has_profile(career.active_id):
+				_show_page("home", true)
+			else:
+				_show_page("songs")
+		OnboardingStep.CALIBRATION: _show_page("calibration_setup")
+		OnboardingStep.LAB: _show_page("latency")
+		OnboardingStep.SETTINGS:
+			_show_page("settings")
+			settings_view.select_section("general")
+
+
+func _onboarding_visible() -> bool:
+	return is_instance_valid(_onboarding_guide) and _onboarding_guide.is_visible_in_tree()
+
+
+func _onboarding_device_page() -> bool:
+	return _onboarding_step == OnboardingStep.DEVICE and current_page in ["home", "settings"] and _settings_return_page.is_empty()
+
+
+func _onboarding_profile_page() -> bool:
+	return _onboarding_step == OnboardingStep.SONG and current_page == "home"
+
+
+func _onboarding_input_uid() -> String:
+	var device: OptionButton = input_settings[0]["device"]
+	if device.selected < 0: return ""
+	var selected: Dictionary = device.get_item_metadata(device.selected)
+	var uid := str(selected.get("uid", ""))
+	return uid if uid == _manual_input_uid or InputDeviceConfig.is_instrument_candidate(selected) else ""
+
+
+func _poll_onboarding_input() -> void:
+	if not _onboarding_device_page() or not _onboarding_auto_device: return
+	if probe.state != "idle" and not probe.can_retry_capture(): return
+	var now := Time.get_ticks_msec()
+	if now < _onboarding_scan_due: return
+	_onboarding_scan_due = now + 1500
+	probe.refresh_devices()
+
+
+func _check_onboarding_input(lane: Dictionary) -> void:
+	if not _onboarding_device_page() or not _onboarding_auto_device or not _onboarding_visible(): return
+	if probe.state != "running" or probe.simulation or int(lane.get("received_frames", 0)) <= 0: return
+	var uid := _onboarding_input_uid()
+	if uid.is_empty() or uid != str(lane.get("uid", "")): return
+	var device: OptionButton = input_settings[0]["device"]
+	_onboarding_device_name = device.get_item_text(device.selected)
+	_onboarding_auto_device = false
+	_advance_onboarding_from_device.call_deferred()
+
+
+func _advance_onboarding_from_device() -> void:
+	if _onboarding_device_page(): _move_onboarding(1)
+
+
+func _onboarding_practice_path() -> String:
+	if current_page != "songs": return ""
+	var path := library_folder.path_join(ONBOARDING_SONG)
+	return path if FileAccess.file_exists(path) and bool(_library_cache.get(path, {}).get("ok", true)) else ""
+
+
+func _browse_onboarding_library(action: Button = null) -> void:
+	if _onboarding_step != OnboardingStep.SONG or current_page != "songs": return
+	_onboarding_library_explained = true
+	_sync_onboarding_guide()
+	_update_note_button_labels()
+	_configure_navigation()
+	if action != null: _activate_guitar_menu_button(action)
+	else: _focus_visible_button(library_primary)
+
+
+func _move_onboarding(direction: int) -> void:
+	if not _onboarding_visible() or _onboarding_step + direction < 0: return
+	if direction > 0 and _onboarding_step == OnboardingStep.SONG:
+		if _onboarding_profile_page():
+			if _onboarding_profile_prompted: _show_page("songs")
+			else: _open_player_career()
+			return
+		var path := _onboarding_practice_path()
+		if not path.is_empty():
+			navigation.force_release()
+			if _library_pending_open != path: _open_library_entry({"kind": "song", "path": path})
+			return
+	if direction > 0 and _onboarding_step == OnboardingStep.SETTINGS:
+		_finish_onboarding()
+		return
+	if _onboarding_step == OnboardingStep.DEVICE: _onboarding_auto_device = false
+	_open_onboarding_step(_onboarding_step + direction)
+
+
+func _finish_onboarding() -> void:
+	if _onboarding_step < 0: return
+	_onboarding_step = -1
+	_interface_settings.set_value("interface", "onboarding_seen", true)
+	if _interface_settings.save(settings_store_path) != OK:
+		push_warning("Could not save onboarding progress.")
+	_show_page("home")
+
+
+func _sync_onboarding_guide() -> void:
+	if not is_instance_valid(_onboarding_guide): return
+	settings_view.get_node("%StartOnboarding").disabled = _onboarding_step >= 0 or not _settings_return_page.is_empty()
+	if interaction_state in [InteractionState.PAUSED, InteractionState.EXIT_CONFIRM] or (is_instance_valid(player_panel) and player_panel.visible):
+		_onboarding_guide.hide()
+		return
+	var heading := ""
+	var body := ""
+	var next_label := ""
+	var status := ""
+	var target: Control
+	var region := Callable()
+	var welcome := _onboarding_device_page() and current_page == "home"
+	var library_intro := false
+	match _onboarding_step:
+		OnboardingStep.DEVICE:
+			if _onboarding_device_page():
+				heading = tr("接入设备")
+				if welcome:
+					body = tr("请把声卡接到电脑，并把吉他接到声卡。连接成功后会自动进入调音器。")
+					if _onboarding_auto_device: status = tr("正在等待声卡连接…")
+				else:
+					body = tr("选择声卡。列表里还没有时，点「刷新设备」。")
+					target = input_settings[0]["device"]
+		OnboardingStep.TUNER:
+			if current_page == "tuner":
+				heading = tr("调音器")
+				body = tr("弹一弦空弦，观察音高偏高还是偏低。")
+				if not _onboarding_device_name.is_empty(): status = tr("声卡已连接：%s") % _onboarding_device_name
+		OnboardingStep.SONG:
+			if _onboarding_profile_page():
+				heading = tr("创建玩家档案")
+				body = tr("点首页左上角的加号，建立自己的玩家档案。档案会记录你的练习和成绩。")
+				target = player_corner.get_node("AvatarButton")
+				if not _onboarding_profile_prompted: next_label = tr("创建档案")
+			elif current_page == "songs" and not _onboarding_library_explained:
+				library_intro = true
+				heading = tr("选择曲谱")
+				body = tr("可以点选一首曲谱，或用一弦选下一首、二弦选上一首、三弦确认。")
+			elif current_page == "song_detail":
+				heading = tr("准备跟弹")
+				target = song_start
+				body = "\n".join([
+					tr("普通演奏：跟着节拍走。"),
+					tr("等待模式：弹对才继续。"),
+					tr("小节循环：反复练习指定小节。"),
+					tr("点「开始跟弹」或弹三弦试弹。")])
+		OnboardingStep.CALIBRATION:
+			if current_page == "calibration_setup":
+				heading = tr("延迟校准")
+				body = tr("点开始校准或弹三弦。跟着节拍弹一弦空弦，结束后可应用建议补偿值。")
+				target = calibration_start
+		OnboardingStep.LAB:
+			if current_page == "latency":
+				heading = tr("音频实验室")
+				body = tr("查看音高、和弦和识别耗时。打开吉他监听，拖入效果器，就能试听音色。")
+				target = monitor_switch
+		OnboardingStep.SETTINGS:
+			if current_page == "settings" and _settings_return_page.is_empty():
+				heading = tr("设置")
+				var tabs := settings_view.get_node("%Pages").get_tab_bar() as TabBar
+				target = tabs
+				region = func() -> Rect2: return tabs.get_tab_rect(0).merge(tabs.get_tab_rect(tabs.tab_count - 1))
+				body = "\n".join([
+					tr("通用：音量、语言、主题和曲库。"),
+					tr("音频设备：输入、输出和采样率。"),
+					tr("游戏：谱面、节拍器、判定和新手引导。"),
+					tr("高级：延迟补偿、识别参数和开发录音。"),
+					tr("关于：评分系统、制作人员和素材来源。")])
+	_onboarding_guide.visible = not heading.is_empty()
+	if _onboarding_visible():
+		var alignment := Control.SIZE_SHRINK_CENTER
+		if current_page == "tuner": alignment = Control.SIZE_SHRINK_BEGIN
+		elif current_page in ["home", "settings"]: alignment = Control.SIZE_SHRINK_END
+		var wide := _onboarding_step == OnboardingStep.SETTINGS or (current_page == "tuner" and ui_text_scale > 1.0)
+		var last := _onboarding_step == OnboardingStep.SETTINGS
+		var action := tr("完成引导") if last else tr("下一步")
+		if not next_label.is_empty(): action = next_label
+		var string_hint := ""
+		if welcome: string_hint = tr("圈里的数字是弦号。一弦最细，六弦最粗。弹四弦空弦上一步，弹六弦空弦下一步。")
+		elif current_page == "tuner": string_hint = tr("圈号表示要弹的空弦。")
+		_set_text(_onboarding_guide.previous_button, "4弦 · 上一步")
+		_set_text(_onboarding_guide.previous_button, "4弦 · 上一步", null, "accessibility_name")
+		_set_text(_onboarding_guide.next_button, "6弦 · %s", action)
+		_set_text(_onboarding_guide.next_button, "6弦 · %s", action, "accessibility_name")
+		_onboarding_guide.present(_onboarding_step + 1, heading, body, _onboarding_step > 0,
+			alignment, welcome, status, wide, string_hint, library_intro)
+		_onboarding_guide.get_node("Spotlight").present(target, _ui_colors()["accent"], region)
+
+
+func _show_page(page_key: String, keep_onboarding := false) -> void:
 	if page_key == "latency" and not _ensure_audio_lab(): return
 	var previous_page := current_page
 	if not _finish_career_attempt("page_changed"): return
@@ -4131,6 +4502,9 @@ func _show_page(page_key: String) -> void:
 	if page_key not in ["songs", "song_detail"]: _clear_library_backing()
 	if page_key == "calibration_setup": calibration_setup_bpm.set_value_no_signal(_selected_bpm)
 	if page_key == "home": _library_collection = ""
+	if page_key == "home" and not keep_onboarding: _onboarding_step = -1
+	if page_key == "home" and keep_onboarding:
+		_set_home_buttons_enabled(false)
 	if page_key != "songs": _library_pending_open = ""
 	# A stopped prepared stream would restart when another chart uses the same
 	# BPM. Unaccompanied exercises own no backing, including calibration.
@@ -4154,7 +4528,9 @@ func _show_page(page_key: String) -> void:
 	navigation.force_release()
 	if page_key == "songs": _refresh_songs()
 	_set_interaction_state(InteractionState.TESTING if page_key in ["game", "calibration", "latency", "tuner"] else InteractionState.MENU)
-	if page_key == "settings": _refresh_input_labels(probe.last_frame, false)
+	if page_key == "settings":
+		if _onboarding_device_page(): settings_view.select_section("audio")
+		_refresh_input_labels(probe.last_frame, false)
 	if page_key == "calibration_setup" and previous_page not in ["calibration", "calibration_setup"]:
 		_restore_default_bpm()
 	if page_key == "home": _focus_visible_button.call_deferred(home_start)
@@ -4164,7 +4540,7 @@ func _show_page(page_key: String) -> void:
 	if probe.state == "error" and (pending_start or page_key in ["settings", "calibration_setup"]):
 		_problem(probe.state_detail)
 	elif page_key in ["home", "songs", "song_detail", "calibration_setup", "settings"]:
-		if note_control_enabled:
+		if note_control_enabled or _onboarding_visible():
 			if probe.state == "idle": _begin_capture()
 		elif probe.state in ["running", "starting"]: probe.stop_capture()
 	elif pending_start:
@@ -4185,6 +4561,7 @@ func _update_page_title() -> void:
 
 func _go_back() -> void:
 	if current_page == "settings" and not _settings_return_page.is_empty(): _return_from_pause_settings()
+	elif current_page == "settings" and _onboarding_device_page(): _show_page("home", true)
 	elif current_page == "latency" and not _lab_return_page.is_empty(): _return_from_pause_lab()
 	elif current_page == "calibration": _show_page("calibration_setup")
 	elif current_page == "song_detail": _show_page("songs")
@@ -4205,6 +4582,17 @@ func _go_back() -> void:
 
 func _configure_navigation() -> void:
 	if navigation == null: return
+	if _onboarding_visible():
+		var actions := {4: _move_onboarding.bind(-1), 6: _move_onboarding.bind(1)}
+		match current_page:
+			"songs":
+				actions[1] = _browse_onboarding_library.bind(library_next)
+				actions[2] = _browse_onboarding_library.bind(library_previous)
+				actions[3] = _browse_onboarding_library.bind(library_confirm)
+			"song_detail": actions[3] = _activate_guitar_menu_button.bind(song_start)
+			"calibration_setup": actions[3] = _activate_guitar_menu_button.bind(calibration_start)
+		navigation.configure(self, null, Callable(), actions)
+		return
 	var navigation_root: Control = self
 	var primary: Control = home_start
 	if interaction_state == InteractionState.EXIT_CONFIRM:
@@ -4262,9 +4650,14 @@ func _midi_track_requires_extended_analysis() -> bool:
 
 func _handle_navigation_pitch(lane: int, pitch: Dictionary) -> void:
 	if navigation == null: return
-	var input_ready := feel.capture_active and not feel.calibrating
-	navigation.enabled = (note_control_enabled or interaction_state == InteractionState.PAUSED) and input_ready and _allows_note_navigation()
+	navigation.enabled = _note_navigation_ready()
 	navigation.handle_pitch(lane, pitch, 0)
+
+
+func _note_navigation_ready() -> bool:
+	if not feel.capture_active or feel.calibrating: return false
+	var onboarding_library := _onboarding_step == OnboardingStep.SONG and current_page == "songs"
+	return _onboarding_visible() or ((note_control_enabled or onboarding_library or interaction_state == InteractionState.PAUSED) and _allows_note_navigation())
 
 
 func _allows_note_navigation() -> bool:
@@ -4316,7 +4709,8 @@ func _can_manage_players() -> bool:
 func _refresh_player_ui(refresh_ratings := true) -> void:
 	if refresh_ratings: _refresh_library_captions()
 	if is_instance_valid(player_corner):
-		player_corner.visible = current_page == "home" and interaction_state == InteractionState.MENU and not (is_instance_valid(player_panel) and player_panel.visible)
+		player_corner.visible = current_page == "home" and interaction_state == InteractionState.MENU \
+			and not _onboarding_device_page() and not (is_instance_valid(player_panel) and player_panel.visible)
 		if player_corner.visible:
 			var stats := {"songs": career.active_stats().songs} if career != null else {}
 			var profile := career.store.profile_header(career.active_id) if career != null else {}
@@ -4328,10 +4722,12 @@ func _refresh_player_ui(refresh_ratings := true) -> void:
 
 func _open_player_career() -> void:
 	if not _can_manage_players(): return
+	if _onboarding_profile_page(): _onboarding_profile_prompted = true
 	_player_return_focus = get_viewport().gui_get_focus_owner()
 	navigation.force_release()
 	pages["home"].hide()
 	player_panel.show()
+	_sync_onboarding_guide()
 	if not career.pending_record.is_empty(): _finish_career_attempt("retry_save")
 	_refresh_player_ui()
 	player_panel.get_node("%Close").grab_focus()
@@ -4348,6 +4744,20 @@ func _close_player_career() -> void:
 	_pending_profile_import = ""
 	_refresh_player_ui()
 	navigation.force_release()
+	if _onboarding_return_from_profile:
+		_onboarding_return_from_profile = false
+		_onboarding_step = OnboardingStep.SONG
+		_show_page("song_detail")
+		_refresh_score_preview()
+		_request_backing_preparation()
+		_update_song_info()
+		return
+	if _onboarding_profile_page():
+		if career.store.has_profile(career.active_id):
+			_show_page("songs")
+			return
+	_sync_onboarding_guide()
+	_configure_navigation()
 	if is_instance_valid(_player_return_focus) and _player_return_focus.is_visible_in_tree(): _player_return_focus.grab_focus()
 	else: _focus_visible_button.call_deferred(home_start)
 
@@ -4527,6 +4937,7 @@ func _input_config_changed() -> void:
 
 func _begin_capture() -> void:
 	if probe.state != "idle" and not probe.can_retry_capture(): return
+	if _onboarding_device_page() and _onboarding_input_uid().is_empty(): return
 	_restart_capture = false
 	var config: Dictionary = input_settings[0]
 	var device: OptionButton = config["device"]
@@ -4553,6 +4964,7 @@ func _restart_game() -> void:
 	if current_page == "game" and not _backing_can_play(): return
 	if not _finish_career_attempt("restart"): return
 	if current_page == "game" and career != null and not career.store.has_profile(career.active_id):
+		_onboarding_return_from_profile = _onboarding_step == OnboardingStep.SONG
 		_show_page("home")
 		_open_player_career()
 		player_panel.show_message(tr("请先创建或选择玩家。"))
@@ -4624,7 +5036,7 @@ func _on_devices(devices: Array) -> void:
 	if not _reconnect_uid.is_empty() and input_settings[0]["device"].selected < 0:
 		_problem("原吉他输入设备尚未找到。请重新连接后刷新；若设备标识已改变，请手动选择。")
 		return
-	if pending_start or note_control_enabled: _begin_capture()
+	if pending_start or note_control_enabled or _onboarding_device_page(): _begin_capture()
 
 
 func _update_channels(index: int) -> void:
@@ -4754,7 +5166,8 @@ func _on_state(state: String, detail: String) -> void:
 		_refresh_devices_pending = false
 		probe.refresh_devices.call_deferred()
 		return
-	if state == "idle" and (pending_start or _restart_capture): _begin_capture.call_deferred()
+	if state == "idle" and (pending_start or _restart_capture or (_onboarding_visible() and not _onboarding_device_page())):
+		_begin_capture.call_deferred()
 
 
 func _problem(message: String) -> void:
@@ -4829,6 +5242,7 @@ func _paint_lab_reading() -> void:
 func _on_frame(frame: Dictionary) -> void:
 	var lanes: Array = frame.get("lanes", [])
 	if not lanes.is_empty():
+		_check_onboarding_input(lanes[0])
 		_sync_actual_input_rate(lanes[0])
 		noise_learning.update_lane(lanes[0])
 	var learning := not lanes.is_empty() and bool(lanes[0].get("noise_gate", {}).get("calibrating", false))

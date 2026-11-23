@@ -1,0 +1,184 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/onboarding_guide.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/onboarding_spotlight.gd" id="2"]
+
+[node name="OnboardingGuide" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Scrim" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.68)
+
+[node name="Spotlight" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2")
+
+[node name="Placement" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 20
+
+[node name="Card" type="PanelContainer" parent="Placement"]
+custom_minimum_size = Vector2(550, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_type_variation = &"SettingsPanel"
+metadata/ui_panel = true
+metadata/settings_panel = true
+
+[node name="Content" type="VBoxContainer" parent="Placement/Card"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="Placement/Card/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Progress" type="Label" parent="Placement/Card/Content/Header"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "新手引导 · 1/6"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "accent"
+
+[node name="Skip" type="Button" parent="Placement/Card/Content/Header"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"SettingsButton"
+text = "跳过引导"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+
+[node name="Heading" type="Label" parent="Placement/Card/Content"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 26
+text = "接入设备"
+autowrap_mode = 3
+metadata/font_role = "list"
+metadata/ui_color_role = "ink"
+
+[node name="Body" type="Label" parent="Placement/Card/Content"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 20
+text = "请将吉他声卡连接到电脑。确认收到输入后，将自动进入调音。"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
+[node name="ShortcutHint" type="Label" parent="Placement/Card/Content"]
+unique_name_in_owner = true
+visible = false
+auto_translate_mode = 2
+layout_mode = 2
+mouse_filter = 2
+text = "圈里的数字是弦号。一弦最细，六弦最粗。弹四弦空弦上一步，弹六弦空弦下一步。"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
+[node name="Status" type="Label" parent="Placement/Card/Content"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
+mouse_filter = 2
+text = "正在等待声卡连接…"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "accent"
+
+[node name="Navigation" type="HFlowContainer" parent="Placement/Card/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
+alignment = 2
+
+[node name="InputSettings" type="Button" parent="Placement/Card/Content/Navigation"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "音频设备设置"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+
+[node name="BrowseLibrary" type="Button" parent="Placement/Card/Content/Navigation"]
+unique_name_in_owner = true
+visible = false
+auto_translate_mode = 2
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "自行选歌"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+
+[node name="Previous" type="Button" parent="Placement/Card/Content/Navigation"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+disabled = true
+text = "上一步"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/compact_shortcut_padding = true
+
+[node name="Next" type="Button" parent="Placement/Card/Content/Navigation"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_type_variation = &"OnboardingPrimary"
+text = "下一步"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/compact_shortcut_padding = true
+metadata/onboarding_primary = true

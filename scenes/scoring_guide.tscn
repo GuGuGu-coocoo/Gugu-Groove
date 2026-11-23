@@ -1,0 +1,180 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/scoring_guide.gd" id="1_guide"]
+[ext_resource type="Script" path="res://scripts/scoring_preview_graph.gd" id="2_graph"]
+
+[node name="ScoringGuide" type="VBoxContainer"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 9
+auto_translate_mode = 2
+script = ExtResource("1_guide")
+
+[node name="Heading" type="Label" parent="."]
+layout_mode = 2
+text = "评分系统"
+autowrap_mode = 3
+metadata/font_role = "list"
+metadata/ui_color_role = "accent"
+metadata/i18n_text = {"source": "评分系统", "values": null}
+
+[node name="Scenario" type="OptionButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsOption"
+metadata/font_role = "caption"
+item_count = 2
+popup/item_0/text = "普通演奏"
+popup/item_1/text = "等待模式"
+selected = 0
+
+[node name="Example" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
+[node name="Result" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+metadata/font_role = "list"
+metadata/ui_color_role = "accent"
+
+[node name="NormalInputs" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NormalSliders" type="GridContainer" parent="NormalInputs"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 3
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 6
+
+[node name="WaitInputs" type="GridContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+columns = 3
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 6
+
+[node name="CommonInputs" type="GridContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 3
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 6
+
+[node name="Breakdown" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
+[node name="RunStats" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
+[node name="JudgmentTotal" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
+[node name="Graph" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("2_graph")
+
+[node name="Rule" type="HSeparator" parent="."]
+layout_mode = 2
+
+[node name="Rules" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NormalTitle" type="Label" parent="Rules"]
+layout_mode = 2
+text = "普通演奏"
+metadata/font_role = "body"
+metadata/ui_color_role = "accent"
+metadata/i18n_text = {"source": "普通演奏", "values": null}
+
+[node name="NormalBody" type="Label" parent="Rules"]
+layout_mode = 2
+text = "相邻起音越密集，起音分的权重越高。总分由起音、延音和技巧奖励组成。"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "相邻起音越密集，起音分的权重越高。总分由起音、延音和技巧奖励组成。", "values": null}
+
+[node name="Multipliers" type="Label" parent="Rules"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Perfect ×2 · Good ×1.5 · Early / Late ×1 · Miss / Wrong ×0"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
+[node name="SustainRate" type="Label" parent="Rules"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "正确延音每秒 75 分，按谱面时值封顶。"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
+[node name="NormalReference" type="Label" parent="Rules"]
+layout_mode = 2
+text = "全 Good、延音完整、技巧全部完成时为 100%。Perfect 可以超过 100%。连击单独显示。"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "全 Good、延音完整、技巧全部完成时为 100%。Perfect 可以超过 100%。连击单独显示。", "values": null}
+
+[node name="WaitTitle" type="Label" parent="Rules"]
+layout_mode = 2
+text = "等待模式"
+metadata/font_role = "body"
+metadata/ui_color_role = "accent"
+metadata/i18n_text = {"source": "等待模式", "values": null}
+
+[node name="WaitBody" type="Label" parent="Rules"]
+layout_mode = 2
+text = "等弹对当前音符组再继续。流畅度最高 100%，会随额外等待、错音或延音不足降低。没有延音要求时只看等待和错音。主动暂停和四拍预备不计入等待时间。"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "等弹对当前音符组再继续。流畅度最高 100%，会随额外等待、错音或延音不足降低。没有延音要求时只看等待和错音。主动暂停和四拍预备不计入等待时间。", "values": null}
+
+[node name="TechniqueTitle" type="Label" parent="Rules"]
+layout_mode = 2
+text = "技巧奖励"
+metadata/font_role = "body"
+metadata/ui_color_role = "accent"
+metadata/i18n_text = {"source": "技巧奖励", "values": null}
+
+[node name="TechniqueAmount" type="Label" parent="Rules"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "完成谱面标记的技巧时，每种奖励 50 分。"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
+[node name="TechniqueBody" type="Label" parent="Rules"]
+layout_mode = 2
+text = "例如谱面标记了推弦、泛音或滑弦，命中对应目标就能得分。连起来的滑弦两端都命中后只奖一次。等待模式把技巧分加到总分，主百分比仍是流畅度。"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "例如谱面标记了推弦、泛音或滑弦，命中对应目标就能得分。连起来的滑弦两端都命中后只奖一次。等待模式把技巧分加到总分，主百分比仍是流畅度。", "values": null}

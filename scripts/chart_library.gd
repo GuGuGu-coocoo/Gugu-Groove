@@ -13,6 +13,7 @@ const COVER_EXTENSIONS := ["png", "jpg", "jpeg"]
 const TEXT_FIELDS := ["title", "author", "artist", "album", "genre", "description"]
 const SCORE_INFO_FIELDS := ["bpm", "tuning", "duration_seconds", "note_count"]
 const NOTATION_MODES := ["tab", "staff", "both"]
+const BUNDLED_COLLECTION_ORDER := {"热身": 0, "Custom Collection": 1}
 
 static func _is_score(path: String) -> bool:
 	return ExternalBacking.is_score(path)
@@ -146,8 +147,13 @@ static func list_entries(root: String, collection := "") -> Array[Dictionary]:
 	for filename in directory.get_files():
 		if _is_score(root.path_join(filename)):
 			entries.append({"kind": "song", "path": root.path_join(filename), "title": filename.get_basename()})
+	var bundled_root := ProjectSettings.localize_path(root).simplify_path().trim_suffix("/") == "res://songs"
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.kind != b.kind: return a.kind == "collection"
+		if bundled_root and a.kind == "collection":
+			var a_order: int = BUNDLED_COLLECTION_ORDER.get(a.title, BUNDLED_COLLECTION_ORDER.size())
+			var b_order: int = BUNDLED_COLLECTION_ORDER.get(b.title, BUNDLED_COLLECTION_ORDER.size())
+			if a_order != b_order: return a_order < b_order
 		return str(a.title).naturalnocasecmp_to(str(b.title)) < 0)
 	return entries
 

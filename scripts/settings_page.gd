@@ -3,10 +3,10 @@ extends VBoxContainer
 ## Pages and controls are authored in the scene; this script only selects them.
 signal section_changed(id: String)
 
-const SECTIONS := ["general", "audio", "gameplay", "appearance", "advanced", "about"]
-const TITLES := ["通用", "音频设备", "游戏", "界面", "高级", "关于"]
+const SECTIONS := ["general", "audio", "gameplay", "advanced", "about"]
+const TITLES := ["通用", "音频设备", "游戏", "高级", "关于"]
 const PRIMARY := {"general": "Language", "audio": "Capture",
-	"gameplay": "NotationMode", "appearance": "UiStyle", "advanced": "RecordSwitch"}
+	"gameplay": "NotationMode", "advanced": "RecordSwitch"}
 var _section := "general"
 
 @onready var _pages: TabContainer = %Pages
@@ -172,14 +172,17 @@ func _sync_tab_theme() -> void:
 	# Match the Audio Lab tabs using the same live theme resources.
 	var states := {"tab_selected": "pressed", "tab_unselected": "normal",
 		"tab_hovered": "hover", "tab_disabled": "disabled", "tab_focus": "focus"}
+	var ink_states := {"font_selected_color": "font_pressed_color", "font_unselected_color": "font_color",
+		"font_hovered_color": "font_hover_color"}
 	var resource := "SettingsTab" if has_theme_stylebox("normal", "SettingsTab") else "SettingsButton"
 	for target in [_pages, bar]:
 		for state: String in states:
 			var style := _pages.get_theme_stylebox(states[state], resource)
 			if target.get_theme_stylebox(state) != style:
 				target.add_theme_stylebox_override(state, style)
-		for color_name: String in ["font_selected_color", "font_unselected_color", "font_hovered_color"]:
+		for color_name: String in ink_states:
 			var color := _pages.get_theme_color("font_color", "Label")
+			if resource == "SettingsTab": color = _pages.get_theme_color(ink_states[color_name], resource)
 			if target.get_theme_color(color_name) != color:
 				target.add_theme_color_override(color_name, color)
 

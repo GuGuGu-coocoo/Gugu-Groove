@@ -606,6 +606,14 @@ func _input_failure_message(message: String, diagnostics: Dictionary) -> String:
 	match str(diagnostics.get("reason", "")):
 		"device_removed", "device_invalidated":
 			return tr("吉他输入设备已断开或不可用。请重新连接，在设置中刷新设备并重试采集。")
+		"input_permission_denied":
+			return tr("Windows 拒绝访问吉他输入。请在系统的麦克风隐私设置中允许桌面应用访问，再刷新设备并重试采集。")
+		"input_device_in_use":
+			return tr("吉他输入设备正被其他应用独占。请关闭占用设备的应用，再刷新设备并重试采集。")
+		"input_format_unsupported":
+			return tr("Windows 不支持该输入设备的当前格式。请检查系统声音设置中的设备默认格式，再刷新设备并重试采集。")
+		"capture_open_failed", "capture_start_failed":
+			return tr("无法打开吉他输入。请检查设备连接、权限和占用，再刷新设备并重试采集。")
 		"capture_queue_overflow":
 			return tr("吉他输入缓冲区溢出，采集已停止。请在设置中刷新设备并重试采集。")
 		"sample_rate_changed", "buffer_changed":

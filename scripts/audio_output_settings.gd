@@ -40,6 +40,11 @@ func _ready() -> void:
 	visibility_changed.connect(_on_visibility_changed)
 	%RefreshTimer.timeout.connect(refresh_devices)
 	device_select.get_popup().auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	reload_preference()
+
+
+func reload_preference() -> void:
+	_save_failed = false
 	_load_preference()
 	refresh_devices()
 

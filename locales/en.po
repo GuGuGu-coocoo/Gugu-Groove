@@ -30,6 +30,9 @@ msgstr "Tablature & Staff Notation"
 msgid "接受曲谱默认设置"
 msgstr "Use Song Notation Defaults"
 
+msgid "隐藏五线谱弦色"
+msgstr "Hide Staff String Colors"
+
 msgid "曲谱未指定谱式时，使用这里选择的显示方式。"
 msgstr "Your display choice applies when a song has no notation default."
 
@@ -162,9 +165,6 @@ msgstr "Language"
 msgid "通用"
 msgstr "General"
 
-msgid "语言与显示"
-msgstr "Language and display"
-
 msgid "曲库"
 msgstr "Song library"
 
@@ -193,7 +193,7 @@ msgid "字体名称"
 msgstr "Font family"
 
 msgid "留空使用默认字体"
-msgstr "Leave blank for default"
+msgstr "Default if blank"
 
 msgid "应用字体"
 msgstr "Apply font"
@@ -1139,8 +1139,8 @@ msgstr "Record songs and calibration automatically"
 msgid "每次开始按时间与曲名保存原始输入、曲谱、识别和判定。暂停后分段续录，结束后自动分析。"
 msgstr "Save raw input, chart, detection and judgments by start time and song. Resume into another take after a pause; analyze automatically when finished."
 
-msgid "开发阶段默认录音，文件保留供复查"
-msgstr "Recording is on by default during development. Files are kept for review."
+msgid "默认关闭。开启后，录音文件保留供复查。"
+msgstr "Off by default. Recordings are kept for review when enabled."
 
 msgid "分析未完成，请检查录音文件夹"
 msgstr "Analysis incomplete. Check the recordings folder."
@@ -1285,6 +1285,105 @@ msgstr "Guitar input is near clipping. Turn down the guitar or interface input g
 
 msgid "调音器"
 msgstr "Tuner"
+
+msgid "打开新手引导"
+msgstr "Open beginner guide"
+
+msgid "新手引导 · %d/6"
+msgstr "Guide · %d/6"
+
+msgid "跳过引导"
+msgstr "Skip guide"
+
+msgid "4弦 · 上一步"
+msgstr "String 4 · Back"
+
+msgid "6弦 · %s"
+msgstr "String 6 · %s"
+
+msgid "圈里的数字是弦号。一弦最细，六弦最粗。弹四弦空弦上一步，弹六弦空弦下一步。"
+msgstr "The circles show string numbers. String 1 is thinnest and string 6 is thickest. Play open string 4 to go back or open string 6 to continue."
+
+msgid "圈号表示要弹的空弦。"
+msgstr "Circled numbers mark open strings."
+
+msgid "自行选歌"
+msgstr "Browse songs"
+
+msgid "下一步"
+msgstr "Next"
+
+msgid "完成引导"
+msgstr "Finish"
+
+msgid "接入设备"
+msgstr "Connect your gear"
+
+msgid "音频设备设置"
+msgstr "Audio device settings"
+
+msgid "正在等待声卡连接…"
+msgstr "Waiting for your audio interface…"
+
+msgid "选择声卡。列表里还没有时，点「刷新设备」。"
+msgstr "Select your interface. If it is missing, choose Refresh devices."
+
+msgid "请把声卡接到电脑，并把吉他接到声卡。连接成功后会自动进入调音器。"
+msgstr "Connect your interface to the computer and plug in your guitar. The tuner opens once the interface is connected."
+
+msgid "声卡已连接：%s"
+msgstr "Connected: %s"
+
+msgid "弹一弦空弦，观察音高偏高还是偏低。"
+msgstr "Play open string 1 and check if it is sharp or flat."
+
+msgid "创建玩家档案"
+msgstr "Create a player profile"
+
+msgid "点首页左上角的加号，建立自己的玩家档案。档案会记录你的练习和成绩。"
+msgstr "Select the plus in the top left to create a profile and save your practice and scores."
+
+msgid "创建档案"
+msgstr "Create profile"
+
+msgid "可以点选一首曲谱，或用一弦选下一首、二弦选上一首、三弦确认。"
+msgstr "Click a chart, or play the first string for the next song, the second for the previous song, or the third to confirm."
+
+msgid "准备跟弹"
+msgstr "Get ready to play"
+
+msgid "普通演奏：跟着节拍走。"
+msgstr "Normal Play: follow the beat."
+
+msgid "等待模式：弹对才继续。"
+msgstr "Wait: play the correct note to continue."
+
+msgid "小节循环：反复练习指定小节。"
+msgstr "Loop bars: repeat the bars you choose."
+
+msgid "点「开始跟弹」或弹三弦试弹。"
+msgstr "Select Start playing or play the third string."
+
+msgid "点开始校准或弹三弦。跟着节拍弹一弦空弦，结束后可应用建议补偿值。"
+msgstr "Select Start calibration or play the third string. Now play the open first string to the beat. Apply the suggested offset when done."
+
+msgid "查看音高、和弦和识别耗时。打开吉他监听，拖入效果器，就能试听音色。"
+msgstr "See detected pitches, chords, and recognition time. Turn on guitar monitoring and drag in pedals to hear their effect."
+
+msgid "通用：音量、语言、主题和曲库。"
+msgstr "General: sound, theme,\nlanguage and library."
+
+msgid "音频设备：输入、输出和采样率。"
+msgstr "Audio: inputs, outputs and rates."
+
+msgid "游戏：谱面、节拍器、判定和新手引导。"
+msgstr "Gameplay: notation, timing and the guide."
+
+msgid "高级：延迟补偿、识别参数和开发录音。"
+msgstr "Advanced: offset and\ninput analysis, plus recording."
+
+msgid "关于：评分系统、制作人员和素材来源。"
+msgstr "About: scoring, credits and assets."
 
 msgid "输入设备"
 msgstr "Input device"
@@ -2158,6 +2257,138 @@ msgstr "Loop Practice"
 
 msgid "等待模式"
 msgstr "Wait Mode"
+
+msgid "评分系统"
+msgstr "Scoring system"
+
+msgid "模拟一局 · %d 个单音 · %d 处技巧机会"
+msgstr "Simulate a run · %d notes · %d technique opportunities"
+
+msgid "四种判定合计 100%。调整一项时，其余判定自动补足。"
+msgstr "The four judgments add up to 100%. Changing one adjusts the others."
+
+msgid "跳过的音符"
+msgstr "Skipped notes"
+
+msgid "%.0f / %d"
+msgstr "%.0f / %d"
+
+msgid "流畅度 %.1f%% · %d 分"
+msgstr "Fluency %.1f%% · %d pts"
+
+msgid "起音 %d 分 · 延音 %d 分 · 技巧奖励 %d 分"
+msgstr "Attacks %d pts · Sustain %d pts · Techniques %d pts"
+
+msgid "命中率 %.1f%% · 错音 %d 次"
+msgstr "Hit rate %.1f%% · %d wrong attacks"
+
+msgid "正确率 %.1f%% · 错音 %d 次"
+msgstr "Accuracy %.1f%% · %d wrong attacks"
+
+msgid "错音影响"
+msgstr "Wrong-note factor"
+
+msgid "错音会打断连击。等待模式下，错音也会降低流畅度。"
+msgstr "Wrong attacks break the combo and reduce fluency in Wait Mode."
+
+msgid "技巧奖励"
+msgstr "Technique bonus"
+
+msgid "十六分音符"
+msgstr "Sixteenth note"
+
+msgid "速度"
+msgstr "Tempo"
+
+msgid "正确延音"
+msgstr "Correct sustain"
+
+msgid "额外等待时间"
+msgstr "Extra wait time"
+
+msgid "错音次数"
+msgstr "Wrong attacks"
+
+msgid "完成的技巧"
+msgstr "Completed techniques"
+
+msgid "%.1f 秒"
+msgstr "%.1f s"
+
+msgid "示例的起音判定"
+msgstr "Set the example’s attack judgment"
+
+msgid "示例的音符时值"
+msgstr "Set the example’s note duration"
+
+msgid "示例：连续四个相同时值的单音。起音间隔等于音符时值。"
+msgstr "Example: four evenly spaced single notes. Each lasts until the next attack."
+
+msgid "%.1f%% · %d 分"
+msgstr "%.1f%% · %d pts"
+
+msgid "当前得分"
+msgstr "Your score"
+
+msgid "全 Good 基准"
+msgstr "All-Good reference"
+
+msgid "理论最高分"
+msgstr "Maximum possible"
+
+msgid "起音 %d 分 · 延音 %d 分 · 速度权重 ×%.2f"
+msgstr "Attack %d pts · Sustain %d pts · Speed weight ×%.2f"
+
+msgid "示例：原速 %.0f 秒、共 %d 个起音组的一段谱。"
+msgstr "Example: a %.0f-second passage with %d attack groups at its original tempo."
+
+msgid "流畅度 %.1f%%"
+msgstr "Fluency %.1f%%"
+
+msgid "等待时间"
+msgstr "Wait time"
+
+msgid "延音"
+msgstr "Sustain"
+
+msgid "分项按比例相乘。每一项满分都是 100%。"
+msgstr "The three factors are multiplied. Each starts at 100%."
+
+msgid "示例：%d 个独立的谱面标记，包含推弦、泛音、闷音和揉弦。"
+msgstr "Example: %d independent markings for a bend, harmonic, palm mute and vibrato."
+
+msgid "技巧奖励 +%d 分"
+msgstr "Technique bonus +%d pts"
+
+msgid "已获得"
+msgstr "Earned"
+
+msgid "技巧分上限"
+msgstr "Maximum bonus"
+
+msgid "已完成 %d / %d 个技巧。"
+msgstr "%d of %d techniques completed."
+
+msgid "相邻起音越密集，起音分的权重越高。总分由起音、延音和技巧奖励组成。"
+msgstr "Closely spaced attacks carry more weight. The total combines attack, sustain and technique points."
+
+msgid "起音倍率：Perfect ×%.1f · Good ×%.1f · Early / Late ×%.1f · Miss / Wrong ×%.0f"
+msgstr "Attack multipliers: Perfect ×%.1f · Good ×%.1f · Early / Late ×%.1f · Miss / Wrong ×%.0f"
+
+msgid "正确延音每秒 %d 分，按谱面时值封顶。漏掉起音后，正确保持的部分仍可得分。"
+msgstr "Correct sustain earns %d points per second, up to the written duration. The correctly held portion still scores after a missed attack."
+
+msgid "全 Good、延音完整、技巧全部完成时为 100%。Perfect 可以超过 100%。连击单独显示。"
+msgstr "All Good judgments, full sustains and all technique bonuses give 100%. Perfect judgments can take you above 100%. Combos are shown separately."
+
+msgid "等弹对当前音符组再继续。流畅度最高 100%，会随额外等待、错音或延音不足降低。没有延音要求时只看等待和错音。主动暂停和四拍预备不计入等待时间。"
+msgstr "Play the current group correctly to continue. Fluency starts at 100% and falls with extra waiting, wrong attacks or short sustains. Passages without sustains use only waiting and wrong attacks. Wait time excludes pauses and the count-in."
+
+msgid "完成谱面标记的技巧时，每种奖励 %d 分。"
+msgstr "Complete a marked technique to earn %d points."
+
+msgid "例如谱面标记了推弦、泛音或滑弦，命中对应目标就能得分。连起来的滑弦两端都命中后只奖一次。等待模式把技巧分加到总分，主百分比仍是流畅度。"
+msgstr "Hit the targets for a marked bend, harmonic or slide to earn the bonus. A linked slide pays once when both ends are hit. In Wait Mode, the bonus adds points and the main percentage still measures fluency."
 
 msgid "删除玩家“%s”及其本地生涯记录？此操作不能撤销。"
 msgstr "Delete player “%s” and their local career records? This cannot be undone."
@@ -3191,6 +3422,15 @@ msgstr "Master volume"
 msgid "恢复默认音量"
 msgstr "Restore default volume"
 
+msgid "恢复默认设置"
+msgstr "Restore default settings"
+
+msgid "无法保存默认设置。"
+msgstr "Could not save the default settings."
+
+msgid "已恢复默认设置。"
+msgstr "Default settings restored."
+
 msgid "伴奏"
 msgstr "Accompaniment"
 
@@ -3280,3 +3520,15 @@ msgstr "Guitar 1"
 
 msgid "吉他2"
 msgstr "Guitar 2"
+
+msgid "Windows 拒绝访问吉他输入。请在系统的麦克风隐私设置中允许桌面应用访问，再刷新设备并重试采集。"
+msgstr "Windows denied access to the guitar input. Allow microphone access for desktop apps in Windows privacy settings, then refresh devices and retry capture."
+
+msgid "吉他输入设备正被其他应用独占。请关闭占用设备的应用，再刷新设备并重试采集。"
+msgstr "Another app has exclusive access to the guitar input. Close that app, then refresh devices and retry capture."
+
+msgid "Windows 不支持该输入设备的当前格式。请检查系统声音设置中的设备默认格式，再刷新设备并重试采集。"
+msgstr "Windows does not support the current input format. Check the device's default format in Windows Sound settings, then refresh devices and retry capture."
+
+msgid "无法打开吉他输入。请检查设备连接、权限和占用，再刷新设备并重试采集。"
+msgstr "Could not open the guitar input. Check the connection, permissions, and whether another app is using the device, then refresh devices and retry capture."

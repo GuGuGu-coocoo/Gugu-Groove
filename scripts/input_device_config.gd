@@ -38,6 +38,10 @@ static func preferred_index(devices: Array, manual_uid := "", previous_uid := ""
 	return choice
 
 
+static func is_instrument_candidate(device: Dictionary) -> bool:
+	return _input_priority(device) >= 200.0
+
+
 static func _input_priority(device: Dictionary) -> float:
 	var name := str(device.get("name", "")).to_lower().replace("（", "(").replace("）", ")")
 	var transport := str(device.get("transport", "unknown"))

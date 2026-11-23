@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/about_page.gd" id="1_about"]
+[ext_resource type="PackedScene" path="res://scenes/scoring_guide.tscn" id="2_scoring"]
 
 [node name="AboutPage" type="VBoxContainer"]
 offset_right = 720.0
@@ -36,6 +37,12 @@ unique_name_in_owner = true
 metadata/ui_color_role = "accent"
 
 [node name="HeaderRule" type="HSeparator" parent="."]
+layout_mode = 2
+
+[node name="ScoringGuide" parent="." instance=ExtResource("2_scoring")]
+layout_mode = 2
+
+[node name="ScoringRule" type="HSeparator" parent="."]
 layout_mode = 2
 
 [node name="Production" type="VBoxContainer" parent="."]

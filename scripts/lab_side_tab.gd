@@ -1,5 +1,7 @@
 extends Button
 ## Vertical Chinese title or rotated English title, with a native button hit target.
+const RehearsalStyle = preload("res://scripts/ui_rehearsal_style.gd")
+
 @export var page: Control
 @export var caption_key := ""
 @onready var caption: Label = $Caption
@@ -9,6 +11,7 @@ extends Button
 func _ready() -> void:
 	pressed.connect(func(): tabs.current_tab = tabs.get_tab_idx_from_control(page))
 	tabs.tab_changed.connect(_sync_selection)
+	draw.connect(_sync_caption_ink)
 	_sync_selection(tabs.current_tab)
 	resized.connect(_place_caption)
 	_update_title()
@@ -37,6 +40,22 @@ func _update_title() -> void:
 	if not upright: text_size = Vector2(text_size.y, text_size.x)
 	custom_minimum_size = text_size.ceil() + Vector2(12, 12)
 	_place_caption()
+	_sync_caption_ink()
+
+
+func _sync_caption_ink() -> void:
+	var plate := get_theme_stylebox("normal") as RehearsalStyle.Surface
+	if plate == null or plate.style_id != "pedalboard":
+		if caption.has_theme_color_override("font_color"): caption.remove_theme_color_override("font_color")
+		return
+	var role := "font_focus_color" if has_focus() else "font_color"
+	match get_draw_mode():
+		DRAW_HOVER: role = "font_hover_color"
+		DRAW_PRESSED: role = "font_pressed_color"
+		DRAW_HOVER_PRESSED: role = "font_hover_pressed_color"
+		DRAW_DISABLED: role = "font_disabled_color"
+	var ink := get_theme_color(role)
+	if caption.get_theme_color("font_color") != ink: caption.add_theme_color_override("font_color", ink)
 
 
 func _place_caption() -> void:

@@ -14,6 +14,7 @@ signal avatar_cleared(id: String)
 signal closed
 
 const UISelection = preload("res://scripts/ui_selection.gd")
+const RehearsalStyle = preload("res://scripts/ui_rehearsal_style.gd")
 const Career = preload("res://scripts/player_career.gd")
 const SongRow = preload("res://scenes/player_song_row.tscn")
 const RecordRow = preload("res://scenes/player_record_row.tscn")
@@ -279,11 +280,7 @@ func _refresh_records() -> void:
 
 
 func _color_song(row: Button) -> void:
-	UISelection.bind_pointer(row)
-	row.get_node("_StateFeedback").configure(get_theme_stylebox("normal", "Button"), get_theme_stylebox("hover", "Button"), get_theme_stylebox("disabled", "Button"))
-	if _colors.is_empty(): return
-	row.get_node("%SongTitle").add_theme_color_override("font_color", _colors.ink)
-	row.get_node("%BestResult").add_theme_color_override("font_color", _colors.accent)
+	_color_row(row, row.get_node("Margin/Body"))
 
 
 func _fit_panel() -> void:
@@ -339,12 +336,30 @@ func _show_song(id: String) -> void:
 
 
 func _color_record(row: Node) -> void:
-	var button: Button = row.get_node("%RecordButton")
+	_color_row(row.get_node("%RecordButton"), row.get_node("Margin/Body"))
+
+
+func _color_row(button: Button, captions: Control) -> void:
 	UISelection.bind_pointer(button)
-	button.get_node("_StateFeedback").configure(get_theme_stylebox("normal", "Button"), get_theme_stylebox("hover", "Button"), get_theme_stylebox("disabled", "Button"))
+	var normal := get_theme_stylebox("normal", "Button")
+	var plate := normal as RehearsalStyle.Surface
+	var pressed := get_theme_stylebox("pressed", "Button") if plate != null and plate.style_id == "pedalboard" else null
+	var feedback := button.get_node("_StateFeedback")
+	feedback.configure(normal, get_theme_stylebox("hover", "Button"),
+		get_theme_stylebox("disabled", "Button"), 0.0, 0.0, pressed)
+	var refresh_ink := _refresh_row_ink.bind(button, captions)
+	if not feedback.active_ink_changed.is_connected(refresh_ink): feedback.active_ink_changed.connect(refresh_ink)
+	refresh_ink.call(feedback.uses_active_ink)
+
+
+func _refresh_row_ink(active: bool, button: Button, captions: Control) -> void:
 	if _colors.is_empty(): return
-	for child in row.get_node("Margin/Body").get_children():
-		if child is Label: child.add_theme_color_override("font_color", _colors[str(child.get_meta("ui_color_role", "ink"))])
+	var selected_ink := button.get_theme_color("font_hover_color")
+	for child in captions.get_children():
+		var label := child as Label
+		if label == null: continue
+		var ink: Color = selected_ink if active else _colors[str(label.get_meta("ui_color_role", "ink"))]
+		if label.get_theme_color("font_color") != ink: label.add_theme_color_override("font_color", ink)
 
 
 func _conditions(record: Dictionary) -> String:

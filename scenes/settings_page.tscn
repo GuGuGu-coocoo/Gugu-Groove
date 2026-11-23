@@ -30,9 +30,8 @@ current_tab = 0
 tab_0/title = "通用"
 tab_1/title = "音频设备"
 tab_2/title = "游戏"
-tab_3/title = "界面"
-tab_4/title = "高级"
-tab_5/title = "关于"
+tab_3/title = "高级"
+tab_4/title = "关于"
 mouse_filter = 1
 
 [node name="general" type="ScrollContainer" parent="Pages"]
@@ -44,44 +43,94 @@ size_flags_vertical = 3
 metadata/_tab_index = 0
 metadata/_tab_name = "通用"
 
-[node name="Content" type="VBoxContainer" parent="Pages/general"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 16
-
-[node name="Display" type="PanelContainer" parent="Pages/general/Content"]
+[node name="Content" type="PanelContainer" parent="Pages/general"]
 layout_mode = 2
 size_flags_horizontal = 3
 metadata/ui_panel = true
 metadata/settings_panel = true
-size_flags_vertical = 0
 
-[node name="Body" type="VBoxContainer" parent="Pages/general/Content/Display"]
+[node name="Body" type="VBoxContainer" parent="Pages/general/Content"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 16
+theme_override_constants/separation = 28
 
-[node name="Heading" type="Label" parent="Pages/general/Content/Display/Body"]
+[node name="Volume" type="VBoxContainer" parent="Pages/general/Content/Body"]
 layout_mode = 2
-text = "语言与显示"
+theme_override_constants/separation = 18
+
+[node name="Heading" type="Label" parent="Pages/general/Content/Body/Volume"]
+layout_mode = 2
+auto_translate_mode = 2
+text = "音量"
 metadata/font_role = "body"
 metadata/ui_color_role = "accent"
-metadata/i18n_text = {"source": "语言与显示", "values": null}
+metadata/i18n_text = {"source": "音量", "values": null}
+
+[node name="VolumeRows" type="VBoxContainer" parent="Pages/general/Content/Body/Volume"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="MasterVolume" parent="Pages/general/Content/Body/Volume/VolumeRows" instance=ExtResource("volume")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BackingVolume" parent="Pages/general/Content/Body/Volume/VolumeRows" instance=ExtResource("volume")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MonitorVolume" parent="Pages/general/Content/Body/Volume/VolumeRows" instance=ExtResource("volume")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MetronomeVolume" parent="Pages/general/Content/Body/Volume/VolumeRows" instance=ExtResource("volume")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MenuVolume" parent="Pages/general/Content/Body/Volume/VolumeRows" instance=ExtResource("volume")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ResetVolume" type="Button" parent="Pages/general/Content/Body/Volume"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 48)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsButton"
+auto_translate_mode = 2
+text = "恢复默认音量"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "恢复默认音量", "values": null}
+
+[node name="Interface" type="VBoxContainer" parent="Pages/general/Content/Body"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Heading" type="Label" parent="Pages/general/Content/Body/Interface"]
+layout_mode = 2
+text = "界面"
+metadata/font_role = "body"
+metadata/ui_color_role = "accent"
+metadata/i18n_text = {"source": "界面", "values": null}
 auto_translate_mode = 2
 autowrap_mode = 3
 
-[node name="Fields" type="VBoxContainer" parent="Pages/general/Content/Display/Body"]
+[node name="Fields" type="VBoxContainer" parent="Pages/general/Content/Body/Interface"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 12
 metadata/settings_aligned_rows = true
 
-[node name="LanguageField" type="HBoxContainer" parent="Pages/general/Content/Display/Body/Fields"]
+[node name="LanguageField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 
-[node name="LanguageCaption" type="Label" parent="Pages/general/Content/Display/Body/Fields/LanguageField"]
+[node name="LanguageCaption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/LanguageField"]
 layout_mode = 2
 text = "界面语言"
 metadata/font_role = "caption"
@@ -90,7 +139,7 @@ metadata/i18n_text = {"source": "界面语言", "values": null}
 auto_translate_mode = 2
 size_flags_vertical = 4
 
-[node name="Language" type="OptionButton" parent="Pages/general/Content/Display/Body/Fields/LanguageField"]
+[node name="Language" type="OptionButton" parent="Pages/general/Content/Body/Interface/Fields/LanguageField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(235, 46)
@@ -109,12 +158,12 @@ popup/item_1/text = "English"
 popup/item_1/id = 1
 metadata/i18n_items = {0: {"source": "中文", "values": null}, 1: {"source": "English", "values": null}}
 
-[node name="DisplayModeField" type="HBoxContainer" parent="Pages/general/Content/Display/Body/Fields"]
+[node name="DisplayModeField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 
-[node name="DisplayModeCaption" type="Label" parent="Pages/general/Content/Display/Body/Fields/DisplayModeField"]
+[node name="DisplayModeCaption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/DisplayModeField"]
 layout_mode = 2
 text = "显示模式"
 metadata/font_role = "caption"
@@ -123,7 +172,7 @@ metadata/i18n_text = {"source": "显示模式", "values": null}
 auto_translate_mode = 2
 size_flags_vertical = 4
 
-[node name="DisplayMode" type="OptionButton" parent="Pages/general/Content/Display/Body/Fields/DisplayModeField"]
+[node name="DisplayMode" type="OptionButton" parent="Pages/general/Content/Body/Interface/Fields/DisplayModeField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(235, 46)
@@ -142,12 +191,12 @@ popup/item_1/text = "全屏模式"
 popup/item_1/id = 1
 metadata/i18n_items = {0: {"source": "窗口模式", "values": null}, 1: {"source": "全屏模式", "values": null}}
 
-[node name="TextScaleField" type="HBoxContainer" parent="Pages/general/Content/Display/Body/Fields"]
+[node name="TextScaleField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 
-[node name="TextScaleCaption" type="Label" parent="Pages/general/Content/Display/Body/Fields/TextScaleField"]
+[node name="TextScaleCaption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/TextScaleField"]
 layout_mode = 2
 text = "文字大小"
 metadata/font_role = "caption"
@@ -156,7 +205,7 @@ metadata/i18n_text = {"source": "文字大小", "values": null}
 auto_translate_mode = 2
 size_flags_vertical = 4
 
-[node name="TextScale" type="OptionButton" parent="Pages/general/Content/Display/Body/Fields/TextScaleField"]
+[node name="TextScale" type="OptionButton" parent="Pages/general/Content/Body/Interface/Fields/TextScaleField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(235, 46)
@@ -177,76 +226,226 @@ popup/item_2/text = "远距 · 150%"
 popup/item_2/id = 2
 metadata/i18n_items = {0: {"source": "标准 · 100%", "values": null}, 1: {"source": "大号 · 125%", "values": null}, 2: {"source": "远距 · 150%", "values": null}}
 
-[node name="Volume" type="PanelContainer" parent="Pages/general/Content"]
+[node name="UiStyleField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
-metadata/ui_panel = true
-metadata/settings_panel = true
-
-[node name="VolumeBody" type="VBoxContainer" parent="Pages/general/Content/Volume"]
-layout_mode = 2
 theme_override_constants/separation = 18
 
-[node name="Heading" type="Label" parent="Pages/general/Content/Volume/VolumeBody"]
+[node name="UiStyleCaption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/UiStyleField"]
 layout_mode = 2
+text = "界面风格"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "界面风格", "values": null}
 auto_translate_mode = 2
-text = "音量"
-metadata/font_role = "body"
-metadata/ui_color_role = "accent"
-metadata/i18n_text = {"source": "音量", "values": null}
+size_flags_vertical = 4
 
-[node name="VolumeRows" type="VBoxContainer" parent="Pages/general/Content/Volume/VolumeBody"]
+[node name="UiStyle" type="OptionButton" parent="Pages/general/Content/Body/Interface/Fields/UiStyleField"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 14
+custom_minimum_size = Vector2(235, 46)
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+fit_to_longest_item = false
+text_overrun_behavior = 3
+metadata/layout_owned_width = true
+metadata/font_role = "caption"
+item_count = 7
+selected = 0
+popup/item_0/text = "音乐戏票"
+popup/item_0/id = 0
+popup/item_1/text = "黑胶弧幕"
+popup/item_1/id = 1
+popup/item_2/text = "开放谱线"
+popup/item_2/id = 2
+popup/item_3/text = "踏板铭牌"
+popup/item_3/id = 3
+popup/item_4/text = "排练谱夹"
+popup/item_4/id = 4
+popup/item_5/text = "玻璃夹层"
+popup/item_5/id = 5
+popup/item_6/text = "室内导视"
+popup/item_6/id = 6
+metadata/i18n_items = {0: {"source": "音乐戏票", "values": null}, 1: {"source": "黑胶弧幕", "values": null}, 2: {"source": "开放谱线", "values": null}, 3: {"source": "踏板铭牌", "values": null}, 4: {"source": "排练谱夹", "values": null}, 5: {"source": "玻璃夹层", "values": null}, 6: {"source": "室内导视", "values": null}}
 
-[node name="MasterVolume" parent="Pages/general/Content/Volume/VolumeBody/VolumeRows" instance=ExtResource("volume")]
-unique_name_in_owner = true
+[node name="BackgroundVideoField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 18
 
-[node name="BackingVolume" parent="Pages/general/Content/Volume/VolumeBody/VolumeRows" instance=ExtResource("volume")]
+[node name="BackgroundVideoCaption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/BackgroundVideoField"]
+layout_mode = 2
+text = "背景视频"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "背景视频", "values": null}
+auto_translate_mode = 2
+size_flags_vertical = 4
+
+[node name="BackgroundVideo" type="OptionButton" parent="Pages/general/Content/Body/Interface/Fields/BackgroundVideoField"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
+custom_minimum_size = Vector2(235, 46)
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+fit_to_longest_item = false
+text_overrun_behavior = 3
+metadata/layout_owned_width = true
+metadata/font_role = "caption"
+item_count = 2
+selected = 0
+popup/item_0/text = "爵士酒吧"
+popup/item_0/id = 0
+popup/item_1/text = "排练棚"
+popup/item_1/id = 1
+metadata/i18n_items = {0: {"source": "爵士酒吧", "values": null}, 1: {"source": "排练棚", "values": null}}
 
-[node name="MonitorVolume" parent="Pages/general/Content/Volume/VolumeBody/VolumeRows" instance=ExtResource("volume")]
-unique_name_in_owner = true
+[node name="FontField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 18
 
-[node name="MetronomeVolume" parent="Pages/general/Content/Volume/VolumeBody/VolumeRows" instance=ExtResource("volume")]
-unique_name_in_owner = true
+[node name="Caption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/FontField"]
+layout_mode = 2
+text = "字体名称"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "字体名称", "values": null}
+auto_translate_mode = 2
+size_flags_vertical = 4
+
+[node name="Actions" type="HFlowContainer" parent="Pages/general/Content/Body/Interface/Fields/FontField"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
 
-[node name="MenuVolume" parent="Pages/general/Content/Volume/VolumeBody/VolumeRows" instance=ExtResource("volume")]
+[node name="FontFamily" type="LineEdit" parent="Pages/general/Content/Body/Interface/Fields/FontField/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
+custom_minimum_size = Vector2(270, 48)
+size_flags_vertical = 4
+placeholder_text = "留空使用默认字体"
+metadata/i18n_placeholder_text = {"source": "留空使用默认字体", "values": null}
+metadata/font_role = "caption"
 
-[node name="ResetVolume" type="Button" parent="Pages/general/Content/Volume/VolumeBody"]
+[node name="ApplyFont" type="Button" parent="Pages/general/Content/Body/Interface/Fields/FontField/Actions"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 48)
+layout_mode = 2
+text = "应用字体"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "应用字体", "values": null}
+auto_translate_mode = 2
+custom_minimum_size = Vector2(192, 48)
+size_flags_vertical = 4
+theme_type_variation = &"SettingsButton"
+size_flags_horizontal = 0
+autowrap_mode = 3
+metadata/layout_owned_width = true
+
+[node name="ColorField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/ColorField"]
+layout_mode = 2
+text = "界面颜色"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "界面颜色", "values": null}
+auto_translate_mode = 2
+size_flags_vertical = 4
+
+[node name="Actions" type="HFlowContainer" parent="Pages/general/Content/Body/Interface/Fields/ColorField"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 20
+theme_override_constants/v_separation = 8
+
+[node name="InkColorField" type="VBoxContainer" parent="Pages/general/Content/Body/Interface/Fields/ColorField/Actions"]
 layout_mode = 2
 size_flags_horizontal = 0
-theme_type_variation = &"SettingsButton"
-auto_translate_mode = 2
-text = "恢复默认音量"
-metadata/font_role = "caption"
-metadata/i18n_text = {"source": "恢复默认音量", "values": null}
+theme_override_constants/separation = 8
 
-[node name="Library" type="PanelContainer" parent="Pages/general/Content"]
+[node name="InkColorCaption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/ColorField/Actions/InkColorField"]
 layout_mode = 2
-size_flags_horizontal = 3
-metadata/ui_panel = true
-metadata/settings_panel = true
+text = "文字颜色"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "文字颜色", "values": null}
+auto_translate_mode = 2
 
-[node name="Body" type="VBoxContainer" parent="Pages/general/Content/Library"]
+[node name="InkColor" type="ColorPickerButton" parent="Pages/general/Content/Body/Interface/Fields/ColorField/Actions/InkColorField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(80, 42)
+size_flags_horizontal = 0
+color = Color(1, 0.97, 0.92, 1)
+
+[node name="AccentColorField" type="VBoxContainer" parent="Pages/general/Content/Body/Interface/Fields/ColorField/Actions"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 8
+
+[node name="AccentColorCaption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/ColorField/Actions/AccentColorField"]
+layout_mode = 2
+text = "强调颜色"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "强调颜色", "values": null}
+auto_translate_mode = 2
+
+[node name="AccentColor" type="ColorPickerButton" parent="Pages/general/Content/Body/Interface/Fields/ColorField/Actions/AccentColorField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(80, 42)
+size_flags_horizontal = 0
+color = Color(0.91, 0.75, 0.48, 1)
+
+[node name="PanelColorField" type="VBoxContainer" parent="Pages/general/Content/Body/Interface/Fields/ColorField/Actions"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 8
+
+[node name="PanelColorCaption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/ColorField/Actions/PanelColorField"]
+layout_mode = 2
+text = "面板颜色"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "面板颜色", "values": null}
+auto_translate_mode = 2
+
+[node name="PanelColor" type="ColorPickerButton" parent="Pages/general/Content/Body/Interface/Fields/ColorField/Actions/PanelColorField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(80, 42)
+size_flags_horizontal = 0
+color = Color(0.08, 0.055, 0.045, 0.92)
+
+[node name="ResetColors" type="Button" parent="Pages/general/Content/Body/Interface/Fields/ColorField/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "恢复默认颜色"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "恢复默认颜色", "values": null}
+auto_translate_mode = 2
+custom_minimum_size = Vector2(220, 48)
+size_flags_vertical = 8
+theme_type_variation = &"SettingsButton"
+size_flags_horizontal = 0
+autowrap_mode = 3
+metadata/layout_owned_width = true
+
+[node name="Library" type="VBoxContainer" parent="Pages/general/Content/Body"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Heading" type="Label" parent="Pages/general/Content/Library/Body"]
+[node name="Heading" type="Label" parent="Pages/general/Content/Body/Library"]
 layout_mode = 2
 auto_translate_mode = 2
 text = "曲库"
@@ -254,12 +453,12 @@ metadata/font_role = "body"
 metadata/ui_color_role = "accent"
 metadata/i18n_text = {"source": "曲库", "values": null}
 
-[node name="Actions" type="HFlowContainer" parent="Pages/general/Content/Library/Body"]
+[node name="Actions" type="HFlowContainer" parent="Pages/general/Content/Body/Library"]
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 
-[node name="OpenSongFolder" type="Button" parent="Pages/general/Content/Library/Body/Actions"]
+[node name="OpenSongFolder" type="Button" parent="Pages/general/Content/Body/Library/Actions"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 48)
 layout_mode = 2
@@ -269,7 +468,7 @@ text = "打开曲谱文件夹"
 metadata/font_role = "caption"
 metadata/i18n_text = {"source": "打开曲谱文件夹", "values": null}
 
-[node name="RefreshSongLibrary" type="Button" parent="Pages/general/Content/Library/Body/Actions"]
+[node name="RefreshSongLibrary" type="Button" parent="Pages/general/Content/Body/Library/Actions"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(150, 48)
 layout_mode = 2
@@ -278,6 +477,17 @@ auto_translate_mode = 2
 text = "刷新曲库"
 metadata/font_role = "caption"
 metadata/i18n_text = {"source": "刷新曲库", "values": null}
+
+[node name="RestoreDefaultSettings" type="Button" parent="Pages/general/Content/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsButton"
+auto_translate_mode = 2
+text = "恢复默认设置"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "恢复默认设置", "values": null}
 
 [node name="audio" type="ScrollContainer" parent="Pages"]
 visible = false
@@ -693,7 +903,12 @@ popup/item_1/text = "自适应缩放"
 popup/item_1/id = 1
 metadata/i18n_items = {0: {"source": "固定速度", "values": null}, 1: {"source": "自适应缩放", "values": null}}
 
-[node name="AcceptSongNotation" type="CheckBox" parent="Pages/gameplay/Content/Notation/Body/Controls"]
+[node name="Options" type="HFlowContainer" parent="Pages/gameplay/Content/Notation/Body/Controls"]
+layout_mode = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 4
+
+[node name="AcceptSongNotation" type="CheckBox" parent="Pages/gameplay/Content/Notation/Body/Controls/Options"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 0
@@ -702,6 +917,14 @@ auto_translate_mode = 2
 text = "接受曲谱默认设置"
 metadata/font_role = "caption"
 metadata/i18n_text = {"source": "接受曲谱默认设置", "values": null}
+
+[node name="HideStaffStringColors" type="CheckBox" parent="Pages/gameplay/Content/Notation/Body/Controls/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+auto_translate_mode = 2
+text = "隐藏五线谱弦色"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "隐藏五线谱弦色", "values": null}
 
 [node name="ScoreScrollPreview" parent="Pages/gameplay/Content/Notation/Body" instance=ExtResource("scroll_preview")]
 unique_name_in_owner = true
@@ -816,280 +1039,17 @@ value = 100.0
 suffix = "%"
 metadata/font_role = "caption"
 
-[node name="appearance" type="ScrollContainer" parent="Pages"]
-visible = false
-layout_mode = 2
-horizontal_scroll_mode = 0
-follow_focus = true
-size_flags_horizontal = 3
-size_flags_vertical = 3
-metadata/_tab_index = 3
-metadata/_tab_name = "界面"
-
-[node name="Content" type="VBoxContainer" parent="Pages/appearance"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 16
-
-[node name="Display" type="PanelContainer" parent="Pages/appearance/Content"]
-layout_mode = 2
-size_flags_horizontal = 3
-metadata/ui_panel = true
-metadata/settings_panel = true
-size_flags_vertical = 0
-
-[node name="Body" type="VBoxContainer" parent="Pages/appearance/Content/Display"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 16
-
-[node name="Heading" type="Label" parent="Pages/appearance/Content/Display/Body"]
-layout_mode = 2
-text = "界面"
-metadata/font_role = "body"
-metadata/ui_color_role = "accent"
-metadata/i18n_text = {"source": "界面", "values": null}
-auto_translate_mode = 2
-autowrap_mode = 3
-
-[node name="Fields" type="VBoxContainer" parent="Pages/appearance/Content/Display/Body"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 12
-metadata/settings_aligned_rows = true
-
-[node name="UiStyleField" type="HBoxContainer" parent="Pages/appearance/Content/Display/Body/Fields"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 18
-
-[node name="UiStyleCaption" type="Label" parent="Pages/appearance/Content/Display/Body/Fields/UiStyleField"]
-layout_mode = 2
-text = "界面风格"
-metadata/font_role = "caption"
-metadata/ui_color_role = "ink"
-metadata/i18n_text = {"source": "界面风格", "values": null}
-auto_translate_mode = 2
-size_flags_vertical = 4
-
-[node name="UiStyle" type="OptionButton" parent="Pages/appearance/Content/Display/Body/Fields/UiStyleField"]
+[node name="StartOnboarding" type="Button" parent="Pages/gameplay/Content"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(235, 46)
 size_flags_horizontal = 0
-theme_type_variation = &"SettingsOption"
+custom_minimum_size = Vector2(0, 48)
 auto_translate_mode = 2
-fit_to_longest_item = false
-text_overrun_behavior = 3
-metadata/layout_owned_width = true
+theme_type_variation = &"OnboardingPrimary"
+text = "打开新手引导"
+metadata/onboarding_primary = true
 metadata/font_role = "caption"
-item_count = 7
-selected = 0
-popup/item_0/text = "音乐戏票"
-popup/item_0/id = 0
-popup/item_1/text = "黑胶弧幕"
-popup/item_1/id = 1
-popup/item_2/text = "开放谱线"
-popup/item_2/id = 2
-popup/item_3/text = "踏板铭牌"
-popup/item_3/id = 3
-popup/item_4/text = "排练谱夹"
-popup/item_4/id = 4
-popup/item_5/text = "玻璃夹层"
-popup/item_5/id = 5
-popup/item_6/text = "室内导视"
-popup/item_6/id = 6
-metadata/i18n_items = {0: {"source": "音乐戏票", "values": null}, 1: {"source": "黑胶弧幕", "values": null}, 2: {"source": "开放谱线", "values": null}, 3: {"source": "踏板铭牌", "values": null}, 4: {"source": "排练谱夹", "values": null}, 5: {"source": "玻璃夹层", "values": null}, 6: {"source": "室内导视", "values": null}}
-
-[node name="BackgroundVideoField" type="HBoxContainer" parent="Pages/appearance/Content/Display/Body/Fields"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 18
-
-[node name="BackgroundVideoCaption" type="Label" parent="Pages/appearance/Content/Display/Body/Fields/BackgroundVideoField"]
-layout_mode = 2
-text = "背景视频"
-metadata/font_role = "caption"
-metadata/ui_color_role = "ink"
-metadata/i18n_text = {"source": "背景视频", "values": null}
-auto_translate_mode = 2
-size_flags_vertical = 4
-
-[node name="BackgroundVideo" type="OptionButton" parent="Pages/appearance/Content/Display/Body/Fields/BackgroundVideoField"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(235, 46)
-size_flags_horizontal = 0
-theme_type_variation = &"SettingsOption"
-auto_translate_mode = 2
-fit_to_longest_item = false
-text_overrun_behavior = 3
-metadata/layout_owned_width = true
-metadata/font_role = "caption"
-item_count = 2
-selected = 0
-popup/item_0/text = "爵士酒吧"
-popup/item_0/id = 0
-popup/item_1/text = "排练棚"
-popup/item_1/id = 1
-metadata/i18n_items = {0: {"source": "爵士酒吧", "values": null}, 1: {"source": "排练棚", "values": null}}
-
-[node name="Font" type="PanelContainer" parent="Pages/appearance/Content"]
-layout_mode = 2
-size_flags_horizontal = 3
-metadata/ui_panel = true
-metadata/settings_panel = true
-
-[node name="Body" type="VBoxContainer" parent="Pages/appearance/Content/Font"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 16
-
-[node name="Heading" type="Label" parent="Pages/appearance/Content/Font/Body"]
-layout_mode = 2
-text = "字体名称"
-metadata/font_role = "body"
-metadata/ui_color_role = "accent"
-metadata/i18n_text = {"source": "字体名称", "values": null}
-auto_translate_mode = 2
-autowrap_mode = 3
-
-[node name="Fields" type="HFlowContainer" parent="Pages/appearance/Content/Font/Body"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 16
-
-[node name="FontFamily" type="LineEdit" parent="Pages/appearance/Content/Font/Body/Fields"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(270, 48)
-size_flags_vertical = 4
-placeholder_text = "留空使用默认字体"
-metadata/i18n_placeholder_text = {"source": "留空使用默认字体", "values": null}
-metadata/font_role = "caption"
-
-[node name="ApplyFont" type="Button" parent="Pages/appearance/Content/Font/Body/Fields"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "应用字体"
-metadata/font_role = "caption"
-metadata/ui_color_role = "ink"
-metadata/i18n_text = {"source": "应用字体", "values": null}
-auto_translate_mode = 2
-custom_minimum_size = Vector2(160, 48)
-size_flags_vertical = 4
-theme_type_variation = &"SettingsButton"
-size_flags_horizontal = 0
-autowrap_mode = 3
-metadata/layout_owned_width = true
-
-[node name="Colors" type="PanelContainer" parent="Pages/appearance/Content"]
-layout_mode = 2
-size_flags_horizontal = 3
-metadata/ui_panel = true
-metadata/settings_panel = true
-
-[node name="Body" type="VBoxContainer" parent="Pages/appearance/Content/Colors"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 16
-
-[node name="Heading" type="Label" parent="Pages/appearance/Content/Colors/Body"]
-layout_mode = 2
-text = "界面颜色"
-metadata/font_role = "body"
-metadata/ui_color_role = "accent"
-metadata/i18n_text = {"source": "界面颜色", "values": null}
-auto_translate_mode = 2
-autowrap_mode = 3
-
-[node name="Fields" type="HFlowContainer" parent="Pages/appearance/Content/Colors/Body"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 20
-theme_override_constants/v_separation = 16
-
-[node name="InkColorField" type="VBoxContainer" parent="Pages/appearance/Content/Colors/Body/Fields"]
-layout_mode = 2
-size_flags_horizontal = 0
-theme_override_constants/separation = 8
-
-[node name="InkColorCaption" type="Label" parent="Pages/appearance/Content/Colors/Body/Fields/InkColorField"]
-layout_mode = 2
-text = "文字颜色"
-metadata/font_role = "caption"
-metadata/ui_color_role = "ink"
-metadata/i18n_text = {"source": "文字颜色", "values": null}
-auto_translate_mode = 2
-
-[node name="InkColor" type="ColorPickerButton" parent="Pages/appearance/Content/Colors/Body/Fields/InkColorField"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(80, 42)
-size_flags_horizontal = 0
-color = Color(1, 0.97, 0.92, 1)
-
-[node name="AccentColorField" type="VBoxContainer" parent="Pages/appearance/Content/Colors/Body/Fields"]
-layout_mode = 2
-size_flags_horizontal = 0
-theme_override_constants/separation = 8
-
-[node name="AccentColorCaption" type="Label" parent="Pages/appearance/Content/Colors/Body/Fields/AccentColorField"]
-layout_mode = 2
-text = "强调颜色"
-metadata/font_role = "caption"
-metadata/ui_color_role = "ink"
-metadata/i18n_text = {"source": "强调颜色", "values": null}
-auto_translate_mode = 2
-
-[node name="AccentColor" type="ColorPickerButton" parent="Pages/appearance/Content/Colors/Body/Fields/AccentColorField"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(80, 42)
-size_flags_horizontal = 0
-color = Color(0.91, 0.75, 0.48, 1)
-
-[node name="PanelColorField" type="VBoxContainer" parent="Pages/appearance/Content/Colors/Body/Fields"]
-layout_mode = 2
-size_flags_horizontal = 0
-theme_override_constants/separation = 8
-
-[node name="PanelColorCaption" type="Label" parent="Pages/appearance/Content/Colors/Body/Fields/PanelColorField"]
-layout_mode = 2
-text = "面板颜色"
-metadata/font_role = "caption"
-metadata/ui_color_role = "ink"
-metadata/i18n_text = {"source": "面板颜色", "values": null}
-auto_translate_mode = 2
-
-[node name="PanelColor" type="ColorPickerButton" parent="Pages/appearance/Content/Colors/Body/Fields/PanelColorField"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(80, 42)
-size_flags_horizontal = 0
-color = Color(0.08, 0.055, 0.045, 0.92)
-
-[node name="Actions" type="HFlowContainer" parent="Pages/appearance/Content/Colors/Body"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 20
-theme_override_constants/v_separation = 16
-
-[node name="ResetColors" type="Button" parent="Pages/appearance/Content/Colors/Body/Actions"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "恢复默认颜色"
-metadata/font_role = "caption"
-metadata/ui_color_role = "ink"
-metadata/i18n_text = {"source": "恢复默认颜色", "values": null}
-auto_translate_mode = 2
-custom_minimum_size = Vector2(220, 48)
-size_flags_vertical = 4
-theme_type_variation = &"SettingsButton"
-size_flags_horizontal = 0
-autowrap_mode = 3
-metadata/layout_owned_width = true
+metadata/i18n_text = {"source": "打开新手引导", "values": null}
 
 [node name="advanced" type="ScrollContainer" parent="Pages"]
 visible = false
@@ -1098,7 +1058,7 @@ horizontal_scroll_mode = 0
 follow_focus = true
 size_flags_horizontal = 3
 size_flags_vertical = 3
-metadata/_tab_index = 4
+metadata/_tab_index = 3
 metadata/_tab_name = "高级"
 
 [node name="Content" type="VBoxContainer" parent="Pages/advanced"]
@@ -1274,7 +1234,6 @@ metadata/font_role = "caption"
 metadata/ui_color_role = "ink"
 metadata/i18n_text = {"source": "自动录制歌曲与校准", "values": null}
 auto_translate_mode = 2
-button_pressed = true
 theme_type_variation = &"SettingsCheckBox"
 autowrap_mode = 3
 metadata/layout_owned_width = true
@@ -1282,10 +1241,10 @@ metadata/layout_owned_width = true
 [node name="RecordStatus" type="Label" parent="Pages/advanced/Content/Recording/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "开发阶段默认录音，文件保留供复查"
+text = "默认关闭。开启后，录音文件保留供复查。"
 metadata/font_role = "caption"
 metadata/ui_color_role = "muted"
-metadata/i18n_text = {"source": "开发阶段默认录音，文件保留供复查", "values": null}
+metadata/i18n_text = {"source": "默认关闭。开启后，录音文件保留供复查。", "values": null}
 auto_translate_mode = 2
 mouse_filter = 1
 script = ExtResource("readout")
@@ -1319,20 +1278,16 @@ horizontal_scroll_mode = 0
 follow_focus = true
 size_flags_horizontal = 3
 size_flags_vertical = 3
-metadata/_tab_index = 5
+metadata/_tab_index = 4
 metadata/_tab_name = "关于"
 
-[node name="ReadingColumn" type="CenterContainer" parent="Pages/about"]
+[node name="AboutFrame" type="PanelContainer" parent="Pages/about"]
 layout_mode = 2
 size_flags_horizontal = 3
-
-[node name="AboutFrame" type="PanelContainer" parent="Pages/about/ReadingColumn"]
-custom_minimum_size = Vector2(680, 0)
-layout_mode = 2
 metadata/ui_panel = true
 metadata/settings_panel = true
 
-[node name="AboutPage" parent="Pages/about/ReadingColumn/AboutFrame" instance=ExtResource("4_about")]
+[node name="AboutPage" parent="Pages/about/AboutFrame" instance=ExtResource("4_about")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3

@@ -228,7 +228,7 @@ func _draw_sustain_glows(controller: GuitarFeelLab) -> void:
 		var release := minf(0.26, float(end - due) / 1000000.0 * 0.60)
 		var strength := smoothstep(0.0, release, float(end - _now) / 1000000.0)
 		strength *= 1.0 if controller.is_note_sounding(note) else 0.66
-		var tint: Color = COLORS[clampi(int(note.string), 0, COLORS.size() - 1)]
+		var tint := _note_tint(int(note.string))
 		if vibrato:
 			var cycle := TAU * age * 1000000.0 / float(highway.BOARD_VIBRATO_PERIOD_USEC)
 			point.x += sin(cycle) * _space * 0.12
@@ -645,7 +645,7 @@ func _draw_event(event: Dictionary, x: float) -> void:
 		previous_step = float(info.step)
 		previous_x = timeline_x
 		var string_index := int(info.get("string", note.get("string", 0)))
-		tint = COLORS[clampi(string_index, 0, COLORS.size() - 1)]
+		tint = _note_tint(string_index)
 		var marks: Array = note.get("techniques", info.get("techniques", []))
 		if not checked_bracket and marks.has("let_ring"):
 			printed_bracket = _notation.spans.any(func(span: Dictionary) -> bool:
@@ -791,13 +791,18 @@ func _head(point: Vector2, tint: Color, denominator: int, flex := 0.0, cracked :
 			_canvas.draw_line(start + Vector2(_space * 0.06, 0), end + Vector2(_space * 0.05, 0), Color(INK, 0.6), 0.6, true)
 
 
+func _note_tint(string_index: int) -> Color:
+	if highway != null and not highway.staff_string_colors_enabled: return INK
+	return COLORS[clampi(string_index, 0, COLORS.size() - 1)]
+
+
 func _draw_connections() -> void:
 	for event in _visible_events:
 		for info: Dictionary in event.get("notes", []):
 			var anchor: Dictionary = _anchors.get(_anchor_key(info), {})
 			if anchor.is_empty(): continue
 			var note := _target(info)
-			var tint: Color = COLORS[clampi(int(info.get("string", 0)), 0, COLORS.size() - 1)]
+			var tint := _note_tint(int(info.get("string", 0)))
 			var destination: Variant = note.get("hammer_destination_id", info.get("hammer_destination_id"))
 			var target := _connection_destination(info, int(destination)) if destination != null else {}
 			if not target.is_empty():
@@ -1013,7 +1018,7 @@ func _draw_performed_pitch() -> void:
 		var info: Dictionary = _notation.note_info(origin)
 		var actual := float(state.base_midi) + float(state.amount)
 		var step := _performed_step(info, actual, float(state.base_midi) + float(state.route.get("max_semitones", 1.0)))
-		_head(Vector2(_hit, _step_y(step)), COLORS[clampi(int(state.string), 0, COLORS.size() - 1)], 4)
+		_head(Vector2(_hit, _step_y(step)), _note_tint(int(state.string)), 4)
 	for state: Dictionary in highway._slide_states:
 		if not state.get("has_pitch", false) or _now < int(state.origin_due_usec): continue
 		var route: Dictionary = state.route
@@ -1023,7 +1028,7 @@ func _draw_performed_pitch() -> void:
 		var progress := clampf(float(state.progress), 0.0, 1.0)
 		var x := lerpf(maxf(_hit, _beat_x(float(origin.beat))), maxf(_hit, _beat_x(float(target.beat))), progress)
 		var step := _performed_step(info, lerpf(float(origin.midi), float(target.midi), progress), float(target.midi))
-		_head(Vector2(x, _step_y(step)), COLORS[clampi(int(state.string), 0, COLORS.size() - 1)], 4)
+		_head(Vector2(x, _step_y(step)), _note_tint(int(state.string)), 4)
 
 
 func _draw_judgements() -> void:
@@ -1044,7 +1049,7 @@ func _draw_judgements() -> void:
 			info = {"step": _notation.pitch_step(float(feedback.get("midi", 64)))}
 		var point := Vector2(_hit + 8, clampf(_step_y(float(info.step)) - _space * 2.5, 25, size.y - 20))
 		var age := _wall - int(feedback.visible_wall)
-		var tint: Color = COLORS[clampi(index, 0, COLORS.size() - 1)]
+		var tint := _note_tint(index)
 		var gesture := str(feedback.get("gesture", ""))
 		if gesture == "hammer_on": LegatoImpact.draw_shatter(_canvas, Vector2(_hit + _space * 0.5, _step_y(float(info.step))), Vector2(_space * 1.1, _space * 0.75), tint, age)
 		elif gesture == "pull_off": _head(Vector2(_hit, _step_y(float(info.step))), tint, 4, LegatoImpact.hit_flex(age))

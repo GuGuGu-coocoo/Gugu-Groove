@@ -76,12 +76,14 @@ int32_t win_capture_enumerate_info(WinCaptureDeviceInfoCallback callback, void *
             PROPVARIANT name, form;
             PropVariantInit(&name);
             PropVariantInit(&form);
-            hr = IMMDeviceCollection_Item(devices, i, &device);
-            if (SUCCEEDED(hr)) hr = IMMDevice_GetId(device, &id);
-            if (SUCCEEDED(hr)) hr = IMMDevice_OpenPropertyStore(device, STGM_READ, &properties);
-            if (SUCCEEDED(hr)) hr = IPropertyStore_GetValue(properties, &PKEY_Device_FriendlyName, &name);
+            // An endpoint can disappear while its properties are being read.
+            // Keep the collection status separate so other endpoints still appear.
+            HRESULT endpoint_status = IMMDeviceCollection_Item(devices, i, &device);
+            if (SUCCEEDED(endpoint_status)) endpoint_status = IMMDevice_GetId(device, &id);
+            if (SUCCEEDED(endpoint_status)) endpoint_status = IMMDevice_OpenPropertyStore(device, STGM_READ, &properties);
+            if (SUCCEEDED(endpoint_status)) endpoint_status = IPropertyStore_GetValue(properties, &PKEY_Device_FriendlyName, &name);
             int keep_going = 1;
-            if (SUCCEEDED(hr) && name.vt == VT_LPWSTR) {
+            if (SUCCEEDED(endpoint_status) && id && name.vt == VT_LPWSTR && name.pwszVal) {
                 // An optional property failure must not hide an otherwise valid input.
                 IPropertyStore_GetValue(properties, &PKEY_AudioEndpoint_FormFactor, &form);
                 WinCaptureDeviceInfo info = {id, name.pwszVal, form.vt == VT_UI4 ? (int)form.ulVal : -1,

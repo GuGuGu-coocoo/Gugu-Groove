@@ -44,6 +44,11 @@ var controller: GuitarFeelLab
 var progress_anchor: Control
 var notation_mode := "tab"
 var notation_order := "staff_top"
+var staff_string_colors_enabled := true:
+	set(value):
+		if staff_string_colors_enabled == value: return
+		staff_string_colors_enabled = value
+		if _staff != null: _staff.queue_redraw()
 var scroll_mode := "fixed"
 var _score_track: Dictionary = {}
 var _staff_prepared: Dictionary = {}

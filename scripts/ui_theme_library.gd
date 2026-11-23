@@ -719,6 +719,7 @@ static func _add_rehearsal_controls(theme: Theme, style_id: String, p: Dictionar
 		theme.set_color(name, "RehearsalHome", home_colors[name])
 	var home_ink := RehearsalStyle.ink_for_home(style_id, p, overrides)
 	theme.set_type_variation("HomeButton", "Button")
+	var pedalboard := style_id == "pedalboard"
 	var control_fill: Color = p.panel
 	var control_selected: Color = p.select
 	var option_fill: Color = p.panel
@@ -748,7 +749,7 @@ static func _add_rehearsal_controls(theme: Theme, style_id: String, p: Dictionar
 			theme.set_color("font_color", "SettingsCaption", home_ink)
 	var control_types := ["Button", "HomeButton", "NavigationButton", "PauseButton", "SettingsButton",
 		"OptionButton", "PreparationOption", "SettingsOption"]
-	if style_id == "laminated": control_types.append("SettingsTab")
+	if style_id in ["pedalboard", "laminated"]: control_types.append("SettingsTab")
 	for type in control_types:
 		var is_option: bool = type in ["OptionButton", "PreparationOption", "SettingsOption"]
 		var fill: Color = option_fill if is_option else control_fill
@@ -766,25 +767,28 @@ static func _add_rehearsal_controls(theme: Theme, style_id: String, p: Dictionar
 			fill.a = clampf(p.panel.a * 0.86, 0.14, 0.38)
 			active.a = minf(0.48, fill.a + 0.15)
 			line.a = 0.66
-		if type == "SettingsTab":
+		if style_id == "laminated" and type == "SettingsTab":
 			var backing := RehearsalStyle.settings_glass_color(p.panel, p.ink)
 			fill = Color(backing, 0.73)
 			active = Color(backing.lerp(p.select, 0.27), 0.87)
-		if style_id == "pedalboard":
-			if type == "HomeButton":
-				fill = home_colors.panel_surface
-				line = home_colors.line
-				active_ink = home_colors.selected_ink
-			else:
-				active = fill.lerp(p.accent, 0.19)
+		if pedalboard:
+			fill = home_colors.panel_surface
+			active = home_colors.selected_surface
+			active_ink = home_colors.selected_ink
+			line = home_colors.line
 		theme.set_color("font_color", type, ink)
-		for key in ["font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		for key in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 			theme.set_color(key, type, active_ink)
+		# Keyboard focus draws an outline on top of the normal face.
+		theme.set_color("font_focus_color", type, ink if pedalboard else active_ink)
 		theme.set_color("font_disabled_color", type, Color(ink, 0.56))
-		var inset := is_option
+		var inset := is_option or pedalboard
+		var hover_fill := active.lightened(0.13) if pedalboard else active
+		var hover_edge: Color = p.accent.lightened(0.45) if pedalboard else p.accent
+		var pressed_fill := active if pedalboard else active.darkened(0.075)
 		theme.set_stylebox("normal", type, _rehearsal_box(style_id, fill, line, padding, false, inset))
-		theme.set_stylebox("hover", type, _rehearsal_box(style_id, active, p.accent, padding, true, inset))
-		theme.set_stylebox("pressed", type, _rehearsal_box(style_id, active.darkened(0.075), p.focus, padding, true, inset))
+		theme.set_stylebox("hover", type, _rehearsal_box(style_id, hover_fill, hover_edge, padding, true, inset))
+		theme.set_stylebox("pressed", type, _rehearsal_box(style_id, pressed_fill, p.focus, padding, true, inset))
 		theme.set_stylebox("hover_pressed", type, theme.get_stylebox("pressed", type))
 		theme.set_stylebox("disabled", type, _rehearsal_box(style_id, Color(fill, fill.a * 0.6), Color(line, 0.35), padding, false, inset))
 		theme.set_stylebox("focus", type, _rehearsal_box(style_id, Color.TRANSPARENT, p.focus, padding, true, inset))
@@ -797,13 +801,14 @@ static func _add_rehearsal_controls(theme: Theme, style_id: String, p: Dictionar
 		theme.set_stylebox("read_only", type, _rehearsal_box(style_id, Color(field_fill, field_fill.a * 0.85), p.line, 8.0, false, use_inset))
 		theme.set_stylebox("focus", type, _rehearsal_box(style_id, Color.TRANSPARENT, p.focus, 8.0, true, use_inset))
 	theme.set_stylebox("panel", "EffectsInspector", theme.get_stylebox("normal", "SettingsLineEdit"))
-	theme.set_stylebox("panel", "PopupMenu", RehearsalStyle.surface(style_id, Color(option_fill, maxf(option_fill.a, 0.9)), option_outline, 10.0))
-	var popup_focus := option_fill.lerp(p.accent, 0.19) if style_id == "pedalboard" else control_selected
-	theme.set_stylebox("hover", "PopupMenu", RehearsalStyle.surface(style_id, popup_focus, p.accent, 6.0, true))
+	theme.set_stylebox("panel", "PopupMenu", _rehearsal_box(style_id, Color(option_fill, maxf(option_fill.a, 0.9)), option_outline, 10.0, false, pedalboard))
+	var popup_focus: Color = home_colors.selected_surface if pedalboard else control_selected
+	theme.set_stylebox("hover", "PopupMenu", _rehearsal_box(style_id, popup_focus, p.accent, 6.0, true, pedalboard))
 	theme.set_color("font_color", "PopupMenu", option_ink)
-	theme.set_color("font_hover_color", "PopupMenu", option_ink)
+	theme.set_color("font_hover_color", "PopupMenu", home_colors.selected_ink if pedalboard else option_ink)
 	theme.set_color("font_disabled_color", "PopupMenu", Color(option_ink, 0.56))
-	theme.set_icon("arrow", "OptionButton", _make_rehearsal_arrow(option_ink))
+	theme.set_icon("arrow", "OptionButton", _make_rehearsal_arrow(Color.WHITE if pedalboard else option_ink))
+	if pedalboard: theme.set_constant("modulate_arrow", "OptionButton", 1)
 	theme.set_constant("arrow_margin", "OptionButton", 11)
 	var checkbox_color: Color = p.accent.darkened(0.24)
 	if style_id == "laminated": checkbox_color = Color("466f63").lerp(p.accent, 0.22)
@@ -1019,4 +1024,19 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 		result.set_stylebox(state, "NavigationButton", result.get_stylebox(state, navigation_base))
 	if style_id == "vinyl": _apply_vinyl_outlines(result, overrides)
 	if style_id in RehearsalStyle.IDS: _add_rehearsal_controls(result, style_id, p, overrides)
+	result.set_type_variation("OnboardingPrimary", "SettingsButton")
+	var primary_fill := Color(p.accent, 1.0)
+	var light_fill := primary_fill.srgb_to_linear().get_luminance() >= 0.27
+	var primary_ink := Color("181617") if light_fill else Color("fff7ec")
+	var primary_states := {"normal": primary_fill,
+		"hover": primary_fill.lightened(0.13) if light_fill else primary_fill.darkened(0.14),
+		"pressed": primary_fill.lightened(0.23) if light_fill else primary_fill.darkened(0.28)}
+	for state: String in primary_states:
+		var fill: Color = primary_states[state]
+		var box := _rehearsal_box(style_id, fill, p.focus, 12.0, true, style_id == "pedalboard") \
+			if style_id in RehearsalStyle.IDS else _settings_box(style_id, fill, p.focus, 12.0, true)
+		result.set_stylebox(state, "OnboardingPrimary", box)
+	result.set_stylebox("disabled", "OnboardingPrimary", result.get_stylebox("disabled", "SettingsButton"))
+	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		result.set_color(state, "OnboardingPrimary", primary_ink)
 	return result

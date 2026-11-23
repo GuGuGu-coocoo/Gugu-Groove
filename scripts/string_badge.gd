@@ -181,11 +181,12 @@ func _draw_rehearsal_ring(center: Vector2, radius: float, style: String, ink: Co
 	var rim := ink
 	match style:
 		"pedalboard":
-			var dark := Color("2a261f")
-			var cream := Color("f1e4c9")
-			fill = dark.lerp(cream, selected)
-			ink = cream.lerp(dark, selected)
-			rim = Color("ede9df").lerp(Color("cfb893"), selected)
+			if home_style:
+				var dark := Color("2a261f")
+				var cream := Color("f1e4c9")
+				fill = dark.lerp(cream, selected)
+				ink = cream.lerp(dark, selected)
+				rim = Color("ede9df").lerp(Color("cfb893"), selected)
 		"laminated":
 			fill = Color("e5e9e0").lerp(accent.lightened(0.19), selected)
 			fill.a = lerpf(0.27, 0.40, selected)
@@ -198,7 +199,7 @@ func _draw_rehearsal_ring(center: Vector2, radius: float, style: String, ink: Co
 		# Outside the home assembly the shortcut sits directly on the control.
 		# Its ink and outline follow that live control instead of the badge plate.
 		fill = Color.TRANSPARENT
-		rim = ink.lerp(accent, selected * 0.62)
+		rim = ink if style == "pedalboard" else ink.lerp(accent, selected * 0.62)
 	if fill.a > 0.0: draw_circle(center, radius, fill, true, -1.0, true)
 	if rim.a > 0.0:
 		var ring_width := radius * (0.05 if style == "pedalboard" and home_style else 0.075)
@@ -237,12 +238,15 @@ func _draw() -> void:
 	font_size = maxi(1, int(diameter * 0.65))
 	var style := _style_id()
 	var is_rehearsal := style in RehearsalHome.STYLES
+	var solid_button := button != null and button.theme_type_variation == &"OnboardingPrimary"
 	if is_rehearsal and home_style:
 		if use_rehearsal_numerals:
 			font = _numeral_font(style)
 		font_size = maxi(1, roundi(diameter * (0.74 if style == "laminated" or style == "wayfinding" else 0.67)))
 	if not _effective_disabled():
-		if is_rehearsal:
+		if solid_button:
+			draw_circle(center, radius, color, false, maxf(1.0, diameter * 0.04), true)
+		elif is_rehearsal:
 			color = _draw_rehearsal_ring(center, radius, style, color)
 		else:
 			var accent := button.get_theme_color("caret_color", "LineEdit") if button != null else color
@@ -262,7 +266,7 @@ func _draw() -> void:
 	# tabular digits on the same optical centreline.
 	var text := str(number)
 	var text_origin := Vector2(0.0, roundf(center.y - _number_bounds.get_center().y))
-	if not is_rehearsal and not _effective_disabled() and _selection_mix > 0.0:
+	if not is_rehearsal and not solid_button and not _effective_disabled() and _selection_mix > 0.0:
 		var accent := button.get_theme_color("caret_color", "LineEdit") if button != null else color
 		var ember := _tint_reference(Color(1.0, 0.24, 0.02), accent, style)
 		for layer in [[6, 0.04], [4, 0.08], [2, 0.22]]:

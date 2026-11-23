@@ -6,11 +6,14 @@ signal opened
 
 const ThemeLibrary = preload("res://scripts/ui_theme_library.gd")
 const UISelection = preload("res://scripts/ui_selection.gd")
-const REHEARSAL_AVATARS := {
-	"pedalboard": Rect2(36, 33, 45, 45),
-	"clipboard": Rect2(28, 23, 41, 41),
-	"laminated": Rect2(31, 29, 47, 47),
-	"wayfinding": Rect2(26, 25, 45, 45)
+const AVATAR_DIAMETER := 68.0
+const CREATE_MARK_HALF_EXTENT := 18.0
+const CREATE_MARK_STROKE := 6.0
+const REHEARSAL_AVATAR_POSITIONS := {
+	"pedalboard": Vector2(36, 33),
+	"clipboard": Vector2(28, 23),
+	"laminated": Vector2(31, 29),
+	"wayfinding": Vector2(26, 25)
 }
 
 var _profile: Dictionary = {}
@@ -18,10 +21,13 @@ var _stats: Dictionary = {}
 var _colors: Dictionary = {}
 var _style_id := "ticket"
 var _overrides: Dictionary = {}
+var _create_mark_arm := StyleBoxFlat.new()
 
 
 func _ready() -> void:
 	UISelection.bind_pointer(%AvatarButton)
+	_create_mark_arm.set_corner_radius_all(roundi(CREATE_MARK_STROKE * 0.5))
+	%AvatarButton.draw.connect(_draw_create_mark)
 	%AvatarButton.pressed.connect(func() -> void:
 		%Preview.hide()
 		opened.emit())
@@ -49,17 +55,25 @@ func _notification(what: int) -> void:
 
 
 func _layout_avatar() -> void:
-	var rect: Rect2 = REHEARSAL_AVATARS.get(_style_id, Rect2(22, 22, 68, 68))
-	if _style_id in REHEARSAL_AVATARS:
+	var origin: Vector2 = REHEARSAL_AVATAR_POSITIONS.get(_style_id, Vector2(22, 22))
+	if _style_id in REHEARSAL_AVATAR_POSITIONS:
 		var viewport := get_viewport_rect().size
-		var scale := minf(viewport.x / 1672.0, viewport.y / 941.0)
-		rect.position *= scale
-		rect.size = Vector2.ONE * maxf(44.0, rect.size.x * scale)
-	position = rect.position
-	size = rect.size
-	%Initial.add_theme_font_size_override("font_size", roundi(rect.size.x * 0.44))
-	%Preview.offset_top = rect.size.y + 10.0
-	%Preview.offset_bottom = rect.size.y + 124.0
+		origin *= minf(viewport.x / 1672.0, viewport.y / 941.0)
+	position = origin
+	size = Vector2.ONE * AVATAR_DIAMETER
+	%Initial.add_theme_font_size_override("font_size", roundi(AVATAR_DIAMETER * 0.44))
+	%Preview.offset_top = AVATAR_DIAMETER + 10.0
+	%Preview.offset_bottom = AVATAR_DIAMETER + 124.0
+
+
+func _draw_create_mark() -> void:
+	if not _profile.is_empty(): return
+	var button: Button = %AvatarButton
+	var center := button.size * 0.5
+	var horizontal := Vector2(CREATE_MARK_HALF_EXTENT * 2.0, CREATE_MARK_STROKE)
+	var vertical := Vector2(horizontal.y, horizontal.x)
+	button.draw_style_box(_create_mark_arm, Rect2(center - horizontal * 0.5, horizontal))
+	button.draw_style_box(_create_mark_arm, Rect2(center - vertical * 0.5, vertical))
 
 
 func _apply() -> void:
@@ -79,7 +93,7 @@ func _apply() -> void:
 	var panel: Color = _colors.get("panel", Color("211b17"))
 	var initial_color := accent
 	var rim_color := accent
-	if _style_id in REHEARSAL_AVATARS:
+	if _style_id in REHEARSAL_AVATAR_POSITIONS:
 		panel = Color(panel, maxf(panel.a, 0.86))
 		initial_color = ink
 		rim_color = Color(ink, 0.38)
@@ -93,6 +107,7 @@ func _apply() -> void:
 		box.anti_aliasing_size = 1.5
 		%AvatarButton.add_theme_stylebox_override(state, box)
 	%AvatarRim.color = rim_color
+	_create_mark_arm.bg_color = initial_color
 	%Initial.add_theme_color_override("font_color", initial_color)
 	for label in [%SongCount, %CompletedCount, %BestCombo, %BestScore]: label.add_theme_color_override("font_color", ink)
 	var preview_style := ThemeLibrary.pause_panel_style(_style_id, _overrides)
@@ -108,4 +123,5 @@ func _apply() -> void:
 		if image.load_png_from_buffer(Marshalls.base64_to_raw(encoded)) == OK:
 			%AvatarImage.texture = ImageTexture.create_from_image(image)
 	%AvatarImage.visible = %AvatarImage.texture != null
-	%Initial.visible = not %AvatarImage.visible
+	%Initial.visible = not _profile.is_empty() and not %AvatarImage.visible
+	%AvatarButton.queue_redraw()

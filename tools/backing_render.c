@@ -5,13 +5,62 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#include <wchar.h>
+#ifdef _MSC_VER
+#pragma comment(lib, "shell32.lib")
+#endif
+typedef wchar_t argument_char;
+#define ARG(text) L##text
+#define open_path _wfopen
+#define compare_arg wcscmp
+#define parse_ulong wcstoul
+#define parse_double wcstod
+#else
+typedef char argument_char;
+#define ARG(text) text
+#define open_path fopen
+#define compare_arg strcmp
+#define parse_ulong strtoul
+#define parse_double strtod
+#endif
+#define TSF_NO_STDIO
 #define TSF_IMPLEMENTATION
 #include "vendor/tiny_soundfont/tsf.h"
+#define TML_NO_STDIO
 #define TML_IMPLEMENTATION
 #include "vendor/tiny_soundfont/tml.h"
 
 #define RATE 48000
 #define BLOCK 256
+
+static int read_bytes(void *file, void *destination, unsigned int count) {
+    return (int)fread(destination, 1, count, file);
+}
+
+static int skip_bytes(void *file, unsigned int count) {
+    return fseek(file, count, SEEK_CUR) == 0;
+}
+
+static tsf *load_soundfont(const argument_char *path) {
+    FILE *file = open_path(path, ARG("rb"));
+    if (!file) return NULL;
+    struct tsf_stream stream = {file, read_bytes, skip_bytes};
+    tsf *font = tsf_load(&stream);
+    fclose(file);
+    return font;
+}
+
+static tml_message *load_midi(const argument_char *path) {
+    FILE *file = open_path(path, ARG("rb"));
+    if (!file) return NULL;
+    struct tml_stream stream = {file, read_bytes};
+    tml_message *messages = tml_load(&stream);
+    fclose(file);
+    return messages;
+}
 
 static void u16(FILE *file, uint16_t value) {
     fputc(value & 255, file); fputc((value >> 8) & 255, file);
@@ -108,8 +157,8 @@ static void stats_report(audio_stats *stats, uint32_t frames) {
         frames, RATE, stats->peak, included ? sqrt(sum / included) : 0, included,
         first == UINT64_MAX ? 0 : (double)(first / 2) / RATE);
 }
-static int analyze_float(const char *source) {
-    FILE *file = fopen(source, "rb");
+static int analyze_float(const argument_char *source) {
+    FILE *file = open_path(source, ARG("rb"));
     if (!file) return 3;
     audio_stats stats;
     if (!stats_init(&stats)) { fclose(file); return 4; }
@@ -131,14 +180,14 @@ static int analyze_float(const char *source) {
 /* Sample-aligned sum of absolute stem amplitudes bounds every 0..1 mix of
  * these stems, including mute/solo subsets that remove phase cancellation.
  * It is tighter than summing peaks that may occur at unrelated song times. */
-static int mix_peak(int count, char **sources) {
+static int mix_peak(int count, argument_char **sources) {
     if (count < 1 || count > 32) return 2;
     FILE *files[32] = {0};
     uint64_t totals[32] = {0};
     int failed = 0;
     double peak = 0;
     for (int index = 0; index < count; ++index) {
-        files[index] = fopen(sources[index], "rb");
+        files[index] = open_path(sources[index], ARG("rb"));
         if (!files[index]) { failed = 1; break; }
     }
     while (!failed) {
@@ -167,11 +216,11 @@ static int mix_peak(int count, char **sources) {
     else printf("{\"peak\":%.9g}\n", peak);
     return failed ? 4 : 0;
 }
-static int convert_pcm(const char *source, const char *destination, uint32_t total, double gain) {
+static int convert_pcm(const argument_char *source, const argument_char *destination, uint32_t total, double gain) {
     if (!isfinite(gain) || gain < 0 || gain > 1) return 2;
-    FILE *input = fopen(source, "rb");
+    FILE *input = open_path(source, ARG("rb"));
     if (!input) return 3;
-    FILE *output = fopen(destination, "wb");
+    FILE *output = open_path(destination, ARG("wb"));
     if (!output) { fclose(input); return 4; }
     wave_header(output, total);
     float samples[BLOCK * 2];
@@ -195,24 +244,24 @@ static int convert_pcm(const char *source, const char *destination, uint32_t tot
     if (fclose(output) != 0) failed = 1;
     return failed ? 4 : 0;
 }
-int main(int argc, char **argv) {
-    if (argc == 3 && strcmp(argv[1], "--analyze") == 0)
+static int render_main(int argc, argument_char **argv) {
+    if (argc == 3 && compare_arg(argv[1], ARG("--analyze")) == 0)
         return analyze_float(argv[2]);
-    if (argc >= 3 && strcmp(argv[1], "--mix-peak") == 0)
+    if (argc >= 3 && compare_arg(argv[1], ARG("--mix-peak")) == 0)
         return mix_peak(argc - 2, argv + 2);
-    if (argc == 6 && strcmp(argv[1], "--pcm") == 0)
-        return convert_pcm(argv[2], argv[3], (uint32_t)strtoul(argv[4], NULL, 10), atof(argv[5]));
+    if (argc == 6 && compare_arg(argv[1], ARG("--pcm")) == 0)
+        return convert_pcm(argv[2], argv[3], (uint32_t)parse_ulong(argv[4], NULL, 10), parse_double(argv[5], NULL));
     if (argc != 6) {
         fprintf(stderr, "Usage: backing-render soundfont.sf2 track.mid output.f32 speed minimum-seconds\n");
         return 2;
     }
-    double speed = atof(argv[4]), minimum = atof(argv[5]);
+    double speed = parse_double(argv[4], NULL), minimum = parse_double(argv[5], NULL);
     if (!isfinite(speed) || speed <= 0 || !isfinite(minimum) || minimum < 0 || minimum > 7200) {
         fprintf(stderr, "Invalid playback speed or duration\n"); return 2;
     }
-    tsf *font = tsf_load_filename(argv[1]);
+    tsf *font = load_soundfont(argv[1]);
     if (!font) { fprintf(stderr, "Cannot read the SoundFont\n"); return 3; }
-    tml_message *first = tml_load_filename(argv[2]);
+    tml_message *first = load_midi(argv[2]);
     if (!first) { fprintf(stderr, "Cannot read the track MIDI\n"); tsf_close(font); return 3; }
     unsigned int midi_ms = 0;
     tml_get_info(first, NULL, NULL, NULL, NULL, &midi_ms);
@@ -222,7 +271,7 @@ int main(int argc, char **argv) {
     tsf_set_output(font, TSF_STEREO_INTERLEAVED, RATE, 0.0f);
     for (int channel = 0; channel < 16; ++channel)
         tsf_channel_set_presetnumber(font, channel, 0, channel == 9);
-    FILE *file = fopen(argv[3], "wb");
+    FILE *file = open_path(argv[3], ARG("wb"));
     if (!file) { fprintf(stderr, "Cannot create the rendered audio\n"); tml_free(first); tsf_close(font); return 4; }
     /* Native floats are local preparation intermediates, never shipped assets.
      * Retain full headroom until the shared source-group attenuation is known. */
@@ -254,3 +303,22 @@ int main(int argc, char **argv) {
     free(stats.energies);
     return 0;
 }
+
+#ifdef _WIN32
+int main(void) {
+    /* Keep the paths supplied by Python intact on every Windows code page. */
+    int argc = 0;
+    wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) {
+        fprintf(stderr, "Cannot read the Windows command line\n");
+        return 2;
+    }
+    int result = render_main(argc, argv);
+    LocalFree(argv);
+    return result;
+}
+#else
+int main(int argc, char **argv) {
+    return render_main(argc, argv);
+}
+#endif

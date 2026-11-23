@@ -22,6 +22,8 @@ New-Item -ItemType Directory -Path (Join-Path $projectPath 'bin') -Force | Out-N
 $env:ZIG_GLOBAL_CACHE_DIR = Join-Path $outputDir 'zig-global-cache'
 $env:ZIG_LOCAL_CACHE_DIR = Join-Path $outputDir 'zig-local-cache'
 $output = Join-Path $outputDir 'guitar-audio-engine.exe'
+# Use the same x64 target as specbleach.dll, independent of the build host CPU.
+$targetFlags = @('-target', 'x86_64-windows-gnu')
 $sources = @(
     'native/Sources/DSP.c',
     'native/portable/technique_detector.c',
@@ -71,7 +73,7 @@ try {
         $denoiserImport = Join-Path $outputDir 'denoiser\specbleach.lib'
         $env:ZIG_GLOBAL_CACHE_DIR = Join-Path $outputDir 'zig-global-cache'
         $env:ZIG_LOCAL_CACHE_DIR = Join-Path $outputDir 'zig-local-cache'
-        & $ZigPath cc -std=c11 -O2 -Wall -Wextra -DGUGU_PORTABLE_DSP "-ffile-prefix-map=$projectPath=." @sources $denoiserImport -lws2_32 -lole32 -luuid -lavrt -lwinmm -o $output
+        & $ZigPath cc @targetFlags -std=c11 -O2 -Wall -Wextra -DGUGU_PORTABLE_DSP "-ffile-prefix-map=$projectPath=." @sources $denoiserImport -lws2_32 -lole32 -luuid -lavrt -lwinmm -o $output
         if ($LASTEXITCODE -ne 0) { throw "Windows audio engine build failed with exit code $LASTEXITCODE" }
         $installed = Join-Path $projectPath 'bin\guitar-audio-engine.exe'
         Copy-Item -LiteralPath $output -Destination $installed -Force
@@ -80,7 +82,7 @@ try {
 
     if ($Components -contains 'backing') {
         $renderer = Join-Path $backingDir 'backing-render.exe'
-        & $ZigPath cc -std=c11 -O2 tools/backing_render.c -o $renderer
+        & $ZigPath cc @targetFlags -std=c11 -O2 tools/backing_render.c -o $renderer
         if ($LASTEXITCODE -ne 0) { throw "Backing renderer build failed with exit code $LASTEXITCODE" }
         Write-SourceStamp (Join-Path $backingDir 'source.sha256') @(
             'tools/backing_render.c', 'tools/vendor/tiny_soundfont/tsf.h', 'tools/vendor/tiny_soundfont/tml.h'
@@ -89,7 +91,7 @@ try {
 
     if ($Components -contains 'alignment') {
         $alignment = Join-Path $backingDir 'alignment-features.exe'
-        & $ZigPath cc -std=c11 -O2 tools/alignment_features.c -o $alignment
+        & $ZigPath cc @targetFlags -std=c11 -O2 tools/alignment_features.c -o $alignment
         if ($LASTEXITCODE -ne 0) { throw "Alignment features build failed with exit code $LASTEXITCODE" }
         Write-SourceStamp (Join-Path $backingDir 'alignment.sha256') @('tools/alignment_features.c')
     }

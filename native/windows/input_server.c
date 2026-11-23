@@ -84,6 +84,29 @@ static void nullable_num(cJSON *obj, const char *key, double value) {
 }
 static cJSON *reply(const char *type) { cJSON *o = cJSON_CreateObject(); if (o) text(o, "type", type); return o; }
 static cJSON *fail(const char *message) { cJSON *o = reply("error"); if (o) text(o, "message", message); return o; }
+
+static cJSON *capture_start_failure(int32_t error, bool opening) {
+    const char *reason = opening ? "capture_open_failed" : "capture_start_failed";
+    switch (error) {
+        case E_ACCESSDENIED: reason = "input_permission_denied"; break;
+        case AUDCLNT_E_DEVICE_IN_USE: reason = "input_device_in_use"; break;
+        case AUDCLNT_E_DEVICE_INVALIDATED:
+        case AUDCLNT_E_RESOURCES_INVALIDATED:
+        case HRESULT_FROM_WIN32(ERROR_DEVICE_NOT_CONNECTED):
+        case HRESULT_FROM_WIN32(ERROR_NOT_FOUND): reason = "device_invalidated"; break;
+        case AUDCLNT_E_UNSUPPORTED_FORMAT: reason = "input_format_unsupported"; break;
+    }
+    cJSON *o = fail(opening ? "Unable to open the selected Windows input device." :
+                             "Unable to start the selected Windows input device.");
+    if (!o) return NULL;
+    cJSON *diagnostics = cJSON_AddObjectToObject(o, "diagnostics");
+    if (diagnostics) {
+        text(diagnostics, "reason", reason);
+        num(diagnostics, "hresult", (double)(uint32_t)error);
+    }
+    return o;
+}
+
 // The control poll, synthetic feed and analysis share one thread. A synchronous
 // extended-profile build there stops draining the capture queue and drops input.
 static DWORD WINAPI prepare_modes_thread(void *context) {
@@ -956,7 +979,7 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         int32_t error = 0;
         uint32_t wanted = cJSON_IsNumber(buffer) && buffer->valueint > 0 ? (uint32_t)buffer->valueint : 128;
         s->worker = win_capture_worker_open_requested(endpoint, (uint32_t)channel->valueint, wanted, &s->format, &error);
-        if (!s->worker) return fail("Unable to open the selected Windows input device.");
+        if (!s->worker) return capture_start_failure(error, true);
         s->native_monitor = gg_monitor_create(s->format.sample_rate);
         s->native_effects_stale = 0;
         char effects_error[256];
@@ -982,7 +1005,8 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         make_session(s->session); s->last_sample = s->sample_period = s->clock_residual = NAN; s->clock_rate_estimated = 0;
         s->active_config = cJSON_Duplicate(message, 1);
         if (s->active_config) { cJSON_DeleteItemFromObjectCaseSensitive(s->active_config, "token"); cJSON_DeleteItemFromObjectCaseSensitive(s->active_config, "request_id"); }
-        if (!s->session[0] || win_capture_worker_start(s->worker) < 0) { stop_demo(s); return fail("Unable to start the selected Windows input device."); }
+        error = s->session[0] ? win_capture_worker_start(s->worker) : E_FAIL;
+        if (error < 0) { stop_demo(s); return capture_start_failure(error, false); }
         begin_mode_prepare(s);
         cJSON *o = reply("started"); if (!o) { stop_demo(s); return NULL; }
         json_bool(o, "simulation", 0); text(o, "session_id", s->session);

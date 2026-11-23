@@ -1,13 +1,19 @@
 extends Control
 ## Paint button states independently of native focus so their light can fade.
+signal active_ink_changed(active: bool)
+
 const Badge = preload("res://scripts/string_badge.gd")
 const UISelection = preload("res://scripts/ui_selection.gd")
 const FADE_SECONDS := 0.22
+const INK_STATES := ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]
 var _progress := 0.0
 var _idle: StateLayer
 var _selected: StateLayer
 var _disabled_box: StyleBox
 var _normal_box: StyleBox
+var _hover_box: StyleBox
+var _pressed_box: StyleBox
+var uses_active_ink := false
 var _caption: MultilineCaption
 
 class StateLayer extends Control:
@@ -100,17 +106,28 @@ func _make_layer() -> StateLayer:
 	return layer
 
 
-func configure(normal: StyleBox, selected: StyleBox, disabled: StyleBox, safe_left: float = 0.0, safe_right: float = 0.0) -> void:
+func configure(normal: StyleBox, hover: StyleBox, disabled: StyleBox, safe_left := 0.0, safe_right := 0.0, pressed: StyleBox = null) -> void:
 	if _idle == null:
 		_idle = _make_layer()
 		_selected = _make_layer()
 	_normal_box = normal
 	_disabled_box = disabled
+	_hover_box = hover
 	_idle.box = normal
-	_selected.box = selected
+	_selected.box = hover
 	_idle.queue_redraw()
 	_selected.queue_redraw()
 	var button := get_parent() as Button
+	if _pressed_box != null and pressed == null:
+		button.begin_bulk_theme_override()
+		for state in INK_STATES: button.remove_theme_color_override(state)
+		button.end_bulk_theme_override()
+		var result := button.get_node_or_null("BestResult") as Label
+		if result != null: result.add_theme_color_override("font_color", button.get_theme_color("caret_color", "LineEdit"))
+		if uses_active_ink:
+			uses_active_ink = false
+			active_ink_changed.emit(false)
+	_pressed_box = pressed
 	UISelection.bind_pointer(button)
 	var empty := caption_style(button, normal)
 	var ink_shift := empty.get_content_margin(SIDE_LEFT) - normal.get_content_margin(SIDE_LEFT)
@@ -132,17 +149,23 @@ func configure(normal: StyleBox, selected: StyleBox, disabled: StyleBox, safe_le
 	# Self modulation hides only this Button's native text, leaving its real
 	# text/accessibility data and its independently painted children intact.
 	button.self_modulate.a = 0.0 if multiline else 1.0
-	_update_layers()
+	_update_layers(true)
 
 
 func _process(delta: float) -> void:
 	var button := get_parent() as Button
-	var active := UISelection.is_selected(button)
+	var active := UISelection.is_selected(button) or _is_pressed(button)
 	_progress = move_toward(_progress, 1.0 if active else 0.0, delta / FADE_SECONDS)
 	_update_layers()
 
 
-func _update_layers() -> void:
+func _is_pressed(button: Button) -> bool:
+	if _pressed_box == null: return false
+	var mode := button.get_draw_mode()
+	return mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
+
+
+func _update_layers(refresh_ink := false) -> void:
 	if _idle == null: return
 	var button := get_parent() as Button
 	var normal := _disabled_box if button.disabled else _normal_box
@@ -151,5 +174,29 @@ func _update_layers() -> void:
 		_idle.queue_redraw()
 		if _caption != null: _caption.queue_redraw()
 	var amount := smoothstep(0.0, 1.0, _progress)
+	if _pressed_box != null:
+		var box := _pressed_box if _is_pressed(button) else _hover_box
+		if _selected.box != box:
+			_selected.box = box
+			_selected.queue_redraw()
+		if button.disabled: amount = 0.0
+		var active := amount >= 0.55
+		if refresh_ink or uses_active_ink != active: _update_pedalboard_ink(button, active)
+		if uses_active_ink != active:
+			uses_active_ink = active
+			active_ink_changed.emit(active)
 	_idle.modulate.a = 1.0 - amount
 	_selected.modulate.a = amount
+
+
+func _update_pedalboard_ink(button: Button, active: bool) -> void:
+	# Keep the lettering in contrast while the metal face crossfades.
+	var ink := button.get_theme_color("selected_ink", "RehearsalHome") if active else button.get_theme_color("font_color", "Label")
+	if not button.has_theme_color_override("font_color") or button.get_theme_color("font_color") != ink:
+		button.begin_bulk_theme_override()
+		for state in INK_STATES: button.add_theme_color_override(state, ink)
+		button.end_bulk_theme_override()
+	var result := button.get_node_or_null("BestResult") as Label
+	if result != null:
+		var result_ink := ink if active else button.get_theme_color("caret_color", "LineEdit")
+		if result.get_theme_color("font_color") != result_ink: result.add_theme_color_override("font_color", result_ink)
