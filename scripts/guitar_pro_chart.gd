@@ -23,19 +23,21 @@ static func load_file(path: String, cache_root: String = "user://guitar_pro_cach
 	if source == null: return _failure("文件无法打开。")
 	if source.get_length() > MAX_FILE_BYTES: return _failure("文件超过 16 MB，请拆分曲谱。")
 	var absolute_path := ProjectSettings.globalize_path(path)
-	var importer_path := ProjectSettings.globalize_path(IMPORT_SCRIPT)
-	var cache_key := (IMPORT_VERSION + absolute_path + FileAccess.get_sha256(absolute_path) + FileAccess.get_sha256(importer_path) + FileAccess.get_sha256(NOTATION_SCRIPT) + FileAccess.get_sha256(PREPARE_SCRIPT)).sha256_text()
+	var importer_path := GuguGrooveIdentity.file_path(IMPORT_SCRIPT)
+	var notation_path := GuguGrooveIdentity.file_path(NOTATION_SCRIPT)
+	var prepare_path := GuguGrooveIdentity.file_path(PREPARE_SCRIPT)
+	var cache_key := (IMPORT_VERSION + absolute_path + FileAccess.get_sha256(absolute_path) + FileAccess.get_sha256(importer_path) + FileAccess.get_sha256(notation_path) + FileAccess.get_sha256(prepare_path)).sha256_text()
 	var cache_directory := ProjectSettings.globalize_path(cache_root.path_join(cache_key))
 	var manifest_path := cache_directory.path_join("song.json")
 	var cached := _read_manifest(manifest_path)
 	if not cached.is_empty(): return _localize(cached, path, true)
-	var dependency_path := ProjectSettings.globalize_path("res://tools/guitar_pro/node_modules/@coderline/alphatab/package.json")
+	var dependency_path := GuguGrooveIdentity.file_path("res://tools/guitar_pro/node_modules/@coderline/alphatab/package.json")
 	if not FileAccess.file_exists(dependency_path):
 		return _failure("尚未安装 Guitar Pro 导入组件，请按项目说明安装本地依赖。")
 	var node := _find_node()
 	if node.is_empty(): return _failure("未找到 Node.js，请安装 Node.js 或设置 GUGU_GROOVE_NODE。")
 	var output: Array = []
-	var exit_code := OS.execute(node, PackedStringArray(["--require", ProjectSettings.globalize_path(PREPARE_SCRIPT), importer_path, absolute_path, cache_directory]), output, true)
+	var exit_code := OS.execute(node, PackedStringArray(["--require", prepare_path, importer_path, absolute_path, cache_directory]), output, true)
 	if exit_code != 0:
 		push_warning("Guitar Pro importer: " + "\n".join(output))
 		return _failure("Guitar Pro 曲谱无法解析，文件可能损坏或版本不受支持。")
@@ -110,6 +112,9 @@ static func _companion_audio(path: String) -> String:
 
 
 static func _find_node() -> String:
+	if OS.has_feature(GuguGrooveIdentity.WINDOWS_PLAYTEST):
+		var bundled := GuguGrooveIdentity.file_path("res://bin/node.exe")
+		return bundled if FileAccess.file_exists(bundled) else ""
 	var configured := OS.get_environment("GUGU_GROOVE_NODE")
 	if OS.get_name() == "Windows":
 		# GUI launchers can inherit an older PATH. Resolve an existing executable

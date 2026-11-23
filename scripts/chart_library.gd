@@ -147,7 +147,7 @@ static func list_entries(root: String, collection := "") -> Array[Dictionary]:
 	for filename in directory.get_files():
 		if _is_score(root.path_join(filename)):
 			entries.append({"kind": "song", "path": root.path_join(filename), "title": filename.get_basename()})
-	var bundled_root := ProjectSettings.localize_path(root).simplify_path().trim_suffix("/") == "res://songs"
+	var bundled_root := GuguGrooveIdentity.project_path(root).trim_suffix("/") == "res://songs"
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.kind != b.kind: return a.kind == "collection"
 		if bundled_root and a.kind == "collection":
@@ -160,7 +160,7 @@ static func list_entries(root: String, collection := "") -> Array[Dictionary]:
 
 static func collection_entries(collection: String, paths: Array[String]) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	var book_collection := ProjectSettings.localize_path(collection).simplify_path() == CollectionCatalog.COLLECTION
+	var book_collection := GuguGrooveIdentity.project_path(collection) == CollectionCatalog.COLLECTION
 	for path in paths:
 		var book_score := CollectionCatalog.score(path) if book_collection else {}
 		var entry := {"kind": "song", "path": path, "title": book_score.get("title", path.get_file().get_basename())}

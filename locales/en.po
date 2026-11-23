@@ -1289,8 +1289,8 @@ msgstr "Tuner"
 msgid "打开新手引导"
 msgstr "Open beginner guide"
 
-msgid "新手引导 · %d/6"
-msgstr "Guide · %d/6"
+msgid "新手引导 · %d/%d"
+msgstr "Guide · %d/%d"
 
 msgid "跳过引导"
 msgstr "Skip guide"
@@ -1301,11 +1301,23 @@ msgstr "String 4 · Back"
 msgid "6弦 · %s"
 msgstr "String 6 · %s"
 
-msgid "圈里的数字是弦号。一弦最细，六弦最粗。弹四弦空弦上一步，弹六弦空弦下一步。"
-msgstr "The circles show string numbers. String 1 is thinnest and string 6 is thickest. Play open string 4 to go back or open string 6 to continue."
+msgid "4弦 · 第 4 弦 · 上一步"
+msgstr "String 4 · 4th string · Back"
 
-msgid "圈号表示要弹的空弦。"
-msgstr "Circled numbers mark open strings."
+msgid "6弦 · 第 6 弦 · %s"
+msgstr "String 6 · 6th string · %s"
+
+msgid "一弦最细，六弦最粗。弹第 6 弦空弦，或点击下一步。"
+msgstr "String 1 is thinnest and string 6 is thickest. Play the open 6th string or click Next."
+
+msgid "用琴弦操作"
+msgstr "Control with your guitar"
+
+msgid "吉他接好并启动采集后，带圈数字的按钮都能用琴弦操作。圈里的数字就是弦号，弹对应的空弦就等于点这个按钮。"
+msgstr "Once your guitar input is active, a circled number on a button shows which string to play. Pluck that open string to use the button."
+
+msgid "试一试：不按琴品，拨最粗的第 6 弦，就能进入调音器。"
+msgstr "Try it: pluck the thickest string (6th) without fretting to open the tuner."
 
 msgid "自行选歌"
 msgstr "Browse songs"
@@ -1328,8 +1340,8 @@ msgstr "Waiting for your audio interface…"
 msgid "选择声卡。列表里还没有时，点「刷新设备」。"
 msgstr "Select your interface. If it is missing, choose Refresh devices."
 
-msgid "请把声卡接到电脑，并把吉他接到声卡。连接成功后会自动进入调音器。"
-msgstr "Connect your interface to the computer and plug in your guitar. The tuner opens once the interface is connected."
+msgid "请把声卡接到电脑，并把吉他接到声卡。连接成功后会自动进入下一步。"
+msgstr "Connect your audio interface to the computer and plug in your guitar. The guide continues when your input is active."
 
 msgid "声卡已连接：%s"
 msgstr "Connected: %s"

@@ -99,7 +99,7 @@ func _ready() -> void:
 # and raw PCM route; game pages do not select or open capture devices themselves.
 func _native_engine_path() -> String:
 	if OS.get_name() == "Windows":
-		return ProjectSettings.globalize_path("res://bin/guitar-audio-engine.exe")
+		return GuguGrooveIdentity.file_path("res://bin/guitar-audio-engine.exe")
 	var bundled := OS.get_executable_path().get_base_dir().path_join("../Helpers/guitar-audio-engine").simplify_path()
 	return bundled if FileAccess.file_exists(bundled) else ProjectSettings.globalize_path("res://bin/guitar-audio-engine")
 

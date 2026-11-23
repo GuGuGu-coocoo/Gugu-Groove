@@ -68,7 +68,7 @@ const SCORE_SCROLL_MODES := ["fixed", "adaptive"]
 const BACKGROUND_VIDEOS := ["jazz_bar", "rehearsal_studio"]
 const NOTATION_ORDERS := ["staff_top", "tab_top"]
 enum InteractionState { MENU, TESTING, PAUSED, EXIT_CONFIRM }
-enum OnboardingStep { DEVICE, TUNER, SONG, CALIBRATION, LAB, SETTINGS }
+enum OnboardingStep { DEVICE, STRING_CONTROLS, TUNER, SONG, CALIBRATION, LAB, SETTINGS }
 const BG := Color("17151a")
 const PANEL := Color(0.065, 0.075, 0.095, 0.88)
 const LINE := Color(0.56, 0.64, 0.74, 0.28)
@@ -347,7 +347,11 @@ var _pending_profile_import := ""
 
 
 func _ready() -> void:
-	if "--private-playtest" in OS.get_cmdline_user_args():
+	var playtest_export := OS.has_feature(AppIdentity.WINDOWS_PLAYTEST)
+	if playtest_export:
+		library_folder = AppIdentity.file_path(SONG_FOLDER)
+		OS.set_environment("PYTHONUTF8", "1")
+	if playtest_export or "--private-playtest" in OS.get_cmdline_user_args():
 		_configure_private_playtest()
 	_warm_audio_lab_textures()
 	if settings_store_path == "user://app_settings.cfg" and calibration_store_path == "user://input_calibration.cfg":
@@ -776,7 +780,7 @@ func _song_title(song: Dictionary) -> String:
 
 
 func _is_bundled_song(song: Dictionary) -> bool:
-	return str(song.get("path", "")) in [
+	return AppIdentity.project_path(str(song.get("path", ""))) in [
 		"res://songs/热身/空弦练习/空弦练习.mid",
 		"res://songs/热身/爬格子_全指板/爬格子_全指板.mid",
 		"res://songs/热身/爬格子_1234组合_1至12把位/爬格子_1234组合_1至12把位.mid",
@@ -1401,7 +1405,8 @@ func _backing_key_for(song: Dictionary, bpm: float) -> String:
 	if manifest.is_empty(): return ""
 	if _backing_generation.is_empty():
 		for path in ["res://tools/prepare_backing.py", "res://tools/backing_render.c", "res://tools/auto_backing_alignment.py", "res://tools/alignment_features.c", "res://assets/audio/soundfonts/sonivox.sf2"]:
-			if FileAccess.file_exists(path): _backing_generation += FileAccess.get_sha256(path)
+			var source := AppIdentity.file_path(path)
+			if FileAccess.file_exists(source): _backing_generation += FileAccess.get_sha256(source)
 	var audio: Dictionary = backing.get("external_audio", {})
 	return (manifest + "|" + JSON.stringify(audio) + "|" + str(bpm) + "|" + _backing_generation).sha256_text()
 
@@ -1424,6 +1429,8 @@ func _backing_can_play() -> bool:
 
 
 func _backing_python() -> String:
+	if OS.has_feature(AppIdentity.WINDOWS_PLAYTEST):
+		return AppIdentity.file_path("res://runtime/python/python.exe")
 	var configured := OS.get_environment("GUGU_GROOVE_PYTHON")
 	if not configured.is_empty(): return configured
 	return "python" if OS.get_name() == "Windows" else "/usr/bin/python3"
@@ -1500,7 +1507,7 @@ func _start_backing_job() -> void:
 	_backing_job_key = str(job.key)
 	_backing_job_folder = ProjectSettings.globalize_path(backing_cache_root.path_join(_backing_job_key))
 	_backing_pid = OS.create_process(_backing_python(), PackedStringArray([
-		ProjectSettings.globalize_path("res://tools/prepare_backing.py"),
+		AppIdentity.file_path("res://tools/prepare_backing.py"),
 		"--song-import", str(job.manifest), "--bpm", str(job.bpm), "--output", _backing_job_folder]))
 	if _backing_pid < 0:
 		_backing_background_failures[_backing_job_key] = true
@@ -1882,7 +1889,7 @@ func _open_recordings_folder() -> void:
 func _launch_take_analysis(path: String) -> void:
 	var report := path.get_basename() + ".analysis.md"
 	if _analysis_jobs.has(report): return
-	var process := OS.create_process(_backing_python(), PackedStringArray([ProjectSettings.globalize_path("res://tools/analyze_calibration_recording.py"), path, "--game", path.get_basename() + ".game.jsonl"]))
+	var process := OS.create_process(_backing_python(), PackedStringArray([AppIdentity.file_path("res://tools/analyze_calibration_recording.py"), path, "--game", path.get_basename() + ".game.jsonl"]))
 	_analysis_jobs[report] = process
 
 
@@ -2204,7 +2211,7 @@ func _update_recording_analysis_status() -> void:
 			if path.get_base_dir() == folder: pending = true
 		if pending: continue
 		_session_reports_pending.erase(folder)
-		var process := OS.create_process(_backing_python(), PackedStringArray([ProjectSettings.globalize_path("res://tools/summarize_recording_session.py"), folder]))
+		var process := OS.create_process(_backing_python(), PackedStringArray([AppIdentity.file_path("res://tools/summarize_recording_session.py"), folder]))
 		_analysis_jobs[folder.path_join("report.md")] = process
 
 
@@ -4275,7 +4282,7 @@ func _start_onboarding() -> void:
 func _open_onboarding_step(step: int) -> void:
 	_onboarding_step = step
 	match step:
-		OnboardingStep.DEVICE: _show_page("home", true)
+		OnboardingStep.DEVICE, OnboardingStep.STRING_CONTROLS: _show_page("home", true)
 		OnboardingStep.TUNER: _show_page("tuner")
 		OnboardingStep.SONG:
 			if not _onboarding_profile_prompted and not career.store.has_profile(career.active_id):
@@ -4390,17 +4397,26 @@ func _sync_onboarding_guide() -> void:
 	var target: Control
 	var region := Callable()
 	var welcome := _onboarding_device_page() and current_page == "home"
+	var string_intro := _onboarding_step == OnboardingStep.STRING_CONTROLS and current_page == "home"
 	var library_intro := false
+	var string_hint := ""
 	match _onboarding_step:
 		OnboardingStep.DEVICE:
 			if _onboarding_device_page():
 				heading = tr("接入设备")
 				if welcome:
-					body = tr("请把声卡接到电脑，并把吉他接到声卡。连接成功后会自动进入调音器。")
+					body = tr("请把声卡接到电脑，并把吉他接到声卡。连接成功后会自动进入下一步。")
+					string_hint = tr("一弦最细，六弦最粗。弹第 6 弦空弦，或点击下一步。")
 					if _onboarding_auto_device: status = tr("正在等待声卡连接…")
 				else:
 					body = tr("选择声卡。列表里还没有时，点「刷新设备」。")
 					target = input_settings[0]["device"]
+		OnboardingStep.STRING_CONTROLS:
+			if string_intro:
+				heading = tr("用琴弦操作")
+				body = tr("吉他接好并启动采集后，带圈数字的按钮都能用琴弦操作。圈里的数字就是弦号，弹对应的空弦就等于点这个按钮。")
+				string_hint = tr("试一试：不按琴品，拨最粗的第 6 弦，就能进入调音器。")
+				if not _onboarding_device_name.is_empty(): status = tr("声卡已连接：%s") % _onboarding_device_name
 		OnboardingStep.TUNER:
 			if current_page == "tuner":
 				heading = tr("调音器")
@@ -4455,15 +4471,12 @@ func _sync_onboarding_guide() -> void:
 		var last := _onboarding_step == OnboardingStep.SETTINGS
 		var action := tr("完成引导") if last else tr("下一步")
 		if not next_label.is_empty(): action = next_label
-		var string_hint := ""
-		if welcome: string_hint = tr("圈里的数字是弦号。一弦最细，六弦最粗。弹四弦空弦上一步，弹六弦空弦下一步。")
-		elif current_page == "tuner": string_hint = tr("圈号表示要弹的空弦。")
-		_set_text(_onboarding_guide.previous_button, "4弦 · 上一步")
+		_set_text(_onboarding_guide.previous_button, "4弦 · 第 4 弦 · 上一步")
 		_set_text(_onboarding_guide.previous_button, "4弦 · 上一步", null, "accessibility_name")
-		_set_text(_onboarding_guide.next_button, "6弦 · %s", action)
+		_set_text(_onboarding_guide.next_button, "6弦 · 第 6 弦 · %s", action)
 		_set_text(_onboarding_guide.next_button, "6弦 · %s", action, "accessibility_name")
-		_onboarding_guide.present(_onboarding_step + 1, heading, body, _onboarding_step > 0,
-			alignment, welcome, status, wide, string_hint, library_intro)
+		_onboarding_guide.present(_onboarding_step + 1, OnboardingStep.size(), heading, body, _onboarding_step > 0,
+			alignment, welcome or string_intro or library_intro, status, wide, string_hint, welcome, library_intro)
 		_onboarding_guide.get_node("Spotlight").present(target, _ui_colors()["accent"], region)
 
 

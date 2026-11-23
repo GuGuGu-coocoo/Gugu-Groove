@@ -35,10 +35,9 @@ func _ready() -> void:
 	visibility_changed.connect(_on_visibility_changed)
 
 
-func present(step: int, heading: String, body: String, can_go_back: bool,
-		vertical_alignment := Control.SIZE_SHRINK_CENTER, welcome := false,
-		status: String = "", wide := false, shortcut_note: String = "", library_intro := false) -> void:
-	var modal := welcome or library_intro
+func present(step: int, total: int, heading: String, body: String, can_go_back: bool,
+		vertical_alignment: int, modal: bool, status: String, wide: bool,
+		shortcut_note: String, show_input_settings: bool, library_intro: bool) -> void:
 	var entering_modal := modal and not _modal_active
 	_modal_active = modal
 	scrim.visible = modal
@@ -46,7 +45,7 @@ func present(step: int, heading: String, body: String, can_go_back: bool,
 	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if modal else Control.SIZE_SHRINK_END
 	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER if modal else vertical_alignment
 	placement.add_theme_constant_override("margin_top", 20 if modal else 88)
-	progress.text = tr("新手引导 · %d/6") % step
+	progress.text = tr("新手引导 · %d/%d") % [step, total]
 	heading_label.text = heading
 	body_label.text = body
 	shortcut_hint.text = shortcut_note
@@ -54,7 +53,7 @@ func present(step: int, heading: String, body: String, can_go_back: bool,
 	status_label.text = status
 	status_label.visible = not status.is_empty()
 	input_settings_button.text = tr("音频设备设置")
-	input_settings_button.visible = welcome
+	input_settings_button.visible = show_input_settings
 	browse_library_button.text = tr("自行选歌")
 	browse_library_button.visible = library_intro
 	previous_button.disabled = not can_go_back

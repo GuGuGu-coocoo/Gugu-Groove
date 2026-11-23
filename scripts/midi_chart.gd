@@ -624,7 +624,9 @@ static func _vlq(value: int) -> PackedByteArray:
 
 
 static func _write_backing(song: Dictionary, parsed: Array[Dictionary], division: int, length_beats: float, cache_root: String) -> String:
-	var cache_key := (IMPORT_VERSION + ProjectSettings.globalize_path(song["path"]) + FileAccess.get_sha256(song["path"]) + FileAccess.get_sha256("res://scripts/midi_chart.gd")).sha256_text()
+	var script_path := "res://scripts/midi_chart.gd"
+	var revision := FileAccess.get_sha256(script_path) if FileAccess.file_exists(script_path) else str(ProjectSettings.get_setting("application/config/version"))
+	var cache_key := (IMPORT_VERSION + ProjectSettings.globalize_path(song["path"]) + FileAccess.get_sha256(song["path"]) + revision).sha256_text()
 	var directory := ProjectSettings.globalize_path(cache_root.path_join(cache_key))
 	if DirAccess.make_dir_recursive_absolute(directory) != OK: return TranslationServer.translate("无法保存伴奏关联。")
 	var stems: Array[Dictionary] = []

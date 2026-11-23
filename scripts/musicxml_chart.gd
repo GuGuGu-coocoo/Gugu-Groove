@@ -16,9 +16,12 @@ static func load_file(path: String, cache_root: String = "user://musicxml_cache"
 	if source == null: return _failure("文件无法打开。")
 	if source.get_length() > MAX_FILE_BYTES: return _failure("文件超过 16 MB，请拆分曲谱。")
 	var absolute_path := ProjectSettings.globalize_path(path)
-	var importer := ProjectSettings.globalize_path(IMPORT_SCRIPT)
-	var converter := ProjectSettings.globalize_path(CONVERTER)
-	var key := (VERSION + absolute_path + FileAccess.get_sha256(absolute_path) + FileAccess.get_sha256(importer) + FileAccess.get_sha256(converter) + FileAccess.get_sha256(NOTATION_SCRIPT) + FileAccess.get_sha256(GP.NOTATION_SCRIPT) + FileAccess.get_sha256(GP.PREPARE_SCRIPT)).sha256_text()
+	var importer := GuguGrooveIdentity.file_path(IMPORT_SCRIPT)
+	var converter := GuguGrooveIdentity.file_path(CONVERTER)
+	var notation := GuguGrooveIdentity.file_path(NOTATION_SCRIPT)
+	var gp_notation := GuguGrooveIdentity.file_path(GP.NOTATION_SCRIPT)
+	var prepare := GuguGrooveIdentity.file_path(GP.PREPARE_SCRIPT)
+	var key := (VERSION + absolute_path + FileAccess.get_sha256(absolute_path) + FileAccess.get_sha256(importer) + FileAccess.get_sha256(converter) + FileAccess.get_sha256(notation) + FileAccess.get_sha256(gp_notation) + FileAccess.get_sha256(prepare)).sha256_text()
 	var directory := ProjectSettings.globalize_path(cache_root.path_join(key))
 	var manifest := directory.path_join("song.json")
 	var song := _read(manifest)
@@ -26,7 +29,7 @@ static func load_file(path: String, cache_root: String = "user://musicxml_cache"
 	var node := GP._find_node()
 	if node.is_empty(): return _failure("未找到 Node.js，请安装 Node.js 或设置 GUGU_GROOVE_NODE。")
 	var output: Array = []
-	if OS.execute(node, PackedStringArray(["--require", ProjectSettings.globalize_path(GP.PREPARE_SCRIPT), importer, absolute_path, directory]), output, true) != 0:
+	if OS.execute(node, PackedStringArray(["--require", prepare, importer, absolute_path, directory]), output, true) != 0:
 		push_warning("MusicXML importer: " + "\n".join(output))
 		if "NOT_MUSICXML_SCORE" in "\n".join(output):
 			return _failure("此文件不是 MusicXML 曲谱。")

@@ -12,7 +12,7 @@ static var _identities := {}
 static func _load() -> void:
 	if _loaded: return
 	_loaded = true
-	var path := COLLECTION.path_join("collection.json")
+	var path := GuguGrooveIdentity.file_path(COLLECTION.path_join("collection.json"))
 	if not FileAccess.file_exists(path): return
 	var catalog: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not catalog is Dictionary or not catalog.get("scores") is Array: return
@@ -29,7 +29,7 @@ static func _load() -> void:
 
 
 static func score(path: String) -> Dictionary:
-	var local := ProjectSettings.localize_path(path).simplify_path()
+	var local := GuguGrooveIdentity.project_path(path)
 	if not local.begins_with(COLLECTION + "/"): return {}
 	_load()
 	return _entries.get(local, {})
