@@ -405,7 +405,7 @@ func _ready() -> void:
 	_show_page("home")
 	if not career.error.is_empty(): _player_error(career.error)
 	_recover_recording_reports()
-	_set_text(get_window(), AppIdentity.NAME, null, "title")
+	_set_text(get_window(), AppIdentity.DISPLAY_NAME, null, "title")
 	_language_ready = true
 	resized.connect(_queue_typography)
 	_check_library_changes.call_deferred()
@@ -746,7 +746,7 @@ func _refresh_tab_titles() -> void:
 func _refresh_localized_ui() -> void:
 	_refresh_tab_titles()
 	_refresh_control_language(self)
-	_set_text(get_window(), AppIdentity.NAME, null, "title")
+	_set_text(get_window(), AppIdentity.DISPLAY_NAME, null, "title")
 	if is_instance_valid(language_select): language_select.select(1 if current_language == "en" else 0)
 	_refresh_library_captions()
 	_update_library_status()
@@ -2299,7 +2299,7 @@ func _build_home(parent: Node) -> void:
 	var layout := HomeLayout.instantiate()
 	parent.add_child(layout)
 	home_menu = layout.get_node("HomeMenu")
-	_set_text(home_menu.get_node("Title"), AppIdentity.NAME)
+	_set_text(home_menu.get_node("Title"), AppIdentity.DISPLAY_NAME)
 	var actions := [
 		["Play", "1弦 · 开始游戏", "songs"], ["AudioLab", "2弦 · 音频实验室", "latency"],
 		["Calibration", "3弦 · 延迟校准", "calibration_setup"], ["Tuner", "4弦 · 调音器", "tuner"],

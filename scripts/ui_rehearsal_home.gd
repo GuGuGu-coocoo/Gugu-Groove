@@ -24,10 +24,10 @@ const LABEL_WEIGHT := {"pedalboard": 0.71, "clipboard": 0.85, "laminated": 0.66,
 const BADGE_X := {"pedalboard": 157.0, "clipboard": 342.0, "laminated": 251.0, "wayfinding": 310.0}
 const BADGE_SIZE := {"pedalboard": 37.0, "clipboard": 47.0, "laminated": 47.0, "wayfinding": 46.0}
 const TITLE_BOUNDS := {
-	"pedalboard": Rect2(114, 149, 327, 68),
-	"clipboard": Rect2(326, 201, 339, 75),
-	"laminated": Rect2(221, 126, 453, 92),
-	"wayfinding": Rect2(270, 134, 408, 84),
+	"pedalboard": Rect2(114, 149, 354, 68),
+	"clipboard": Rect2(326, 201, 366, 75),
+	"laminated": Rect2(221, 126, 480, 92),
+	"wayfinding": Rect2(270, 134, 435, 84),
 }
 
 var _textures: Dictionary = {}

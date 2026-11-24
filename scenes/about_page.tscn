@@ -19,7 +19,7 @@ theme_override_constants/separation = 8
 layout_mode = 2
 horizontal_alignment = 1
 size_flags_horizontal = 3
-text = "Gugu Groove"
+text = "Gugu Groove™"
 metadata/font_role = "title"
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 34
@@ -417,3 +417,11 @@ scroll_active = false
 selection_enabled = true
 autowrap_mode = 3
 theme_override_font_sizes/normal_font_size = 20
+
+[node name="RightsNotice" type="Label" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "© 2026 GuGuGuLab. All rights reserved.\nGugu Groove™ is a trademark of its developer."
+horizontal_alignment = 1
+autowrap_mode = 3
+metadata/font_role = "caption"

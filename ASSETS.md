@@ -17,7 +17,7 @@
 
 ### 品牌
 
-保留 **Gugu Groove** 游戏名及官方 Logo（包括 `assets/icon.svg` 和官方标识的其他版本）的权利。MIT 和 CC BY 4.0 均不授予使用这些标识为其他版本或产品冠名、或暗示官方背书的权利。
+保留 **Gugu Groove** 游戏名及官方 Logo（包括 `assets/icon.svg`、`assets/icon.icns`、`assets/icon.ico` 和带有官方标识的主题字标）的权利。MIT 和 CC BY 4.0 均不授予使用这些标识为其他版本或产品冠名、或暗示官方背书的权利。关于页的权利保留声明适用于品牌及本仓库中未明确授权的内容，源码及素材的明确授权范围见上文。
 
 ### 第三方素材及来源
 
@@ -46,7 +46,7 @@ The portions of the following works created by the Gugu Groove project that it h
 
 ### Branding
 
-Rights in the **Gugu Groove** game name and official logo (including `assets/icon.svg` and other versions of the official mark) are reserved. The MIT and CC BY 4.0 licenses do not grant the right to brand another version or product with those marks or to imply official endorsement.
+Rights in the **Gugu Groove** game name and official logo (including `assets/icon.svg`, `assets/icon.icns`, `assets/icon.ico`, and theme wordmarks carrying official marks) are reserved. The MIT and CC BY 4.0 licenses do not grant the right to brand another version or product with those marks or to imply official endorsement. The About page's reservation applies to the brand and content without an express license in this repository. The code and asset licenses apply as described above.
 
 ### Third-party assets and sources
 

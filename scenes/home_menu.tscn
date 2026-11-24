@@ -23,7 +23,7 @@ metadata/button_group_min_width = 405.0
 [node name="Title" type="Label" parent="HomeMenu"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 44
-text = "Gugu Groove"
+text = "Gugu Groove™"
 horizontal_alignment = 1
 metadata/ui_color_role = "ink"
 

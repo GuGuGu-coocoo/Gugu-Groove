@@ -2,6 +2,7 @@ class_name GuguGrooveIdentity
 extends RefCounted
 ## Product identity; the legacy name below exists only to keep old preferences.
 const NAME := "Gugu Groove"
+const DISPLAY_NAME := NAME + "™"
 const WINDOWS_PLAYTEST := "windows_playtest"
 const LEGACY_DIRECTORY_NAME := "Guitar Input Lab"
 const PREFERENCE_FILES := ["app_settings.cfg", "input_calibration.cfg"]
