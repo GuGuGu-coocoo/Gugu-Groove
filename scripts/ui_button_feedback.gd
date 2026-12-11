@@ -77,8 +77,7 @@ func caption_layout() -> Array[Dictionary]:
 	for line in lines:
 		var bounds: Rect2 = line.ink
 		var origin := Vector2(button.size.x * 0.5 - bounds.get_center().x, offset_y + float(line.baseline.y)).round()
-		if (button.has_meta("song") or button.has_meta("library_virtual_row") or not str(button.get_meta("library_search_query", "")).is_empty()) \
-				and button.alignment == HORIZONTAL_ALIGNMENT_LEFT:
+		if button.has_meta("library_row") and button.alignment == HORIZONTAL_ALIGNMENT_LEFT:
 			var frame := button.get_theme_stylebox("normal")
 			origin.x = frame.get_content_margin(SIDE_LEFT)
 			line["width"] = maxf(0, button.size.x - origin.x - frame.get_content_margin(SIDE_RIGHT))
@@ -108,7 +107,7 @@ static func caption_style(button: Button, base: StyleBox, center_offset: float =
 
 
 static func _paint_caption(button: Button) -> bool:
-	return button.has_meta("library_virtual_row") or "\n" in button.text or not str(button.get_meta("library_search_query", "")).is_empty()
+	return button.has_meta("library_row") or "\n" in button.text
 
 
 func refresh_caption() -> void:

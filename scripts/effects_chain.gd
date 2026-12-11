@@ -263,6 +263,29 @@ func list_presets() -> Array[Dictionary]:
 	return result
 
 
+func active_preference() -> Dictionary:
+	var preference := {"preset_id": current_preset_id}
+	if dirty:
+		preference["draft"] = state.duplicate(true)
+		preference["draft_name"] = current_preset_name
+	return preference
+
+
+func restore_active_preference(preference: Variant) -> void:
+	if not preference is Dictionary or preference.is_empty(): return
+	var id := str(preference.get("preset_id", ""))
+	var selected := bool(load_preset(id).ok)
+	var draft := validate_state(preference.get("draft"))
+	if not draft.ok: return
+	if not selected:
+		current_preset_id = ""
+		current_preset_name = str(preference.get("draft_name", "")).strip_edges().left(80)
+		_saved_state = {}
+	state = draft.state
+	_denoise_captures.clear()
+	_notify()
+
+
 func load_preset(id: String) -> Dictionary:
 	for preset: Dictionary in _builtins + _users:
 		if preset["id"] != id: continue

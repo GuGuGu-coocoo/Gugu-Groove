@@ -1,10 +1,13 @@
 extends HBoxContainer
 ## The editor owns transient selection and confirmations; the model owns sound state.
+signal stage_changed
+
 const Chain = preload("res://scripts/effects_chain.gd")
 const Locale = preload("res://scripts/ui_locale.gd")
 const PedalRow = preload("res://scenes/pedal_parameter_row.tscn")
 const Pedal = preload("res://scenes/effects_pedal.tscn")
 const STAGES := ["踏板板", "音箱设计", "通道均衡"]
+const STAGE_IDS := ["pedals", "amp", "eq"]
 var chain: RefCounted
 var _selected := ""
 var _inspected_type := ""
@@ -22,6 +25,7 @@ var _discard: Button
 
 
 func _ready() -> void:
+	%Stages.tab_changed.connect(func(_index: int) -> void: stage_changed.emit())
 	%InspectorColumn.resized.connect(_fit_inspector)
 	%InspectorPane.minimum_size_changed.connect(_fit_inspector.call_deferred)
 	%NoiseFloorControls.minimum_size_changed.connect(_fit_inspector.call_deferred)
@@ -104,6 +108,15 @@ func has_open_dialog() -> bool:
 
 func select_pedalboard() -> void:
 	%Stages.current_tab = 0
+
+
+func stage_preference() -> String:
+	return STAGE_IDS[%Stages.current_tab]
+
+
+func restore_stage(preference: String) -> void:
+	var index := STAGE_IDS.find(preference)
+	if index >= 0: %Stages.current_tab = index
 
 
 func select_pedal(id: String) -> void:

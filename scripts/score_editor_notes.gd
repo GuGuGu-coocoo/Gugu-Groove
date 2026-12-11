@@ -7,6 +7,7 @@ signal saved(path: String)
 signal audition_source_changed
 signal draft_document_changed
 signal active_source_track_changed(track: Dictionary)
+signal notation_preference_changed(mode: String)
 
 const Midi := preload("res://scripts/midi_chart.gd")
 const MusicDisplay := preload("res://scripts/music_display.gd")
@@ -299,14 +300,14 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready(): _translate()
 
 
-func open_draft(library_root: String, display: MusicDisplay) -> void:
+func open_draft(library_root: String, display: MusicDisplay, notation := "both") -> void:
 	_display = display
 	_library_root = library_root
 	_creating = true
 	_browsing = false
 	_draft_generation += 1
 	_next_rhythm_head = ""
-	_preferred_notation = "both"
+	_preferred_notation = notation
 	_song = {}
 	_track = {}
 	_source = {}
@@ -3653,8 +3654,13 @@ func _show_revision_paper(track: Dictionary) -> void:
 
 
 func _select_notation(index: int) -> void:
-	if index < 0 or index >= Preview.NOTATIONS.size(): return
-	_preferred_notation = Preview.NOTATIONS[index]
+	if index < 0 or index >= Preview.NOTATIONS.size() or _notation_picker.is_item_disabled(index): return
+	set_preferred_notation(Preview.NOTATIONS[index])
+	notation_preference_changed.emit(_preferred_notation)
+
+
+func set_preferred_notation(mode: String) -> void:
+	_preferred_notation = mode if mode in Preview.NOTATIONS else "both"
 	%ChangeString.button_pressed = false
 	_apply_notation()
 	_refresh_actions()

@@ -10,11 +10,13 @@ const COLLAPSE_ICON = preload("res://assets/ui/score-collapse.svg")
 
 signal preview_requested(restart_at_selection: bool)
 signal fullscreen_requested
+signal reading_preferences_changed
 signal editor_play_from_start_requested
 signal editor_pause_requested
 signal editor_stop_requested
 signal editor_seek_selection_requested
 signal mixer_toggled(expanded: bool)
+signal mixer_preference_changed(expanded: bool)
 signal editor_note_selected(flattened_note_index: int)
 signal editor_staff_note_selected(flattened_note_index: int)
 signal editor_selection_extended(flattened_note_index: int)
@@ -100,7 +102,9 @@ var _editor_surface_placing := false
 
 func _ready() -> void:
 	%PreviewPlay.pressed.connect(_play_pressed)
-	%ToggleMixer.toggled.connect(_set_mixer_expanded)
+	%ToggleMixer.toggled.connect(func(expanded: bool) -> void:
+		_set_mixer_expanded(expanded)
+		mixer_preference_changed.emit(expanded))
 	%Toolbar.resized.connect(_refresh_transport_captions)
 	%Previous.pressed.connect(_turn_page.bind(-1))
 	%Next.pressed.connect(_turn_page.bind(1))
@@ -182,11 +186,38 @@ func set_fullscreen_preview(active: bool) -> void:
 	refresh_translation()
 
 
+func reading_preferences() -> Dictionary:
+	return {"columns": _fullscreen_page_columns, "zoom": _zoom_factor}
+
+
+func reading_zoom() -> float:
+	return _zoom_factor
+
+
+func set_reading_zoom(value: float) -> void:
+	set_reading_preferences({"columns": _fullscreen_page_columns, "zoom": value})
+
+
+func set_reading_preferences(preferences: Dictionary) -> void:
+	var columns := 2 if preferences.get("columns", 1) == 2 else 1
+	var saved_zoom: Variant = preferences.get("zoom", 1.0)
+	var zoom := clampf(float(saved_zoom), ZOOM_STEPS.front(), ZOOM_STEPS.back()) \
+		if (saved_zoom is float or saved_zoom is int) and is_finite(saved_zoom) else 1.0
+	if _fullscreen_page_columns == columns and is_equal_approx(_zoom_factor, zoom): return
+	_fullscreen_page_columns = columns
+	_zoom_factor = zoom
+	_apply_page_layout(columns if _fullscreen else 1)
+	_resize_paper()
+	_refresh_controls()
+
+
 func _choose_fullscreen_layout(columns: int) -> void:
 	if not _fullscreen: return
+	var changed := _fullscreen_page_columns != columns
 	_fullscreen_page_columns = columns
 	_apply_page_layout(columns)
 	_refresh_controls()
+	if changed: reading_preferences_changed.emit()
 
 
 func _apply_page_layout(columns: int) -> void:
@@ -300,7 +331,17 @@ func editor_audition_mix() -> Dictionary:
 
 
 func editor_audition_rate() -> float:
-	return _audition_options.rate_percent() * 0.01 if _audition_options != null else 1.0
+	return editor_audition_rate_percent() * 0.01
+
+
+func editor_audition_rate_percent() -> int:
+	return _audition_options.rate_percent() if _audition_options != null else 100
+
+
+func set_editor_audition_preferences(rate_percent: int, metronome_enabled: bool) -> void:
+	if _audition_options != null: _audition_options.set_preferred_rate_percent(rate_percent)
+	if _audition_metronome != null: _audition_metronome.set_pressed_no_signal(metronome_enabled)
+	_refresh_transport_captions()
 
 
 func set_editor_audition_bpm_limits(bpm: float) -> void:
@@ -529,6 +570,10 @@ func set_preview_active(active: bool) -> void:
 
 func close_mixer() -> void:
 	_set_mixer_expanded(false)
+
+
+func restore_mixer_preference(expanded: bool) -> void:
+	_set_mixer_expanded(expanded)
 
 
 func _set_mixer_expanded(expanded: bool) -> void:
@@ -1016,11 +1061,14 @@ func _step_zoom(by: int) -> void:
 
 
 func _set_zoom(value: float, anchor: Vector2) -> void:
+	var zoom := clampf(value, ZOOM_STEPS.front(), ZOOM_STEPS.back())
+	if is_equal_approx(_zoom_factor, zoom): return
 	_suspend_follow()
 	_reset_editor_view_anchor()
-	_zoom_factor = clampf(value, ZOOM_STEPS.front(), ZOOM_STEPS.back())
+	_zoom_factor = zoom
 	_resize_paper(anchor)
 	_refresh_controls()
+	reading_preferences_changed.emit()
 
 
 func _refresh_controls() -> void:

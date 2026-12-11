@@ -13,6 +13,7 @@ text_overrun_behavior = 3
 text = "练习曲\n演奏者"
 metadata/layout_owned_width = true
 metadata/font_role = "list"
+metadata/library_row = true
 metadata/caption_secondary_ratio = 0.76923077
 
 [node name="BestResult" type="Label" parent="."]

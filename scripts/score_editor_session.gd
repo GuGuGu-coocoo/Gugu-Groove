@@ -3,6 +3,7 @@ extends Node
 
 signal document_changed
 signal track_ready
+signal preferred_track_selected(path: String, track_id: String)
 
 const Library := preload("res://scripts/chart_library.gd")
 const Issue := preload("res://scripts/score_issue.gd")
@@ -40,6 +41,7 @@ var track: Dictionary = {}
 var library_root := "res://songs"
 var title_for_display: Callable
 var before_open_document: Callable
+var preferred_track_for_path: Callable
 var _workspace: Control
 var _open_dialog: FileDialog
 var _legacy_dialog: FileDialog
@@ -211,11 +213,13 @@ func load_document(path: String, preferred_track_id := "") -> void:
 func accept_saved_document(document: Dictionary, preferred_track_id := "") -> void:
 	song = document
 	var tracks: Array = song.get("tracks", [])
+	if preferred_track_id.is_empty() and preferred_track_for_path.is_valid():
+		preferred_track_id = str(preferred_track_for_path.call(str(song.get("path", ""))))
 	_track_index = _preferred_track(tracks, preferred_track_id)
 	var displayed := song.duplicate()
 	if title_for_display.is_valid(): displayed["title"] = title_for_display.call(song)
 	_workspace.present(displayed, tracks, _track_index)
-	if not tracks.is_empty(): select_track(_track_index)
+	if not tracks.is_empty(): select_track(_track_index, false)
 	else:
 		track = {}
 		_workspace.set_track(track)
@@ -231,12 +235,13 @@ func _preferred_track(tracks: Array, preferred_track_id: String) -> int:
 	return 0
 
 
-func select_track(index: int) -> void:
+func select_track(index: int, remember := true) -> void:
 	if _worker != null or not _legacy_stage.is_empty() or index < 0: return
 	var tracks: Array = song.get("tracks", [])
 	if index >= tracks.size(): return
 	_track_index = index
 	track = tracks[index]
+	if remember: preferred_track_selected.emit(str(song.get("path", "")), str(track.get("id", "")))
 	if song.get("format", "") == "guitar_pro" and not str(track.get("score_file", "")).is_empty():
 		_workspace.set_track(track, true)
 		_start_job("track", Library.load_track_score.bind(song, track))

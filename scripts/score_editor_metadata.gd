@@ -4,6 +4,7 @@ extends VBoxContainer
 signal saved(score_path: String)
 signal draft_applied(metadata: Dictionary)
 signal closed
+signal proof_locale_selected(locale: String)
 
 const ChartLibrary := preload("res://scripts/chart_library.gd")
 const ExternalBacking := preload("res://scripts/external_backing.gd")
@@ -25,6 +26,7 @@ var _placeholders: Dictionary = {}
 var _song := {}
 var _track := {}
 var _targets: Array[Dictionary] = []
+var _preferred_proof_locale: Variant = null
 
 @onready var _language: OptionButton = %Language
 @onready var _inputs: Dictionary = {
@@ -42,9 +44,12 @@ func _ready() -> void:
 	%TextTarget.item_selected.connect(_show_target.unbind(1))
 	%TargetText.text_changed.connect(_target_changed)
 	%ProofLanguage.item_selected.connect(func(index: int) -> void:
+		var locale := _normalize_locale(str(_language.get_item_metadata(index)))
+		set_preferred_proof_locale(locale)
 		_language.select(index)
 		_load_fields(index)
-		_refresh_proof())
+		_refresh_proof()
+		proof_locale_selected.emit(locale))
 	%ProofView.item_selected.connect(_refresh_proof.unbind(1))
 	%ProofScore.authored_text_selected.connect(_pick_proof_text)
 	for button: Button in [%PreviewInfo, %PreviewPaper]:
@@ -243,13 +248,24 @@ func _target_changed() -> void:
 func _open_proof(paper: bool) -> void:
 	%ProofView.select(1 if paper else 0)
 	%ProofView.set_item_disabled(1, %PreviewPaper.disabled)
-	%ProofLanguage.select(_language.selected)
+	%ProofLanguage.select(_proof_locale_index())
 	%Proof.popup_centered_ratio(0.85)
 	_refresh_proof()
 
 
+func set_preferred_proof_locale(locale: Variant) -> void:
+	_preferred_proof_locale = _normalize_locale(locale) if locale is String else null
+
+
+func _proof_locale_index() -> int:
+	if _preferred_proof_locale != null:
+		for index in _language.item_count:
+			if _normalize_locale(str(_language.get_item_metadata(index))) == _preferred_proof_locale: return index
+	return _language.selected
+
+
 func _refresh_proof() -> void:
-	var tag := str(_language.get_selected_metadata())
+	var tag := str(_language.get_item_metadata(%ProofLanguage.selected))
 	var proof := AuthoredText.preview(_song, _track, _draft, tag)
 	var paper: bool = %ProofView.selected == 1
 	%Proof.title = %ProofView.text
@@ -271,7 +287,8 @@ func _pick_proof_text(key: String) -> void:
 		var entry: Dictionary = _targets[index]
 		if entry.kind != "mark" or entry.key != key: continue
 		%TextTarget.select(index)
-		_show_target()
+		_language.select(%ProofLanguage.selected)
+		_load_fields(_language.selected)
 		%Proof.hide()
 		if %TargetText.editable: %TargetText.grab_focus()
 		else: _language.grab_focus()

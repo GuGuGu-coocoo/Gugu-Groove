@@ -5,6 +5,7 @@ const Locale = preload("res://scripts/ui_locale.gd")
 ## Both views share effective mix values. Only explicit user edits are saved.
 signal mix_changed(track_id: String, enabled: bool, volume: float)
 signal mix_edited(changes: Dictionary)
+signal linked_tracks_changed(ids: PackedStringArray)
 signal preview_requested(track_id: String, volume: float)
 signal mix_preview_requested
 signal preview_stop_requested
@@ -136,7 +137,7 @@ func _set_flat_active(button: Button, active: bool) -> void:
 func set_tracks(tracks: Array, settings: Dictionary = {}) -> void:
 	_ensure_toolbar()
 	var mix := GuitarBackingPlayer.mix_for_tracks(tracks, settings)
-	if mix == _mix and _linked.is_empty() and _drag_track.is_empty() and tracks.size() == _rows.size():
+	if mix == _mix and _drag_track.is_empty() and tracks.size() == _rows.size():
 		var matched := true
 		var ids := _rows.keys()
 		for index in tracks.size():
@@ -191,7 +192,8 @@ func set_tracks(tracks: Array, settings: Dictionary = {}) -> void:
 		linked.toggled.connect(func(on: bool) -> void:
 			if on: _linked[id] = true
 			else: _linked.erase(id)
-			_refresh_link_all_button())
+			_refresh_link_all_button()
+			linked_tracks_changed.emit(PackedStringArray(_linked.keys())))
 		_rows[id] = {"enabled": enabled, "volume": volume, "value": value, "instrument": instrument,
 			"preview": preview, "reset": reset, "linked": linked, "track": track.duplicate()}
 		set_track_state(id, bool(state["enabled"]), float(state["volume"]))
@@ -317,14 +319,16 @@ func reset_all_volumes() -> void:
 
 
 func toggle_all_linked() -> void:
-	if _all_linked():
-		_linked.clear()
-		for id: String in _rows:
-			_rows[id]["linked"].set_pressed_no_signal(false)
-	else:
-		for id: String in _rows:
-			_linked[id] = true
-			_rows[id]["linked"].set_pressed_no_signal(true)
+	set_linked_tracks(PackedStringArray() if _all_linked() else PackedStringArray(_rows.keys()))
+	linked_tracks_changed.emit(PackedStringArray(_linked.keys()))
+
+
+func set_linked_tracks(ids: PackedStringArray) -> void:
+	_linked.clear()
+	for id: String in _rows:
+		var linked := id in ids
+		if linked: _linked[id] = true
+		_rows[id]["linked"].set_pressed_no_signal(linked)
 	_refresh_link_all_button()
 
 

@@ -2,6 +2,7 @@ class_name GuitarSettingsPage
 extends VBoxContainer
 ## Pages and controls are authored in the scene; this script only selects them.
 signal section_changed(id: String)
+signal section_preference_changed(id: String)
 
 const UIMessages = preload("res://scripts/ui_messages.gd")
 const Locale = preload("res://scripts/ui_locale.gd")
@@ -10,6 +11,7 @@ const TITLES := ["通用", "音频设备", "游戏", "高级", "关于"]
 const PRIMARY := {"general": "Language", "audio": "Capture",
 	"gameplay": "NotationMode", "advanced": "RecordSwitch"}
 var _section := "general"
+var _selecting_section := false
 
 @onready var _pages: TabContainer = %Pages
 
@@ -87,7 +89,9 @@ func select_section(id: String) -> void:
 	if not is_node_ready():
 		_section = id
 		return
+	_selecting_section = true
 	_pages.current_tab = index
+	_selecting_section = false
 
 
 func current_section() -> String:
@@ -175,4 +179,6 @@ func _on_tab_changed(index: int) -> void:
 	var next: String = SECTIONS[index]
 	var changed := next != _section
 	_section = next
-	if changed: section_changed.emit(_section)
+	if changed:
+		section_changed.emit(_section)
+		if not _selecting_section: section_preference_changed.emit(_section)

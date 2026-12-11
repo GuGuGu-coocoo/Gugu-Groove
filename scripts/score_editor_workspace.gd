@@ -29,11 +29,11 @@ const SCORE_MENU := [
 ]
 
 var notation_mode: String:
-	get: return _notes.editing_notation_mode() if is_instance_valid(_notes) else _preferred_notation
-	set(value): _preferred_notation = value
+	get: return _notes.editing_notation_mode() if is_instance_valid(_notes) else preferred_notation
+
+var preferred_notation := "both"
 
 var before_change: Callable
-var _preferred_notation := "both"
 var _song: Dictionary = {}
 var _tracks: Array = []
 var _track: Dictionary = {}
@@ -278,11 +278,7 @@ func set_workbench_visible(show_bar: bool, editing: bool) -> void:
 
 func show_browser() -> void:
 	if _busy or _loading: return
-	_notes.show_browsing_score(_song, _track, _preferred_notation)
-
-
-func preferred_notation() -> String:
-	return _preferred_notation
+	_notes.show_browsing_score(_song, _track, preferred_notation)
 
 
 func set_busy(busy: bool) -> void:

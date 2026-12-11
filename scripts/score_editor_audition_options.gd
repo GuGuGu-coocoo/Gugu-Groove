@@ -1,5 +1,5 @@
 extends AcceptDialog
-## Temporary settings for the editor transport, scoped to the open score.
+## Editor transport preferences alongside the open score's temporary loop and mix.
 
 const Instruments = preload("res://scripts/midi_instruments.gd")
 const Locale = preload("res://scripts/ui_locale.gd")
@@ -16,6 +16,7 @@ var _mix: Dictionary = {}
 var _rows: Dictionary = {}
 var _prepared_tracks := false
 var _range_initialized := false
+var _preferred_rate := DEFAULT_RATE
 
 @onready var _loop: CheckBox = %Loop
 @onready var _first: SpinBox = %First
@@ -26,7 +27,7 @@ var _range_initialized := false
 func _ready() -> void:
 	for rate: int in RATES: _rate.add_item(Locale.percent(rate))
 	_rate.selected = DEFAULT_RATE
-	_rate.item_selected.connect(func(_index: int) -> void: rate_changed.emit())
+	_rate.item_selected.connect(_select_rate)
 	_loop.toggled.connect(func(_enabled: bool) -> void: _change_range())
 	_first.value_changed.connect(func(value: float) -> void:
 		if value > _last.value: _last.set_value_no_signal(value)
@@ -89,11 +90,26 @@ func rate_percent() -> int:
 	return RATES[_rate.selected]
 
 
+func set_preferred_rate_percent(percent: int) -> void:
+	var index := RATES.find(percent)
+	_preferred_rate = index if index >= 0 else DEFAULT_RATE
+	_apply_preferred_rate()
+
+
+func _select_rate(index: int) -> void:
+	_preferred_rate = index
+	rate_changed.emit()
+
+
 func set_source_bpm(bpm: float) -> void:
 	for index in RATES.size():
 		var target := bpm * int(RATES[index]) * 0.01
 		_rate.set_item_disabled(index, target < 30.0 or target > 999.0)
-	if _rate.is_item_disabled(_rate.selected): _rate.select(DEFAULT_RATE)
+	_apply_preferred_rate()
+
+
+func _apply_preferred_rate() -> void:
+	_rate.select(DEFAULT_RATE if _rate.is_item_disabled(_preferred_rate) else _preferred_rate)
 
 
 func mix_settings() -> Dictionary:

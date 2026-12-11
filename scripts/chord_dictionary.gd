@@ -1,5 +1,7 @@
 extends VBoxContainer
 ## A manual chord chart, independent of the live input on the left of the lab.
+signal selection_changed
+
 const Chords = preload("res://scripts/chord_fingerings.gd")
 const Voicing = preload("res://scenes/chord_voicing.tscn")
 const MusicDisplay = preload("res://scripts/music_display.gd")
@@ -23,12 +25,30 @@ func _ready() -> void:
 	tonic.item_selected.connect(func(_index: int) -> void: _refresh_chord_names())
 	chord_index.item_selected.connect(func(_index: int) -> void: _select_chord())
 	search.text_submitted.connect(_search_for)
-	search.text_changed.connect(func(_text: String) -> void: _set_search_error(false))
+	search.text_changed.connect(func(_text: String) -> void:
+		_set_search_error(false)
+		selection_changed.emit())
 	%Find.pressed.connect(func() -> void: _search_for(search.text))
 	gallery.minimum_size_changed.connect(_fit_first_row, CONNECT_DEFERRED)
 	gallery_scroll.resized.connect(_fit_card_widths)
 	_style_controls()
 	_translate_controls()
+	_refresh_chord_names()
+
+
+func selection_preference() -> Dictionary:
+	return {"root": Chords.ROOTS[tonic.selected], "quality": chord_index.get_item_metadata(chord_index.selected), "search": search.text}
+
+
+func restore_selection(preference: Variant) -> void:
+	if not preference is Dictionary: return
+	var saved_search: Variant = preference.get("search", "")
+	if saved_search is String: search.text = saved_search
+	var root: int = Chords.ROOTS.find(preference.get("root", ""))
+	var quality := Chords.MOVABLE.keys().find(preference.get("quality", ""))
+	if root < 0 or quality < 0: return
+	tonic.select(root)
+	chord_index.select(quality)
 	_refresh_chord_names()
 
 
@@ -134,6 +154,7 @@ func _select_chord() -> void:
 	%Name.text = chord_index.get_item_text(chord_index.selected)
 	%Name.tooltip_text = %Name.text
 	_set_shapes(Chords.voicings(tonic.selected, chord_index.get_item_metadata(chord_index.selected)))
+	selection_changed.emit()
 
 
 func _set_shapes(shapes: Array[Dictionary]) -> void:

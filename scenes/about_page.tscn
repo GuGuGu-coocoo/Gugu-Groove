@@ -42,6 +42,7 @@ layout_mode = 2
 horizontal_alignment = 1
 size_flags_horizontal = 3
 metadata/font_role = "caption"
+metadata/ui_color_role = "accent"
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 18
 
