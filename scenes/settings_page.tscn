@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/settings_page.gd" id="1_settings"]
 [ext_resource type="PackedScene" path="res://scenes/audio_output_settings.tscn" id="2_output"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/stable_readout.gd" id="readout"]
 [ext_resource type="PackedScene" path="res://scenes/monitor_volume.tscn" id="volume"]
 [ext_resource type="PackedScene" path="res://scenes/score_scroll_preview.tscn" id="scroll_preview"]
+[ext_resource type="Script" path="res://scripts/judgment_style_preview.gd" id="judgment_preview"]
+[ext_resource type="Script" path="res://scripts/open_string_control_settings.gd" id="open_strings"]
 
 [node name="SettingsPage" type="VBoxContainer"]
 offset_right = 1200.0
@@ -15,6 +17,7 @@ size_flags_horizontal = 4
 size_flags_vertical = 3
 script = ExtResource("1_settings")
 custom_minimum_size = Vector2(940, 0)
+metadata/external_ui_id = "settings_page"
 
 [node name="Pages" type="TabContainer" parent="."]
 unique_name_in_owner = true
@@ -150,13 +153,6 @@ fit_to_longest_item = false
 text_overrun_behavior = 3
 metadata/layout_owned_width = true
 metadata/font_role = "caption"
-item_count = 2
-selected = 0
-popup/item_0/text = "中文"
-popup/item_0/id = 0
-popup/item_1/text = "English"
-popup/item_1/id = 1
-metadata/i18n_items = {0: {"source": "中文", "values": null}, 1: {"source": "English", "values": null}}
 
 [node name="DisplayModeField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
 layout_mode = 2
@@ -226,6 +222,69 @@ popup/item_2/text = "远距 · 150%"
 popup/item_2/id = 2
 metadata/i18n_items = {0: {"source": "标准 · 100%", "values": null}, 1: {"source": "大号 · 125%", "values": null}, 2: {"source": "远距 · 150%", "values": null}}
 
+[node name="BackgroundVideoField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="BackgroundVideoCaption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/BackgroundVideoField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+text = "主题"
+vertical_alignment = 1
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "主题", "values": null}
+auto_translate_mode = 2
+size_flags_vertical = 0
+
+[node name="PackageControls" type="VBoxContainer" parent="Pages/general/Content/Body/Interface/Fields/BackgroundVideoField"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="ThemeActions" type="HFlowContainer" parent="Pages/general/Content/Body/Interface/Fields/BackgroundVideoField/PackageControls"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 12
+
+[node name="BackgroundVideo" type="OptionButton" parent="Pages/general/Content/Body/Interface/Fields/BackgroundVideoField/PackageControls/ThemeActions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(235, 46)
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+fit_to_longest_item = false
+text_overrun_behavior = 3
+metadata/layout_owned_width = true
+metadata/font_role = "caption"
+item_count = 2
+selected = 0
+popup/item_0/text = "爵士酒吧"
+popup/item_0/id = 0
+popup/item_1/text = "排练棚"
+popup/item_1/id = 1
+metadata/i18n_items = {0: {"source": "爵士酒吧", "values": null}, 1: {"source": "排练棚", "values": null}}
+
+[node name="ImportThemePack" type="Button" parent="Pages/general/Content/Body/Interface/Fields/BackgroundVideoField/PackageControls/ThemeActions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+auto_translate_mode = 2
+text = "导入主题包"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "导入主题包", "values": null}
+metadata/i18n_tooltip_text = {"source": "theme_pack.import_hint", "values": null}
+
+[node name="ThemePackStatus" type="Label" parent="Pages/general/Content/Body/Interface/Fields/BackgroundVideoField/PackageControls"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "compact_button"
+metadata/ui_color_role = "muted"
+script = ExtResource("readout")
+
 [node name="UiStyleField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -251,39 +310,22 @@ fit_to_longest_item = false
 text_overrun_behavior = 3
 metadata/layout_owned_width = true
 metadata/font_role = "caption"
-item_count = 7
-selected = 0
-popup/item_0/text = "音乐戏票"
-popup/item_0/id = 0
-popup/item_1/text = "黑胶弧幕"
-popup/item_1/id = 1
-popup/item_2/text = "开放谱线"
-popup/item_2/id = 2
-popup/item_3/text = "踏板铭牌"
-popup/item_3/id = 3
-popup/item_4/text = "排练谱夹"
-popup/item_4/id = 4
-popup/item_5/text = "玻璃夹层"
-popup/item_5/id = 5
-popup/item_6/text = "室内导视"
-popup/item_6/id = 6
-metadata/i18n_items = {0: {"source": "音乐戏票", "values": null}, 1: {"source": "黑胶弧幕", "values": null}, 2: {"source": "开放谱线", "values": null}, 3: {"source": "踏板铭牌", "values": null}, 4: {"source": "排练谱夹", "values": null}, 5: {"source": "玻璃夹层", "values": null}, 6: {"source": "室内导视", "values": null}}
 
-[node name="BackgroundVideoField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
+[node name="BackgroundPlaybackField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 
-[node name="BackgroundVideoCaption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/BackgroundVideoField"]
+[node name="Caption" type="Label" parent="Pages/general/Content/Body/Interface/Fields/BackgroundPlaybackField"]
 layout_mode = 2
-text = "背景视频"
+text = "背景播放"
 metadata/font_role = "caption"
 metadata/ui_color_role = "ink"
-metadata/i18n_text = {"source": "背景视频", "values": null}
+metadata/i18n_text = {"source": "背景播放", "values": null}
 auto_translate_mode = 2
 size_flags_vertical = 4
 
-[node name="BackgroundVideo" type="OptionButton" parent="Pages/general/Content/Body/Interface/Fields/BackgroundVideoField"]
+[node name="BackgroundPlayback" type="OptionButton" parent="Pages/general/Content/Body/Interface/Fields/BackgroundPlaybackField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(235, 46)
@@ -296,11 +338,10 @@ metadata/layout_owned_width = true
 metadata/font_role = "caption"
 item_count = 2
 selected = 0
-popup/item_0/text = "爵士酒吧"
+popup/item_0/text = "随机播放"
 popup/item_0/id = 0
-popup/item_1/text = "排练棚"
+popup/item_1/text = "按顺序播放"
 popup/item_1/id = 1
-metadata/i18n_items = {0: {"source": "爵士酒吧", "values": null}, 1: {"source": "排练棚", "values": null}}
 
 [node name="FontField" type="HBoxContainer" parent="Pages/general/Content/Body/Interface/Fields"]
 layout_mode = 2
@@ -468,16 +509,6 @@ text = "打开曲谱文件夹"
 metadata/font_role = "caption"
 metadata/i18n_text = {"source": "打开曲谱文件夹", "values": null}
 
-[node name="RefreshSongLibrary" type="Button" parent="Pages/general/Content/Body/Library/Actions"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 48)
-layout_mode = 2
-theme_type_variation = &"SettingsButton"
-auto_translate_mode = 2
-text = "刷新曲库"
-metadata/font_role = "caption"
-metadata/i18n_text = {"source": "刷新曲库", "values": null}
-
 [node name="RestoreDefaultSettings" type="Button" parent="Pages/general/Content/Body"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
@@ -628,7 +659,6 @@ custom_minimum_size = Vector2(180, 48)
 size_flags_vertical = 4
 theme_type_variation = &"SettingsButton"
 size_flags_horizontal = 0
-autowrap_mode = 3
 metadata/layout_owned_width = true
 
 [node name="RefreshInputs" type="Button" parent="Pages/audio/Content/Input/Body/Actions"]
@@ -643,7 +673,6 @@ custom_minimum_size = Vector2(180, 48)
 size_flags_vertical = 4
 theme_type_variation = &"SettingsButton"
 size_flags_horizontal = 0
-autowrap_mode = 3
 metadata/layout_owned_width = true
 
 [node name="InputFormat" type="PanelContainer" parent="Pages/audio/Content"]
@@ -825,7 +854,6 @@ custom_minimum_size = Vector2(234, 46)
 size_flags_horizontal = 0
 theme_type_variation = &"SettingsOption"
 auto_translate_mode = 2
-fit_to_longest_item = false
 text_overrun_behavior = 3
 metadata/layout_owned_width = true
 metadata/font_role = "caption"
@@ -860,7 +888,6 @@ custom_minimum_size = Vector2(234, 46)
 size_flags_horizontal = 0
 theme_type_variation = &"SettingsOption"
 auto_translate_mode = 2
-fit_to_longest_item = false
 text_overrun_behavior = 3
 metadata/layout_owned_width = true
 metadata/font_role = "caption"
@@ -903,6 +930,98 @@ popup/item_1/text = "自适应缩放"
 popup/item_1/id = 1
 metadata/i18n_items = {0: {"source": "固定速度", "values": null}, 1: {"source": "自适应缩放", "values": null}}
 
+[node name="NoteSystemField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/NoteSystemField"]
+layout_mode = 2
+size_flags_vertical = 4
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "notation.note_names", "values": null}
+auto_translate_mode = 2
+
+[node name="NoteSystem" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/NoteSystemField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(234, 46)
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+metadata/font_role = "caption"
+item_count = 3
+selected = 0
+metadata/i18n_items = {0: {"source": "notation.letter_names", "values": null}, 1: {"source": "notation.fixed_do", "values": null}, 2: {"source": "notation.finnish_names", "values": null}}
+
+[node name="AccidentalField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/AccidentalField"]
+layout_mode = 2
+size_flags_vertical = 4
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "notation.accidentals", "values": null}
+auto_translate_mode = 2
+
+[node name="Accidentals" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/AccidentalField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(234, 46)
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+metadata/font_role = "caption"
+item_count = 2
+selected = 0
+metadata/i18n_items = {0: {"source": "notation.accidentals_music", "values": null}, 1: {"source": "notation.accidentals_ascii", "values": null}}
+
+[node name="JudgmentField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/JudgmentField"]
+layout_mode = 2
+text = "judgment.style.label"
+size_flags_vertical = 4
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "judgment.style.label", "values": null}
+
+[node name="JudgmentStyle" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/JudgmentField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 46)
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+fit_to_longest_item = true
+metadata/layout_owned_width = true
+metadata/font_role = "caption"
+item_count = 3
+selected = 1
+popup/item_0/text = "judgment.style.a"
+popup/item_0/id = 0
+popup/item_1/text = "judgment.style.b"
+popup/item_1/id = 1
+popup/item_2/text = "judgment.style.c"
+popup/item_2/id = 2
+metadata/i18n_items = {0: {"source": "judgment.style.a", "values": null}, 1: {"source": "judgment.style.b", "values": null}, 2: {"source": "judgment.style.c", "values": null}}
+
+[node name="JudgmentStylePreview" type="Control" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/JudgmentField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 46)
+size_flags_horizontal = 3
+mouse_filter = 2
+script = ExtResource("judgment_preview")
+metadata/font_role = "caption"
+
 [node name="Options" type="HFlowContainer" parent="Pages/gameplay/Content/Notation/Body/Controls"]
 layout_mode = 2
 theme_override_constants/h_separation = 24
@@ -925,6 +1044,14 @@ auto_translate_mode = 2
 text = "隐藏五线谱弦色"
 metadata/font_role = "caption"
 metadata/i18n_text = {"source": "隐藏五线谱弦色", "values": null}
+
+[node name="ShowFretboard" type="CheckBox" parent="Pages/gameplay/Content/Notation/Body/Controls/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "notation.show_fretboard", "values": null}
 
 [node name="ScoreScrollPreview" parent="Pages/gameplay/Content/Notation/Body" instance=ExtResource("scroll_preview")]
 unique_name_in_owner = true
@@ -1039,6 +1166,133 @@ value = 100.0
 suffix = "%"
 metadata/font_role = "caption"
 
+[node name="OpenStringControls" type="PanelContainer" parent="Pages/gameplay/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("open_strings")
+metadata/ui_panel = true
+metadata/settings_panel = true
+
+[node name="Body" type="VBoxContainer" parent="Pages/gameplay/Content/OpenStringControls"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Pages/gameplay/Content/OpenStringControls/Body"]
+layout_mode = 2
+auto_translate_mode = 2
+text = "open_strings.heading"
+metadata/font_role = "body"
+metadata/ui_color_role = "accent"
+metadata/i18n_text = {"source": "open_strings.heading", "values": null}
+
+[node name="SelectAll" type="CheckBox" parent="Pages/gameplay/Content/OpenStringControls/Body"]
+layout_mode = 2
+size_flags_horizontal = 0
+auto_translate_mode = 2
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "open_strings.select_all"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "open_strings.select_all", "values": null}
+
+[node name="Pages" type="GridContainer" parent="Pages/gameplay/Content/OpenStringControls/Body"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/h_separation = 44
+theme_override_constants/v_separation = 2
+columns = 2
+
+[node name="home" type="CheckBox" parent="Pages/gameplay/Content/OpenStringControls/Body/Pages"]
+layout_mode = 2
+size_flags_horizontal = 0
+auto_translate_mode = 2
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "open_strings.home"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "open_strings.home", "values": null}
+
+[node name="songs" type="CheckBox" parent="Pages/gameplay/Content/OpenStringControls/Body/Pages"]
+layout_mode = 2
+size_flags_horizontal = 0
+auto_translate_mode = 2
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "open_strings.songs"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "open_strings.songs", "values": null}
+
+[node name="song_detail" type="CheckBox" parent="Pages/gameplay/Content/OpenStringControls/Body/Pages"]
+layout_mode = 2
+size_flags_horizontal = 0
+auto_translate_mode = 2
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "open_strings.song_detail"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "open_strings.song_detail", "values": null}
+
+[node name="settings" type="CheckBox" parent="Pages/gameplay/Content/OpenStringControls/Body/Pages"]
+layout_mode = 2
+size_flags_horizontal = 0
+auto_translate_mode = 2
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "设置"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "设置", "values": null}
+
+[node name="calibration_setup" type="CheckBox" parent="Pages/gameplay/Content/OpenStringControls/Body/Pages"]
+layout_mode = 2
+size_flags_horizontal = 0
+auto_translate_mode = 2
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "延迟校准"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "延迟校准", "values": null}
+
+[node name="pause" type="CheckBox" parent="Pages/gameplay/Content/OpenStringControls/Body/Pages"]
+layout_mode = 2
+size_flags_horizontal = 0
+auto_translate_mode = 2
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "open_strings.pause"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "open_strings.pause", "values": null}
+
+[node name="results" type="CheckBox" parent="Pages/gameplay/Content/OpenStringControls/Body/Pages"]
+layout_mode = 2
+size_flags_horizontal = 0
+auto_translate_mode = 2
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "open_strings.results"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "open_strings.results", "values": null}
+
+[node name="exit_confirmation" type="CheckBox" parent="Pages/gameplay/Content/OpenStringControls/Body/Pages"]
+layout_mode = 2
+size_flags_horizontal = 0
+auto_translate_mode = 2
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "open_strings.exit_confirmation"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "open_strings.exit_confirmation", "values": null}
+
+[node name="onboarding" type="CheckBox" parent="Pages/gameplay/Content/OpenStringControls/Body/Pages"]
+layout_mode = 2
+size_flags_horizontal = 0
+auto_translate_mode = 2
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "open_strings.onboarding"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "open_strings.onboarding", "values": null}
+
 [node name="StartOnboarding" type="Button" parent="Pages/gameplay/Content"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -1112,7 +1366,8 @@ size_flags_horizontal = 0
 min_value = -500.0
 max_value = 500.0
 step = 0.1
-suffix = " ms"
+suffix = "ms"
+update_on_text_changed = true
 metadata/font_role = "caption"
 
 [node name="ApplyManual" type="Button" parent="Pages/advanced/Content/Calibration/Body/Manual"]
@@ -1229,10 +1484,10 @@ autowrap_mode = 3
 [node name="RecordSwitch" type="CheckBox" parent="Pages/advanced/Content/Recording/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "自动录制歌曲与校准"
+text = "recording.developer.auto"
 metadata/font_role = "caption"
 metadata/ui_color_role = "ink"
-metadata/i18n_text = {"source": "自动录制歌曲与校准", "values": null}
+metadata/i18n_text = {"source": "recording.developer.auto", "values": null}
 auto_translate_mode = 2
 theme_type_variation = &"SettingsCheckBox"
 autowrap_mode = 3
@@ -1271,6 +1526,13 @@ size_flags_horizontal = 0
 autowrap_mode = 3
 metadata/layout_owned_width = true
 
+[node name="AnalyzeRecording" type="Button" parent="Pages/advanced/Content/Recording/Body/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
 [node name="about" type="ScrollContainer" parent="Pages"]
 visible = false
 layout_mode = 2
@@ -1291,3 +1553,14 @@ metadata/settings_panel = true
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+
+
+[node name="ThemePackFile" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "导入主题包"
+auto_translate_mode = 2
+file_mode = 0
+access = 2
+use_native_dialog = true
+filters = PackedStringArray("*.zip ; ZIP")
+metadata/i18n_title = {"source": "导入主题包", "values": null}

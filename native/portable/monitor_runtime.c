@@ -89,6 +89,62 @@ static float lowpass_sample(const MonitorLowpass *filter) {
     }
     return (float)sum;
 }
+
+/* Device-clocked streams can require fractional conversion even at equal
+ * nominal rates. Prepare the fractional-delay phases on the control thread.
+ * Limit lookahead to half a millisecond (rounded up) or 24 source frames. */
+enum { SINC_HALF = 24, SINC_PHASES = 128, HISTORY_SIZE = 64 };
+typedef struct {
+    unsigned half;
+    float weights[SINC_PHASES + 1][2 * SINC_HALF];
+} MonitorInterpolator;
+
+static void prepare_interpolator(MonitorInterpolator *kernel, double input_rate) {
+    const double pi = 3.14159265358979323846;
+    /* Size the Kaiser window by normalized transition width. The measured
+     * 20 kHz passband takes 21 future frames at 44.1 kHz and 13 at 48 kHz. */
+    const double passband = fmin(20000, .46 * input_rate);
+    const double transition = 1 - 2 * passband / input_rate;
+    const double half = 1 + ceil(1.85 / transition);
+    kernel->half = (unsigned)fmin(half, fmin(SINC_HALF, ceil(input_rate * .0005)));
+    for (unsigned p = 0; p <= SINC_PHASES; ++p) {
+        double sum = 0;
+        for (unsigned i = 0; i < 2 * kernel->half; ++i) {
+            double x = (double)i + 1 - kernel->half - (double)p / SINC_PHASES;
+            double sinc = x == 0 ? 1 : sin(pi * x) / (pi * x);
+            /* Kaiser beta 6: I0(6 sqrt(1 - r^2)). I0(6) divides out
+             * in the phase normalization. This runs only during creation. */
+            double radius = x / kernel->half;
+            double argument = 9 * (1 - radius * radius);
+            double window = 1, term = 1;
+            for (unsigned k = 1; term > 1e-12; ++k) {
+                term *= argument / (k * k);
+                window += term;
+            }
+            double weight = sinc * window;
+            kernel->weights[p][i] = (float)weight;
+            sum += weight;
+        }
+        for (unsigned i = 0; i < 2 * kernel->half; ++i)
+            kernel->weights[p][i] = (float)(kernel->weights[p][i] / sum);
+    }
+}
+
+static double interpolate_device(const MonitorInterpolator *kernel, const float *history,
+                                 uint64_t center, double fraction) {
+    if (fraction == 0)
+        return history[center & (HISTORY_SIZE - 1)];
+    double phase = fraction * SINC_PHASES;
+    unsigned row = (unsigned)phase;
+    const float *input = history + ((center + 1 - kernel->half) & (HISTORY_SIZE - 1));
+    double lower = 0, upper = 0;
+    for (unsigned i = 0; i < 2 * kernel->half; ++i) {
+        lower += input[i] * kernel->weights[row][i];
+        upper += input[i] * kernel->weights[row + 1][i];
+    }
+    return lower + (phase - row) * (upper - lower);
+}
+
 typedef struct {
     _Atomic uint64_t serial, generation, expected_epoch, published_epoch;
     _Atomic double first_frame, first_sample, first_callback;
@@ -239,6 +295,7 @@ static void track_clock(ClockTracker *track,const ClockSnapshot *point,double no
 typedef struct Configuration { GGEffects *effects; struct Configuration *next; } Configuration;
 struct GGMonitor {
     double input_rate;
+    MonitorInterpolator interpolator;
     _Atomic double output_rate;
     _Atomic float gain;
     _Atomic float master_volume;
@@ -419,8 +476,11 @@ static void run_worker(GGMonitor *m) {
 #endif
     float in[BLOCK],processed[BLOCK],converted[BLOCK*25+2];
     MonitorLowpass lowpass = {0};
+    /* Mirror the ring so a fractional phase always sees a contiguous span. */
+    float history[2 * HISTORY_SIZE] = {0};
+    int device_kernel = 0;
     uint64_t epoch=0,position=0;
-    double next_position=0,last_rate=0,history[4]={0},level=0,correction=0;
+    double next_position=0,last_rate=0,level=0,correction=0;
     double phase_baseline=0,integral=0,healthy_level=0;
     uint64_t previous_underruns=0;
     int resampling=0,phase_learned=0,ignore_packet=0;
@@ -496,6 +556,12 @@ static void run_worker(GGMonitor *m) {
                 timed=1;reserve_applied=reserve_goal=ceil(rate*.002);
                 atomic_store_explicit(&m->reserve_frames,reserve_goal,memory_order_relaxed);
             }
+            if (!position) {
+                device_kernel = timed && !lowpass.taps;
+                if (device_kernel)
+                    atomic_store_explicit(&m->resampling_filter_delay_ms,
+                        1000.0 * m->interpolator.half / m->input_rate, memory_order_relaxed);
+            }
             int clock_ready=timed?update_clocks(m,&feedforward_target,&clock_age):0;
             if(timed&&(clock_ready||clock_was_ready)) {
                 double change=.005*count/m->input_rate;
@@ -513,6 +579,7 @@ static void run_worker(GGMonitor *m) {
             int boosted = gain > 1.f;
             uint32_t produced=0;
             double step=m->input_rate/rate*(1+correction);
+            unsigned lookahead = device_kernel ? m->interpolator.half : 2;
             for(uint32_t i=0;i<count;i++,position++) {
                 double sample=processed[i]*gain;
                 /* Once per timed stream only, after effects/gain. Preserve the
@@ -525,21 +592,28 @@ static void run_worker(GGMonitor *m) {
                 if (lowpass.taps && (double)position >= floor(next_position) - 1) {
                     sample = lowpass_sample(&lowpass);
                 }
-                if(!position)for(int j=0;j<4;j++)history[j]=sample;
-                history[position&3]=sample;
-                if(step==1&&!resampling) {
+                if (!position) {
+                    for (unsigned j = 0; j < 2 * HISTORY_SIZE; ++j) history[j] = (float)sample;
+                }
+                unsigned slot = position & (HISTORY_SIZE - 1);
+                history[slot] = history[slot + HISTORY_SIZE] = (float)sample;
+                if(!device_kernel && step==1&&!resampling) {
                     converted[produced++]=physical_pcm(sample,boosted);next_position=(double)position+1;
                     continue;
                 }
                 resampling=1;
-                /* Two input samples of lookahead (<46 us at 44.1 kHz).
-                 * Histories cross worker blocks and parameter/gain changes;
-                 * a new route extends its first sample to the left boundary. */
-                while(next_position<(double)position-1) {
+                while(next_position<(double)position + 1 - lookahead) {
                     uint64_t center=(uint64_t)next_position;
-                    double a=center?history[(center-1)&3]:history[0];
-                    converted[produced++]=physical_pcm(cubic(a,history[center&3],history[(center+1)&3],
-                                               history[(center+2)&3],next_position-center),boosted);
+                    double fraction = next_position-center;
+                    double value;
+                    if (device_kernel) {
+                        value = interpolate_device(&m->interpolator, history, center, fraction);
+                    } else {
+                        unsigned b = center & (HISTORY_SIZE - 1);
+                        value = cubic(history[(b-1) & (HISTORY_SIZE-1)], history[b],
+                                      history[b+1], history[b+2], fraction);
+                    }
+                    converted[produced++]=physical_pcm(value,boosted);
                     next_position+=step;
                 }
             }
@@ -585,12 +659,11 @@ static void run_worker(GGMonitor *m) {
                         double output_jitter=fmax(0,m->output_tracker.max_transport-m->output_tracker.min_transport);
                         double measured=ceil((source_jitter+output_jitter+ready_window_peak)*rate)+2;
                         int64_t low=atomic_exchange_explicit(&m->minimum_lowwater,INT64_MAX,memory_order_acq_rel);
-                        if(!phase_learned&&low!=INT64_MAX)reserve_applied=fmin(reserve_applied,fmax(0,(double)low));
-                        /* Continuous reserve accounting cannot represent the
-                         * cubic converter's two input samples of lookahead or
-                         * integer output rounding. React to actual low water
-                         * before it reaches zero, including slowly migrating
-                         * packet phases on clocks only a few ppm apart. */
+                        /* Anchor the controller to the real post-render inventory.
+                         * A late first render can leave several packets queued. */
+                        if(!phase_learned&&low!=INT64_MAX)reserve_applied=fmax(0,(double)low);
+                        /* Measured low water includes fractional conversion and
+                         * slowly migrating packet phases between device clocks. */
                         double minimum=ceil(2*rate/m->input_rate)+2;
                         /* Keep one real render cycle for a sub-cycle delivery
                          * delay; fitting windows may miss an isolated callback. */
@@ -680,6 +753,7 @@ GGMonitor *gg_monitor_create(double input_rate) {
         return NULL;
     }
     GGMonitor *m=calloc(1,sizeof(*m));if(!m)return NULL;
+    prepare_interpolator(&m->interpolator, input_rate);
     m->input_rate=input_rate;atomic_init(&m->output_rate,input_rate);atomic_init(&m->gain,.5f);
     atomic_init(&m->master_volume,1.f);
     atomic_init(&m->input_block,BLOCK);atomic_init(&m->output_block,BLOCK);

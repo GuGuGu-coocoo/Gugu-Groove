@@ -2,11 +2,15 @@ extends RefCounted
 ## A second expert for an already waiting group. The note needs a measured new
 ## attack and independent pitch support. Only the witnessed tone earns credit.
 
-static func observed(pitch: Dictionary, wanted: Array[int], edges: Array[Dictionary]) -> Array[int]:
+const FastAttack = preload("res://scripts/fast_attack_route.gd")
+const NoiseEvidence = preload("res://scripts/attack_noise_evidence.gd")
+
+static func observed(pitch: Dictionary, wanted: Array[int], edges: Array[Dictionary], allow_exact_native := true) -> Array[int]:
 	var onset := int(pitch.get("onset_id", 0))
 	var origin := float(pitch.get("onset_host_seconds", 0))
 	var sample := float(pitch.get("sample_host_seconds", 0))
 	if onset <= 0 or sample < origin or sample - origin > 0.125: return []
+	if wanted.size() == 2 and _has_dyad_rival(pitch, wanted, onset, origin, sample): return []
 	var stable := {}
 	for voice: Dictionary in pitch.get("notes", []):
 		if voice.get("stable", false) and absf(float(voice.get("cents", 100))) <= 45:
@@ -23,10 +27,19 @@ static func observed(pitch: Dictionary, wanted: Array[int], edges: Array[Diction
 		strongest = maxf(strongest, db)
 	var picked := {}
 	for e in edges: picked[int(e.midi)] = true
+	var measured := PackedInt32Array()
+	if allow_exact_native and pitch.get("recognition_measured", false) and not pitch.get("attack_revision_only", false):
+		var attacked := PackedInt32Array(pitch.get("onset_notes", []))
+		var model: Dictionary = pitch.get("causal_model", {})
+		var model_end := float(model.get("source_end_host_seconds", 0.0))
+		if attacked.size() == wanted.size() and wanted.all(attacked.has) and model.get("available", false) \
+				and model_end >= origin and model_end <= sample and sample - model_end <= .040:
+			var present := PackedInt32Array(model.get("present_midis", []))
+			if wanted.all(present.has): measured = attacked
 	var out: Array[int] = []
 	for midi: int in wanted:
 		if not rising.has(midi) or float(rising[midi]) < strongest - 9.0: continue
-		if not picked.has(midi) and not (pitch.get("recognition_measured", false) and pitch.get("onset_notes", []).has(midi) and stable.has(midi)): continue
+		if not picked.has(midi) and not (measured.has(midi) and stable.has(midi)): continue
 		# A fresh adjacent-fret competitor can distinguish a changed third
 		# even when louder unchanged voices agree with the score.
 		var rival := false
@@ -34,6 +47,10 @@ static func observed(pitch: Dictionary, wanted: Array[int], edges: Array[Diction
 			if wanted.has(other) or float(rising[other]) < float(rising[midi]) - 4.0: continue
 			if absi(other-midi) <= 1 or (other < wanted.min() - 2 and stable.has(other)): rival = true
 		if not rival: out.append(midi)
+	# The additional native evidence may complete the voicing. It cannot
+	# make a partial strum eligible for the existing optional-voice policy.
+	if not measured.is_empty() and out.size() != wanted.size():
+		out = out.filter(func(midi: int) -> bool: return picked.has(midi))
 	if wanted.size() >= 3:
 		if out.size() < 2: return []
 		var has_lower := out.has(wanted.min())
@@ -140,3 +157,39 @@ static func refined_voicing(pitch: Dictionary, wanted: Array[int]) -> bool:
 		if latest >= origin and latest <= sample + .000001 and sample - latest <= .030:
 			growth.append(midi)
 	return wanted.all(growth.has)
+
+
+static func _has_dyad_rival(pitch: Dictionary, wanted: Array[int], onset: int, origin: float, sample: float) -> bool:
+	var attacks := PackedInt32Array(pitch.get("onset_notes", []))
+	if not attacks.is_empty():
+		var extras: Array[int] = []
+		for midi: int in attacks:
+			if not wanted.has(midi): extras.append(midi)
+		return not extras.is_empty() and not NoiseEvidence.tolerates(pitch, wanted, extras)
+	# A current wider model plus a strong acoustic contradiction is unresolved.
+	var model: Dictionary = pitch.get("causal_model", {})
+	var present := PackedInt32Array(model.get("present_midis", []))
+	return model.get("available", false) and present.size() > wanted.size() and wanted.all(present.has) \
+		and FastAttack.has_strong_contradiction(pitch, wanted, origin, false) \
+		and not _resolved_target_pair(pitch, wanted, present, onset, origin, sample)
+
+
+# A wider model need not erase two actually resolved voices. This exception
+# cannot overrule a current independently measured attack on the model rival.
+static func _resolved_target_pair(pitch: Dictionary, wanted: Array[int], present: PackedInt32Array,
+		onset: int, origin: float, sample: float) -> bool:
+	var stable := {}
+	for voice: Dictionary in pitch.get("notes", []):
+		var observed := float(voice.get("observed_host_seconds", 0.0))
+		if not voice.get("stable", false) or absf(float(voice.get("cents", INF))) > 45.0: continue
+		if not is_finite(observed) or observed < origin or observed > sample: continue
+		stable[int(voice.midi)] = true
+	if not wanted.all(func(midi: int) -> bool: return stable.has(midi)): return false
+	for midi: int in present:
+		if wanted.has(midi): continue
+		if int(pitch.get("raw_midi", -1)) == midi or int(pitch.get("midi", -1)) == midi or stable.has(midi): return false
+		for field in ["onset_evidence", "onset_candidates"]:
+			for row: Dictionary in pitch.get(field, []):
+				if int(row.get("midi", -1)) != midi or int(row.get("onset_id", 0)) != onset: continue
+				if row.get("fundamental_growth", false) and row.get("actual_partial_support", false): return false
+	return true

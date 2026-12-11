@@ -282,7 +282,7 @@ func draw_system(paper: Control, row: Dictionary, anchors: Dictionary, tab: floa
 			if outward >= 5: _wave(paper, start, end, 1.4)
 			else: paper._line(start.x, start.y, end.x, end.y, 1.1)
 		if "staccato" in data.get("techniques", []):
-			paper.draw_circle(Vector2(float(anchor.x), float(anchor.staff_y) - 8), 1.4, INK, true, -1, true)
+			paper.drawing_surface.draw_circle(Vector2(float(anchor.x), float(anchor.staff_y) - 8), 1.4, INK, true, -1, true)
 
 
 func _draw_link(paper: Control, row: Dictionary, anchors: Dictionary, link: Dictionary, tab: float) -> void:
@@ -371,7 +371,7 @@ func _draw_bend(paper: Control, item: Dictionary, x: float, bottom: float) -> vo
 	else:
 		# Each simultaneous bend keeps its own string identity and annotation lane.
 		var string := _strings - int(_entries[item.from].note.string)
-		paper.draw_circle(Vector2(x - 1, bottom - 5), 4.4, INK, false, 0.8, true)
+		paper.drawing_surface.draw_circle(Vector2(x - 1, bottom - 5), 4.4, INK, false, 0.8, true)
 		paper._text(str(string), x - 3.4, bottom - 2.4, 7)
 
 
@@ -401,7 +401,7 @@ func _curve(paper: Control, start: Vector2, end: Vector2, lift: float) -> void:
 	for i in 17:
 		var t := i / 16.0
 		points.append(start.lerp(end, t) - Vector2(0, sin(t * PI) * lift))
-	paper.draw_polyline(points, INK, 1.0, true)
+	paper.drawing_surface.draw_polyline(points, INK, 1.0, true)
 
 
 func _wave(paper: Control, start: Vector2, end: Vector2, amplitude: float) -> void:
@@ -410,4 +410,4 @@ func _wave(paper: Control, start: Vector2, end: Vector2, amplitude: float) -> vo
 	for i in count + 1:
 		var t := float(i) / count
 		points.append(start.lerp(end, t) + Vector2(0, sin(t * start.distance_to(end) * PI / 2.5) * amplitude))
-	paper.draw_polyline(points, INK, 1.0, true)
+	paper.drawing_surface.draw_polyline(points, INK, 1.0, true)

@@ -1,24 +1,31 @@
 import Foundation
 import Darwin
 
-/// Diagnostic capture on the consumer thread, never the Core Audio callback.
+/// The analysis consumer queues immutable capture data to a bounded disk writer.
 /// Samples are written before the noise gate and pitch analysis as mono float WAV.
 final class DiagnosticRecording {
     let wavPath: String
     let pathIdentity: String
-    let eventsPath: String
     let rate: Double
     let startedHost = probe_host_seconds()
     private let audio: FileHandle
-    private let events: FileHandle
+    private let eventsPath: String?
+    private let events: FileHandle?
+    private let disk = DispatchQueue(label: "GuguGroove.RecordingDisk", qos: .utility)
+    private let jobLock = NSLock()
+    private static let jobLimit = 2048
+    private var pendingJobs = 0
+    private var writeFailure: String?
+    // The fields below, except submittedFrames and finalized, are owned by disk.
     private var eventBuffer = Data()
-    private(set) var frames: UInt64 = 0
+    private var submittedFrames: UInt64 = 0
+    private var frames: UInt64 = 0
     private var firstSample: Double?
     private var lastSample: Double?
     private var discontinuities = 0
     private var finalized: [String: Any]?
 
-    init(path: String, rate: Double, metadata: [String: Any]) throws {
+    init(path: String, rate: Double, metadata: [String: Any], audioOnly: Bool = false) throws {
         guard path.hasPrefix("/"), path.lowercased().hasSuffix(".wav"),
               rate.isFinite, (8000 ... 192000).contains(rate) else {
             throw LabError.message("录音路径或实际采样率无效。")
@@ -28,35 +35,49 @@ final class DiagnosticRecording {
         // separately and retain this exact request for I/O and status fields.
         self.wavPath = path
         self.pathIdentity = Self.canonicalPath(path)
-        self.eventsPath = String(path.dropLast(4)) + ".events.jsonl"
+        self.eventsPath = audioOnly ? nil : String(path.dropLast(4)) + ".events.jsonl"
         self.rate = rate
         let audioFD = open(self.wavPath, O_WRONLY | O_CREAT | O_EXCL, 0o600)
         guard audioFD >= 0 else { throw LabError.message("无法创建录音文件，或同名文件已存在。") }
         audio = FileHandle(fileDescriptor: audioFD, closeOnDealloc: true)
-        let eventsFD = open(self.eventsPath, O_WRONLY | O_CREAT | O_EXCL, 0o600)
-        guard eventsFD >= 0 else {
-            try? audio.close(); try? FileManager.default.removeItem(atPath: self.wavPath)
-            throw LabError.message("无法创建录音诊断文件，或同名文件已存在。")
+        if let eventsPath {
+            let eventsFD = open(eventsPath, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+            guard eventsFD >= 0 else {
+                try? audio.close(); try? FileManager.default.removeItem(atPath: self.wavPath)
+                throw LabError.message("无法创建录音诊断文件，或同名文件已存在。")
+            }
+            events = FileHandle(fileDescriptor: eventsFD, closeOnDealloc: true)
+        } else {
+            events = nil
         }
-        events = FileHandle(fileDescriptor: eventsFD, closeOnDealloc: true)
         do {
             try audio.write(contentsOf: Self.header(rate: rate, frames: 0))
-            try appendEvent(["type": "recording_start", "host_seconds": startedHost,
-                "sample_rate": rate, "channels": 1, "sample_format": "float32_le",
-                "audio_processing": "raw_before_gate_and_dsp", "metadata": metadata])
+            if capturesDiagnostics {
+                try writeEvent(["type": "recording_start", "host_seconds": startedHost,
+                    "sample_rate": rate, "channels": 1, "sample_format": "float32_le",
+                    "audio_processing": "raw_before_gate_and_dsp", "metadata": metadata])
+            }
         } catch {
-            try? audio.close(); try? events.close()
+            try? audio.close(); try? events?.close()
             try? FileManager.default.removeItem(atPath: self.wavPath)
-            try? FileManager.default.removeItem(atPath: self.eventsPath)
+            if let eventsPath { try? FileManager.default.removeItem(atPath: eventsPath) }
             throw error
         }
     }
 
+    var capturesDiagnostics: Bool { events != nil }
+
     var status: [String: Any] {
-        ["type": "recording", "active": finalized == nil, "finalized": finalized != nil,
-         "wav_path": wavPath, "events_path": eventsPath, "sample_rate": rate,
-         "channels": 1, "frames": frames, "duration_seconds": Double(frames) / rate,
-         "started_host_seconds": startedHost, "discontinuities": discontinuities]
+        var result: [String: Any] = ["type": "recording", "active": finalized == nil, "finalized": finalized != nil,
+                                     "wav_path": wavPath, "sample_rate": rate,
+                                     "channels": 1, "frames": submittedFrames, "duration_seconds": Double(submittedFrames) / rate,
+                                     "started_host_seconds": startedHost, "discontinuities": 0]
+        if let eventsPath {
+            result["events_path"] = eventsPath
+        } else {
+            result["audio_only"] = true
+        }
+        return result
     }
 
     static func canonicalPath(_ path: String) -> String {
@@ -76,68 +97,109 @@ final class DiagnosticRecording {
     func append(samples: UnsafePointer<Float>, times: UnsafePointer<Double>,
                 availableTimes: UnsafePointer<Double>?, count: Int) throws {
         guard finalized == nil, count > 0 else { return }
-        // RIFF32 is ample for a short calibration; finalize before its size overflows.
-        guard frames + UInt64(count) <= UInt64((UInt32.max - 48) / 4) else {
+        // RIFF32 is bounded. Reserve the exact offset before handing the
+        // immutable copy into the writer; the capture buffers are reusable.
+        guard submittedFrames + UInt64(count) <= UInt64((UInt32.max - 48) / 4) else {
             throw LabError.message("诊断录音超过 WAV 文件大小限制。")
         }
         let start = times[0], end = times[count - 1]
-        var gap = 0.0
-        if let previous = lastSample, start.isFinite {
-            gap = start - previous - 1 / rate
-            if abs(gap) > 0.001 { discontinuities += 1 }
+        let availableStart = availableTimes?[0] ?? start
+        let availableEnd = availableTimes?[count - 1] ?? end
+        let bytes = Data(bytes: samples, count: count * MemoryLayout<Float>.size)
+        try enqueue { [self] in
+            try audio.write(contentsOf: bytes)
+            let offset = frames
+            frames += UInt64(count)
+            let gap = lastSample.map { start - $0 - 1 / rate } ?? 0
+            if gap.isFinite && abs(gap) > 0.001 { discontinuities += 1 }
+            if firstSample == nil && start.isFinite { firstSample = start }
+            if end.isFinite { lastSample = end }
+            guard capturesDiagnostics else { return }
+            try writeEvent(["type": "audio_block", "frame_offset": offset, "frame_count": count,
+                "sample_host_start": finite(start), "sample_host_end": finite(end),
+                "available_host_start": finite(availableStart), "available_host_end": finite(availableEnd),
+                "gap_seconds": gap.isFinite ? gap : 0])
         }
-        if firstSample == nil && start.isFinite { firstSample = start }
-        if end.isFinite { lastSample = end }
-        // The synchronous write borrows the consumer's buffer for this call.
-        // macOS is little endian, so the float WAV needs no conversion.
-        let bytes = Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: samples),
-                         count: count * MemoryLayout<Float>.size, deallocator: .none)
-        try audio.write(contentsOf: bytes)
-        let offset = frames
-        frames += UInt64(count)
-        try appendEvent(["type": "audio_block", "frame_offset": offset, "frame_count": count,
-            "sample_host_start": finite(start), "sample_host_end": finite(end),
-            "available_host_start": finite(availableTimes?[0] ?? start),
-            "available_host_end": finite(availableTimes?[count - 1] ?? end),
-            "gap_seconds": gap.isFinite ? gap : 0])
+        submittedFrames += UInt64(count)
     }
 
     func appendEvent(_ value: [String: Any]) throws {
-        guard finalized == nil else { return }
-        // The sidecar preserves event order. Object keys need no collation on the live consumer.
+        guard capturesDiagnostics, finalized == nil else { return }
+        try enqueue { [self] in try writeEvent(value) }
+    }
+
+    private func enqueue(_ operation: @escaping () throws -> Void) throws {
+        jobLock.lock()
+        if let failure = writeFailure {
+            jobLock.unlock()
+            throw LabError.message(failure)
+        }
+        guard pendingJobs < Self.jobLimit else {
+            jobLock.unlock()
+            throw LabError.message("The native recording writer queue filled up. The saved prefix is retained.")
+        }
+        pendingJobs += 1
+        jobLock.unlock()
+        disk.async { [self] in
+            jobLock.lock()
+            let shouldWrite = writeFailure == nil
+            jobLock.unlock()
+            var errorText: String?
+            if shouldWrite {
+                do { try operation() }
+                catch { errorText = String(describing: error) }
+            }
+            jobLock.lock()
+            if let errorText { writeFailure = errorText }
+            pendingJobs -= 1
+            jobLock.unlock()
+        }
+    }
+
+    private func writeEvent(_ value: [String: Any]) throws {
         let bytes = try JSONSerialization.data(withJSONObject: value)
         eventBuffer.append(bytes); eventBuffer.append(10)
-        // Bound buffering and batch the small pitch/onset records into fewer writes.
         if eventBuffer.count >= 32768 { try flushEvents() }
     }
 
     func finish(reason: String, diagnostics: [String: Any] = [:]) -> [String: Any] {
         if let result = finalized { return result }
-        var result = status
-        result["active"] = false; result["finalized"] = true
-        result["reason"] = reason; result["ended_host_seconds"] = probe_host_seconds()
-        result["first_sample_host_seconds"] = firstSample
-        result["last_sample_host_seconds"] = lastSample
-        result["diagnostics"] = diagnostics
-        do {
-            try audio.seek(toOffset: 0)
-            try audio.write(contentsOf: Self.header(rate: rate, frames: frames))
-            try audio.synchronize()
-            result["ok"] = diagnostics["recording_error"] == nil
-            if let error = diagnostics["recording_error"] { result["error"] = error }
-            try appendEvent(result.merging(["type": "recording_end"]) { _, latest in latest })
-            try flushEvents()
-            try events.synchronize()
-        } catch {
-            result["ok"] = false; result["error"] = String(describing: error)
+        let endedHost = probe_host_seconds()
+        let result = disk.sync { [self] in
+            // Serialize the seal after the last accepted sample/event.
+            var result = status
+            result["active"] = false; result["finalized"] = true
+            result["frames"] = frames; result["duration_seconds"] = Double(frames) / rate
+            result["reason"] = reason; result["ended_host_seconds"] = endedHost
+            result["first_sample_host_seconds"] = firstSample
+            result["last_sample_host_seconds"] = lastSample
+            result["discontinuities"] = discontinuities
+            var evidence = diagnostics
+            if let failure = writeFailure { evidence["recording_error"] = failure }
+            if capturesDiagnostics { result["diagnostics"] = evidence }
+            do {
+                try audio.seek(toOffset: 0)
+                try audio.write(contentsOf: Self.header(rate: rate, frames: frames))
+                try audio.synchronize()
+                result["ok"] = evidence["recording_error"] == nil
+                if let error = evidence["recording_error"] { result["error"] = error }
+                if let events {
+                    try writeEvent(result.merging(["type": "recording_end"]) { _, latest in latest })
+                    try flushEvents()
+                    try events.synchronize()
+                }
+            } catch {
+                result["ok"] = false; result["error"] = String(describing: error)
+            }
+            try? audio.close(); try? events?.close()
+            return result
         }
-        try? audio.close(); try? events.close()
         finalized = result
         return result
     }
 
     private func flushEvents() throws {
-        guard !eventBuffer.isEmpty else { return }
+        guard let events, !eventBuffer.isEmpty else { return }
         try events.write(contentsOf: eventBuffer)
         eventBuffer.removeAll(keepingCapacity: true)
     }

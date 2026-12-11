@@ -21,6 +21,7 @@ var _root: Control
 var _primary: Control
 var _back: Callable
 var _direct_actions: Dictionary = {}
+var _extra_start_margin_db: Dictionary = {}
 var _used_onsets: Dictionary = {}
 var _onset_strings: Dictionary = {}
 var _candidate_onsets: Dictionary = {}
@@ -32,11 +33,13 @@ var _last_pitch_usec := -1
 var _last_onset_key := ""
 
 
-func configure(root_control: Control, primary_control: Control, back_action: Callable, direct_actions: Dictionary = {}) -> void:
+func configure(root_control: Control, primary_control: Control, back_action: Callable,
+		direct_actions: Dictionary = {}, extra_start_margin_db: Dictionary = {}) -> void:
 	_root = root_control
 	_primary = primary_control
 	_back = back_action
 	_direct_actions = direct_actions.duplicate()
+	_extra_start_margin_db = extra_start_margin_db.duplicate()
 	_clear_hold()
 	var controls := _controls()
 	if not controls.is_empty() and _focused(controls) == null:
@@ -84,8 +87,9 @@ func handle_pitch(lane: int, pitch: Dictionary, selected_lane: int) -> void:
 		_clear_hold()
 		return
 	_expire_hold(now)
+	var margin := MENU_START_MARGIN_DB + float(_extra_start_margin_db.get(string_number, 0.0))
 	if _candidate_class != string_number or _candidate_lane != lane or _candidate_session != session:
-		if not _can_start(pitch, gate):
+		if not _can_start(pitch, gate, margin):
 			_consume_onset(key)
 			_clear_hold()
 			return
@@ -94,7 +98,7 @@ func handle_pitch(lane: int, pitch: Dictionary, selected_lane: int) -> void:
 		_candidate_lane = lane
 		_candidate_session = session
 		_hold_started_usec = now
-	elif not _candidate_onsets.has(key) and not _can_start(pitch, gate):
+	elif not _candidate_onsets.has(key) and not _can_start(pitch, gate, margin):
 		_consume_onset(key)
 		return
 	_onset_strings[key] = string_number
@@ -129,11 +133,11 @@ static func onset_age_ms(pitch: Dictionary) -> float:
 	return (decision_time - available_time) * 1000.0 if decision_time > 0 and available_time > 0 else INF
 
 
-static func _can_start(pitch: Dictionary, gate: Dictionary) -> bool:
+static func _can_start(pitch: Dictionary, gate: Dictionary, margin_db: float) -> bool:
 	var level := float(pitch.get("rms_db", -INF))
 	var opening := float(gate.get("effective_db", INF))
 	var age := onset_age_ms(pitch)
-	return is_finite(level) and is_finite(opening) and level >= opening + MENU_START_MARGIN_DB and age >= 0 and age <= MAX_ONSET_AGE_MS
+	return is_finite(level) and is_finite(opening) and level >= opening + margin_db and age >= 0 and age <= MAX_ONSET_AGE_MS
 
 
 func hold_progress() -> float:

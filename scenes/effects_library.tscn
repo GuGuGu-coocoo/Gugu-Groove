@@ -19,15 +19,14 @@ metadata/ui_color_role = "accent"
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-horizontal_scroll_mode = 3
+horizontal_scroll_mode = 4
+vertical_scroll_mode = 0
 follow_focus = true
 
-[node name="Tiles" type="GridContainer" parent="Scroll"]
+[node name="Tiles" type="HBoxContainer" parent="Scroll"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 8
-columns = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
 
 [node name="Example" parent="Scroll/Tiles" instance=ExtResource("tile")]
 layout_mode = 2

@@ -4,6 +4,7 @@
 This never plays or uploads audio. It reports evidence from the saved input,
 not an assumed cause of a player's misses. Run after the recording is finalized:
   python3 tools/analyze_calibration_recording.py recordings/session.wav
+  python3 tools/analyze_calibration_recording.py recordings/TIME_SONG --take 1
 """
 from __future__ import annotations
 
@@ -11,14 +12,19 @@ import argparse
 import array
 import csv
 from collections import Counter
+from contextlib import contextmanager
+import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import statistics
 import struct
 import sys
+import tempfile
 
 import offline_audio
+from recording_archive import RecordingArchive
 
 
 def read_wav(path: Path, include_samples: bool = False) -> dict:
@@ -90,14 +96,19 @@ def read_wav(path: Path, include_samples: bool = False) -> dict:
 
 
 def read_events(path: Path) -> list[dict]:
-    events = []
     with path.open(encoding="utf-8") as source:
-        for line_number, line in enumerate(source, 1):
-            if line.strip():
-                value = json.loads(line)
-                if not isinstance(value, dict):
-                    raise ValueError(f"{path.name}:{line_number} is not an event object")
-                events.append(value)
+        return parse_events(source, path.name)
+
+
+def parse_events(source, filename: str) -> list[dict]:
+    events = []
+    for line_number, line in enumerate(source, 1):
+        if not line.strip():
+            continue
+        value = json.loads(line)
+        if not isinstance(value, dict):
+            raise ValueError(f"{filename}:{line_number} is not an event object")
+        events.append(value)
     return events
 
 
@@ -114,7 +125,10 @@ def percentile(values: list[float], fraction: float) -> float | None:
 def summarize(wav: Path, events_path: Path | None = None, audio: dict | None = None) -> dict:
     audio = audio if audio is not None else read_wav(wav)
     event_file = events_path or wav.with_suffix(".events.jsonl")
-    events = read_events(event_file)
+    return summarize_events(wav, event_file, audio, read_events(event_file))
+
+
+def summarize_events(wav: Path, event_file: Path, audio: dict, events: list[dict]) -> dict:
     starts = [event for event in events if event.get("type") == "recording_start"]
     ends = [event for event in events if event.get("type") == "recording_end"]
     onsets = [event for event in events if event.get("type") == "onset"]
@@ -188,7 +202,28 @@ TARGET_CONTRACT_FIELDS = ("attack_required", "pitch_required", "tie_continuation
 
 
 def _score_position(note: dict) -> tuple:
-    return note.get("loop_round"), note.get("chart_due_usec", note.get("due_usec")), note.get("midi"), note.get("string")
+    return note.get("loop_round") or 1, note.get("chart_due_usec", note.get("due_usec")), note.get("midi"), note.get("string")
+
+
+def _target_ids_by_position(by_id: dict[int, dict]) -> dict[tuple, list[int]]:
+    positions: dict[tuple, list[int]] = {}
+    for target_id, target in by_id.items():
+        position = _score_position(target)
+        if None not in position[1:]:
+            positions.setdefault(position, []).append(target_id)
+    return positions
+
+
+def _judged_target_id(event: dict, by_id: dict[int, dict], positions: dict[tuple, list[int]]) -> int | None:
+    target_id = int(event.get("id", -1))
+    position = _score_position(event)
+    # Legacy events may contain only a scheduled ID. When a complete position
+    # disagrees with the ID, require a unique voice before remapping it.
+    target = by_id.get(target_id)
+    if target is not None and (None in position[1:] or _score_position(target) == position):
+        return target_id
+    matches = positions.get(position, [])
+    return matches[0] if len(matches) == 1 else None
 
 
 def game_session(game_events: list[dict]) -> dict:
@@ -204,6 +239,7 @@ def game_session(game_events: list[dict]) -> dict:
         if event.get("type") == "target" and isinstance(event.get("note"), dict):
             target = event["note"]
             by_id.setdefault(int(target.get("id", -1)), target)
+    positions = _target_ids_by_position(by_id)
     # Finite GP headers can use source IDs while judges use scheduled IDs.
     # Only reconcile explicit automatic grades, at the same score position.
     assisted_positions: dict[tuple, list[int]] = {}
@@ -211,8 +247,10 @@ def game_session(game_events: list[dict]) -> dict:
         if target.get("score_assist"):
             assisted_positions.setdefault(_score_position(target), []).append(target_id)
     for event in game_events:
-        if event.get("type") == "chord_voice_omitted" and event["id"] in by_id:
-            by_id[event["id"]] = dict(by_id[event["id"]], chord_voice_omitted=True)
+        if event.get("type") == "chord_voice_omitted":
+            omitted_id = _judged_target_id(event, by_id, positions)
+            if omitted_id is not None:
+                by_id[omitted_id] = dict(by_id[omitted_id], chord_voice_omitted=True)
         if event.get("type") != "judge" or event.get("reason") != "score_conflict":
             continue
         target_id = int(event["id"])
@@ -227,7 +265,8 @@ def game_session(game_events: list[dict]) -> dict:
     return session
 
 
-def native_onset_evidence(events: list[dict], game_events: list[dict]) -> list[dict]:
+def native_onset_evidence(events: list[dict], game_events: list[dict],
+                          target_ids: dict[int, int | None] | None = None) -> list[dict]:
     """Follow each actual native onset, never a target's overlapping hit window."""
     by_time: dict[float, dict] = {}
     for event in events:
@@ -274,9 +313,10 @@ def native_onset_evidence(events: list[dict], game_events: list[dict]) -> list[d
                         confirmation[field] = min(confirmation.get(field, value), value)
 
     records = sorted(by_time.values(), key=lambda record: record["sample_host_seconds"])
-    for event in game_events:
+    for index, event in enumerate(game_events):
         if event.get("type") != "judge" or event.get("grade") not in HIT_GRADES or event.get("reason") == "score_conflict":
             continue
+        target_id = int(event.get("id", -1)) if target_ids is None else target_ids.get(index)
         sample = float(event.get("onset_host_seconds", 0))
         onset_id = event.get("onset_id")
         explicit = sample > 0 or onset_id is not None and onset_id > 0
@@ -296,16 +336,20 @@ def native_onset_evidence(events: list[dict], game_events: list[dict]) -> list[d
                     and confirmation.get("first_game_received_usec") is not None
                     and abs(confirmation["first_game_received_usec"] - received) <= 1000
                     for confirmation in record["confirmations"].values())]
-        if len(candidates) == 1:
+        if len(candidates) == 1 and target_id is not None:
             candidates[0]["judgments"].append({
-                "id": int(event.get("id", -1)), "grade": event["grade"],
+                "id": target_id, "grade": event["grade"],
                 "reason": event.get("reason"),
                 "received_usec": event.get("received_usec"), "inferred": not explicit,
                 "association": "received_batch" if not explicit else "onset_identity",
             })
-        elif len(candidates) > 1:
+        elif candidates and target_id is None:
             for record in candidates:
                 record["unresolved_judgments"].append({"id": int(event.get("id", -1)),
+                    "inferred": not explicit, "reason": "unresolved_target_identity"})
+        elif len(candidates) > 1:
+            for record in candidates:
+                record["unresolved_judgments"].append({"id": target_id,
                     "inferred": not explicit, "reason": "ambiguous_onset_identity" if explicit else "ambiguous_received_batch"})
     for record in records:
         record["confirmations"] = list(record["confirmations"].values())
@@ -336,9 +380,15 @@ def correlate_game(events: list[dict], game_events: list[dict]) -> dict:
     summaries = [event["summary"] for event in game_events
                  if event.get("type") in {"end", "pause"} and isinstance(event.get("summary"), dict)]
     judgments: dict[int, list[dict]] = {}
-    for event in game_events:
+    target_ids: dict[int, int | None] = {}
+    by_id = {int(target.get("id", -1)): target for target in targets}
+    positions = _target_ids_by_position(by_id)
+    for index, event in enumerate(game_events):
         if event.get("type") == "judge" and event.get("extra") is not True and event.get("reason") != "score_conflict":
-            judgments.setdefault(int(event.get("id", -1)), []).append(event)
+            target_id = _judged_target_id(event, by_id, positions)
+            target_ids[index] = target_id
+            if target_id is not None:
+                judgments.setdefault(target_id, []).append(event)
     stop_ticks = [int(event["received_usec"]) for event in game_events
                   if event.get("type") in {"end", "pause"} and event.get("received_usec") is not None]
     native_ends = [float(event["ended_host_seconds"]) for event in events
@@ -465,26 +515,65 @@ def correlate_game(events: list[dict], game_events: list[dict]) -> dict:
             "practice_transport": bool(session.get("practice_transport")),
             "scoring": session.get("scoring"), "summary": summaries[-1] if summaries else {},
             "extra_wrong_count": len(extra_wrong), "extra_wrong_events": extra_wrong,
-            "native_onset_evidence": native_onset_evidence(events, game_events),
+            "native_onset_evidence": native_onset_evidence(events, game_events, target_ids),
             "interpretation": "证据分类不是真值。单音YIN只能核对明确单音攻击，GP复音、技巧及连音/延续尚未独立验证。这里只区分记录的起音可用时刻接受窗与确认/接收截止，未重放相邻目标归属和逐目标held_seconds；稳定主音不能替代GP显式新攻击分量。"}
 
 
 def analyze_recording(wav: Path, events_path: Path | None = None, game_path: Path | None = None) -> dict:
+    if events_path is None and game_path is None:
+        archive, segment = RecordingArchive.for_wav(wav)
+        if archive is not None and archive.schema_version == 2:
+            return analyze_archive_take(archive, segment)
     pcm = read_wav(wav, include_samples=True)
-    samples = pcm.pop("samples")
-    result = summarize(wav, events_path, pcm)
-    native_events = read_events(events_path or wav.with_suffix(".events.jsonl"))
+    event_file = events_path or wav.with_suffix(".events.jsonl")
     game_file = game_path or wav.with_suffix(".game.jsonl")
     game_events = read_events(game_file) if game_file.exists() else []
+    if game_path is not None and not game_events:
+        raise ValueError(f"Game sidecar does not exist or is empty: {game_file}")
+    return analyze_take_data(wav, event_file, game_file, pcm, read_events(event_file), game_events)
+
+
+def analyze_take_data(wav: Path, event_file: Path, game_file: Path, pcm: dict,
+                      native_events: list[dict], game_events: list[dict],
+                      incomplete_reason: str | None = None) -> dict:
+    samples = pcm.pop("samples")
+    result = summarize_events(wav, event_file, pcm, native_events)
     session = game_session(game_events) if game_events else result.get("metadata", {})
     result["offline_audio"] = offline_audio.analyze(samples, pcm["rate"], native_events, session)
-    if game_events:
+    if incomplete_reason:
+        result["recording_incomplete"] = incomplete_reason
+    elif game_events:
         result["game_path"] = str(game_file)
         result["game"] = correlate_game(native_events, game_events)
         offline_audio.attach_evidence(result["game"], result["offline_audio"], float(session.get("hit_window_ms", 250)), REASON_TEXT)
-    elif game_path is not None:
-        raise ValueError(f"Game sidecar does not exist or is empty: {game_file}")
     return result
+
+
+def analyze_archive_take(archive: RecordingArchive, take) -> dict:
+    segment = archive.segment(take)
+    if archive.archive_state == "pending" or archive.manifest.get("status") == "recording":
+        raise ValueError("Recording is still being saved; try again after archival")
+    with archive.source(segment, "wav") as wav:
+        pcm = read_wav(wav, include_samples=True)
+    event_file = archive.member(segment, "events")
+    game_file = archive.member(segment, "game")
+    with archive.open_text(segment, "events") as source:
+        native_events = parse_events(source, event_file.name)
+    game_events = []
+    if archive.schema_version == 2 or game_file.is_file():
+        with archive.open_text(segment, "game") as source:
+            game_events = parse_events(source, game_file.name)
+    incomplete_reason = None
+    if archive.schema_version == 2:
+        end = native_events[-1] if native_events else {}
+        diagnostics = end.get("diagnostics", {})
+        lost_frames = isinstance(diagnostics, dict) and bool(diagnostics.get("dropped_frames"))
+        if (segment.get("status") == "failed" or segment.get("trace_error") or lost_frames
+                or not end.get("ok") or not end.get("finalized") or end.get("frames") != pcm["frames"]
+                or end.get("type") != "recording_end" or not game_events or game_events[-1].get("type") != "end"):
+            incomplete_reason = str(segment.get("trace_error") or segment.get("error") or "录音或判定记录未完整收尾")
+    return analyze_take_data(archive.member(segment, "wav"), event_file, game_file, pcm,
+                             native_events, game_events, incomplete_reason)
 
 
 def note_name(midi) -> str:
@@ -548,6 +637,8 @@ def markdown_report(result: dict) -> str:
             observation = note.get("attribution_evidence", note["evidence"])
             lines.append(f"| {note['id'] + 1} | {note['beat']} | {second} | {note_name(note['expected_midi'])} / {heard} | {delta} | {observation}；实时：{note['evidence']} |")
         lines += ["", "录音安静不能证明玩家没弹，也可能是硬件静音或输入路由；缺口、不明确的攻击、叠音或不稳定音高不强行归因。"]
+    elif result.get("recording_incomplete"):
+        lines += [f"录音资料不完整：{result['recording_incomplete']}。缺失的数据不计为漏识别或漏弹。"]
     else:
         lines += ["没有找到游戏拍点侧录，只能分析音频与原生识别事件，无法逐音判断 MISS。"]
     lines += ["", "完整逐音证据见 `.analysis.json`，可筛选表见 `.notes.csv`；原始 WAV 与事件文件保留供复查。", ""]
@@ -558,7 +649,7 @@ def write_notes_csv(result: dict, path: Path) -> None:
     columns = ["note_id", "beat", "string", "fret", "duration_beats", "expected_note", "expected_midi", "game_grades",
                "live_confirmed_midi", "wav_seconds", "offline_note", "offline_midi", "offline_periodicity", "offline_onset_delta_ms",
                "attribution", "attribution_evidence", "live_reason"]
-    with path.open("w", newline="", encoding="utf-8-sig") as output:
+    with atomic_text_file(path, encoding="utf-8-sig") as output:
         writer = csv.DictWriter(output, fieldnames=columns)
         writer.writeheader()
         for note in result.get("game", {}).get("notes", []):
@@ -574,26 +665,129 @@ def write_notes_csv(result: dict, path: Path) -> None:
                              "attribution_evidence": note.get("attribution_evidence"), "live_reason": note["reason"]})
 
 
+@contextmanager
+def atomic_text_file(path: Path, encoding: str = "utf-8"):
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding=encoding, newline="", dir=path.parent,
+                                         prefix="." + path.name + "-", suffix=".tmp", delete=False) as target:
+            temporary = Path(target.name)
+            yield target
+            target.flush()
+            os.fsync(target.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def atomic_write(path: Path, content: str) -> None:
+    with atomic_text_file(path) as output:
+        output.write(content)
+
+
+def take_report_prefix(directory: Path, wav_name: str) -> Path:
+    return directory / Path(wav_name.removesuffix(".zst")).stem
+
+
+def write_take_reports(result: dict, prefix: Path) -> tuple[Path, Path]:
+    json_path = Path(str(prefix) + ".analysis.json")
+    markdown_path = Path(str(prefix) + ".analysis.md")
+    atomic_write(markdown_path, markdown_report(result))
+    write_notes_csv(result, Path(str(prefix) + ".notes.csv"))
+    atomic_write(json_path, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+    return markdown_path, json_path
+
+
+def analysis_directory(archive: RecordingArchive) -> Path:
+    directory = archive.folder / "analysis"
+    if directory.is_symlink():
+        raise ValueError("The session's analysis directory cannot be a symbolic link")
+    directory.mkdir(exist_ok=True)
+    return directory
+
+
+def take_report_key(archive: RecordingArchive, segment: dict) -> str:
+    # Include the actual encoded bytes so corrupt or replaced archive members
+    # cannot match a report cached from the verified original.
+    key = hashlib.sha256()
+    integrity = archive.manifest.get("integrity", {})
+    if not isinstance(integrity, dict):
+        raise ValueError("Invalid recording integrity index")
+    metadata = {"schema": archive.schema_version, "archive_state": archive.archive_state,
+                "segment_status": segment.get("status"), "segment_error": segment.get("error"),
+                "trace_error": segment.get("trace_error"),
+                "offline_backend": offline_audio.backend_name()}
+    paths = [Path(__file__), Path(offline_audio.__file__)]
+    for kind in ("wav", "events", "game"):
+        path = archive.member(segment, kind)
+        metadata[kind] = [path.name, integrity.get(path.name), path.is_file()]
+        if path.is_file():
+            paths.append(path)
+    key.update(json.dumps(metadata, sort_keys=True).encode())
+    for path in paths:
+        checksum = hashlib.sha256()
+        with path.open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                checksum.update(chunk)
+        key.update(checksum.digest())
+    return key.hexdigest()
+
+
+def analyze_take_to_directory(archive: RecordingArchive, take, directory: Path) -> tuple[dict, Path, Path]:
+    segment = archive.segment(take)
+    if archive.archive_state == "pending" or archive.manifest.get("status") == "recording":
+        raise ValueError("Recording is still being saved; try again after archival")
+    prefix = take_report_prefix(directory, archive.member(segment, "wav").name)
+    key = take_report_key(archive, segment)
+    json_path = Path(str(prefix) + ".analysis.json")
+    markdown_path = Path(str(prefix) + ".analysis.md")
+    csv_path = Path(str(prefix) + ".notes.csv")
+    if json_path.is_file() and markdown_path.is_file() and csv_path.is_file():
+        try:
+            cached = json.loads(json_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cached = None
+        if isinstance(cached, dict) and cached.get("analysis_source_key") == key:
+            return cached, markdown_path, json_path
+    result = analyze_archive_take(archive, segment)
+    result["analysis_source_key"] = key
+    markdown_path, json_path = write_take_reports(result, prefix)
+    return result, markdown_path, json_path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("wav", type=Path)
+    parser.add_argument("source", type=Path, help="WAV, archived WAV, or recording session directory")
+    parser.add_argument("--take", type=int, help="take index when using a session directory (default: 1)")
     parser.add_argument("--events", type=Path)
     parser.add_argument("--game", type=Path, help="game timing/judgment JSONL; defaults to the WAV's .game.jsonl")
     parser.add_argument("--output-prefix", type=Path, help="report filename prefix; defaults to the WAV basename")
     parser.add_argument("--json", action="store_true", help="print machine-readable summary")
     args = parser.parse_args()
-    result = analyze_recording(args.wav, args.events, args.game)
-    prefix = args.output_prefix or args.wav.with_suffix("")
-    json_path = Path(str(prefix) + ".analysis.json")
-    markdown_path = Path(str(prefix) + ".analysis.md")
-    json_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    markdown_path.write_text(markdown_report(result), encoding="utf-8")
-    write_notes_csv(result, Path(str(prefix) + ".notes.csv"))
+    if args.source.is_dir():
+        archive = RecordingArchive(args.source)
+        take = 1 if args.take is None else args.take
+    else:
+        if args.take is not None:
+            parser.error("--take requires a session directory")
+        archive, take = RecordingArchive.for_wav(args.source)
+    overrides = args.events or args.game or args.output_prefix
+    if archive is not None and (archive.schema_version == 2 or args.source.is_dir() or not overrides):
+        if overrides:
+            parser.error("session reports use their recorded events and the session's analysis directory")
+        result, markdown_path, json_path = analyze_take_to_directory(archive, take, analysis_directory(archive))
+    else:
+        result = analyze_recording(args.source, args.events, args.game)
+        prefix = args.output_prefix or args.source.with_suffix("")
+        if args.output_prefix is None and archive is not None:
+            prefix = analysis_directory(archive) / prefix.name
+        markdown_path, json_path = write_take_reports(result, prefix)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
     audio = result["audio"]
-    print(f"{args.wav.name}: {audio['rate']} Hz, mono, {audio['duration_seconds']:.3f} s")
+    print(f"{Path(result['wav_path']).name}: {audio['rate']} Hz, mono, {audio['duration_seconds']:.3f} s")
     print(f"RMS {audio['rms_dbfs']:.1f} dBFS; peak {audio['peak']:.4f}; clipped samples {audio['clipped_samples']}")
     print(f"Finalized {result['finalized']}; recording OK {result['recording_ok']}; gaps {result['audio_discontinuities']}; frame count matches {result['frame_count_matches_events']}")
     print(f"Onsets {result['onset_count']}; stable pitch confirmations {result['confirmed_onsets']}; unconfirmed onsets {result['onsets_without_stable_pitch']}")

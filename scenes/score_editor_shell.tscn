@@ -1,0 +1,177 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/score_editor_workspace.tscn" id="workspace"]
+[ext_resource type="PackedScene" path="res://scenes/score_editor_metadata.tscn" id="metadata"]
+
+[sub_resource type="StyleBoxFlat" id="workspace_surface"]
+resource_local_to_scene = true
+bg_color = Color(0.105, 0.1, 0.11, 1)
+
+[sub_resource type="StyleBoxFlat" id="navigation_surface"]
+resource_local_to_scene = true
+content_margin_left = 12.0
+content_margin_top = 3.0
+content_margin_right = 12.0
+content_margin_bottom = 3.0
+bg_color = Color(0.14, 0.134, 0.146, 1)
+border_width_bottom = 1
+border_color = Color(0.7, 0.68, 0.64, 0.24)
+
+[node name="ScoreEditorShell" type="PanelContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("workspace_surface")
+
+[node name="Layout" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Navigation" type="PanelContainer" parent="Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("navigation_surface")
+
+[node name="Actions" type="HBoxContainer" parent="Layout/Navigation"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BackButton" type="Button" parent="Layout/Navigation/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+text = "返回上一页"
+theme_type_variation = &"ScoreEditorButton"
+theme_override_font_sizes/font_size = 14
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="HomeButton" type="Button" parent="Layout/Navigation/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+text = "返回主菜单"
+theme_type_variation = &"ScoreEditorButton"
+theme_override_font_sizes/font_size = 14
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="WorkspaceBar" type="HBoxContainer" parent="Layout/Navigation/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="EditorMenuDivider" type="VSeparator" parent="Layout/Navigation/Actions/WorkspaceBar"]
+layout_mode = 2
+
+[node name="EditorFileMenu" type="MenuButton" parent="Layout/Navigation/Actions/WorkspaceBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+flat = false
+text = "editor.workbench.file"
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="EditorScoreMenu" type="MenuButton" parent="Layout/Navigation/Actions/WorkspaceBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+flat = false
+text = "editor.workbench.score"
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="EditorTrack" type="OptionButton" parent="Layout/Navigation/Actions/WorkspaceBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 28)
+layout_mode = 2
+disabled = true
+fit_to_longest_item = false
+clip_text = true
+text_overrun_behavior = 3
+theme_type_variation = &"ScoreEditorOption"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_width = true
+
+[node name="EditorAddTrack" type="Button" parent="Layout/Navigation/Actions/WorkspaceBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+disabled = true
+text = "editor.notes.add_track"
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_width = true
+metadata/layout_owned_style = true
+
+[node name="EditorScoreInfo" type="Button" parent="Layout/Navigation/Actions/WorkspaceBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+disabled = true
+text = "曲目信息"
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="EditorTrial" type="Button" parent="Layout/Navigation/Actions/WorkspaceBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+disabled = true
+text = "score_editor_trial"
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="EditorTitle" type="Label" parent="Layout/Navigation/Actions/WorkspaceBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+text_overrun_behavior = 3
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+
+[node name="EditorStatus" type="Label" parent="Layout/Navigation/Actions/WorkspaceBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+text_overrun_behavior = 3
+horizontal_alignment = 2
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+
+[node name="Workspace" parent="Layout" instance=ExtResource("workspace")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Metadata" parent="Layout" instance=ExtResource("metadata")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Fingering" type="VBoxContainer" parent="Layout"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3

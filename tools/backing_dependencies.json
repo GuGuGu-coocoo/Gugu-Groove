@@ -1,0 +1,22 @@
+{
+  "cache_version": 5,
+  "workflow": [
+    "tools/prepare_backing.py",
+    "tools/backing_dependencies.py",
+    "tools/backing_compiler.py"
+  ],
+  "renderer": {
+    "source": "tools/backing_render.c",
+    "dependencies": [
+      "tools/vendor/tiny_soundfont/tsf.h",
+      "tools/vendor/tiny_soundfont/tml.h"
+    ]
+  },
+  "alignment": {
+    "source": "tools/alignment_features.c",
+    "dependencies": [
+      "tools/auto_backing_alignment.py"
+    ]
+  },
+  "soundfont": "assets/audio/soundfonts/sonivox.sf2"
+}

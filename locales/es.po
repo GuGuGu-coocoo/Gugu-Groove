@@ -1,0 +1,5023 @@
+# Spanish interface catalog. Neutral Spanish for Spain and Latin America.
+# Keep printf placeholders and their order when adding a translation.
+msgid ""
+msgstr ""
+"Project-Id-Version: Gugu Groove\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "editor.setup.pickup"
+msgstr "Anacrusa"
+
+msgid "editor.setup.pickup_hint"
+msgstr "Duración del primer compás en negras. Usa 0 para un compás completo."
+
+msgid "editor.setup.pickup_midi"
+msgstr "Para conservar la anacrusa, elige Guitar Pro o MusicXML."
+
+msgid "editor.parts.action"
+msgstr "Extraer partes…"
+
+msgid "editor.parts.save"
+msgstr "Guardar partes como…"
+
+msgid "editor.parts.suffix"
+msgstr "Partes"
+
+msgid "editor.parts.saved"
+msgstr "Partes guardadas"
+
+msgid "editor.parts.invalid"
+msgstr "No se pudieron identificar las partes o sus grupos en este archivo MusicXML."
+
+msgid "editor.fingering.change_string"
+msgstr "Cambiar cuerda"
+
+msgid "editor.fingering.change_string_hint"
+msgstr "Elige un traste gris en la tablatura para tocar la misma nota en otra cuerda."
+
+msgid "editor.track.timeline_unsupported"
+msgstr "No se puede copiar la tonalidad o el compás de esta pista. Selecciona una parte de guitarra con tonalidad y compás convencionales."
+
+msgid "乐谱预览"
+msgstr "Vista previa de la partitura"
+
+msgid "谱面显示"
+msgstr "Notación"
+
+msgid "显示方式"
+msgstr "Modo de visualización"
+
+msgid "仅六线谱"
+msgstr "Solo tablatura"
+
+msgid "仅五线谱"
+msgstr "Solo pentagrama"
+
+msgid "同时显示"
+msgstr "Ambos"
+
+msgid "接受曲谱默认设置"
+msgstr "Usar la notación predeterminada de la canción"
+
+#. Gameplay display checkbox for the guitar fretboard to the left of the judgment line.
+msgid "notation.show_fretboard"
+msgstr "Mostrar el diapasón a la izquierda"
+
+msgid "隐藏五线谱弦色"
+msgstr "Ocultar los colores de las cuerdas en el pentagrama"
+
+msgid "曲谱未指定谱式时，使用这里选择的显示方式。"
+msgstr "Si la partitura no especifica una notación, se usa la que selecciones aquí."
+
+msgid "上下顺序"
+msgstr "Orden vertical"
+
+msgid "五线谱在上"
+msgstr "Pentagrama arriba"
+
+msgid "六线谱在上"
+msgstr "Tablatura arriba"
+
+msgid "音轨混音"
+msgstr "Mezcla de pistas"
+
+msgid "播放预览"
+msgstr "Escuchar partitura"
+
+msgid "停止预览"
+msgstr "Detener reproducción"
+
+msgid "此处开始"
+msgstr "Reproducir desde aquí"
+
+msgid "试听当前混音"
+msgstr "Escuchar la mezcla actual"
+
+msgid "停止试听当前混音"
+msgstr "Dejar de escuchar la mezcla"
+
+msgid "全部恢复"
+msgstr "Restablecer todo"
+
+msgid "全部选中"
+msgstr "Seleccionar todas"
+
+msgid "恢复默认"
+msgstr "Restablecer"
+
+msgid "全选联动"
+msgstr "Vincular todas las pistas"
+
+msgid "恢复全部音轨默认音量 50%，保留音轨开关"
+msgstr "Restablece el volumen de todas las pistas al 50 % sin cambiar cuáles están activadas."
+
+msgid "勾选全部音轨的联动，不改音量和开关"
+msgstr "Vincula todas las pistas sin cambiar el volumen ni cuáles están activadas."
+
+msgid "取消全选"
+msgstr "Deseleccionar todas"
+
+msgid "取消全部音轨的联动，不改音量和开关"
+msgstr "Desvincula todas las pistas sin cambiar el volumen ni cuáles están activadas."
+
+msgid "选中全部音轨，音量保持不变"
+msgstr "Selecciona todas las pistas y conserva sus volúmenes."
+
+msgid "恢复音量为 50%，保留音轨开关"
+msgstr "Restablece el volumen al 50 % y conserva qué pistas están activadas."
+
+msgid "试听此音轨"
+msgstr "Escuchar esta pista"
+
+msgid "停止试听"
+msgstr "Detener escucha"
+
+msgid "联动"
+msgstr "Vincular"
+
+msgid "选中的音轨按相同比例调节；0% 音轨保持为 0%"
+msgstr "El volumen de las pistas seleccionadas cambia en la misma proporción. Las pistas al 0 % siguen al 0 %."
+
+#. Short vertical tab in the Audio Lab for looking up guitar chord fingerings alongside live input recognition.
+msgid "audio_lab.chords"
+msgstr "Acordes"
+
+#. Startup hint on the calibration tab when the Audio Lab was opened from a paused or completed session.
+msgid "audio_lab.calibration_finish_session"
+msgstr "Vuelve atrás y termina la sesión actual antes de iniciar la calibración."
+
+msgid "和弦指法表"
+msgstr "Diagramas de acordes"
+
+msgid "上一页"
+msgstr "Página anterior"
+
+msgid "下一页"
+msgstr "Página siguiente"
+
+msgid "缩小乐谱"
+msgstr "Alejar partitura"
+
+msgid "放大乐谱"
+msgstr "Acercar partitura"
+
+msgid "区分大小写，如 CM7 或 Cm7"
+msgstr "Distingue mayúsculas y minúsculas, como CM7 y Cm7."
+
+msgid "查找"
+msgstr "Buscar"
+
+msgid "选择和弦"
+msgstr "Seleccionar acorde"
+
+msgid "根音"
+msgstr "Fundamental"
+
+msgid "没有找到这个和弦"
+msgstr "No se encontró este acorde"
+
+msgid "根音在"
+msgstr "Fundamental en"
+
+msgid "第 %s 弦"
+msgid_plural "第 %s 弦"
+msgstr[0] "cuerda %s"
+msgstr[1] "cuerdas %s"
+
+msgctxt "chord strings"
+msgid "、"
+msgstr ", "
+
+msgid "标准调弦 · O 空弦 · X 不弹"
+msgstr "Afinación estándar · O Cuerda al aire · X No tocar"
+
+msgid "双指捏合缩放，双指滑动浏览"
+msgstr "Pellizca con dos dedos para acercar o alejar y desliza dos dedos para desplazarte."
+
+msgid "此轨道没有可预览的乐谱"
+msgstr "Esta pista no tiene una partitura para mostrar."
+
+msgid "score_preview.expand"
+msgstr "Vista previa a pantalla completa"
+
+msgid "score_preview.exit_fullscreen"
+msgstr "Salir de la vista previa a pantalla completa"
+
+#. Full-screen score layout: one printed page across.
+msgid "score_preview.single_page"
+msgstr "Una página"
+
+#. Full-screen score layout: two printed pages side by side.
+msgid "score_preview.two_pages"
+msgstr "Dos páginas"
+
+msgid "界面风格"
+msgstr "Estilo de interfaz"
+
+msgid "界面语言"
+msgstr "Idioma de la interfaz"
+
+msgid "通用"
+msgstr "General"
+
+msgid "曲库"
+msgstr "Biblioteca"
+
+msgid "音乐戏票"
+msgstr "Entrada de concierto"
+
+msgid "黑胶弧幕"
+msgstr "Arco de vinilo"
+
+msgid "开放谱线"
+msgstr "Pentagrama abierto"
+
+msgid "踏板铭牌"
+msgstr "Placa de pedal"
+
+msgid "排练谱夹"
+msgstr "Atril de ensayo"
+
+msgid "玻璃夹层"
+msgstr "Vidrio laminado"
+
+msgid "室内导视"
+msgstr "Señalética interior"
+
+msgid "字体名称"
+msgstr "Nombre de la fuente"
+
+msgid "留空使用默认字体"
+msgstr "Deja el campo vacío para usar la fuente predeterminada."
+
+msgid "应用字体"
+msgstr "Aplicar fuente"
+
+msgid "文字颜色"
+msgstr "Color del texto"
+
+msgid "强调颜色"
+msgstr "Color de énfasis"
+
+msgid "面板颜色"
+msgstr "Color del panel"
+
+msgid "恢复默认颜色"
+msgstr "Restablecer colores"
+
+msgid " · %d 个文件无法读取"
+msgstr " · No se pudieron leer %d archivos"
+
+msgid " · 通道 %d"
+msgstr " · Canal %d"
+
+msgid "%.1f BPM%s · %d/4 拍 · %d 个音符\n约 %d 秒 · %.1f 小节"
+msgstr "%.1f BPM%s · Compás de %d/4 · %d notas\nUnos %d s · %.1f compases"
+
+msgid "%d 分"
+msgstr "%d puntos"
+
+msgid "%d 小节"
+msgstr "%d compases"
+
+msgid "%d 连击"
+msgstr "%d de combo"
+
+msgid "%d 采样点 · %.2f ms"
+msgstr "%d muestras · %.2f ms"
+
+msgid "%d 首 MIDI 曲目"
+msgstr "%d canciones MIDI"
+
+msgid "%d 首 MIDI 曲目%s"
+msgstr "%d canciones MIDI%s"
+
+msgid "%d弦"
+msgstr "Cuerda %d"
+
+msgid "%d弦 · "
+msgstr "Cuerda %d · "
+
+msgid "%d弦 · %s"
+msgstr "Cuerda %d · %s"
+
+msgid "%s    命中 %d / 漏弹 %d / 音高不符 %d"
+msgstr "%s    Aciertos %d / Omitidas %d / Afinación incorrecta %d"
+
+msgid "%s    得分 %d · 连击 %d · 命中 %d / 漏弹 %d"
+msgstr "%s    Puntos %d · Combo %d · Aciertos %d / Omitidas %d"
+
+msgid "%s 不支持请求的 %s Hz，将按设备实际采样率分析。"
+msgstr "%s no admite la frecuencia solicitada de %s Hz. Se usará la frecuencia real del dispositivo."
+
+msgid "%s 实际使用 %s 帧缓冲。"
+msgstr "%s usa un búfer de %s fotogramas."
+
+msgid "%s 实际采样率 %s Hz。"
+msgstr "%s usa una frecuencia de muestreo de %s Hz."
+
+msgid "%s 已断开、采样率或缓冲被更改，或未提供输入。采集已停止，请刷新设备后重试。"
+msgstr "%s se desconectó, cambió de frecuencia o de búfer, o no entrega señal. Se detuvo la captura. Actualiza los dispositivos y vuelve a intentarlo."
+
+msgid "%s 拒绝更改采样率（%s），将读取实际值。"
+msgstr "%s rechazó el cambio de frecuencia de muestreo (%s). Se leerá la frecuencia real."
+
+msgid "%s 采样率切换未确认，将读取实际值。"
+msgstr "%s no confirmó el cambio de frecuencia de muestreo. Se leerá la frecuencia real."
+
+msgid "%s%s\n%d 条可用旋律轨"
+msgstr "%s%s\n%d pistas melódicas disponibles"
+
+msgid "%s：%s"
+msgstr "%s: %s"
+
+msgid "0 分"
+msgstr "0 puntos"
+
+msgid "0 连击"
+msgstr "Combo de 0"
+
+msgid "1 弦 E4"
+msgstr "Cuerda 1 · Mi4"
+
+msgid "1024 · 高音"
+msgstr "1024 · Agudos"
+
+msgid "2 弦 B3"
+msgstr "Cuerda 2 · Si3"
+
+msgid "2048 · 均衡"
+msgstr "2048 · Equilibrado"
+
+msgid "3 弦 G3"
+msgstr "Cuerda 3 · Sol3"
+
+msgid "4 弦 D3"
+msgstr "Cuerda 4 · Re3"
+
+msgid "4096 · 稳定"
+msgstr "4096 · Estable"
+
+msgid "4弦 · 设置"
+msgstr "Cuerda 4 · Ajustes"
+
+msgid "5 弦 A2"
+msgstr "Cuerda 5 · La2"
+
+msgid "6 弦 E2"
+msgstr "Cuerda 6 · Mi2"
+
+msgid "60 BPM · 4/4 · 每小节固定一根空弦 · 一弦 → 六弦"
+msgstr "60 BPM · 4/4 · Una cuerda al aire por compás · De la 1.ª a la 6.ª cuerda"
+
+msgid "A · 吉他声卡（默认）"
+msgstr "A · Interfaz de guitarra (predeterminada)"
+
+msgid "A 和 B 不能选择同一设备的同一通道；单设备测试请关闭 B。"
+msgstr "A y B no pueden usar el mismo canal del mismo dispositivo. Desactiva B para probar un solo dispositivo."
+
+msgid "B · 电脑麦克风"
+msgstr "B · Micrófono del equipo"
+
+msgid "B 比 A %s %.1f ms · %d 次拨弦"
+msgstr "B respecto a A: %s %.1f ms · %d pulsaciones"
+
+msgid "End of Track 事件长度无效。"
+msgstr "La longitud del evento de fin de pista no es válida."
+
+msgid "Gugu Groove"
+msgstr "Gugu Groove"
+
+msgid "MIDI 可变长度数值超过四字节。"
+msgstr "Un valor de longitud variable MIDI supera cuatro bytes."
+
+msgid "MIDI 文件头长度无效。"
+msgstr "La longitud de la cabecera MIDI no es válida."
+
+msgid "MIDI 每四分音符的 tick 数不能为零。"
+msgstr "Los ticks por negra en MIDI no pueden ser cero."
+
+msgid "MIDI 通道事件的数据字节无效。"
+msgstr "El evento de canal MIDI tiene un byte de datos no válido."
+
+msgid "MIDI 速度不能为零。"
+msgstr "El tempo MIDI no puede ser cero."
+
+msgid "MIDI 音轨数量与文件类型不符。"
+msgstr "El número de pistas MIDI no coincide con el tipo de archivo."
+
+msgid "PERFECT · GOOD · EARLY 偏早 · LATE 偏晚 · MISS"
+msgstr "PERFECT · GOOD · EARLY (temprano) · LATE (tarde) · MISS"
+
+msgid "Set Tempo 事件长度必须为三字节。"
+msgstr "El evento de tempo debe tener tres bytes."
+
+msgid "Time Signature 事件长度必须为四字节。"
+msgstr "El evento de compás debe tener cuatro bytes."
+
+msgid "‹ 返回上一页"
+msgstr "‹ Volver"
+
+msgid "‹ 返回上一页 · 4弦"
+msgstr "‹ Volver · Cuerda 4"
+
+msgid "一弦空弦 E4 · %s · 第 %d / 2 小节"
+msgstr "Primera cuerda al aire (Mi4) · %s · Compás %d de 2"
+
+msgid "不是标准 MIDI 文件（缺少 MThd 文件头）。"
+msgstr "No es un archivo MIDI estándar. Falta la cabecera MThd."
+
+msgid "中文"
+msgstr "中文"
+
+msgid "事件数量过多，请拆分曲谱。"
+msgstr "Hay demasiados eventos. Divide la partitura en archivos más pequeños."
+
+msgid "事件无效"
+msgstr "Evento no válido"
+
+msgid "仅一弦空弦 E4"
+msgstr "Solo la primera cuerda al aire (Mi4)"
+
+msgid "仅支持同步的 MIDI Type 0 / Type 1，暂不支持 Type 2。"
+msgstr "Solo se admiten los formatos MIDI sincronizados 0 y 1. El tipo 2 no es compatible."
+
+msgid "仪表数据发送失败，采集已停止。请检查本机通信或重启游戏。"
+msgstr "No se pudieron enviar los datos del medidor y se detuvo la captura. Revisa la comunicación local o reinicia el juego."
+
+msgid "低于开启线"
+msgstr "Por debajo del umbral de apertura"
+
+msgid "余量 +"
+msgstr "Margen +"
+
+msgid "停止采集"
+msgstr "Detener captura"
+
+msgid "八分音符"
+msgstr "Corchea"
+
+msgid "准备中…"
+msgstr "Preparando…"
+
+msgid "准备开始"
+msgstr "Listo para empezar"
+
+msgid "判定宽容度（近似）"
+msgstr "Tolerancia de evaluación (aprox.)"
+
+msgid "判定宽容度"
+msgstr "Tolerancia de evaluación"
+
+msgid "严格"
+msgstr "Estricta"
+
+msgid "标准"
+msgstr "Normal"
+
+msgid "宽松"
+msgstr "Flexible"
+
+msgid "自定义"
+msgstr "Personalizada"
+
+msgid "谱面滚动"
+msgstr "Desplazamiento de la partitura"
+
+msgid "固定速度"
+msgstr "Velocidad fija"
+
+msgid "自适应缩放"
+msgstr "Escala adaptable"
+
+msgid "数值越大越宽松，下一局生效。\nPERFECT ±%.0f ms，GOOD ±%.0f ms，最外层 ±%.0f ms。"
+msgstr "Un valor mayor aumenta la tolerancia a partir de la próxima partida.\nPERFECT ±%.0f ms, GOOD ±%.0f ms, límite ±%.0f ms."
+
+msgid "刷新设备"
+msgstr "Actualizar dispositivos"
+
+msgid "包含不支持的系统状态 0x%02X。"
+msgstr "Incluye un estado del sistema no compatible: 0x%02X."
+
+msgid "包含标准调弦 0–12 品以外的音高（MIDI %d）；不会自动移调。"
+msgstr "Hay una nota fuera del rango de los trastes 0–12 en afinación estándar (MIDI %d). No se transportará automáticamente."
+
+msgid "单音识别延迟 %.1f ms"
+msgstr "Latencia de detección de nota %.1f ms"
+
+msgid "单音识别延迟 — ms"
+msgstr "Latencia de detección de nota — ms"
+
+msgid "可重新开始，或返回上一页选择曲目。"
+msgstr "Puedes volver a empezar o regresar para seleccionar otra canción."
+
+msgid "合成演示正在运行 · 未测量硬件"
+msgstr "Demostración sintética en marcha · Sin medición física"
+
+msgid "合成演示：B 比 A 晚 25 ms，所有结果来自生成的测试信号，未测量硬件。"
+msgstr "Demostración sintética: B tiene un retraso de 25 ms respecto a A. Los resultados provienen de señales de prueba generadas, sin medir el equipo."
+
+msgid "同步跟拍平均偏差 %+.1f ms · %d 次有效拨弦"
+msgstr "Desfase medio con el pulso %+.1f ms · %d pulsaciones válidas"
+
+msgid "周期性不足"
+msgstr "Periodicidad insuficiente"
+
+msgid "和弦 %s"
+msgstr "Acorde %s"
+
+msgid "和弦候选 %s"
+msgstr "Posible acorde %s"
+
+msgid "候选不唯一 · 分析窗 %.0f ms"
+msgstr "Varios candidatos · Ventana de análisis %.0f ms"
+
+msgid "和弦 —"
+msgstr "Acorde —"
+
+msgid "和弦使用较长的分析窗；这是窗口时长，不是实测识别延迟。频谱匹配分数也不是准确率。"
+msgstr "Los acordes usan una ventana de análisis más larga. Su duración no mide la latencia real ni la coincidencia espectral mide la precisión."
+
+msgid "和弦识别默认开启"
+msgstr "Detección de acordes activada de forma predeterminada"
+
+msgid "和弦识别默认开启 · 等待输入"
+msgstr "Detección de acordes activada · Esperando señal"
+
+msgid "噪声门设置与当前输入数量不一致。"
+msgstr "La configuración de puertas de ruido no coincide con el número de entradas."
+
+msgid "噪声门限或自动余量无效。"
+msgstr "El umbral de ruido o el margen automático no son válidos."
+
+msgid "四分音符"
+msgstr "Negra"
+
+msgid "四拍预备使用设定的节拍器音量。关闭此开关后，演奏中只显示节拍灯。"
+msgstr "La cuenta de cuatro pulsos usa el volumen configurado. Si desactivas esta opción, durante la partida solo se verán los indicadores de pulso."
+
+msgid "存在没有 Note Off 的音符，请重新导出完整 MIDI。"
+msgstr "Hay notas sin evento Note Off. Vuelve a exportar el MIDI completo."
+
+msgid "存在零时长音符，请在 MIDI 中设置音符结束时间。"
+msgstr "Hay notas de duración cero. Define cuándo terminan en el archivo MIDI."
+
+msgid "实验性识别 · 分析窗 %.0f ms"
+msgstr "Detección experimental · Ventana de análisis %.0f ms"
+
+msgid "小星星"
+msgstr "Estrellita"
+
+msgid "尚未采集"
+msgstr "Sin capturar"
+
+msgid "尾音识别中"
+msgstr "Detectando la cola de la nota"
+
+msgid "已应用游戏校准：%+.1f ms"
+msgstr "Calibración del juego aplicada: %+.1f ms"
+
+msgid "已应用延迟补偿"
+msgstr "Compensación de latencia aplicada"
+
+msgid "已应用（%+.1f ms）"
+msgstr "Aplicada (%+.1f ms)"
+
+msgid "已暂停"
+msgstr "En pausa"
+
+msgid "应用校准"
+msgstr "Aplicar calibración"
+
+msgid "应用延迟补偿"
+msgstr "Aplicar compensación de latencia"
+
+msgid "应用校准（%+.1f ms）· 3弦"
+msgstr "Aplicar calibración (%+.1f ms) · Cuerda 3"
+
+msgid "应用校准（等待有效结果）"
+msgstr "Aplicar calibración (esperando un resultado válido)"
+
+msgid "底噪 %.1f · 开启 %.1f · 尾音关闭 %.1f dBFS"
+msgstr "Ruido de fondo %.1f · Apertura %.1f · Cierre de cola %.1f dBFS"
+
+msgid "延迟校准 · 一弦空弦"
+msgstr "Calibrar latencia · Primera cuerda al aire"
+
+msgid "延迟补偿"
+msgstr "Compensación de latencia"
+
+msgid "延迟补偿 %+.1f ms"
+msgstr "Compensación de latencia %+.1f ms"
+
+msgid "延迟补偿 — ms"
+msgstr "Compensación de latencia — ms"
+
+msgid "开启"
+msgstr "Activar"
+
+msgid "开启 %.1f · 尾音关闭 %.1f dBFS · 底噪尚未校准"
+msgstr "Apertura %.1f · Cierre de cola %.1f dBFS · Ruido de fondo sin calibrar"
+
+msgid "当前 %.1f dBFS · %s\n实际缓冲 %d 采样点 / %.2f ms"
+msgstr "Nivel actual %.1f dBFS · %s\nBúfer real: %d muestras / %.2f ms"
+
+msgid "当前原生采集模块支持 macOS 和 Windows。Godot 界面和组件源码可以复用到其他平台。"
+msgstr "El módulo de captura nativo funciona en macOS y Windows. La interfaz de Godot y el código de los componentes se pueden usar en otras plataformas."
+
+msgid "当前输入尚未应用游戏校准"
+msgstr "La entrada actual no tiene calibración aplicada"
+
+msgid "当前延迟补偿：%+.1f ms"
+msgstr "Compensación de latencia actual: %+.1f ms"
+
+msgid "当前延迟补偿：未设置"
+msgstr "Compensación de latencia actual: sin configurar"
+
+msgid "得分 %d / %d · 最高连击 %d"
+msgstr "Puntos %d / %d · Combo máximo %d"
+
+msgid "得分 %d / %d · 最高连击 %d\n输入设置已更改，本轮将重新开始。"
+msgstr "Puntos %d / %d · Combo máximo %d\nLa configuración de entrada cambió. La ronda se reiniciará."
+
+msgid "得分 %d · 连击 %d"
+msgstr "Puntos %d · Combo %d"
+
+msgid "所选输入设备已断开或通道无效，请刷新设备。"
+msgstr "El dispositivo de entrada seleccionado se desconectó o el canal no es válido. Actualiza los dispositivos."
+
+msgid "打开曲谱文件夹"
+msgstr "Abrir carpeta de partituras"
+
+msgid "把 .mid / .midi 放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
+msgstr "Pon los archivos .mid o .midi en la carpeta songs. También puedes crear una subcarpeta por canción. Elige una canción para ver sus datos antes de empezar."
+
+msgid "按音符上的品位跟弹，音符头到线时拨弦"
+msgstr "Toca el traste que indica cada nota cuando su cabeza llegue a la línea."
+
+msgid "操作等待超时。请完成系统麦克风权限提示后重试。"
+msgstr "Se agotó el tiempo de espera. Responde a la solicitud de acceso al micrófono y vuelve a intentarlo."
+
+msgid "文件截断，事件或区块长度超出文件。"
+msgstr "El archivo está truncado: un evento o bloque supera su tamaño."
+
+msgid "文件无法打开。"
+msgstr "No se pudo abrir el archivo."
+
+msgid "新音低于开启线"
+msgstr "Nueva nota por debajo del umbral"
+
+msgid "旋律"
+msgstr "Melodía"
+
+msgid "无法创建本机通信端口。"
+msgstr "No se pudo crear el puerto de comunicación local."
+
+msgid "无法打开 %s 的通道 %s（Core Audio %s）。请检查权限、连接和设备占用。"
+msgstr "No se pudo abrir %s, canal %s (Core Audio %s). Revisa los permisos, la conexión y si otro programa está usando el dispositivo."
+
+msgid "无法演奏此轨道"
+msgstr "No se puede tocar esta pista"
+
+msgid "无法绑定本机通信端口。"
+msgstr "No se pudo enlazar el puerto de comunicación local."
+
+msgid "无法解析"
+msgstr "No se pudo interpretar"
+
+msgid "无法读取曲谱文件夹："
+msgstr "No se pudo leer la carpeta de partituras:"
+
+msgid "早"
+msgstr "Antes"
+
+msgid "晚"
+msgstr "Tarde"
+
+msgid "暂不支持 SMPTE 时间码，请导出为 PPQN 拍点格式。"
+msgstr "El código temporal SMPTE no es compatible. Exporta con la resolución PPQN."
+
+msgid "暂不支持中途变拍号，请导出固定的 3/4 或 4/4 拍曲谱。"
+msgstr "Los cambios de compás aún no son compatibles. Exporta la partitura en 3/4 o 4/4."
+
+msgid "暂停 · 空格"
+msgstr "Pausa · Espacio"
+
+msgid "暂只支持固定的 3/4 或 4/4 拍曲谱。"
+msgstr "Solo se admiten partituras con compás de 3/4 o 4/4 fijo."
+
+msgid "曲目信息"
+msgstr "Información de la canción"
+
+msgid "曲谱无法开始，请返回选曲检查旋律轨。"
+msgstr "No se puede iniciar la partitura. Vuelve a la selección y revisa la pista melódica."
+
+msgid "未知命令。"
+msgstr "Comando desconocido."
+
+msgid "未知设备"
+msgstr "Dispositivo desconocido"
+
+msgid "本机通信端口无法打开（%s）。"
+msgstr "No se pudo abrir el puerto de comunicación local (%s)."
+
+msgid "本次运行已清除校准，但保存失败。"
+msgstr "Se borró la calibración de esta sesión, pero no se pudo guardar el cambio."
+
+msgid "本轮时钟未同步，请重新校准后应用。"
+msgstr "El reloj de esta ronda no está sincronizado. Vuelve a calibrar antes de aplicar la compensación."
+
+msgid "本轮没有有效命中，请点击“重新校准”再试。"
+msgstr "No hubo pulsaciones válidas. Selecciona «Volver a calibrar» para reintentar."
+
+msgid "标准调弦 E A D G B E · 自动分配 0–12 品\n四拍视觉预备后跟弹；已应用的输入校准继续生效。当前只读谱和判定，保持静音。"
+msgstr "Afinación estándar E A D G B E · Asignación automática a los trastes 0–12\nToca tras la cuenta visual de cuatro pulsos. Se mantiene la calibración de entrada. Esta prueba es silenciosa: solo muestra la partitura y la evaluación."
+
+msgid "校准完成 · 四小节"
+msgstr "Calibración completada · Cuatro compases"
+
+msgid "校准已在本次运行中应用，但保存失败；重启后需重新应用。"
+msgstr "La calibración está aplicada en esta sesión, pero no se pudo guardar. Deberás aplicarla tras reiniciar."
+
+msgid "校准顺序：两小节四分音符 → 两小节八分音符"
+msgstr "Secuencia de calibración: dos compases de negras y dos de corcheas"
+
+msgid "欢乐颂 · 慢速换把练习（0–12品）"
+msgstr "Oda a la alegría · Cambios de posición lentos (trastes 0–12)"
+
+msgid "正在停止采集…"
+msgstr "Deteniendo la captura…"
+
+msgid "正在准备输入…"
+msgstr "Preparando la entrada…"
+
+msgid "正在同时分析输入"
+msgstr "Analizando las entradas a la vez"
+
+msgid "正在打开设备 · 首次使用请允许麦克风权限…"
+msgstr "Abriendo el dispositivo… Permite el acceso al micrófono si es la primera vez."
+
+msgid "正在校准底噪"
+msgstr "Calibrando el ruido de fondo"
+
+msgid "正在生成测试信号…"
+msgstr "Generando una señal de prueba…"
+
+msgid "正在等待麦克风权限，请先完成系统提示。"
+msgstr "Esperando permiso para el micrófono. Responde a la solicitud del sistema."
+
+msgid "正在识别"
+msgstr "Detectando"
+
+msgid "正在连接本机音频引擎…"
+msgstr "Conectando con el motor de audio local…"
+
+msgid "此音轨含同时起奏的不同音高（和弦）；当前测试只判定单音，请选择旋律音轨。"
+msgstr "La pista contiene notas simultáneas (acordes). Esta prueba solo evalúa notas individuales. Selecciona una pista melódica."
+
+msgid "每弦 4 个四分音符，一小节换弦"
+msgstr "4 negras por cuerda. Cambia de cuerda cada compás."
+
+msgid "每弦弹四拍，一小节换下一根弦"
+msgstr "Toca cuatro pulsos por cuerda. Cambia a la siguiente en cada compás."
+
+msgid "每通道采样点数（Samples）。设备实际采用值见采集时的输入提示。"
+msgstr "Número de muestras por canal. El estado de entrada durante la captura indica el valor que usa el dispositivo."
+
+msgid "没有旋律音轨（空文件或只有打击乐通道）。"
+msgstr "No hay pistas melódicas. El archivo está vacío o solo contiene percusión."
+
+msgid "音频实验室"
+msgstr "Herramientas"
+
+msgid "无法打开音频实验室。"
+msgstr "No se pudieron abrir las herramientas."
+
+msgid "清除当前输入的游戏校准"
+msgstr "Borrar la calibración de juego de esta entrada"
+
+msgid "清除当前延迟补偿"
+msgstr "Borrar la compensación de latencia actual"
+
+msgid "清除校准"
+msgstr "Borrar calibración"
+
+msgid "游戏 / 校准使用"
+msgstr "Para juego y calibración"
+
+msgid "游戏校准：已应用当前输入"
+msgstr "Calibración de juego aplicada a esta entrada"
+
+msgid "游戏校准：未应用"
+msgstr "Calibración de juego sin aplicar"
+
+msgid "演奏完成"
+msgstr "Interpretación completa"
+
+msgid "演奏完成 · %d 分 · 最高连击 %d"
+msgstr "Interpretación completa · %d puntos · Combo máximo %d"
+
+msgid "演奏手感"
+msgstr "Sensación al tocar"
+
+msgid "演奏轨道"
+msgstr "Pista para tocar"
+
+msgid "用本轮同步输入的平均偏差修正游戏判定。正数抵消偏晚，负数抵消偏早。"
+msgstr "Corrige la evaluación del juego con el desfase medio de la entrada sincronizada. Usa valores positivos para compensar toques tardíos y negativos para toques adelantados."
+
+msgid "界面语言 / Language"
+msgstr "Idioma de la interfaz"
+
+msgid "启动采集并校准"
+msgstr "Iniciar captura y calibrar"
+
+msgid "空弦练习\n60 BPM · 每弦一小节 · 一弦 → 六弦"
+msgstr "Práctica de cuerdas al aire\n60 BPM · Un compás por cuerda · De la 1.ª a la 6.ª cuerda"
+
+msgid "空弦跟弹"
+msgstr "Práctica con cuerdas al aire"
+
+msgid "第 %d / %d 小节 · %s"
+msgstr "Compás %d de %d · %s"
+
+msgid "第 %d 弦空弦 · %s · 每小节四拍"
+msgstr "Cuerda %d al aire · %s · Cuatro pulsos por compás"
+
+msgid "等待两个输入收到同一次拨弦。"
+msgstr "Esperando que las dos entradas reciban la misma pulsación."
+
+msgid "等待设备"
+msgstr "Esperando dispositivo"
+
+msgid "等待输入"
+msgstr "Esperando señal"
+
+msgid "— dBFS"
+msgstr "— dBFS"
+
+msgid "%.1f dBFS"
+msgstr "%.1f dBFS"
+
+msgid "结束"
+msgstr "Fin"
+
+msgid "绝对门限，越接近 0 越严格。−3 dBFS 会挡住大多数麦克风琴声；这不是音量。"
+msgstr "Umbral absoluto. Cuanto más cerca esté de 0, más estricto será. −3 dBFS bloqueará gran parte de la guitarra captada por un micrófono. Este ajuste no cambia el volumen."
+
+msgid "缺少音频引擎。请先运行 scripts/build_native.sh，再重新打开项目。"
+msgstr "Falta el motor de audio. Ejecuta scripts/build_native.sh y vuelve a abrir el proyecto."
+
+msgid "自动开启线 = 底噪 + 余量；尾音使用较低关闭线。"
+msgstr "El umbral automático de apertura suma el ruido de fondo y el margen. Para la cola de las notas se usa un umbral de cierre más bajo."
+
+msgid "自动识别底噪（安静 2 秒）"
+msgstr "Detectar automáticamente el ruido de fondo (2 s de silencio)"
+
+msgid "节拍器音量"
+msgstr "Volumen del metrónomo"
+
+msgid "菜单提示音量"
+msgstr "Volumen de los sonidos del menú"
+
+msgid "节拍器声音"
+msgstr "Sonido del metrónomo"
+
+msgid "本音偏差 %+.1f ms"
+msgstr "Desfase de la nota %+.1f ms"
+
+msgid "本音偏差 — ms"
+msgstr "Desfase de la nota — ms"
+
+msgid "补偿 %+.1f ms；按设备、通道、采样率、缓冲和识别窗口分别保存。"
+msgstr "Compensación %+.1f ms. Se guarda por separado para cada dispositivo, canal, frecuencia, búfer y ventana de análisis."
+
+msgid "让两个输入同时收到同一次拨弦。"
+msgstr "Haz que las dos entradas reciban la misma pulsación a la vez."
+
+msgid "设备在初始化时断开，请重新连接。"
+msgstr "El dispositivo se desconectó al iniciarse. Vuelve a conectarlo."
+
+msgid "延迟补偿已应用，但保存失败；重启后需重新填写。"
+msgstr "Se aplicó la compensación de latencia, pero no se pudo guardar. Deberás introducirla tras reiniciar."
+
+msgid "设置"
+msgstr "Ajustes"
+
+msgid "识别中位数 %.1f ms"
+msgstr "Mediana de detección %.1f ms"
+
+msgid "识别延迟 %.1f ms"
+msgstr "Latencia de detección %.1f ms"
+
+msgid "识别延迟 — ms"
+msgstr "Latencia de detección — ms"
+
+msgid "识别延迟：起音块可用到首个稳定音高判定；节奏偏差另按该起音块的时间和谱面拍点比较。两者都不是物理端到端声卡延迟。"
+msgstr "La latencia de detección va desde que está disponible el bloque de ataque hasta que se confirma una altura estable. El desfase rítmico compara la marca de tiempo de ese ataque con la partitura. Ninguno mide la latencia física de extremo a extremo de la interfaz."
+
+msgid "识别窗口"
+msgstr "Ventana de análisis"
+
+msgid "请先完成系统麦克风权限提示，再停止或重新开始。"
+msgstr "Responde a la solicitud de acceso al micrófono antes de detener o reiniciar."
+
+msgid "请先选择有效的输入设备。"
+msgstr "Selecciona primero un dispositivo de entrada válido."
+
+msgid "请在设置中选择输入 A 和输入 B。"
+msgstr "Selecciona las entradas A y B en Ajustes."
+
+msgid "请安静 2 秒，正在识别两路底噪…"
+msgstr "Guarda silencio durante 2 segundos. Detectando el ruido de fondo de ambas entradas…"
+
+msgid "越大越宽松，重新开始后生效。此数值是试手感用的近似窗口。"
+msgstr "Los valores altos aumentan la tolerancia tras reiniciar. Este margen aproximado sirve para probar la respuesta al tocar."
+
+msgid "跟拍偏差包含人的演奏误差，单独显示识别耗时；点击“应用校准”后用于当前输入的游戏判定。"
+msgstr "El desfase con el pulso incluye variaciones de la interpretación. La latencia de detección se muestra aparte. «Aplicar calibración» corrige la evaluación del juego para esta entrada."
+
+msgid "输入 %s · %s"
+msgstr "Entrada %s · %s"
+
+msgid "输入 A"
+msgstr "Entrada A"
+
+msgid "输入 A · 吉他声卡"
+msgstr "Entrada A · Interfaz de guitarra"
+
+msgid "输入 A/B 当前是同一设备通道。请连接 Spark MINI USB，或在设置中选择两路不同输入。"
+msgstr "Las entradas A y B usan el mismo canal. Conecta una Spark MINI USB o selecciona dos entradas distintas en Ajustes."
+
+msgid "输入 B"
+msgstr "Entrada B"
+
+msgid "输入 B · 麦克风"
+msgstr "Entrada B · Micrófono"
+
+msgid "输入 —"
+msgstr "Entrada —"
+
+msgid "输入参数无效。"
+msgstr "Los parámetros de entrada no son válidos."
+
+msgid "输入噪声门参数无效。"
+msgstr "Los parámetros de la puerta de ruido no son válidos."
+
+msgid "输入时间差  B − A"
+msgstr "Desfase entre entradas B − A"
+
+msgid "输入设置"
+msgstr "Ajustes de entrada"
+
+msgid "输入设置已更改，本轮将重新开始。"
+msgstr "La configuración de entrada cambió. La ronda se reiniciará."
+
+msgid "近似窗口：PERFECT ±%.0f ms，GOOD ±%.0f ms，最外层接受 ±%.0f ms。不是 Rocksmith 官方判定数据。"
+msgstr "Márgenes aproximados: PERFECT ±%.0f ms, GOOD ±%.0f ms, límite ±%.0f ms. No son los tiempos oficiales de Rocksmith."
+
+msgid "返回上一页"
+msgstr "Volver"
+
+msgid "%s\n%d 条可用旋律轨"
+msgstr "%s\n%d pistas melódicas disponibles"
+
+msgid "%.2f Hz · %+.0f 音分"
+msgstr "%.2f Hz · %+.0f cents"
+
+msgid "%.2f Hz · %+.1f 音分"
+msgstr "%.2f Hz · %+.1f cents"
+
+msgid "返回主菜单"
+msgstr "Volver al menú principal"
+
+msgid "这个文件没有可用旋律轨。"
+msgstr "El archivo no tiene pistas melódicas utilizables."
+
+msgid "选择曲谱"
+msgstr "Elegir partitura"
+
+msgid "通道 %d"
+msgstr "Canal %d"
+
+msgid "通道 1"
+msgstr "Canal 1"
+
+msgid "遇到没有前置状态的 running status 数据。"
+msgstr "Se encontraron datos con estado en curso, pero falta el estado anterior."
+
+msgid "采样率"
+msgstr "Frecuencia de muestreo"
+
+msgid "采集已停止 · 保留本次结果供导出"
+msgstr "Captura detenida · Se conservaron los resultados para exportarlos"
+
+msgid "重新开始"
+msgstr "Volver a empezar"
+
+msgid "重新开始 · 空格 / 3弦"
+msgstr "Volver a empezar · Espacio / Cuerda 3"
+
+msgid "重新校准"
+msgstr "Volver a calibrar"
+
+msgid "重新校准此输入"
+msgstr "Volver a calibrar esta entrada"
+
+msgid "重新计数"
+msgstr "Reiniciar recuento"
+
+msgid "音轨 %d"
+msgstr "Pista %d"
+
+msgid "音轨 %d 缺少 MTrk 区块。"
+msgstr "A la pista %d le falta el bloque MTrk."
+
+msgid "音轨 %d：%s"
+msgstr "Pista %d: %s"
+
+msgid "音频引擎尚未连接。"
+msgstr "El motor de audio aún no está conectado."
+
+msgid "音频引擎已就绪 · 尚未开启输入"
+msgstr "Motor de audio listo · Entrada desactivada"
+
+msgid "音频引擎无响应。请检查是否已构建，或重新打开游戏。"
+msgstr "El motor de audio no responde. Comprueba que esté compilado o vuelve a abrir el juego."
+
+msgid "音频引擎未能启动，请重新构建原生模块。"
+msgstr "No se pudo iniciar el motor de audio. Vuelve a compilar el módulo nativo."
+
+msgid "音频引擎连接中断。请重新打开游戏。"
+msgstr "Se perdió la conexión con el motor de audio. Vuelve a abrir el juego."
+
+msgid "音频引擎错误。"
+msgstr "Error del motor de audio."
+
+msgid "吉他输入设备读取失败，采集已停止。请重新打开游戏。"
+msgstr "No se pudo leer la entrada de guitarra y se detuvo la captura. Vuelve a abrir el juego."
+
+msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
+msgstr "No se pudo verificar la continuidad de las muestras o de sus marcas de tiempo. Se detuvo la captura. Vuelve a abrir el juego."
+
+msgid "音频缓冲"
+msgstr "Búfer de audio"
+
+msgid "预备  %d / 4"
+msgstr "Preparación  %d / 4"
+
+msgid "麦克风访问未获允许。请到 系统设置 → 隐私与安全性 → 麦克风，允许 Gugu Groove（开发运行时可能显示 Godot 或终端），然后重新打开游戏。"
+msgstr "No se concedió acceso al micrófono. En Configuración del Sistema → Privacidad y seguridad → Micrófono, permite el acceso a Gugu Groove (Godot o Terminal en desarrollo). Luego vuelve a abrir el juego."
+
+msgid "（含变速）"
+msgstr " (con cambios de tempo)"
+
+msgid "（暂不支持）"
+msgstr " (aún no compatible)"
+
+msgid "%s · 有效 %d / 24 · 漏弹 %d"
+msgstr "%s · Válidas %d / 24 · Omitidas %d"
+
+msgid "5弦 · 调音器"
+msgstr "Afinador · Cuerda 5"
+
+msgid "仅在延迟校准时保存声卡原始输入、识别与判定事件。暂停或离开时结束录音。"
+msgstr "Guarda la entrada sin procesar de la interfaz y los eventos de detección y evaluación solo durante la calibración de latencia. La grabación termina al pausar o salir."
+
+msgid "偏低"
+msgstr "Bajo"
+
+msgid "偏高"
+msgstr "Alto"
+
+msgid "允许保存校准录音"
+msgstr "Permitir guardar grabaciones de calibración"
+
+msgid "开发录音"
+msgstr "Grabación de diagnóstico"
+
+msgid "退出游戏？"
+msgstr "¿Salir del juego?"
+
+msgid "录音命令未收到确认，请重新开始。"
+msgstr "No se confirmó la orden de grabación. Vuelve a empezar."
+
+msgid "录音命令发送失败（%s）。"
+msgstr "No se pudo enviar la orden de grabación (%s)."
+
+msgid "本机命令发送失败（%s）。"
+msgstr "No se pudo enviar el comando local (%s)."
+
+msgid "指定录音尚未启动或已不存在。"
+msgstr "La grabación indicada no se inició o ya no existe."
+
+msgid "recording.developer.auto"
+msgstr "Grabar canciones y calibraciones automáticamente"
+
+msgid "recording.developer.hint"
+msgstr "Guarda la señal sin procesar, la partitura y el registro de reconocimiento de las canciones y calibraciones. Puedes analizarlos cuando quieras."
+
+msgid "默认关闭。开启后，录音文件保留供复查。"
+msgstr "Desactivada de forma predeterminada. Si la activas, se guardarán las grabaciones para revisarlas."
+
+msgid "recording.analysis.action"
+msgstr "Analizar grabación"
+
+msgid "recording.analysis.choose"
+msgstr "Elige una carpeta de grabación de diagnóstico"
+
+msgid "recording.analysis.requested"
+msgstr "El análisis comenzará cuando el juego esté inactivo."
+
+msgid "recording.analysis.unavailable"
+msgstr "Elige una grabación de diagnóstico finalizada."
+
+msgid "recording.archive.ready"
+msgstr "Grabación de diagnóstico archivada."
+
+msgid "recording.archive.incomplete"
+msgstr "La grabación está incompleta. Se han conservado los archivos existentes."
+
+msgid "recording.archive.codec_unavailable"
+msgstr "No se ha encontrado Zstandard. La grabación original sigue en este dispositivo."
+
+msgid "recording.archive.pending"
+msgstr "El archivado está pendiente. La grabación original sigue en este dispositivo."
+
+msgid "分析未完成，请检查录音文件夹"
+msgstr "El análisis no terminó. Revisa la carpeta de grabaciones."
+
+msgid "参考音 A4 = 440 Hz"
+msgstr "Referencia: La4 = 440 Hz"
+
+msgid "合成吉他 · A"
+msgstr "Guitarra sintética · A"
+
+msgid "合成麦克风 · B（+25 ms）"
+msgstr "Micrófono sintético · B (+25 ms)"
+
+msgid "吉他指法与 MIDI 音高不一致，无法按指定弦位演奏。"
+msgstr "La digitación de guitarra no coincide con la altura MIDI. No se puede tocar en la cuerda indicada."
+
+msgid "吉他指法标记必须紧接同拍点、同通道的 Note On。"
+msgstr "La marca de digitación de guitarra debe ir justo antes del evento Note On del mismo pulso y canal."
+
+msgid "吉他指法标记无效：需要 GIL1、通道、弦号和 0–12 品。"
+msgstr "Marca de digitación de guitarra no válida. Especifica GIL1, canal, cuerda y traste del 0 al 12."
+
+msgid "同一通道的吉他指法标记重复，缺少对应的 Note On。"
+msgstr "Hay una marca de digitación de guitarra duplicada en el mismo canal. Falta el evento Note On correspondiente."
+
+msgid "均值 %+.1f ms"
+msgstr "Media %+.1f ms"
+
+msgid "均值 — ms"
+msgstr "Media — ms"
+
+msgid "已应用校准"
+msgstr "Calibración aplicada"
+
+msgid "已忽略旧录音的停止请求。"
+msgstr "Se ignoró la orden de detener una grabación anterior."
+
+msgid "已有诊断录音正在进行。"
+msgstr "Ya hay una grabación de diagnóstico en curso."
+
+msgid "应用校准 · 3弦"
+msgstr "Aplicar calibración · Cuerda 3"
+
+msgid "当前输入"
+msgstr "Entrada actual"
+
+msgid "录音已保存，正在分析…"
+msgstr "Grabación guardada. Analizando…"
+
+msgid "录音已保存：%s"
+msgstr "Grabación guardada: %s"
+
+msgid "录音未保存：%s"
+msgstr "No se guardó la grabación: %s"
+
+msgid "录音路径或实际采样率无效。"
+msgstr "La ruta de grabación o la frecuencia real no son válidas."
+
+msgid "录音默认关闭"
+msgstr "Grabación desactivada de forma predeterminada"
+
+msgid "打开录音文件夹"
+msgstr "Abrir carpeta de grabaciones"
+
+msgid "无法创建判定诊断文件"
+msgstr "No se pudo crear el archivo de diagnóstico de evaluación."
+
+msgid "无法创建录音文件夹"
+msgstr "No se pudo crear la carpeta de grabación."
+
+msgid "无法创建录音文件，或同名文件已存在。"
+msgstr "No se pudo crear el archivo de grabación o ya existe uno con el mismo nombre."
+
+msgid "无法创建录音诊断文件，或同名文件已存在。"
+msgstr "No se pudo crear el archivo de diagnóstico o ya existe uno con el mismo nombre."
+
+msgid "本次 %+.1f ms"
+msgstr "Esta vez %+.1f ms"
+
+msgid "本次 — ms"
+msgstr "Esta vez — ms"
+
+msgid "校准诊断"
+msgstr "Diagnóstico de calibración"
+
+msgid "正在保存诊断录音…"
+msgstr "Guardando la grabación de diagnóstico…"
+
+msgid "正在准备诊断录音…"
+msgstr "Preparando la grabación de diagnóstico…"
+
+msgid "爬格子 · 全指板（1–12品）"
+msgstr "Ejercicio cromático · Todo el diapasón (trastes 1–12)"
+
+msgid "爬格子 · 1–12把位往返"
+msgstr "Ejercicio cromático · Ida y vuelta entre las posiciones 1–12"
+
+msgid "爬格子 · 1234组合（1–12把位）"
+msgstr "Ejercicio cromático · Combinación 1234 (posiciones 1–12)"
+
+msgid "吉他指法标记无效：需要 GIL1、通道、弦号和 0–15 品。"
+msgstr "Marca de digitación de guitarra no válida. Especifica GIL1, canal, cuerda y traste del 0 al 15."
+
+msgid "空弦练习"
+msgstr "Práctica de cuerdas al aire"
+
+msgid "空弦练习\n24 个音符 · 6 小节 · 一弦 → 六弦"
+msgstr "Práctica de cuerdas al aire\n24 notas · 6 compases · De la 1.ª a la 6.ª cuerda"
+
+msgid "标准调弦 E A D G B E · 四拍预备"
+msgstr "Afinación estándar E A D G B E · Cuenta de cuatro pulsos"
+
+msgid "等待拨弦"
+msgstr "Esperando una pulsación"
+
+msgid "识别 %.1f ms"
+msgstr "Detección %.1f ms"
+
+msgid "识别 — ms"
+msgstr "Detección — ms"
+
+msgid "诊断已生成：%s"
+msgstr "Se generó el diagnóstico: %s"
+
+msgid "诊断录音中"
+msgstr "Grabando diagnóstico"
+
+msgid "诊断录音超过 WAV 文件大小限制。"
+msgstr "La grabación de diagnóstico supera el tamaño máximo de un archivo WAV."
+
+msgid "请先开启输入，再开始诊断录音。"
+msgstr "Activa la entrada antes de iniciar una grabación de diagnóstico."
+
+msgid "请在设置中选择输入设备。"
+msgstr "Selecciona un dispositivo de entrada en Ajustes."
+
+msgid "请安静 2 秒，正在识别底噪…"
+msgstr "Guarda silencio durante 2 segundos. Detectando el ruido de fondo…"
+
+msgid "吉他输入过大，容易破音。请调低吉他音量或声卡输入增益。"
+msgstr "La señal de guitarra es demasiado alta y puede saturar. Baja el volumen de la guitarra o la ganancia de la interfaz."
+
+msgid "调音器"
+msgstr "Afinador"
+
+msgid "打开新手引导"
+msgstr "Abrir tutorial"
+
+msgid "新手引导 · %d/%d"
+msgstr "Tutorial · %d/%d"
+
+msgid "跳过引导"
+msgstr "Omitir tutorial"
+
+msgid "4弦 · 上一步"
+msgstr "Cuerda 4 · Atrás"
+
+msgid "6弦 · %s"
+msgstr "Cuerda 6 · %s"
+
+msgid "一弦最细，六弦最粗。弹第 6 弦空弦，或点击下一步。"
+msgstr "La primera cuerda es la más fina y la sexta es la más gruesa. Toca la sexta al aire o selecciona «Siguiente»."
+
+msgid "用琴弦操作"
+msgstr "Navegar con las cuerdas"
+
+msgid "吉他接好并启动采集后，带圈数字的按钮都能用琴弦操作。圈里的数字就是弦号，弹对应的空弦就等于点这个按钮。"
+msgstr "Conecta la guitarra e inicia la captura. Los botones con un número en un círculo se pueden accionar tocando al aire la cuerda de ese número."
+
+msgid "试一试：不按琴品，拨最粗的第 6 弦，就能进入调音器。"
+msgstr "Pruébalo: toca al aire la sexta cuerda, la más gruesa, para abrir el afinador."
+
+msgid "自行选歌"
+msgstr "Elegir canción"
+
+msgid "下一步"
+msgstr "Siguiente"
+
+msgid "完成引导"
+msgstr "Terminar tutorial"
+
+msgid "接入设备"
+msgstr "Conecta tu equipo"
+
+msgid "音频设备设置"
+msgstr "Ajustes de audio"
+
+msgid "正在等待声卡连接…"
+msgstr "Esperando que se conecte la interfaz de audio…"
+
+msgid "选择声卡。列表里还没有时，点「刷新设备」。"
+msgstr "Selecciona tu interfaz de audio. Si no está en la lista, selecciona «Actualizar dispositivos»."
+
+msgid "请把声卡接到电脑，并把吉他接到声卡。连接成功后会自动进入下一步。"
+msgstr "Conecta la interfaz de audio al equipo y luego la guitarra a la interfaz. El tutorial avanzará al detectar la conexión."
+
+msgid "声卡已连接：%s"
+msgstr "Interfaz de audio conectada: %s"
+
+msgid "弹一弦空弦，观察音高偏高还是偏低。"
+msgstr "Toca la primera cuerda al aire y comprueba si está alta o baja de afinación."
+
+msgid "创建玩家档案"
+msgstr "Crear perfil de jugador"
+
+msgid "点首页左上角的加号，建立自己的玩家档案。档案会记录你的练习和成绩。"
+msgstr "Pulsa el signo más en la esquina superior izquierda del menú principal. Tu perfil guardará tus prácticas y puntuaciones."
+
+msgid "创建档案"
+msgstr "Crear perfil"
+
+msgid "可以点选一首曲谱，或用一弦选下一首、二弦选上一首、三弦确认。"
+msgstr "Selecciona una partitura con el puntero o toca la primera cuerda para avanzar, la segunda para retroceder y la tercera para confirmar."
+
+msgid "准备跟弹"
+msgstr "Prepararse para tocar"
+
+msgid "普通演奏：跟着节拍走。"
+msgstr "Modo normal: sigue el pulso."
+
+msgid "等待模式：弹对才继续。"
+msgstr "Modo espera: toca la nota correcta para seguir."
+
+msgid "小节循环：反复练习指定小节。"
+msgstr "Bucle de compases: repite los compases que elijas."
+
+msgid "点「开始跟弹」或弹三弦试弹。"
+msgstr "Selecciona «Empezar a tocar» o toca la tercera cuerda para probar."
+
+msgid "点开始校准或弹三弦。跟着节拍弹一弦空弦，结束后可应用建议补偿值。"
+msgstr "Inicia la calibración o toca la tercera cuerda. Toca la primera cuerda al aire siguiendo el pulso y, al terminar, aplica la compensación sugerida."
+
+msgid "查看音高、和弦和识别耗时。打开「吉他声音」，拖入效果器，就能试听音色。"
+msgstr "Consulta las notas, los acordes y el tiempo de detección. Activa «Sonido de guitarra» y arrastra pedales para escuchar su efecto."
+
+msgid "通用：音量、语言、主题和曲库。"
+msgstr "General: volumen, idioma, tema y biblioteca."
+
+msgid "音频设备：输入、输出和采样率。"
+msgstr "Audio: entrada, salida y frecuencia de muestreo."
+
+msgid "游戏：谱面、节拍器、判定和新手引导。"
+msgstr "Juego: notación, metrónomo, evaluación y tutorial."
+
+msgid "高级：延迟补偿、识别参数和开发录音。"
+msgstr "Avanzado: compensación de latencia, parámetros de detección y grabación de diagnóstico."
+
+msgid "关于：评分系统、制作人员和素材来源。"
+msgstr "Acerca de: sistema de puntuación, créditos y fuentes."
+
+msgid "输入设备"
+msgstr "Dispositivo de entrada"
+
+msgid "重新校准 · 5弦"
+msgstr "Volver a calibrar · Cuerda 5"
+
+msgid "音准正确"
+msgstr "A tono"
+
+msgid "识别到的音 —"
+msgstr "Notas detectadas —"
+
+msgid "识别到的音 %s"
+msgstr "Notas detectadas %s"
+
+msgid "判定评分"
+msgstr "Resultado de evaluación"
+
+msgid "全 Good = 100%；Perfect 可超过 100%。"
+msgstr "Todas en «Good» = 100 %; con «Perfect» puedes superar el 100 %."
+
+msgid "%.1f%%"
+msgstr "%.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 %.1f%%"
+msgstr "Aciertos %.1f%% · Duración completada %.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 —"
+msgstr "Aciertos %.1f%% · Duración completada —"
+
+msgid "命中率 %.1f%% · 延音完成率 —\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Aciertos %.1f%% · Duración completada —\nTécnicas %d / %d · Bonificación %d puntos"
+
+msgid "命中率 — · 延音完成率 —"
+msgstr "Aciertos — · Duración completada —"
+
+msgid "曲目进度"
+msgstr "Progreso de la canción"
+
+msgid "演奏评分"
+msgstr "Resultado de la interpretación"
+
+msgid "当前演奏评分"
+msgstr "Resultado actual"
+
+msgid "截至暂停位置，按已到达的音符和延音计算。"
+msgstr "Se calcula hasta el punto de pausa con las notas y duraciones alcanzadas."
+
+msgid "全 Good、延音完整且技巧全部完成 = 100%；Perfect 可超过 100%。"
+msgstr "Todas en «Good», duración completa y todas las técnicas = 100 %; con «Perfect» puedes superar el 100 %."
+
+msgid "错音"
+msgstr "Nota incorrecta"
+
+msgid "音高不符"
+msgstr "Altura incorrecta"
+
+msgid "尚未读取设备采样率，请刷新设备。"
+msgstr "No se ha leído la frecuencia de muestreo. Actualiza los dispositivos."
+
+msgid "%d 采样点"
+msgstr "%d muestras"
+
+msgid "声音输出设备"
+msgstr "Dispositivo de salida de audio"
+
+msgid "刷新输出设备"
+msgstr "Actualizar dispositivos de salida"
+
+msgid "系统默认输出"
+msgstr "Salida predeterminada del sistema"
+
+msgid "输出设备已切换，但设置保存失败。"
+msgstr "Cambió el dispositivo de salida, pero no se pudo guardar el ajuste."
+
+msgid "无法读取输出设备设置，暂用系统默认。"
+msgstr "No se pudo leer el ajuste de salida. Se usa la salida predeterminada del sistema."
+
+msgid "所选输出设备不可用，暂用系统默认：%s"
+msgstr "Salida seleccionada no disponible. Se usa la predeterminada del sistema: %s"
+
+msgid "无法使用所选输出设备，暂用系统默认：%s"
+msgstr "No se pudo usar la salida seleccionada. Se usa la predeterminada del sistema: %s"
+
+msgid "校准完成"
+msgstr "Calibración completada"
+
+msgid "建议总补偿"
+msgstr "Compensación total sugerida"
+
+msgid "原补偿 %+.1f ms · 剩余偏差 %+.1f ms"
+msgstr "Compensación anterior %+.1f ms · Desfase restante %+.1f ms"
+
+msgid "原补偿 %+.1f ms · 剩余偏差 — ms"
+msgstr "Compensación anterior %+.1f ms · Desfase restante — ms"
+
+msgid "最近未补偿偏差 %+.1f ms"
+msgstr "Último desfase sin compensar %+.1f ms"
+
+msgid "最近未补偿偏差 — ms"
+msgstr "Último desfase sin compensar — ms"
+
+msgid "本音剩余 %+.1f ms"
+msgstr "Desfase restante de la nota %+.1f ms"
+
+msgid "本音剩余 — ms"
+msgstr "Desfase restante de la nota — ms"
+
+msgid "总补偿 %+.1f ms"
+msgstr "Compensación total %+.1f ms"
+
+msgid "总补偿 — ms"
+msgstr "Compensación total — ms"
+
+msgid "平均跟拍偏差 %+.1f ms"
+msgstr "Desfase medio con el pulso %+.1f ms"
+
+msgid "平均跟拍偏差 — ms"
+msgstr "Desfase medio con el pulso — ms"
+
+msgid "最近有效偏差 %+.1f ms"
+msgstr "Último desfase válido %+.1f ms"
+
+msgid "最近有效偏差 — ms"
+msgstr "Último desfase válido — ms"
+
+msgid "识别耗时中位数 %.1f ms"
+msgstr "Mediana de latencia de detección %.1f ms"
+
+msgid "识别耗时中位数 — ms"
+msgstr "Mediana de latencia de detección — ms"
+
+msgid "有效样本 %d / %d"
+msgstr "Muestras válidas %d / %d"
+
+msgid "平均跟拍偏差"
+msgstr "Desfase medio con el pulso"
+
+msgid "当前输入或分析模式参数无效。"
+msgstr "Los parámetros de entrada o del modo de análisis no son válidos."
+
+msgid "伴奏音轨"
+msgstr "Pistas de acompañamiento"
+
+msgid "小星星 · 多轨示例"
+msgstr "Estrellita · Ejemplo multipista"
+
+msgid "吉他旋律"
+msgstr "Melodía de guitarra"
+
+msgid "和弦伴奏"
+msgstr "Acompañamiento de acordes"
+
+msgid "贝斯伴奏"
+msgstr "Acompañamiento de bajo"
+
+msgid "音轨音量"
+msgstr "Volumen de pista"
+
+msgid "音频伴奏"
+msgstr "Acompañamiento de audio"
+
+msgid "音频文件"
+msgstr "Archivo de audio"
+
+msgid "无法保存伴奏关联。"
+msgstr "No se pudo guardar el vínculo del acompañamiento."
+
+msgid "伴奏已就绪"
+msgstr "Acompañamiento listo"
+
+msgid "正在准备伴奏，首次可能需要一点时间…"
+msgstr "Preparando el acompañamiento. La primera vez puede tardar un poco…"
+
+msgid "无法启动伴奏准备程序，请检查 Python 和 C 编译器配置。"
+msgstr "No se pudo iniciar la preparación del acompañamiento. Revisa la configuración de Python y del compilador de C."
+
+msgid "伴奏准备失败，请检查本地组件和曲谱文件。"
+msgstr "No se pudo preparar el acompañamiento. Revisa los componentes locales y el archivo de partitura."
+
+msgid "把 MIDI 或 Guitar Pro 曲谱放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
+msgstr "Pon archivos MIDI o Guitar Pro en la carpeta songs. También puedes crear una subcarpeta por canción. Elige una canción para ver sus datos antes de jugar."
+
+msgid "%d 首曲目%s"
+msgstr "%d canciones%s"
+
+msgid "目录层级过深："
+msgstr "Demasiados niveles de carpetas:"
+
+msgid "此音轨有多个谱表，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Esta pista tiene varios pentagramas. Se puede reproducir como acompañamiento, pero aún no se puede evaluar al tocar."
+
+msgid "打击乐音轨仅用于伴奏。"
+msgstr "Las pistas de percusión solo sirven de acompañamiento."
+
+msgid "此音轨使用非标准六弦调弦、变调夹或移调，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Esta pista usa una afinación no estándar, cejilla o transposición. Se puede escuchar como acompañamiento, pero aún no se puede evaluar al tocar."
+
+msgid "此音轨含重复小节记号，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Esta pista tiene signos de repetición. Se puede escuchar como acompañamiento, pero aún no se puede evaluar al tocar."
+
+msgid "此音轨没有可用的吉他弦品信息，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Esta pista no contiene datos de cuerda y traste utilizables. Se puede escuchar como acompañamiento, pero aún no se puede evaluar al tocar."
+
+msgid "此音轨超出当前六弦、0–15 品范围，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Esta pista supera el rango de seis cuerdas y trastes 0–15. Se puede escuchar como acompañamiento, pero aún no se puede evaluar al tocar."
+
+msgid "此音轨含尚未支持判定的吉他技巧；伴奏仍可播放。"
+msgstr "Esta pista contiene técnicas de guitarra aún no compatibles con la evaluación. Se puede escuchar como acompañamiento."
+
+msgid "此音轨使用变拍或非 3/4、4/4 拍，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Esta pista cambia de compás o usa otro distinto de 3/4 o 4/4. Se puede escuchar como acompañamiento, pero aún no se puede evaluar al tocar."
+
+msgid "此音轨包含和弦或重叠多音，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Esta pista tiene acordes o notas superpuestas. Se puede escuchar como acompañamiento, pero aún no se puede evaluar al tocar."
+
+msgid "此音轨没有可演奏的音符。"
+msgstr "Esta pista no tiene notas que se puedan tocar."
+
+msgid "不支持此 Guitar Pro 文件扩展名。"
+msgstr "La extensión de este archivo Guitar Pro no es compatible."
+
+msgid "文件超过 16 MB，请拆分曲谱。"
+msgstr "El archivo supera los 16 MB. Divide la partitura en archivos más pequeños."
+
+msgid "尚未安装 Guitar Pro 导入组件，请按项目说明安装本地依赖。"
+msgstr "Falta el componente de importación de Guitar Pro. Instala las dependencias locales según la documentación del proyecto."
+
+msgid "未找到 Node.js，请安装 Node.js 或设置 GUGU_GROOVE_NODE。"
+msgstr "No se encontró Node.js. Instálalo o configura GUGU_GROOVE_NODE."
+
+msgid "Guitar Pro 曲谱无法解析，文件可能损坏或版本不受支持。"
+msgstr "No se pudo leer la partitura Guitar Pro. Puede estar dañada o pertenecer a una versión no compatible."
+
+msgid "Guitar Pro 导入未生成有效曲谱。"
+msgstr "La importación de Guitar Pro no generó una partitura válida."
+
+msgid "原声大钢琴"
+msgstr "Piano de cola acústico"
+
+msgid "明亮钢琴"
+msgstr "Piano brillante"
+
+msgid "电声大钢琴"
+msgstr "Piano de cola eléctrico"
+
+msgid "酒吧钢琴"
+msgstr "Piano de cantina"
+
+msgid "电钢琴一"
+msgstr "Piano eléctrico 1"
+
+msgid "电钢琴二"
+msgstr "Piano eléctrico 2"
+
+msgid "羽管键琴"
+msgstr "Clave"
+
+msgid "击弦古钢琴"
+msgstr "Clavicordio eléctrico"
+
+msgid "钢片琴"
+msgstr "Celesta"
+
+msgid "钟琴"
+msgstr "Glockenspiel"
+
+msgid "八音盒"
+msgstr "Caja de música"
+
+msgid "颤音琴"
+msgstr "Vibráfono"
+
+msgid "马林巴"
+msgstr "Marimba"
+
+msgid "木琴"
+msgstr "Xilófono"
+
+msgid "管钟"
+msgstr "Campanas tubulares"
+
+msgid "扬琴"
+msgstr "Dulcémele"
+
+msgid "拉杆风琴"
+msgstr "Órgano de tiradores"
+
+msgid "打击式风琴"
+msgstr "Órgano percusivo"
+
+msgid "摇滚风琴"
+msgstr "Órgano de rock"
+
+msgid "管风琴"
+msgstr "Órgano de tubos"
+
+msgid "簧风琴"
+msgstr "Órgano de lengüetas"
+
+msgid "手风琴"
+msgstr "Acordeón"
+
+msgid "口琴"
+msgstr "Armónica"
+
+msgid "探戈手风琴"
+msgstr "Bandoneón"
+
+msgid "吉他"
+msgstr "Guitarra"
+
+msgid "原声吉他"
+msgstr "Guitarra acústica"
+
+msgid "电吉他"
+msgstr "Guitarra eléctrica"
+
+msgid "主奏吉他"
+msgstr "Guitarra solista"
+
+msgid "节奏吉他"
+msgstr "Guitarra rítmica"
+
+msgid "钢琴"
+msgstr "Piano"
+
+msgid "贝斯"
+msgstr "Bajo"
+
+msgid "尼龙弦原声吉他"
+msgstr "Guitarra acústica de nylon"
+
+msgid "钢弦原声吉他"
+msgstr "Guitarra acústica de acero"
+
+msgid "爵士电吉他"
+msgstr "Guitarra eléctrica de jazz"
+
+msgid "清音电吉他"
+msgstr "Guitarra eléctrica limpia"
+
+msgid "闷音电吉他"
+msgstr "Guitarra eléctrica apagada"
+
+msgid "过载电吉他"
+msgstr "Guitarra con saturación"
+
+msgid "失真电吉他"
+msgstr "Guitarra con distorsión"
+
+msgid "吉他泛音"
+msgstr "Armónicos de guitarra"
+
+msgid "原声贝斯"
+msgstr "Bajo acústico"
+
+msgid "指弹电贝斯"
+msgstr "Bajo eléctrico con dedos"
+
+msgid "拨片电贝斯"
+msgstr "Bajo eléctrico con púa"
+
+msgid "无品贝斯"
+msgstr "Bajo sin trastes"
+
+msgid "击弦贝斯一"
+msgstr "Bajo slap 1"
+
+msgid "击弦贝斯二"
+msgstr "Bajo slap 2"
+
+msgid "合成贝斯一"
+msgstr "Bajo sintetizado 1"
+
+msgid "合成贝斯二"
+msgstr "Bajo sintetizado 2"
+
+msgid "小提琴"
+msgstr "Violín"
+
+msgid "中提琴"
+msgstr "Viola"
+
+msgid "大提琴"
+msgstr "Violonchelo"
+
+msgid "低音提琴"
+msgstr "Contrabajo"
+
+msgid "颤音弦乐"
+msgstr "Cuerdas en trémolo"
+
+msgid "拨奏弦乐"
+msgstr "Cuerdas en pizzicato"
+
+msgid "竖琴"
+msgstr "Arpa"
+
+msgid "定音鼓"
+msgstr "Timbales"
+
+msgid "弦乐合奏一"
+msgstr "Conjunto de cuerdas 1"
+
+msgid "弦乐合奏二"
+msgstr "Conjunto de cuerdas 2"
+
+msgid "合成弦乐一"
+msgstr "Cuerdas sintetizadas 1"
+
+msgid "合成弦乐二"
+msgstr "Cuerdas sintetizadas 2"
+
+msgid "合唱人声"
+msgstr "Coro de voces"
+
+msgid "柔声人声"
+msgstr "Voces suaves"
+
+msgid "合成人声"
+msgstr "Voz sintetizada"
+
+msgid "管弦乐打击"
+msgstr "Golpe orquestal"
+
+msgid "小号"
+msgstr "Trompeta"
+
+msgid "长号"
+msgstr "Trombón"
+
+msgid "大号"
+msgstr "Tuba"
+
+msgid "弱音小号"
+msgstr "Trompeta con sordina"
+
+msgid "圆号"
+msgstr "Trompa"
+
+msgid "铜管合奏"
+msgstr "Conjunto de metales"
+
+msgid "合成铜管一"
+msgstr "Metales sintetizados 1"
+
+msgid "合成铜管二"
+msgstr "Metales sintetizados 2"
+
+msgid "高音萨克斯"
+msgstr "Saxofón soprano"
+
+msgid "中音萨克斯"
+msgstr "Saxofón alto"
+
+msgid "次中音萨克斯"
+msgstr "Saxofón tenor"
+
+msgid "上低音萨克斯"
+msgstr "Saxofón barítono"
+
+msgid "双簧管"
+msgstr "Oboe"
+
+msgid "英国管"
+msgstr "Corno inglés"
+
+msgid "巴松管"
+msgstr "Fagot"
+
+msgid "单簧管"
+msgstr "Clarinete"
+
+msgid "短笛"
+msgstr "Flautín"
+
+msgid "长笛"
+msgstr "Flauta travesera"
+
+msgid "竖笛"
+msgstr "Flauta dulce"
+
+msgid "排箫"
+msgstr "Flauta de Pan"
+
+msgid "吹瓶音"
+msgstr "Botella soplada"
+
+msgid "尺八"
+msgstr "Shakuhachi"
+
+msgid "哨笛"
+msgstr "Silbato"
+
+msgid "陶笛"
+msgstr "Ocarina"
+
+msgid "方波主奏合成器"
+msgstr "Sintetizador solista de onda cuadrada"
+
+msgid "锯齿波主奏合成器"
+msgstr "Sintetizador solista de diente de sierra"
+
+msgid "汽笛主奏合成器"
+msgstr "Sintetizador solista de calíope"
+
+msgid "吹管主奏合成器"
+msgstr "Sintetizador solista de chiff"
+
+msgid "弦乐主奏合成器"
+msgstr "Sintetizador solista de cuerdas"
+
+msgid "人声主奏合成器"
+msgstr "Sintetizador solista de voz"
+
+msgid "五度主奏合成器"
+msgstr "Sintetizador solista en quintas"
+
+msgid "低音与主奏合成器"
+msgstr "Sintetizador de bajo y melodía"
+
+msgid "新时代铺底合成器"
+msgstr "Fondo sintetizado de ambiente"
+
+msgid "温暖铺底合成器"
+msgstr "Fondo sintetizado cálido"
+
+msgid "复音铺底合成器"
+msgstr "Fondo sintetizado polifónico"
+
+msgid "合唱铺底合成器"
+msgstr "Fondo sintetizado coral"
+
+msgid "弓弦铺底合成器"
+msgstr "Fondo sintetizado con arco"
+
+msgid "金属铺底合成器"
+msgstr "Fondo sintetizado metálico"
+
+msgid "光环铺底合成器"
+msgstr "Fondo sintetizado de halo"
+
+msgid "扫频铺底合成器"
+msgstr "Fondo sintetizado de barrido"
+
+msgid "雨滴音效"
+msgstr "Efecto de lluvia"
+
+msgid "原声音效"
+msgstr "Efecto de banda sonora"
+
+msgid "水晶音效"
+msgstr "Efecto de cristal"
+
+msgid "氛围音效"
+msgstr "Efecto atmosférico"
+
+msgid "明亮音效"
+msgstr "Efecto brillante"
+
+msgid "精灵音效"
+msgstr "Efecto de duendes"
+
+msgid "回声音效"
+msgstr "Efecto de ecos"
+
+msgid "科幻音效"
+msgstr "Efecto de ciencia ficción"
+
+msgid "西塔琴"
+msgstr "Sitar"
+
+msgid "班卓琴"
+msgstr "Banjo"
+
+msgid "三味线"
+msgstr "Shamisen"
+
+msgid "日本筝"
+msgstr "Koto"
+
+msgid "卡林巴"
+msgstr "Kalimba"
+
+msgid "风笛"
+msgstr "Gaita"
+
+msgid "民乐小提琴"
+msgstr "Violín tradicional"
+
+msgid "唢呐"
+msgstr "Chirimía"
+
+msgid "叮当铃"
+msgstr "Cascabeles"
+
+msgid "阿果果钟"
+msgstr "Campanas agogó"
+
+msgid "钢鼓"
+msgstr "Tambores de acero"
+
+msgid "木鱼"
+msgstr "Caja china"
+
+msgid "太鼓"
+msgstr "Tambor taiko"
+
+msgid "旋律通鼓"
+msgstr "Toms melódicos"
+
+msgid "合成鼓"
+msgstr "Batería sintetizada"
+
+msgid "反向镲"
+msgstr "Platillo invertido"
+
+msgid "吉他品丝噪声"
+msgstr "Ruido de trastes de guitarra"
+
+msgid "呼吸音"
+msgstr "Respiración"
+
+msgid "海浪声"
+msgstr "Olas del mar"
+
+msgid "鸟鸣声"
+msgstr "Canto de pájaros"
+
+msgid "电话铃声"
+msgstr "Timbre de teléfono"
+
+msgid "直升机声"
+msgstr "Helicóptero"
+
+msgid "掌声"
+msgstr "Aplausos"
+
+msgid "枪声"
+msgstr "Disparo"
+
+msgid "打击乐"
+msgstr "Percusión"
+
+msgid "未指定乐器"
+msgstr "Instrumento sin especificar"
+
+msgid "打击乐伴奏音轨。"
+msgstr "Pista de percusión para el acompañamiento."
+
+msgid "此音轨没有吉他弦品信息，作为伴奏保留。"
+msgstr "La pista no contiene datos de cuerda y traste. Se conserva como acompañamiento."
+
+msgid "此音轨没有可练习的弦品音符，完整伴奏仍保留。"
+msgstr "Esta pista no tiene notas practicables. El acompañamiento completo se conserva."
+
+msgid "%s\n%d 条演奏轨"
+msgstr "%s\n%d pistas para tocar"
+
+msgid "%s · %s"
+msgstr "%s · %s"
+
+msgid "这首曲目只有伴奏音轨。"
+msgstr "Esta canción solo tiene pistas de acompañamiento."
+
+msgid "%.1f BPM%s · %s 拍 · %d 个音符\n练习约 %d 秒"
+msgstr "%.1f BPM%s · Compás de %s · %d notas\nUnos %d s de práctica"
+
+msgid "调弦（低 → 高）：%s · 变调夹 %d 品 · 四拍预备"
+msgstr "Afinación (grave → aguda): %s · Cejilla en traste %d · Cuenta de cuatro pulsos"
+
+msgid "伴奏时间配置无效。"
+msgstr "La configuración temporal del acompañamiento no es válida."
+
+msgid "%s\n曲集 · %d 首曲目"
+msgstr "%s\nColección · %d canciones"
+
+msgid "曲集 · %d 首曲目"
+msgstr "Colección · %d canciones"
+
+msgid "曲集"
+msgstr "Colección"
+
+msgid "放入曲谱后将自动显示。"
+msgstr "Las partituras aparecerán al añadirlas."
+
+msgid "读取曲谱…"
+msgstr "Leyendo partitura…"
+
+msgid "无法读取曲谱"
+msgstr "No se pudo leer la partitura"
+
+msgid "%d 条音轨 · %d 个音符\n\n%s"
+msgstr "%d pistas · %d notas\n\n%s"
+
+msgid "导入音频…"
+msgstr "Importando audio…"
+
+msgid "%d 个项目%s"
+msgstr "%d elementos%s"
+
+msgid "1 条音轨"
+msgstr "1 pista"
+
+msgid "%d 条音轨"
+msgstr "%d pistas"
+
+msgid "乐谱"
+msgstr "Partitura"
+
+msgid "混音"
+msgstr "Mezcla"
+
+msgid "歌曲信息"
+msgstr "Información de la canción"
+
+msgid "原谱"
+msgstr "Partitura original"
+
+msgid "原谱 · %s"
+msgstr "Partitura original · %s"
+
+msgid "时长"
+msgstr "Duración"
+
+msgid "音符数"
+msgstr "Cantidad de notas"
+
+msgid "简介"
+msgstr "Descripción"
+
+msgid "艺人 · %s"
+msgstr "Artista · %s"
+
+msgid "专辑 · %s"
+msgstr "Álbum · %s"
+
+msgid "风格 · %s"
+msgstr "Género · %s"
+
+msgid "调弦（低 → 高） · %s"
+msgstr "Afinación (grave → aguda) · %s"
+
+msgid "%s · %.0f BPM"
+msgstr "%s · %.0f BPM"
+
+msgid "文件已存在："
+msgstr "El archivo ya existe:"
+
+msgid "无法复制文件："
+msgstr "No se pudo copiar el archivo:"
+
+msgid "伴奏已就绪 · 无法确认录音起点"
+msgstr "Acompañamiento listo · No se pudo confirmar el inicio de la grabación"
+
+msgid "文字大小"
+msgstr "Tamaño del texto"
+
+msgid "标准 · 100%"
+msgstr "Normal · 100 %"
+
+msgid "大号 · 125%"
+msgstr "Grande · 125 %"
+
+msgid "远距 · 150%"
+msgstr "A distancia · 150 %"
+
+msgid "用于曲库与曲目详情；电视或较远观看时可调大。"
+msgstr "Se aplica a la biblioteca y a la información de las canciones. Auméntalo para leer desde lejos o en un televisor."
+
+msgid "此 Windows 版本尚未接通吉他输入，暂时无法开始演奏。"
+msgstr "Esta versión para Windows aún no tiene entrada de guitarra y por ahora no permite tocar."
+
+msgid "缺少 Windows 音频引擎。请先运行 scripts/build_native_windows.ps1，再重新打开项目。"
+msgstr "Falta el motor de audio de Windows. Ejecuta scripts/build_native_windows.ps1 y vuelve a abrir el proyecto."
+
+msgid "校准准备"
+msgstr "Preparar calibración"
+
+msgid "延迟校准"
+msgstr "Calibrar latencia"
+
+msgid "一弦空弦 E4 · 24 个音符"
+msgstr "Primera cuerda al aire (Mi4) · 24 notas"
+
+msgid "先 8 个四分音符，再 16 个八分音符 · 四拍预备"
+msgstr "8 negras, luego 16 corcheas · Cuenta de cuatro pulsos"
+
+msgid "玩家 1"
+msgstr "Jugador 1"
+
+msgid "选择玩家"
+msgstr "Seleccionar jugador"
+
+msgid "尚未创建玩家"
+msgstr "Aún no se creó ningún perfil"
+
+msgid "成绩记录"
+msgstr "Historial de puntuaciones"
+
+msgid "玩家名称"
+msgstr "Nombre del jugador"
+
+msgid "输入玩家名称"
+msgstr "Escribe el nombre del jugador"
+
+msgid "新增玩家"
+msgstr "Añadir jugador"
+
+msgid "改名"
+msgstr "Cambiar nombre"
+
+msgid "删除玩家"
+msgstr "Eliminar jugador"
+
+msgid "导入存档"
+msgstr "Importar partida guardada"
+
+msgid "导出存档"
+msgstr "Exportar partida guardada"
+
+msgid "更换头像"
+msgstr "Cambiar avatar"
+
+msgid "恢复默认头像"
+msgstr "Restablecer avatar"
+
+msgid "选择玩家头像"
+msgstr "Elegir avatar del jugador"
+
+msgid "导入玩家存档"
+msgstr "Importar perfil guardado"
+
+msgid "导出玩家存档"
+msgstr "Exportar perfil guardado"
+
+msgid "玩家存档已存在"
+msgstr "El perfil guardado ya existe"
+
+msgid "覆盖当前存档"
+msgstr "Sobrescribir perfil actual"
+
+msgid "另存新玩家"
+msgstr "Guardar como nuevo jugador"
+
+msgid "已存在同一玩家的存档。覆盖会替换该玩家当前数据；另存会建立独立玩家。"
+msgstr "Ya existe una partida guardada para este jugador. Sobrescribir sustituye sus datos actuales. Guardar una copia crea un jugador independiente."
+
+msgid "得分 %d · 最长连击 %d · 演奏评分 %.1f%%"
+msgstr "Puntos %d · Combo máximo %d · Resultado %.1f%%"
+
+msgid "变速 %.1f → %.1f BPM"
+msgstr "Cambios de tempo %.1f → %.1f BPM"
+
+msgid "普通演奏"
+msgstr "Modo normal"
+
+msgid "循环练习"
+msgstr "Práctica en bucle"
+
+msgid "等待模式"
+msgstr "Modo espera"
+
+msgid "评分系统"
+msgstr "Sistema de puntuación"
+
+msgid "模拟一局 · %d 个单音 · %d 处技巧机会"
+msgstr "Simula una partida · %d notas individuales · %d oportunidades de técnica"
+
+msgid "四种判定合计 100%。调整一项时，其余判定自动补足。"
+msgstr "Las cuatro evaluaciones suman 100 %. Si ajustas una, las demás se compensan automáticamente."
+
+msgid "跳过的音符"
+msgstr "Notas saltadas"
+
+msgid "%.0f / %d"
+msgstr "%.0f / %d"
+
+msgid "流畅度 %.1f%% · %d 分"
+msgstr "Fluidez %.1f%% · %d puntos"
+
+msgid "起音 %d 分 · 延音 %d 分 · 技巧奖励 %d 分"
+msgstr "Ataques %d puntos · Duración %d puntos · Bonificación de técnicas %d puntos"
+
+msgid "命中率 %.1f%% · 错音 %d 次"
+msgstr "Aciertos %.1f%% · %d notas incorrectas"
+
+msgid "正确率 %.1f%% · 错音 %d 次"
+msgstr "Precisión %.1f%% · %d notas incorrectas"
+
+msgid "错音影响"
+msgstr "Efecto de las notas incorrectas"
+
+msgid "错音会打断连击。等待模式下，错音也会降低流畅度。"
+msgstr "Las notas incorrectas rompen el combo. En el modo espera también reducen la fluidez."
+
+msgid "技巧奖励"
+msgstr "Bonificación de técnicas"
+
+msgid "十六分音符"
+msgstr "Semicorchea"
+
+msgid "速度"
+msgstr "Tempo"
+
+msgid "正确延音"
+msgstr "Duración mantenida"
+
+msgid "额外等待时间"
+msgstr "Tiempo extra de espera"
+
+msgid "错音次数"
+msgstr "Notas incorrectas"
+
+msgid "完成的技巧"
+msgstr "Técnicas completadas"
+
+msgid "%.1f 秒"
+msgstr "%.1f s"
+
+msgid "示例的起音判定"
+msgstr "Evaluación del ataque de ejemplo"
+
+msgid "示例的音符时值"
+msgstr "Duración de la nota de ejemplo"
+
+msgid "示例：连续四个相同时值的单音。起音间隔等于音符时值。"
+msgstr "Ejemplo: cuatro notas individuales consecutivas de la misma duración. El intervalo entre ataques coincide con lo que dura cada nota."
+
+msgid "%.1f%% · %d 分"
+msgstr "%.1f%% · %d puntos"
+
+msgid "当前得分"
+msgstr "Puntuación actual"
+
+msgid "全 Good 基准"
+msgstr "Referencia: todo en «Good»"
+
+msgid "理论最高分"
+msgstr "Máximo teórico"
+
+msgid "起音 %d 分 · 延音 %d 分 · 速度权重 ×%.2f"
+msgstr "Ataques %d puntos · Duración %d puntos · Peso por velocidad ×%.2f"
+
+msgid "示例：原速 %.0f 秒、共 %d 个起音组的一段谱。"
+msgstr "Ejemplo: un fragmento de %.0f s al tempo original, con %d grupos de ataques."
+
+msgid "流畅度 %.1f%%"
+msgstr "Fluidez %.1f%%"
+
+msgid "等待时间"
+msgstr "Tiempo de espera"
+
+msgid "延音"
+msgstr "Duración"
+
+msgid "分项按比例相乘。每一项满分都是 100%。"
+msgstr "Los factores se multiplican. Cada uno tiene un máximo del 100 %."
+
+msgid "示例：%d 个独立的谱面标记，包含推弦、泛音、闷音和揉弦。"
+msgstr "Ejemplo: %d marcas independientes de técnica: estiramiento de cuerda, armónico, apagado con la palma y vibrato."
+
+msgid "技巧奖励 +%d 分"
+msgstr "Bonificación de técnicas +%d puntos"
+
+msgid "已获得"
+msgstr "Obtenidos"
+
+msgid "技巧分上限"
+msgstr "Máximo de puntos por técnicas"
+
+msgid "已完成 %d / %d 个技巧。"
+msgstr "Completaste %d de %d técnicas."
+
+msgid "相邻起音越密集，起音分的权重越高。总分由起音、延音和技巧奖励组成。"
+msgstr "Cuanto más juntos estén los ataques, más pesan. El total combina los puntos por ataques, duración y técnicas."
+
+msgid "起音倍率：Perfect ×%.1f · Good ×%.1f · Early / Late ×%.1f · Miss / Wrong ×%.0f"
+msgstr "Multiplicadores de ataque: Perfect ×%.1f · Good ×%.1f · Early / Late ×%.1f · Miss / Wrong ×%.0f"
+
+msgid "正确延音每秒 %d 分，按谱面时值封顶。漏掉起音后，正确保持的部分仍可得分。"
+msgstr "Mantener la nota correcta da %d puntos por segundo hasta cubrir su duración. Aunque falles el ataque, aún puedes puntuar mientras sostengas la nota correcta."
+
+msgid "全 Good、延音完整、技巧全部完成时为 100%。Perfect 可以超过 100%。连击单独显示。"
+msgstr "Todo en «Good», duración completa y todas las técnicas equivalen al 100 %. Con «Perfect» puedes superar el 100 %. El combo se muestra aparte."
+
+msgid "等弹对当前音符组再继续。流畅度最高 100%，会随额外等待、错音或延音不足降低。没有延音要求时只看等待和错音。主动暂停和四拍预备不计入等待时间。"
+msgstr "La partitura espera hasta que toques el grupo correcto. La fluidez tiene un máximo del 100 % y baja con la espera adicional, las notas incorrectas o la duración incompleta. Sin notas sostenidas, solo cuentan la espera y los errores. Las pausas y la cuenta de cuatro pulsos no cuentan como espera."
+
+msgid "完成谱面标记的技巧时，每种奖励 %d 分。"
+msgstr "Completar una técnica indicada en la partitura otorga %d puntos."
+
+msgid "例如谱面标记了推弦、泛音或滑弦，命中对应目标就能得分。连起来的滑弦两端都命中后只奖一次。等待模式把技巧分加到总分，主百分比仍是流畅度。"
+msgstr "Por ejemplo, si la partitura indica un estiramiento, un armónico o un deslizamiento, hazlo para ganar puntos. Un deslizamiento ligado puntúa una vez al tocar bien sus dos extremos. En modo espera, las técnicas suman puntos y el porcentaje principal sigue siendo la fluidez."
+
+msgid "删除玩家“%s”及其本地生涯记录？此操作不能撤销。"
+msgstr "¿Eliminar a «%s» y su historial local? Esta acción no se puede deshacer."
+
+msgid "最长连击 %d"
+msgstr "Combo máximo %d"
+
+msgid "请先创建或选择玩家。"
+msgstr "Crea o selecciona un perfil de jugador."
+
+msgid "上一轮成绩尚未保存，请先处理存档错误。"
+msgstr "Todavía no se guardó la puntuación anterior. Resuelve primero el error de guardado."
+
+msgid "无法保存当前玩家选择。"
+msgstr "No se pudo guardar el jugador seleccionado."
+
+msgid "玩家存档已导入。"
+msgstr "Perfil importado."
+
+msgid "玩家存档已导出，可复制到其他电脑导入。"
+msgstr "Perfil exportado. Puedes copiarlo a otro equipo e importarlo allí."
+
+msgid "头像请选择 PNG、JPEG 或 WebP 图片。"
+msgstr "Elige una imagen PNG, JPEG o WebP para el avatar."
+
+msgid "头像图片无法读取或超过 16 MB。"
+msgstr "No se pudo leer la imagen o supera los 16 MB."
+
+msgid "头像图片无效或尺寸过大。"
+msgstr "La imagen no es válida o sus dimensiones son demasiado grandes."
+
+msgid "玩家头像已更新。"
+msgstr "Avatar actualizado."
+
+msgid "玩家存档：%s"
+msgstr "Perfil guardado: %s"
+
+msgid "无法读取玩家存档文件夹。"
+msgstr "No se pudo leer la carpeta de perfiles guardados."
+
+msgid "部分玩家存档无法读取，请查看存档提示。"
+msgstr "No se pudieron leer algunos perfiles. Consulta los avisos de guardado."
+
+msgid "玩家名称须为 1–40 个字符，不能包含换行或控制字符。"
+msgstr "El nombre debe tener entre 1 y 40 caracteres y no puede incluir saltos de línea ni caracteres de control."
+
+msgid "头像须为有效 PNG，最大 512×512 像素、1 MiB。"
+msgstr "El avatar debe ser un PNG válido de hasta 512×512 píxeles y 1 MiB."
+
+msgid "无法删除玩家存档，原有记录仍保留。"
+msgstr "No se pudo eliminar el perfil. Se conservan los datos existentes."
+
+msgid "演奏记录格式无效，未写入玩家存档。"
+msgstr "El registro de la interpretación no es válido y no se guardó en el perfil."
+
+msgid "请选择完整的存档导出路径。"
+msgstr "Selecciona la ruta de exportación completa."
+
+msgid "请导出到玩家存档文件夹以外的位置。"
+msgstr "Exporta fuera de la carpeta de perfiles guardados."
+
+msgid "未知的存档导入方式。"
+msgstr "Método de importación desconocido."
+
+msgid "无法读取存档文件。"
+msgstr "No se pudo leer el archivo guardado."
+
+msgid "玩家存档文件夹路径无效。"
+msgstr "La ruta de la carpeta de perfiles es incorrecta."
+
+msgid "无法创建玩家存档文件夹。"
+msgstr "No se pudo crear la carpeta de perfiles."
+
+msgid "无法创建玩家身份，请重试。"
+msgstr "No se pudo crear la identidad del jugador. Vuelve a intentarlo."
+
+msgid "玩家身份重复，请重试。"
+msgstr "La identidad del jugador está duplicada. Vuelve a intentarlo."
+
+msgid "玩家档案不存在，请重新选择。"
+msgstr "El perfil no existe. Selecciona otro."
+
+msgid "现有存档无法读取，未覆盖原文件。"
+msgstr "No se pudo leer el guardado existente. Se conservó el archivo original."
+
+msgid "无法写入存档，请检查目标位置是否可写。"
+msgstr "No se pudo escribir el guardado. Comprueba los permisos de escritura."
+
+msgid "存档保存失败，现有记录未被替换。"
+msgstr "No se pudo guardar. Los datos anteriores se conservan."
+
+msgid "无法保留损坏存档，未替换原文件。"
+msgstr "No se pudo conservar el archivo dañado. Se mantuvo el archivo original."
+
+msgid "玩家存档格式无效，未保存。"
+msgstr "El formato del perfil no es válido. No se guardó."
+
+msgid "玩家存档超过当前版本支持的大小，未保存。"
+msgstr "El perfil supera el tamaño admitido en esta versión y no se guardó."
+
+msgid "无法加密玩家存档。"
+msgstr "No se pudo cifrar el perfil."
+
+msgid "存档大小无效或超过当前版本限制。"
+msgstr "El tamaño del archivo no es válido o supera el máximo de esta versión."
+
+msgid "存档读取不完整。"
+msgstr "La lectura del archivo quedó incompleta."
+
+msgid "存档版本不受当前游戏支持。"
+msgstr "Esta versión del juego no admite la versión del archivo guardado."
+
+msgid "这不是当前版本支持的玩家存档。"
+msgstr "Este archivo no es un perfil compatible con la versión actual."
+
+msgid "存档完整性检查失败，文件可能已损坏或被修改。"
+msgstr "Falló la verificación de integridad. El archivo podría estar dañado o modificado."
+
+msgid "存档加密数据无效。"
+msgstr "Los datos cifrados del archivo no son válidos."
+
+msgid "无法解密玩家存档。"
+msgstr "No se pudo descifrar el perfil."
+
+msgid "存档内容为空。"
+msgstr "El archivo guardado está vacío."
+
+msgid "存档内容无法解析。"
+msgstr "No se pudo interpretar el contenido del archivo."
+
+msgid "玩家存档数据格式无效。"
+msgstr "Los datos del perfil no tienen un formato válido."
+
+msgid "存档头像无效，原文件未修改。"
+msgstr "El avatar guardado no es válido. No se modificó el archivo original."
+
+msgid "已保留无法识别的存档文件：%s"
+msgstr "Se conservó el archivo guardado no reconocido: %s"
+
+msgid "存档版本较新，已保留原文件：%s"
+msgstr "El guardado es de una versión más reciente. Se conservó el archivo original: %s"
+
+msgid "存档无法读取且没有有效备份，已保留原文件：%s"
+msgstr "El guardado no se puede leer y no hay una copia válida. Se conservó el archivo original: %s"
+
+msgid "无法恢复存档备份，原文件仍保留：%s"
+msgstr "No se pudo restaurar la copia de seguridad. Se conservó el archivo original: %s"
+
+msgid "已恢复上一份有效备份；损坏原件已另存：%s"
+msgstr "Se restauró la última copia válida. El archivo dañado se guardó aparte: %s"
+
+msgid "存档名称与玩家身份不一致，已保留原文件：%s"
+msgstr "El nombre del archivo no coincide con la identidad del jugador. Se conservó el original: %s"
+
+msgid "关闭"
+msgstr "Cerrar"
+
+msgid "玩家生涯"
+msgstr "Trayectoria"
+
+msgid "管理玩家"
+msgstr "Gestionar jugadores"
+
+msgid "当前玩家"
+msgstr "Jugador actual"
+
+msgid "切换到此玩家"
+msgstr "Cambiar a este jugador"
+
+msgid "创建"
+msgstr "Crear"
+
+msgid "保存"
+msgstr "Guardar"
+
+msgid "歌曲"
+msgstr "Canciones"
+
+msgid "最长连击"
+msgstr "Combo máximo"
+
+msgid "%d 首"
+msgstr "%d canciones"
+
+msgid "%d 次"
+msgstr "%d veces"
+
+msgid "生涯歌曲 %d 首"
+msgstr "%d canciones en la trayectoria"
+
+msgid "生涯演奏 %d 次"
+msgstr "%d interpretaciones en la trayectoria"
+
+msgid "最长连击 %d 次"
+msgstr "Combo máximo de %d"
+
+msgid "暂无演奏记录"
+msgstr "Aún no hay interpretaciones registradas"
+
+msgid "生涯歌曲"
+msgstr "Canciones de la trayectoria"
+
+msgid "生涯演奏"
+msgstr "Interpretaciones de la trayectoria"
+
+msgid "完成"
+msgstr "Completada"
+
+msgid "未完成"
+msgstr "Sin completar"
+
+msgid "生涯最高评分"
+msgstr "Mejor resultado de la trayectoria"
+
+msgid "生涯最高评分 %.1f%%"
+msgstr "Mejor resultado de la trayectoria %.1f%%"
+
+msgid "生涯最高评分 —"
+msgstr "Mejor resultado de la trayectoria —"
+
+msgid "我的歌曲"
+msgstr "Mis canciones"
+
+msgid "返回生涯"
+msgstr "Volver a la trayectoria"
+
+msgid "最高成绩 %.1f%%"
+msgstr "Mejor resultado %.1f%%"
+
+msgid "最高成绩 —"
+msgstr "Mejor resultado —"
+
+msgid "完整演奏 %d 次 · 最长连击 %d 次"
+msgstr "%d interpretaciones completas · Combo máximo de %d"
+
+msgid "创建玩家"
+msgstr "Crear jugador"
+
+msgid "调整头像"
+msgstr "Ajustar avatar"
+
+msgid "缩放"
+msgstr "Zoom"
+
+msgid "重置"
+msgstr "Restablecer"
+
+msgid "保存头像"
+msgstr "Guardar avatar"
+
+msgid "拖动图片调整位置，滚轮缩放"
+msgstr "Arrastra la imagen para colocarla y usa la rueda para cambiar el tamaño."
+
+msgid "取消"
+msgstr "Cancelar"
+
+msgid "吉他声音"
+msgstr "Sonido de guitarra"
+
+msgid "吉他音量"
+msgstr "Volumen de guitarra"
+
+msgid "正在等待吉他声音…"
+msgstr "Esperando el sonido de la guitarra…"
+
+msgid "没有收到吉他声音，请检查设备或重新构建音频引擎。"
+msgstr "No se recibe sonido de guitarra. Revisa el dispositivo o vuelve a compilar el motor de audio."
+
+msgid "吉他声音暂不可用，请检查声音输出设备。"
+msgstr "El sonido de guitarra no está disponible. Revisa el dispositivo de salida de audio."
+
+msgid "无法播放吉他声音，请重新构建音频引擎后再试。"
+msgstr "No se pudo reproducir el sonido de guitarra. Vuelve a compilar el motor de audio e inténtalo de nuevo."
+
+msgid "当前 Windows 音频引擎版本过旧，无法播放吉他声音。请运行 scripts/build_native_windows.ps1 后重新打开游戏。"
+msgstr "Este motor de audio de Windows es demasiado antiguo para reproducir el sonido de guitarra. Ejecuta scripts/build_native_windows.ps1 y vuelve a abrir el juego."
+
+msgid "吉他声音已断开，请检查声音输出设备。"
+msgstr "Se desconectó el sonido de guitarra. Revisa el dispositivo de salida de audio."
+
+msgid "没有收到吉他声音，请检查输入设备。"
+msgstr "No se recibe sonido de guitarra. Revisa el dispositivo de entrada."
+
+msgid "正在恢复吉他声音…"
+msgstr "Restableciendo el sonido de guitarra…"
+
+msgid "吉他声音断断续续"
+msgstr "El sonido de guitarra se entrecorta"
+
+msgid "练习方式"
+msgstr "Modo de práctica"
+
+msgid "共 %d 小节"
+msgstr "%d compases en total"
+
+msgid "逐音符"
+msgstr "Nota a nota"
+
+msgid "逐音符模式会在当前音符停下，弹对后继续。"
+msgstr "El modo nota a nota se detiene en cada nota hasta que la toques correctamente."
+
+msgid "practice.play_second_string"
+msgstr "Toca la segunda cuerda al aire para cambiar de modo de práctica."
+
+msgid "calibration.wait_mode_hint"
+msgstr "Elige el modo normal para medir la latencia."
+
+msgid "小节循环"
+msgstr "Bucle de compases"
+
+msgid "起始"
+msgstr "Inicio"
+
+msgid "起始小节"
+msgstr "Primer compás"
+
+msgid "结束小节"
+msgstr "Último compás"
+
+msgid "轮间预备四拍"
+msgstr "Cuenta de cuatro pulsos entre vueltas"
+
+msgid "跳过当前音符"
+msgstr "Saltar nota actual"
+
+msgid "上一个音符"
+msgstr "Nota anterior"
+
+msgid "第 %d 轮 · 演奏评分"
+msgstr "Vuelta %d · Resultado"
+
+msgid "第 %d 轮 · 流畅度"
+msgstr "Vuelta %d · Fluidez"
+
+msgid "流畅度"
+msgstr "Fluidez"
+
+msgid "根据额外等待、错音与延音计算。"
+msgstr "Se calcula con la espera adicional, los errores y la duración de las notas."
+
+msgid "得分 %d · 最高连击 %d"
+msgstr "Puntos %d · Combo máximo %d"
+
+msgid "得分 %d · 最高连击 %d\n额外等待 %.1f 秒 · 错音 %d · 跳过 %d"
+msgstr "Puntos %d · Combo máximo %d\nEspera extra %.1f s · Errores %d · Notas saltadas %d"
+
+msgid "正确率 %.1f%% · 延音不适用"
+msgstr "Precisión %.1f%% · Sin notas sostenidas"
+
+msgid "正确率 %.1f%% · 延音正确率 %.1f%%"
+msgstr "Precisión %.1f%% · Duración correcta %.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 %.1f%%\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Aciertos %.1f%% · Duración completada %.1f%%\nTécnicas %d / %d · Bonificación %d puntos"
+
+msgid "正确率 %.1f%% · 延音不适用\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Precisión %.1f%% · Sin notas sostenidas\nTécnicas %d / %d · Bonificación %d puntos"
+
+msgid "正确率 %.1f%% · 延音正确率 %.1f%%\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Precisión %.1f%% · Duración correcta %.1f%%\nTécnicas %d / %d · Bonificación %d puntos"
+
+msgid "本轮练习结果"
+msgstr "Resultado de esta vuelta"
+
+msgid "第 %d 轮 · 第 %d–%d 小节"
+msgstr "Vuelta %d · Compases %d–%d"
+
+msgid "流畅度 %.1f%% · 正确率 %.1f%%"
+msgstr "Fluidez %.1f%% · Precisión %.1f%%"
+
+msgid "%.1f BPM%s · %d/4 拍 · %d 个音符\n约 %d 秒 · %d 小节"
+msgstr "%.1f BPM%s · Compás de %d/4 · %d notas\nUnos %d s · %d compases"
+
+msgid "至"
+msgstr "hasta"
+
+msgid "片段完成"
+msgstr "Fragmento completado"
+
+msgid "%d BPM · %s 拍 · %d 个音符\n时长 %s"
+msgstr "%d BPM · Compás de %s · %d notas\nDuración: %s"
+
+msgid "%d BPM · %s 拍\n%d 个音符 · 时长 %s"
+msgstr "%d BPM · Compás de %s\n%d notas · Duración: %s"
+
+msgid "变调夹 · %d 品"
+msgstr "Cejilla · Traste %d"
+
+msgid "一弦空弦 E4"
+msgstr "Primera cuerda al aire (Mi4)"
+
+msgid "指法由游戏分配"
+msgstr "Digitación asignada por el juego"
+
+msgid "%d 个音无法安排弦品，仅保留伴奏"
+msgstr "No se encontró cuerda y traste para %d notas. Solo se conservan en el acompañamiento."
+
+msgid "此文件不是 MusicXML 曲谱。"
+msgstr "El archivo no es una partitura MusicXML."
+
+msgid "伴奏已静音"
+msgstr "Acompañamiento silenciado"
+
+msgid "MIDI 拍号超出支持范围。"
+msgstr "El compás del MIDI está fuera del intervalo permitido."
+
+msgid "此音轨包含无法在标准六弦吉他上同时演奏的音符，作为伴奏保留。"
+msgstr "Esta pista contiene notas que no se pueden tocar a la vez en una guitarra estándar de seis cuerdas. Se conserva como acompañamiento."
+
+msgid "噪声门"
+msgstr "Puerta de ruido"
+
+msgid "踏板板"
+msgstr "Pedalera"
+
+msgid "音箱设计"
+msgstr "Diseñador de amplificador"
+
+msgid "通道均衡"
+msgstr "Ecualizador de canal"
+
+msgid "效果器"
+msgstr "Efectos"
+
+msgid "音量"
+msgstr "Volumen"
+
+msgid "压缩"
+msgstr "Compresor"
+
+msgid "过载"
+msgstr "Saturación"
+
+msgid "失真"
+msgstr "Distorsión"
+
+msgid "法兹"
+msgstr "Fuzz"
+
+msgid "延迟"
+msgstr "Retardo"
+
+msgid "混响"
+msgstr "Reverberación"
+
+msgid "合唱"
+msgstr "Coro"
+
+msgid "门限"
+msgstr "Umbral"
+
+msgid "开启时间"
+msgstr "Tiempo de apertura"
+
+msgid "释放时间"
+msgstr "Tiempo de liberación"
+
+msgid "增益"
+msgstr "Ganancia"
+
+msgid "阈值"
+msgstr "Umbral"
+
+msgid "压缩比"
+msgstr "Relación"
+
+msgid "启动时间"
+msgstr "Tiempo de ataque"
+
+msgid "补偿增益"
+msgstr "Ganancia de compensación"
+
+msgid "时间"
+msgstr "Tiempo"
+
+msgid "反馈"
+msgstr "Realimentación"
+
+msgid "混合"
+msgstr "Mezcla"
+
+msgid "空间"
+msgstr "Espacio"
+
+msgid "阻尼"
+msgstr "Amortiguación"
+
+msgid "速率"
+msgstr "Frecuencia"
+
+msgid "深度"
+msgstr "Profundidad"
+
+msgid "前级增益"
+msgstr "Ganancia del previo"
+
+msgid "低音"
+msgstr "Graves"
+
+msgid "中音"
+msgstr "Medios"
+
+msgid "高音"
+msgstr "Agudos"
+
+msgid "主音量"
+msgstr "Volumen principal"
+
+msgid "箱体"
+msgstr "Pantalla"
+
+msgid "开放式"
+msgstr "Abierta"
+
+msgid "封闭式"
+msgstr "Cerrada"
+
+msgid "低频"
+msgstr "Frecuencias bajas"
+
+msgid "中频"
+msgstr "Frecuencias medias"
+
+msgid "高频"
+msgstr "Frecuencias altas"
+
+msgid "中频频率"
+msgstr "Frecuencia de medios"
+
+msgid "低切"
+msgstr "Corte de graves"
+
+msgid "高切"
+msgstr "Corte de agudos"
+
+msgid "驱动"
+msgstr "Saturación"
+
+msgid "音色"
+msgstr "Tono"
+
+msgid "输出"
+msgstr "Salida"
+
+msgid "清音"
+msgstr "Limpio"
+
+msgid "爵士清音"
+msgstr "Limpio de jazz"
+
+msgid "轻过载"
+msgstr "Saturación ligera"
+
+msgid "另存为"
+msgstr "Guardar como"
+
+msgid "导入"
+msgstr "Importar"
+
+msgid "导出"
+msgstr "Exportar"
+
+msgid "启用"
+msgstr "Activar"
+
+msgid "删除"
+msgstr "Eliminar"
+
+msgid "覆盖"
+msgstr "Sobrescribir"
+
+msgid "不保存"
+msgstr "No guardar"
+
+msgid "旁通"
+msgstr "Omitir efecto"
+
+msgid "audio_lab.drop_effect"
+msgstr "Suelta un efecto aquí"
+
+msgid "拖入踏板板，或双击添加"
+msgstr "Arrastra a la pedalera o haz doble clic para añadir"
+
+msgid "效果器预设"
+msgstr "Preajustes de efectos"
+
+msgid "预设名称"
+msgstr "Nombre del preajuste"
+
+msgid "另存为预设"
+msgstr "Guardar preajuste como"
+
+msgid "未保存的修改"
+msgstr "Cambios sin guardar"
+
+msgid "要先保存当前效果器链吗？"
+msgstr "¿Guardar primero la cadena de efectos actual?"
+
+msgid "覆盖预设？"
+msgstr "¿Sobrescribir el preajuste?"
+
+msgid "保存会覆盖这个预设。"
+msgstr "Si guardas, se sustituirá este preajuste."
+
+msgid "选择预设"
+msgstr "Elegir preajuste"
+
+msgid "未保存预设"
+msgstr "Preajuste sin guardar"
+
+msgid "导入效果器预设"
+msgstr "Importar preajuste de efectos"
+
+msgid "导出效果器预设"
+msgstr "Exportar preajuste de efectos"
+
+msgid "前移效果器"
+msgstr "Mover efecto a la izquierda"
+
+msgid "后移效果器"
+msgstr "Mover efecto a la derecha"
+
+msgid "最多添加 %d 个踏板"
+msgstr "Hasta %d pedales"
+
+msgid "跳过整条效果器链"
+msgstr "Omitir toda la cadena de efectos"
+
+msgid "开关效果器"
+msgstr "Activar o desactivar efecto"
+
+msgid "正在应用效果器…"
+msgstr "Aplicando efectos…"
+
+msgid "当前音频引擎不支持效果器，请重新构建音频引擎后重新打开游戏。"
+msgstr "Este motor de audio no admite efectos. Vuelve a compilarlo y abre el juego otra vez."
+
+msgid "效果器未能应用，请检查参数。"
+msgstr "No se pudieron aplicar los efectos. Revisa los parámetros."
+
+msgid "效果器设置未收到确认，请重试。"
+msgstr "No se confirmó la configuración de los efectos. Vuelve a intentarlo."
+
+msgid "已保存的效果器预设文件无效，未覆盖原文件。"
+msgstr "El preajuste guardado no es válido. Se conservó el archivo original."
+
+msgid "已有同名预设，请确认是否覆盖。"
+msgstr "Ya existe un preajuste con ese nombre. Confirma si quieres sobrescribirlo."
+
+msgid "找不到这个效果器预设。"
+msgstr "No se encontró ese preajuste de efectos."
+
+msgid "效果器参数超出允许范围。"
+msgstr "Un parámetro del efecto está fuera de los límites permitidos."
+
+msgid "效果器预设中有重复模块。"
+msgstr "El preajuste contiene módulos duplicados."
+
+msgid "效果器预设中的模块无效。"
+msgstr "El preajuste contiene un módulo no válido."
+
+msgid "效果器预设中的模块标识无效。"
+msgstr "El preajuste contiene un identificador de módulo no válido."
+
+msgid "效果器预设包含不支持的参数。"
+msgstr "El preajuste contiene un parámetro no compatible."
+
+msgid "效果器预设包含不支持的效果类型。"
+msgstr "El preajuste contiene un tipo de efecto no compatible."
+
+msgid "效果器预设文件不是有效的 JSON。"
+msgstr "El archivo de preajuste no es un JSON válido."
+
+msgid "效果器预设文件超过 1 MB。"
+msgstr "El archivo de preajuste supera 1 MB."
+
+msgid "效果器预设最多允许 13 个踏板。"
+msgstr "El preajuste admite un máximo de 13 pedales."
+
+msgid "效果器预设版本或结构无效。"
+msgstr "La versión o la estructura del preajuste no es válida."
+
+msgid "无法保存效果器预设。"
+msgstr "No se pudo guardar el preajuste de efectos."
+
+msgid "无法读取效果器预设文件。"
+msgstr "No se pudo leer el archivo de preajuste."
+
+msgid "自带预设不可覆盖，请另存为。"
+msgstr "Los preajustes incluidos no se pueden sobrescribir. Usa «Guardar como»."
+
+msgid "这个文件不是受支持的效果器预设。"
+msgstr "Este archivo no es un preajuste de efectos compatible."
+
+msgid "预设名称需为 1–80 个字符。"
+msgstr "El nombre del preajuste debe tener entre 1 y 80 caracteres."
+
+msgid "Gugu Groove 效果器预设"
+msgstr "Preajuste de efectos de Gugu Groove"
+
+msgid "长指针旋钮"
+msgstr "Perilla con indicador largo"
+
+msgid "横脊旋钮"
+msgstr "Perilla con relieve"
+
+msgid "指示灯"
+msgstr "Indicadores luminosos"
+
+msgid "拨杆开关"
+msgstr "Interruptor de palanca"
+
+msgid "滑动开关"
+msgstr "Interruptor deslizante"
+
+msgid "脚踏开关"
+msgstr "Interruptor de pedal"
+
+msgid "决定多响的声音能通过。\n调高（靠近 0 dB）能挡住更多底噪，轻拨也可能被挡住。\n调低能保留更轻的音，底噪也更容易通过。"
+msgstr "Define el nivel mínimo de señal que abre la puerta.\nUn valor alto, cercano a 0 dB, bloquea más ruido y puede suprimir notas suaves.\nUn valor bajo deja pasar notas más suaves y también más ruido."
+
+msgid "琴声超过门限后，决定开门有多快。\n时间短，拨弦开头更清楚。\n时间长，起音更柔和，也可能削弱快速拨弦的开头。"
+msgstr "Define a qué velocidad se abre la puerta al superar el umbral.\nMenos tiempo mantiene el inicio de cada nota claro.\nMás tiempo suaviza el ataque y puede atenuar el inicio de las notas rápidas."
+
+msgid "琴声降到门限以下后，决定关门有多快。\n时间短，停音干净，但尾音可能被截短。\n时间长，尾音更自然，底噪也会多留一会儿。"
+msgstr "Define a qué velocidad se cierra la puerta al caer por debajo del umbral.\nMenos tiempo corta el ruido antes y puede truncar la cola de una nota.\nMás tiempo conserva la cola y deja pasar algo más de ruido."
+
+msgid "正在准备谱面…"
+msgstr "Preparando la partitura…"
+
+msgid "无法启动谱面加载。"
+msgstr "No se pudo iniciar la carga de la partitura."
+
+msgid "无法加载谱面数据，请重新导入这首曲目。"
+msgstr "No se pudo cargar la partitura. Vuelve a importar la canción."
+
+msgid "8-bit 合成"
+msgstr "Sintetizador de 8 bits"
+
+msgid "波形"
+msgstr "Forma de onda"
+
+msgid "八度"
+msgstr "Octava"
+
+msgid "方波 50%"
+msgstr "Pulso al 50 %"
+
+msgid "方波 25%"
+msgstr "Pulso al 25 %"
+
+msgid "三角波"
+msgstr "Triangular"
+
+msgid "将吉他输入转换为芯片合成音色，可同时保留最多六个不同音高。\n选择 50% 方波、较细亮的 25% 方波或柔和的三角波。\n每个音独立合成；清晰琴声更利于分离和弦，较弱音和强泛音仍可能有歧义。"
+msgstr "Convierte la señal de guitarra en un sonido de 8 bits y conserva hasta seis alturas simultáneas.\nElige un pulso al 50 %, uno más fino y brillante al 25 % o una onda triangular suave.\nCada nota se sintetiza por separado. Una señal clara facilita distinguir las notas de un acorde. Las notas débiles o los armónicos fuertes pueden dificultar el análisis."
+
+msgid "改变合成音的音区。\n−1 比输入低一个八度，0 保持原音高，+1 高一个八度。"
+msgstr "Cambia el registro del sintetizador.\n−1 baja una octava, 0 conserva la altura original y +1 sube una octava."
+
+msgid "调整原始琴声与芯片音的比例。\n0 只有原始琴声，1 只有芯片合成音。"
+msgstr "Ajusta la proporción entre la guitarra original y el sintetizador.\n0 deja solo la guitarra y 1 deja solo el sintetizador."
+
+msgid "设备已打开，正在等待输入音频…"
+msgstr "Dispositivo abierto. Esperando señal de entrada…"
+
+msgid "吉他输入设备已断开或不可用。请重新连接，在设置中刷新设备并重试采集。"
+msgstr "El dispositivo de entrada de guitarra se desconectó o no está disponible. Vuelve a conectarlo, actualiza los dispositivos en Ajustes e inicia la captura."
+
+msgid "吉他输入缓冲区溢出，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "El búfer de entrada de guitarra se desbordó y se detuvo la captura. Actualiza los dispositivos en Ajustes y vuelve a intentarlo."
+
+msgid "吉他输入设备配置已改变。请在设置中刷新设备并重试采集。"
+msgstr "La configuración del dispositivo de entrada de guitarra cambió. Actualiza los dispositivos en Ajustes e inicia la captura."
+
+msgid "吉他输入读取失败，采集已停止。请检查设备连接或占用，在设置中刷新并重试。"
+msgstr "No se pudo leer la entrada de guitarra y se detuvo la captura. Revisa la conexión o si hay otra aplicación usando el dispositivo. Actualiza los dispositivos en Ajustes y vuelve a intentarlo."
+
+msgid "吉他输入的样本或时间信息不连续，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "Hubo una discontinuidad de muestras o de tiempo en la entrada de guitarra y se detuvo la captura. Actualiza los dispositivos en Ajustes y vuelve a intentarlo."
+
+msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "No se pudo confirmar la continuidad de las muestras o el tiempo de la entrada de guitarra y se detuvo la captura. Actualiza los dispositivos en Ajustes y vuelve a intentarlo."
+
+msgid "吉他输入设备读取失败，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "No se pudo leer el dispositivo de entrada de guitarra y se detuvo la captura. Actualiza los dispositivos en Ajustes y vuelve a intentarlo."
+
+msgid "原吉他输入设备尚未找到。请重新连接后刷新；若设备标识已改变，请手动选择。"
+msgstr "No se encontró el dispositivo de entrada de guitarra original. Vuelve a conectarlo y actualiza la lista. Si cambió su identificador, selecciónalo manualmente."
+
+msgid "重新连接"
+msgstr "Reconectar"
+
+msgid "伴奏文件配置无效，请将 backing_audio 设为曲包内的相对文件名。"
+msgstr "La configuración del acompañamiento no es válida. Usa en backing_audio una ruta relativa dentro de la carpeta de la canción."
+
+msgid "伴奏文件必须位于当前曲包内，请使用相对路径。"
+msgstr "El archivo de acompañamiento debe estar dentro de la carpeta de esta canción. Usa una ruta relativa."
+
+msgid "伴奏文件格式不受支持，请使用 WAV、OGG、MP3、FLAC 或 M4A。"
+msgstr "Formato de acompañamiento no compatible. Usa WAV, OGG, MP3, FLAC o M4A."
+
+msgid "指定的伴奏文件不存在：%s"
+msgstr "No existe el archivo de acompañamiento indicado: %s"
+
+msgid "当前输入配置无法播放吉他声音。"
+msgstr "El sonido de guitarra no está disponible con estos ajustes de entrada."
+
+msgid "请先开启输入，再打开吉他声音。"
+msgstr "Activa la entrada de audio antes de activar el sonido de guitarra."
+
+msgid "吉他声音的输出配置无效。"
+msgstr "Los ajustes de salida del sonido de guitarra no son válidos."
+
+msgid "吉他声音已中断，请检查声音输出设备。"
+msgstr "El sonido de guitarra se ha interrumpido. Revisa el dispositivo de salida de audio."
+
+msgid "无法播放吉他声音（%s），请检查声音输出设备。"
+msgstr "No se pudo reproducir el sonido de guitarra (%s). Revisa el dispositivo de salida de audio."
+
+msgid "无法打开声音输出设备（Core Audio %s）。"
+msgstr "No se pudo abrir el dispositivo de salida de audio (Core Audio %s)."
+
+msgid "声音输出设备不可用。"
+msgstr "El dispositivo de salida de audio no está disponible."
+
+msgid "所选声音输出设备不可用。"
+msgstr "El dispositivo de salida de audio seleccionado no está disponible."
+
+msgid "无法准备吉他声音输出。"
+msgstr "No se pudo preparar la salida del sonido de guitarra."
+
+msgid "请先开启输入，再检查输出设备和吉他音量。"
+msgstr "Activa la entrada de audio y revisa el dispositivo de salida y el volumen de guitarra."
+
+msgid "恢复全部音轨的原谱音量，保留音轨开关"
+msgstr "Restablece los volúmenes de todas las pistas a los valores de la partitura sin activar ni desactivar pistas"
+
+msgid "恢复原谱音量，保留音轨开关"
+msgstr "Restablece el volumen de la partitura sin activar ni desactivar esta pista"
+
+msgid "启动采集"
+msgstr "Iniciar captura"
+
+msgid "采集底噪"
+msgstr "Medir ruido de fondo"
+
+msgid "安静 2 秒，采集一次当前底噪并更新门限。"
+msgstr "Guarda silencio durante 2 segundos para medir el ruido de fondo una vez y actualizar el umbral."
+
+msgid "自动跟踪底噪"
+msgstr "Seguimiento automático del ruido de fondo"
+
+msgid "勾选后先安静采集 2 秒，随后持续跟踪底噪变化。"
+msgstr "Si lo activas, guarda silencio durante 2 segundos para la primera medición. Después se seguirán los cambios de ruido de fondo."
+
+msgid "自动门限在底噪上增加的余量。调高会更严格，调低会保留轻拨和尾音。"
+msgstr "Margen por encima del ruido de fondo medido. Los valores altos rechazan más ruido. Los bajos conservan notas suaves y sus colas."
+
+msgid "底噪 — dBFS"
+msgstr "Ruido de fondo — dBFS"
+
+msgid "实际门限 — dBFS"
+msgstr "Umbral real — dBFS"
+
+msgid "请安静 · 剩余 %.1f 秒"
+msgstr "Silencio · Quedan %.1f s"
+
+msgid "底噪 %.1f dBFS"
+msgstr "Ruido de fondo %.1f dBFS"
+
+msgid "实际门限 %.1f dBFS"
+msgstr "Umbral real %.1f dBFS"
+
+msgid "输入端音量"
+msgstr "Nivel de entrada"
+
+msgid "降噪"
+msgstr "Reducción de ruido"
+
+msgid "降噪量"
+msgstr "Nivel de reducción"
+
+msgid "灵敏度"
+msgstr "Sensibilidad"
+
+msgid "音色保护"
+msgstr "Protección del tono"
+
+msgid "降低噪声样本中识别出的频率成分，弹奏期间也会处理。\n数值越大，底噪越低，但过高可能损失细节。\n此踏板增加约 11 毫秒算法延迟；旁通可跳过。"
+msgstr "Reduce las frecuencias identificadas en la muestra de ruido, incluso al tocar.\nLos valores altos atenúan más el ruido, pero pueden quitar detalle.\nEl pedal añade unos 11 ms de latencia. Puedes omitirlo para evitarla."
+
+msgid "调整采集噪声谱的判断门槛。\n调高会更积极降噪，也更容易影响轻音。\n调低更保守，保留较多原声细节。"
+msgstr "Ajusta el umbral de detección del ruido medido.\nUn valor alto atenúa el ruido con más intensidad y puede afectar las notas suaves.\nUn valor bajo conserva más detalle de la señal original."
+
+msgid "保护拨弦开头和能够掩盖底噪的音乐成分。\n调高更偏向保留音色，可能留下较多噪声。\n调低会加强处理，但可能让声音不够自然。"
+msgstr "Protege el ataque de las notas y las frecuencias musicales que enmascaran el ruido de fondo.\nUn valor alto conserva mejor el tono y puede dejar algo más de ruido.\nUn valor bajo aumenta el procesamiento y puede sonar menos natural."
+
+msgid "采集底噪（2秒）"
+msgstr "Medir ruido de fondo (2 s)"
+
+msgid "保持安静 2 秒，采集噪声特征；采集时不要弹奏。"
+msgstr "Guarda silencio durante 2 segundos para medir el ruido. No toques durante la medición."
+
+msgid "只在接近已采底噪的安静片段更新。需要先采集底噪；突增的噪声请重新采集。"
+msgstr "Solo actualiza durante tramos silenciosos cercanos al nivel de ruido medido. Mide el ruido antes de activarlo. Si aumenta de golpe, repite la medición."
+
+msgid "先采集底噪，再开始弹奏。"
+msgstr "Mide primero el ruido de fondo y luego empieza a tocar."
+
+msgid "拍号"
+msgstr "Compás"
+
+msgid "细分"
+msgstr "Subdivisión"
+
+msgid "重音"
+msgstr "Acentos"
+
+msgid "轻点测速"
+msgstr "Marcar tempo"
+
+msgid "每拍"
+msgstr "Cada pulso"
+
+msgid "二等分"
+msgstr "División en dos"
+
+msgid "三连音"
+msgstr "Tresillos"
+
+msgid "四等分"
+msgstr "División en cuatro"
+
+msgid "摇摆 2:1"
+msgstr "Swing 2:1"
+
+msgid "静音"
+msgstr "Silencio"
+
+msgid "弱"
+msgstr "Débil"
+
+msgid "次强"
+msgstr "Semifuerte"
+
+msgid "强"
+msgstr "Fuerte"
+
+msgid "重置重音"
+msgstr "Restablecer acentos"
+
+msgid "速度按四分音符计"
+msgstr "El tempo se mide en negras"
+
+msgid "试听"
+msgstr "Escuchar"
+
+msgid "停止"
+msgstr "Detener"
+
+msgid "按四分音符连续轻点至少五次，测得速度。"
+msgstr "Marca al menos cinco pulsos de negra para calcular el tempo."
+
+msgid "恢复当前拍号的默认重音"
+msgstr "Restablecer los acentos predeterminados de este compás"
+
+msgid "第 %d 拍：%s。点击切换重音。"
+msgstr "Pulso %d: %s. Pulsa para cambiar el acento."
+
+msgid "开发版 · %s"
+msgstr "Versión de desarrollo · %s"
+
+msgid "识别引擎 %s"
+msgstr "Motor de reconocimiento %s"
+
+msgid "开发版"
+msgstr "Versión de desarrollo"
+
+msgid "谁在做这个游戏"
+msgstr "Quién desarrolla este juego"
+
+msgid "需求、架构和功能设计、测试反馈，还有反复打磨细节，主要由我来做。代码和素材主要通过 AI 辅助开发完成，使用最多的是 ChatGPT，DeepSeek 也参与了极少量的轻量开发。现成素材和开源组件的来源列在下面。"
+msgstr "Me encargo principalmente de los requisitos, la arquitectura, el diseño de funciones, las pruebas y la revisión de detalles. El código y los recursos se desarrollan con ayuda de IA, sobre todo con ChatGPT. DeepSeek se usó para algunas tareas menores. Más abajo aparecen las fuentes de los recursos y los componentes de código abierto."
+
+msgid "以后怎么发布"
+msgstr "Próximos lanzamientos y apoyo"
+
+msgid "我计划把整理好的、有权授权的项目代码以 MIT 许可证公开，并提供免费版本。目前游戏尚未开源；之后会从现在的私有开发仓库里分离出一个单独的公开仓库。"
+msgstr "Quiero publicar bajo licencia MIT el código del proyecto que tenga derecho a distribuir y ofrecer una versión gratuita. El juego aún no es de código abierto. Más adelante separaré esa publicación del repositorio privado de desarrollo y la alojaré en un repositorio público independiente."
+
+msgid "我也计划在 Steam 上销售这个游戏，支持我继续开发，也尽量分担一些开发成本。同一个版本在免费渠道和 Steam 上的游戏功能会完全相同。GitHub 会跟着平时的开发更新，可能更早，但不一定稳定；Steam 则会在我觉得适合发布时更新一个小版本，进度可能稍晚一些。"
+msgstr "También quiero vender el juego en Steam para seguir desarrollándolo y cubrir parte de los costes. Si coinciden las versiones, las funciones serán las mismas en Steam y en el canal gratuito. GitHub seguirá el desarrollo diario, así que recibirá cambios antes y puede ser menos estable. Publicaré versiones menores en Steam cuando estén listas, por lo que pueden llegar más tarde."
+
+msgid "如果你用这个项目做出了商业产品，也欢迎自愿回馈，帮我分担一些开发成本。支持完全自愿，不影响你按许可证使用代码。第三方素材和组件仍按各自的许可使用。"
+msgstr "Si usas este proyecto para crear un producto comercial, puedes contribuir de forma voluntaria para ayudar con los costes de desarrollo. El apoyo es opcional y no cambia tus derechos de uso del código según la licencia. Los recursos y componentes de terceros conservan sus propias licencias."
+
+msgid "问题反馈 · GitHub Issues"
+msgstr "Comentarios · Incidencias de GitHub"
+
+msgid "公开仓库准备中"
+msgstr "Repositorio público en preparación"
+
+msgid "素材与开源致谢"
+msgstr "Créditos de recursos y código abierto"
+
+msgid "感谢这些作者与项目。第三方内容保留各自许可；来源与发行范围仍在逐步整理。"
+msgstr "Gracias a estos autores y proyectos. Los contenidos de terceros conservan sus licencias. Seguimos recopilando las fuentes y los detalles de distribución."
+
+msgid "引擎与组件"
+msgstr "Motor y componentes"
+
+msgid "声音与效果"
+msgstr "Sonido y efectos"
+
+msgid "舞台与美术"
+msgstr "Escenarios y arte"
+
+msgid "声音与设备"
+msgstr "Audio y dispositivos"
+
+msgid "音频设备"
+msgstr "Dispositivos de audio"
+
+msgid "总音量"
+msgstr "Volumen general"
+
+msgid "恢复默认音量"
+msgstr "Restablecer volúmenes"
+
+msgid "恢复默认设置"
+msgstr "Restablecer ajustes"
+
+msgid "无法保存默认设置。"
+msgstr "No se pudieron guardar los ajustes predeterminados."
+
+msgid "已恢复默认设置。"
+msgstr "Se restablecieron los ajustes predeterminados."
+
+msgid "伴奏"
+msgstr "Acompañamiento"
+
+msgid "游戏"
+msgstr "Juego"
+
+msgid "界面"
+msgstr "Apariencia"
+
+msgid "高级"
+msgstr "Avanzado"
+
+msgid "关于"
+msgstr "Acerca de"
+
+msgid "输入通道"
+msgstr "Canal de entrada"
+
+msgid "输入格式"
+msgstr "Formato de audio"
+
+msgid "输入校准"
+msgstr "Calibración de entrada"
+
+msgid "声音输出"
+msgstr "Salida de audio"
+
+msgid "界面颜色"
+msgstr "Colores de la interfaz"
+
+msgid "输入分析"
+msgstr "Análisis de entrada"
+
+msgid "节拍器"
+msgstr "Metrónomo"
+
+msgid "越大越宽松，重新开始后生效。\n近似窗口：PERFECT ±%.0f ms，GOOD ±%.0f ms，最外层接受 ±%.0f ms。不是 Rocksmith 官方判定数据。"
+msgstr "Un valor alto aumenta la tolerancia tras volver a empezar.\nMárgenes aproximados: PERFECT ±%.0f ms, GOOD ±%.0f ms, límite ±%.0f ms. No son los tiempos oficiales de Rocksmith."
+
+msgid "作者 · %s"
+msgstr "Autoría · %s"
+
+msgid "制作人员"
+msgstr "Créditos"
+
+msgid "游戏设计"
+msgstr "Diseño del juego"
+
+msgid "程序"
+msgstr "Programación"
+
+msgid "美术"
+msgstr "Arte"
+
+msgid "音频引擎"
+msgstr "Motor de audio"
+
+msgid "测试"
+msgstr "Pruebas"
+
+msgid "%s（少量辅助）"
+msgstr "%s (colaboración puntual)"
+
+msgid "素材来源"
+msgstr "Fuentes"
+
+msgid "显示模式"
+msgstr "Modo de visualización"
+
+msgid "窗口模式"
+msgstr "Ventana"
+
+msgid "全屏模式"
+msgstr "Pantalla completa"
+
+msgid "背景视频"
+msgstr "Vídeo de fondo"
+
+msgid "爵士酒吧"
+msgstr "Bar de jazz"
+
+msgid "排练棚"
+msgstr "Estudio de ensayo"
+
+msgid "吉他1"
+msgstr "Guitarra 1"
+
+msgid "吉他2"
+msgstr "Guitarra 2"
+
+msgid "Windows 拒绝访问吉他输入。请在系统的麦克风隐私设置中允许桌面应用访问，再刷新设备并重试采集。"
+msgstr "Windows denegó el acceso a la entrada de guitarra. En los ajustes de privacidad del micrófono permite el acceso a las aplicaciones de escritorio. Luego actualiza los dispositivos y vuelve a iniciar la captura."
+
+msgid "吉他输入设备正被其他应用独占。请关闭占用设备的应用，再刷新设备并重试采集。"
+msgstr "Otra aplicación tiene acceso exclusivo a la entrada de guitarra. Ciérrala, actualiza los dispositivos y vuelve a iniciar la captura."
+
+msgid "Windows 不支持该输入设备的当前格式。请检查系统声音设置中的设备默认格式，再刷新设备并重试采集。"
+msgstr "Windows no admite el formato actual del dispositivo de entrada. Revisa el formato predeterminado del dispositivo en los ajustes de sonido de Windows, actualiza los dispositivos y vuelve a iniciar la captura."
+
+msgid "无法打开吉他输入。请检查设备连接、权限和占用，再刷新设备并重试采集。"
+msgstr "No se pudo abrir la entrada de guitarra. Revisa la conexión, los permisos y si otra aplicación usa el dispositivo. Luego actualiza los dispositivos y vuelve a iniciar la captura."
+
+msgid "界面设计"
+msgstr "Diseño de interfaz"
+
+msgid "不支持此 MusicXML 文件扩展名。"
+msgstr "Esta extensión de archivo MusicXML no es compatible."
+
+msgid "MusicXML 曲谱无法解析，文件可能损坏或包含暂不支持的记谱。"
+msgstr "No se pudo leer la partitura MusicXML. El archivo puede estar dañado o contener notación incompatible."
+
+msgid "MusicXML 导入未生成有效曲谱。"
+msgstr "No se encontró ninguna partitura utilizable en el archivo MusicXML."
+
+msgid "谱面数据未加载，请返回曲库重新选择这首曲目。"
+msgstr "No se cargó la partitura. Vuelve a la biblioteca y selecciona de nuevo la canción."
+
+msgid "作者"
+msgstr "Autor"
+
+msgid "Gugu Groove 玩家存档"
+msgstr "Partida guardada de Gugu Groove"
+
+msgid "删除玩家及其本地生涯记录？"
+msgstr "¿Eliminar a este jugador y su historial local?"
+
+msgid "热身"
+msgstr "Calentamiento"
+
+msgid "图片"
+msgstr "Imágenes"
+
+msgctxt "home menu"
+msgid "开始游戏"
+msgstr "Jugar"
+
+msgid "确定退出"
+msgstr "Salir del juego"
+
+msgctxt "home menu"
+msgid "音频实验室"
+msgstr "Herramientas"
+
+msgctxt "home menu"
+msgid "延迟校准"
+msgstr "Calibrar latencia"
+
+msgid "第 4 弦 · 上一步"
+msgstr "4.ª cuerda · Atrás"
+
+msgctxt "home menu"
+msgid "调音器"
+msgstr "Afinador"
+
+msgctxt "home menu"
+msgid "设置"
+msgstr "Ajustes"
+
+msgid "第 6 弦 · %s"
+msgstr "6.ª cuerda · %s"
+
+msgctxt "home menu"
+msgid "退出游戏"
+msgstr "Salir del juego"
+
+msgid "上一个"
+msgstr "Anterior"
+
+msgid "下一个"
+msgstr "Siguiente"
+
+msgid "再来一次"
+msgstr "Reintentar"
+
+msgid "开始校准"
+msgstr "Iniciar calibración"
+
+msgid "开始跟弹"
+msgstr "Tocar"
+
+msgid "恢复默认 BPM"
+msgstr "Restablecer BPM"
+
+msgid "确定"
+msgstr "Confirmar"
+
+msgid "继续"
+msgstr "Continuar"
+
+msgid "返回校准"
+msgstr "Volver a calibración"
+
+# Player archive conflict handling
+
+msgid "存档存在未处理的差异，两方数据均已保留，请在玩家页面选择。"
+msgstr "Hay diferencias sin resolver. Ambas versiones están guardadas; elige una acción en la página del jugador."
+
+msgid "未保存版本无法读取，已保留原文件：%s"
+msgstr "No se puede leer una versión pendiente. Se conserva el archivo: %s"
+
+msgid "没有可处理的存档差异。"
+msgstr "No hay diferencias de guardado que resolver."
+
+msgid "磁盘存档再次变化，两方均已保留，请重新确认。"
+msgstr "El archivo del disco ha vuelto a cambiar. Se conservan ambas versiones; confirma de nuevo."
+
+msgid "已保存处理结果，待处理副本仍保留：%s"
+msgstr "Se ha guardado el resultado. Queda una copia pendiente en: %s"
+
+msgid "无法保留另一份存档，未替换原文件。"
+msgstr "No se pudo conservar la otra versión. No se ha reemplazado el archivo original."
+
+msgid "另一游戏正在保存该玩家，请稍后重试。"
+msgstr "Otra instancia del juego está guardando este jugador. Vuelve a intentarlo en un momento."
+
+msgid "player.save_conflict.title"
+msgstr "Confirma el guardado"
+
+msgid "player.save_conflict.archive"
+msgstr "Archivo guardado"
+
+msgid "player.save_conflict.time"
+msgstr "Fecha de guardado"
+
+msgid "player.save_conflict.existing"
+msgstr "Guardado de este equipo"
+
+msgid "player.save_conflict.pending"
+msgstr "Versión pendiente de guardar"
+
+msgid "player.save_conflict.body"
+msgstr "Los resultados nuevos suelen añadirse automáticamente al archivo guardado. Esta vez, hay diferencias en los resultados anteriores o en los datos del jugador. Elige cómo continuar. Ambas versiones se han conservado."
+
+msgid "player.save_conflict.merge"
+msgstr "Combinar en el jugador actual"
+
+msgid "player.save_conflict.copy"
+msgstr "Guardar como nuevo jugador"
+
+msgid "player.save_conflict.later"
+msgstr "Decidir más tarde"
+
+msgid "player.save_conflict.unknown_time"
+msgstr "Fecha desconocida"
+
+msgid "玩家存档发生变化"
+msgstr "El archivo del jugador ha cambiado"
+
+msgid "磁盘存档与待保存版本存在差异，两方均已保留。覆盖将采用待保存版本，并另存磁盘原件；另存新玩家将保留现有玩家，并保存待保存版本。取消后可稍后处理。"
+msgstr "La versión del disco y la pendiente son distintas. Ambas se conservan. Reemplazar usa la versión pendiente y archiva la original. Guardar como nuevo jugador conserva el jugador existente y guarda la otra versión por separado. Cancelar permite decidir más tarde."
+
+msgid "同一演奏记录或玩家信息存在差异，无法直接合并。请选择覆盖或另存。"
+msgstr "Un mismo resultado o dato del jugador es distinto. No se puede combinar directamente. Elige Reemplazar o Guardar como nuevo jugador."
+
+msgid "合并演奏记录"
+msgstr "Combinar interpretaciones"
+
+msgid "已存在同一玩家的存档。可合并互不冲突的演奏记录；覆盖将采用导入版本，另存将建立独立玩家。"
+msgstr "Ya existe un archivo de este jugador. Puedes combinar interpretaciones compatibles, reemplazarlo por la versión importada o crear un jugador independiente."
+
+# Onboarding guitar techniques
+
+msgid "读懂特殊音符"
+msgstr "Símbolos de técnicas de guitarra"
+
+msgid "这些是六线谱上的技巧提示。选择下方的技巧，看它在游戏里怎样出现。"
+msgstr "Estos símbolos aparecen en la tablatura. Elige una técnica para verla en el juego."
+
+msgid "滑弦"
+msgstr "Deslizamiento"
+
+msgid "击弦"
+msgstr "Hammer-on"
+
+msgid "勾弦"
+msgstr "Pull-off"
+
+msgid "推弦"
+msgstr "Bend"
+
+msgid "揉弦"
+msgstr "Vibrato"
+
+msgid "闷音"
+msgstr "Palm mute"
+
+msgid "泛音"
+msgstr "Armónico"
+
+msgid "死音"
+msgstr "Nota apagada"
+
+msgid "让音延续"
+msgstr "Dejar sonar"
+
+msgid "沿同一根弦滑到目标品，途中保持按弦。"
+msgstr "Desliza el dedo hasta el traste indicado sin dejar de presionar la misma cuerda."
+
+msgid "拨响第一个音，再用按弦手敲到较高品。"
+msgstr "Pulsa la cuerda una vez y golpea con otro dedo en un traste más agudo, sin volver a pulsar."
+
+msgid "先按住两个品，拨响后用按弦手勾离高品，让低品发声。"
+msgstr "Pisa dos trastes de la misma cuerda. Toca la nota aguda y retira ese dedo con un pequeño tirón de la cuerda para que suene la grave."
+
+msgid "拨响后把琴弦推向一侧，让音高升高。"
+msgstr "Toca la nota y luego desplaza la cuerda lateralmente para subir la altura."
+
+msgid "按住音符，轻轻来回摆动琴弦，让音高起伏。"
+msgstr "Mantén la nota pisada y mueve suavemente la cuerda para variar su altura."
+
+msgid "拨弦时用拨弦手掌根轻贴琴桥，让声音短而闷。"
+msgstr "Apoya suavemente el borde de la mano sobre las cuerdas, cerca del puente, y pulsa para obtener un sonido corto y apagado."
+
+msgid "以自然泛音为例：轻触品丝正上方，拨弦后放开。"
+msgstr "Para un armónico natural, roza la cuerda sobre el traste, pulsa y retira el dedo."
+
+msgid "用按弦手轻搭琴弦再拨，弹出没有固定音高的短音。"
+msgstr "Roza la cuerda con la mano del mástil y pulsa para obtener un golpe sin tono."
+
+msgid "拨响后保持按弦，继续让琴弦振动。"
+msgstr "Pulsa la nota y mantén el traste pisado para que la cuerda siga sonando."
+
+#. An explicit setting. Resolve the OS language at startup and fall back to English.
+msgid "locale.follow_system"
+msgstr "Idioma del sistema"
+
+msgid "notation.note_names"
+msgstr "Nombres de notas"
+
+msgid "notation.letter_names"
+msgstr "Letras (C D E)"
+
+msgid "notation.fixed_do"
+msgstr "Do fijo (Do Re Mi)"
+
+msgid "notation.finnish_names"
+msgstr "Uso finlandés (H / B)"
+
+msgid "notation.accidentals"
+msgstr "Alteraciones"
+
+msgid "notation.accidentals_music"
+msgstr "Símbolos (♯ ♭)"
+
+msgid "notation.accidentals_ascii"
+msgstr "Texto simple (# b)"
+
+#. Display only. Written score and saved MIDI values are unaffected.
+msgid "notation.display_hint"
+msgstr "Se aplica al afinador, a las herramientas y a las indicaciones de afinación. La partitura conserva sus símbolos."
+
+#. {pitch} is the localized name of MIDI 69, never the text of an imported score.
+msgid "tuner.reference_pitch"
+msgstr "Referencia {pitch} = 440 Hz"
+
+#. Open first (thinnest) string. {pitch} is the localized name of MIDI 64.
+msgid "calibration.open_first"
+msgstr "1.ª cuerda al aire ({pitch})"
+
+#. Chord search. {major} and {minor} use the selected note-name system; case distinguishes the qualities.
+msgid "chords.search_syntax"
+msgstr "Se distinguen mayúsculas y minúsculas. Ejemplo: {major} o {minor}."
+
+msgid "library.items"
+msgid_plural "library.items.other"
+msgstr[0] "{count} elemento"
+msgstr[1] "{count} elementos"
+
+msgid "library.songs"
+msgid_plural "library.songs.other"
+msgstr[0] "{count} canción"
+msgstr[1] "{count} canciones"
+
+msgid "library.collection_tracks"
+msgid_plural "library.collection_tracks.other"
+msgstr[0] "Colección · {count} canción"
+msgstr[1] "Colección · {count} canciones"
+
+msgid "library.unreadable"
+msgid_plural "library.unreadable.other"
+msgstr[0] "{count} archivo ilegible"
+msgstr[1] "{count} archivos ilegibles"
+
+#. {code} is an invariant English issue identifier, for example MIDI_HEADER.
+msgid "issue.with_code"
+msgstr "{message} ({code})"
+
+#. {file} is an original path or filename. Never alter its punctuation.
+msgid "library.issue_file"
+msgstr "{file}: {message}"
+
+msgid "audio.capture.retry"
+msgstr "Se detuvo la entrada de guitarra. Revisa la conexión, actualiza los dispositivos en Ajustes y vuelve a intentarlo."
+
+msgid "audio.engine.retry"
+msgstr "Error del motor de audio. Vuelve a abrir el juego."
+
+msgid "score.unsupported_format"
+msgstr "Este formato de partitura no es compatible. Exporta el archivo como MIDI, Guitar Pro o MusicXML."
+
+msgid "library.folder_unreadable"
+msgstr "No se pudo abrir la carpeta de partituras. Comprueba los permisos de acceso."
+
+msgid "library.file_exists"
+msgstr "Ya existe un archivo con ese nombre. Cambia el nombre del archivo que quieres importar y vuelve a intentarlo."
+
+msgid "library.copy_failed"
+msgstr "No se pudo copiar el archivo. Comprueba que puedes escribir en la carpeta de destino."
+
+msgid "library.add_scores"
+msgstr "Añadir partituras"
+
+msgid "library.score_filter"
+msgstr "Archivos de partitura compatibles"
+
+msgid "library.import_hint"
+msgstr "Usa «Añadir partituras» o arrastra aquí archivos MIDI, Guitar Pro o MusicXML."
+
+msgid "exercise.open_strings.description"
+msgstr "Toca cuatro tiempos en cada cuerda al aire, de la primera a la sexta. Escucha cómo cambia la altura al cambiar de cuerda."
+
+msgid "exercise.chromatic.description"
+msgstr "Toca cuatro trastes seguidos en cada cuerda. Sube una posición cada vez e invierte el orden de las cuerdas al cambiar de posición. Al llegar a los trastes 12–15, regresa por el mismo recorrido."
+
+msgid "exercise.finger_patterns.description"
+msgstr "Toca 1234, 4321, 1434 y 2434 en cada cuerda. Sube una posición cada vez, invierte el orden de las cuerdas y termina en los trastes 12–15."
+
+msgid "exercise.twinkle.description"
+msgstr "Practica notas sueltas con la melodía de Estrellita, ¿dónde estás? Fíjate en las frases que se repiten y en las notas largas al final de cada frase."
+
+msgid "exercise.ode.description"
+msgstr "Practica los cambios de posición con el tema del Himno a la alegría en do, fa y la mayor. Aprovecha los silencios entre las secciones para mover la mano."
+
+msgid "上一步"
+msgstr "Paso anterior"
+
+msgid "主题"
+msgstr "Tema"
+
+msgid "导入主题包"
+msgstr "Importar paquete de temas"
+
+msgid "背景播放"
+msgstr "Reproducción del fondo"
+
+msgid "随机播放"
+msgstr "Orden aleatorio"
+
+msgid "按顺序播放"
+msgstr "En orden"
+
+#, c-format
+msgid "视频 %d"
+msgstr "Vídeo %d"
+
+msgid "正在导入主题包…"
+msgstr "Importando paquete de temas…"
+
+#, c-format
+msgid "已导入：%s"
+msgstr "Importado: %s"
+
+msgid "无法读取主题包。"
+msgstr "No se pudo leer el paquete de temas."
+
+msgid "主题包包含不支持的文件或路径。"
+msgstr "El paquete de temas contiene un archivo o una ruta no admitidos."
+
+msgid "主题包清单无效。"
+msgstr "El manifiesto del paquete de temas no es válido."
+
+msgid "主题包的界面风格无效。"
+msgstr "Un estilo de interfaz del paquete de temas no es válido."
+
+msgid "主题包背景视频无效或包含音轨。"
+msgstr "Un vídeo de fondo no es válido o contiene una pista de audio."
+
+msgid "无法安装主题包。"
+msgstr "No se pudo instalar el paquete de temas."
+
+msgid "主题包的界面配置无效。"
+msgstr "La configuración de interfaz del paquete de temas no es válida."
+
+msgid "主题包的界面图片无法读取。"
+msgstr "No se pudo leer una imagen de interfaz del paquete de temas."
+
+msgid "主题包的界面布局无效。"
+msgstr "La disposición de la interfaz del paquete de temas no es válida."
+
+#. Hover hint for the Import theme pack button in Settings.
+msgid "theme_pack.import_hint"
+msgstr "Selecciona un paquete de temas en formato ZIP.\nDebe contener al menos un estilo de interfaz y un vídeo de fondo OGV sin sonido.\nEl tema se aplica al terminar la importación."
+
+msgid "recording.once"
+msgstr "Grabar esta partida"
+
+msgid "recording.once.prep_hint"
+msgstr "Solo guarda audio WAV\nSolo graba esta partida. Puedes desmarcar la opción antes de empezar.\nLas grabaciones se guardan en {folder}"
+
+msgid "recording.once.game_hint"
+msgstr "Solo guarda audio WAV\nDesmarca la opción para detener la grabación y guardar la toma. Durante la pausa, la grabación empieza al reanudar.\nLas grabaciones se guardan en {folder}"
+
+msgid "recording.once.replay_hint"
+msgstr "Solo guarda audio WAV\nMarca la opción para grabar la siguiente partida al volver a jugar.\nLas grabaciones se guardan en {folder}"
+
+msgid "recording.folder_hint"
+msgstr "Carpeta de grabaciones\n{folder}"
+
+msgid "judgment.style.label"
+msgstr "Estilo de las valoraciones"
+
+msgid "judgment.style.a"
+msgstr "Contorno fino"
+
+msgid "judgment.style.b"
+msgstr "Contorno grueso"
+
+msgid "judgment.style.c"
+msgstr "Halo suave"
+
+msgid "recording.developer.locked_hint"
+msgstr "La grabación de desarrollo está activada. Desactívala en Ajustes → Avanzado → Grabación de desarrollo.\nLas grabaciones se guardan en {folder}"
+
+msgid "recording.engine_update"
+msgstr "Este motor de audio no admite la grabación de solo audio. Actualízalo y vuelve a abrir el juego."
+
+msgid "midi.fingering.edit"
+msgstr "Editar digitación"
+
+msgid "midi.fingering.help"
+msgstr "Selecciona una nota y pulsa un número de traste gris para cambiar de cuerda."
+
+msgid "midi.fingering.position"
+msgstr "{current} / {total}"
+
+msgid "midi.fingering.current"
+msgstr "{note} · Cuerda {string}, traste {fret}"
+
+msgid "midi.fingering.saved"
+msgstr "Digitación guardada"
+
+msgid "midi.fingering.unsaved"
+msgstr "Los cambios de digitación no se han guardado."
+
+msgid "midi.fingering.discard"
+msgstr "Descartar cambios"
+
+msgid "midi.fingering.next"
+msgstr "Nota siguiente"
+
+msgid "midi.fingering.reload_failed"
+msgstr "Digitación guardada. Vuelve a abrir la partitura desde la biblioteca para cargarla."
+
+msgid "曲谱文件已更改，请重新打开后再保存。"
+msgstr "El archivo de la partitura ha cambiado. Vuelve a abrirlo antes de guardar."
+
+msgid "此弦品无法用于所选音符。"
+msgstr "No puedes usar esta cuerda y este traste para la nota seleccionada."
+
+msgid "无法保存弦品，请确认曲谱文件可写。"
+msgstr "No se ha podido guardar la digitación. Comprueba los permisos de escritura del archivo."
+
+msgid "editor.title"
+msgstr "Editor de partituras"
+
+msgid "editor.open_error"
+msgstr "No se pudo abrir la partitura."
+
+msgid "score_editor_open"
+msgstr "Abrir partitura"
+
+msgid "score_editor_trial"
+msgstr "Jugar una prueba"
+
+msgid "score_editor_empty"
+msgstr "Abre o crea una partitura."
+
+msgid "score_editor_export"
+msgstr "Exportar canción"
+
+msgid "score_editor.export_collection"
+msgstr "Exportar colección"
+
+msgid "score_editor.collection_import"
+msgstr "Importar colección"
+
+msgid "score_editor.collection_invalid"
+msgstr "El archivo de colección no es válido o no es compatible."
+
+msgid "score_editor.collection_conflict"
+msgstr "Ya existe «{name}» en la biblioteca."
+
+msgid "score_editor.collection_overwrite"
+msgstr "Reemplazar colección"
+
+msgid "score_editor.collection_save_as"
+msgstr "Guardar como nueva colección"
+
+msgid "score_editor.collection_name"
+msgstr "Nombre de la nueva colección"
+
+msgid "editor.archive.zip_filter"
+msgstr "Archivos de colección (ZIP)"
+
+msgid "editor.archive.exported"
+msgstr "Archivo de colección exportado."
+
+msgid "editor.metadata.default"
+msgstr "Información predeterminada"
+
+msgid "editor.metadata.language"
+msgstr "Idioma de la información"
+
+msgid "editor.metadata.title"
+msgstr "Título"
+
+msgid "editor.metadata.artist"
+msgstr "Artista"
+
+msgid "editor.metadata.album"
+msgstr "Álbum"
+
+msgid "editor.metadata.genre"
+msgstr "Género"
+
+msgid "editor.metadata.saved"
+msgstr "Información de la canción guardada."
+
+msgid "editor.metadata.unsaved"
+msgstr "¿Descartar la información sin guardar?"
+
+msgid "editor.metadata.read_error"
+msgstr "No se pudo leer el archivo de información. Revisa el contenido e inténtalo de nuevo."
+
+msgid "editor.metadata.write_error"
+msgstr "No se pudieron guardar los cambios. Comprueba que se puede escribir en la carpeta."
+
+msgid "editor.metadata.changed"
+msgstr "El archivo ha cambiado. Vuelve a abrirlo antes de guardar."
+
+msgid "editor.notes.title"
+msgstr "Editar notas"
+
+msgid "editor.notes.new"
+msgstr "Nueva partitura"
+
+msgid "editor.notes.insert"
+msgstr "Insertar nota"
+
+msgid "editor.notes.remove"
+msgstr "Eliminar nota"
+
+msgid "editor.notes.rest"
+msgstr "Silencio"
+
+msgid "editor.notes.quarter"
+msgstr "Negra"
+
+msgid "editor.notes.eighth"
+msgstr "Corchea"
+
+msgid "editor.notes.sixteenth"
+msgstr "Semicorchea"
+
+msgid "editor.notes.half"
+msgstr "Blanca"
+
+msgid "editor.notes.whole"
+msgstr "Redonda"
+
+msgid "editor.notes.pitch"
+msgstr "Altura"
+
+msgid "editor.notes.length"
+msgstr "Duración"
+
+msgid "editor.notes.format"
+msgstr "Formato de archivo"
+
+msgid "editor.notes.discard"
+msgstr "¿Descartar los cambios sin guardar?"
+
+msgid "editor.notes.saved"
+msgstr "Partitura guardada."
+
+msgid "editor.notes.new_record_warning"
+msgstr "Han cambiado {changed} de {total} notas. Al guardar se creará una nueva versión. Las pistas que se hayan podido verificar como intactas conservarán sus récords."
+
+msgid "editor.musicxml.unsupported"
+msgstr "No es seguro editar esta partitura directamente."
+
+msgid "editor.musicxml.read_error"
+msgstr "No se pudo leer el archivo MusicXML."
+
+msgid "editor.musicxml.pitch_error"
+msgstr "Esta nota no puede cambiarse a la altura elegida."
+
+msgid "editor.musicxml.record_confirmation"
+msgstr "Guardar con un historial nuevo"
+
+msgid "editor.gp.unsupported"
+msgstr "Esta partitura de Guitar Pro no se puede editar directamente."
+
+msgid "editor.gp.read_error"
+msgstr "No se pudo leer la partitura de Guitar Pro."
+
+msgid "editor.gp.pitch_error"
+msgstr "No es seguro usar la altura seleccionada en esta cuerda."
+
+msgid "score_editor.draft_invalid"
+msgstr "Introduce un título, tempo y notas válidos."
+
+msgid "score_editor.draft_write_failed"
+msgstr "No se pudo guardar la nueva partitura."
+
+msgid "score_editor.midi_pitch_overlap"
+msgstr "La altura elegida se solapa con otra nota que suena en el mismo canal MIDI."
+
+msgid "score_editor.midi_pitch_readonly"
+msgstr "No es seguro cambiar la altura de esta nota MIDI."
+
+msgid "editor.notes.bass"
+msgstr "Bajo"
+
+msgid "editor.notes.keyboard"
+msgstr "Teclado"
+
+msgid "editor.notes.drums"
+msgstr "Batería"
+
+msgid "editor.notes.add_track"
+msgstr "Añadir pista"
+
+msgid "editor.notes.remove_track"
+msgstr "Eliminar pista"
+
+msgid "editor.legacy.convert"
+msgstr "Guardar como Guitar Pro 7"
+
+msgid "editor.legacy.warning"
+msgstr "Se creará una copia editable en Guitar Pro 7. La conversión puede cambiar algunos ajustes de diseño, notación o sonido. Se conserva la partitura original."
+
+msgid "score_editor.draft_fingering_unsupported"
+msgstr "El formato elegido no puede conservar esta afinación o digitación."
+
+msgid "editor.legacy.loss_title"
+msgstr "La conversión cambia estos elementos"
+
+msgid "editor.legacy.loss_layout"
+msgstr "Diseño y visualización por pista de afinaciones o diagramas de acordes"
+
+msgid "editor.legacy.loss_credits"
+msgstr "Título, créditos o información de derechos de autor"
+
+msgid "editor.legacy.loss_tracks"
+msgstr "Nombres de las pistas"
+
+msgid "editor.legacy.loss_written_marks"
+msgstr "Anotaciones de la partitura o letra"
+
+msgid "editor.legacy.loss_techniques"
+msgstr "Indicaciones de técnicas de interpretación"
+
+msgid "editor.legacy.loss_mix"
+msgstr "Sonido, volumen, panorama u otros ajustes de mezcla"
+
+msgid "editor.legacy.loss_embedded_audio"
+msgstr "Audio incrustado o puntos de sincronización"
+
+msgid "editor.legacy.saved"
+msgstr "Copia de Guitar Pro 7 guardada."
+
+msgid "editor.notes.add_tone"
+msgstr "Añadir nota simultánea"
+
+msgid "editor.notes.remove_tone"
+msgstr "Quitar el tono seleccionado"
+
+msgid "editor.notes.select_tone"
+msgstr "Seleccionar una nota simultánea"
+
+msgid "editor.notes.chord_unplayable"
+msgstr "Estas notas no se pueden tocar juntas en este instrumento."
+
+msgid "editor.notes.duration_warning"
+msgstr "Esta edición cambia la duración de la canción. La versión guardada tendrá sus propios récords."
+
+msgid "score_editor.midi_tempo_error"
+msgstr "Este tempo no permite conservar los cambios de tempo originales."
+
+msgid "editor.notes.tuning"
+msgstr "Afinación"
+
+msgid "editor.notes.tuning_hint"
+msgstr "Introduce la nota y la octava de cada cuerda, de grave a aguda, separadas por espacios. Ejemplo: D2 A2 D3 G3 A3 D4."
+
+msgid "editor.notes.tuning_invalid"
+msgstr "Introduce una nota y una octava válidas para cada cuerda."
+
+msgid "score_editor.draft_tuning_unsupported"
+msgstr "Guarda la afinación personalizada como Guitar Pro o MusicXML."
+
+msgid "editor.technique.help"
+msgstr "Marca o desmarca técnicas en la nota seleccionada. Elige Nota normal para quitarlas todas."
+
+msgid "editor.technique.none"
+msgstr "Nota sin técnica"
+
+msgid "editor.technique.palm_mute"
+msgstr "Palm mute"
+
+msgid "editor.technique.let_ring"
+msgstr "Dejar sonar"
+
+msgid "editor.technique.vibrato"
+msgstr "Vibrato"
+
+msgid "editor.technique.bend_half"
+msgstr "Bend de medio tono"
+
+msgid "editor.technique.bend_full"
+msgstr "Bend de un tono"
+
+msgid "editor.technique.natural_harmonic"
+msgstr "Armónico natural"
+
+msgid "editor.technique.harmonic_frets"
+msgstr "Coloca primero esta nota en el traste 5, 7 o 12 de la tablatura."
+
+msgid "editor.technique.midi_unsupported"
+msgstr "Elige Guitar Pro o MusicXML para guardar las técnicas de guitarra."
+
+msgid "editor.notes.meter"
+msgstr "Compás"
+
+msgid "editor.archive.destination"
+msgstr "Exportar la partitura"
+
+msgid "editor.archive.export_zip"
+msgstr "Exportar ZIP"
+
+msgid "editor.archive.copy_to_library"
+msgstr "Copiar a la biblioteca"
+
+msgid "editor.archive.replace_folder"
+msgstr "Sustituir la carpeta"
+
+msgid "editor.archive.save_folder_as"
+msgstr "Guardar en una carpeta nueva"
+
+msgid "editor.archive.folder_name"
+msgstr "Nombre de la carpeta nueva"
+
+msgid "editor.archive.copied_to_library"
+msgstr "Se ha copiado a la biblioteca."
+
+msgid "editor.notes.tempo_recorded_backing"
+msgstr "Esta partitura tiene un acompañamiento grabado. Cambia la velocidad en la preparación de la partida para mantener la sincronización."
+
+msgid "editor.notes.dotted_quarter"
+msgstr "Negra con puntillo"
+
+msgid "editor.notes.dotted_eighth"
+msgstr "Corchea con puntillo"
+
+msgid "editor.notes.dotted_sixteenth"
+msgstr "Semicorchea con puntillo"
+
+msgid "editor.notes.dotted_half"
+msgstr "Blanca con puntillo"
+
+msgid "editor.notes.dotted_whole"
+msgstr "Redonda con puntillo"
+
+msgid "editor.technique.hammer_on"
+msgstr "Hammer-on"
+
+msgid "editor.technique.pull_off"
+msgstr "Pull-off"
+
+msgid "editor.technique.shift_slide"
+msgstr "Deslizamiento con ataque final"
+
+msgid "editor.technique.connection_invalid"
+msgstr "La nota siguiente debe estar en la misma cuerda. Sube de traste con hammer-on, baja con pull-off o cambia de traste con un deslizamiento."
+
+msgid "editor.track.rename"
+msgstr "Cambiar el nombre de la pista"
+
+msgid "editor.track.delete"
+msgstr "Eliminar pista"
+
+msgid "editor.track.confirm_delete"
+msgstr "¿Eliminar «{name}» y sus notas?"
+
+msgid "editor.notes.track_name"
+msgstr "Nombre de pista"
+
+msgid "editor.layout.tools"
+msgstr "Herramientas de edición"
+
+msgid "editor.layout.undo"
+msgstr "Deshacer"
+
+msgid "editor.layout.redo"
+msgstr "Rehacer"
+
+msgid "editor.layout.track"
+msgstr "Pista"
+
+msgid "editor.layout.technique"
+msgstr "Técnica"
+
+msgid "editor.layout.note_list"
+msgstr "Lista de notas"
+
+msgid "editor.layout.insert_rest"
+msgstr "Inserta un silencio después de la selección"
+
+msgid "editor.layout.tab"
+msgstr "Tablatura"
+
+msgid "editor.layout.staff"
+msgstr "Pentagrama"
+
+msgid "editor.layout.both"
+msgstr "Ambas"
+
+msgid "editor.layout.chord_tones"
+msgstr "Acorde"
+
+msgid "editor.layout.add_note"
+msgstr "Insertar nota"
+
+msgid "editor.open_external"
+msgstr "Abrir una partitura externa"
+
+msgid "editor.audition.play"
+msgstr "Escuchar"
+
+msgid "editor.audition.stop"
+msgstr "Detener la escucha"
+
+msgid "editor.audition.preparing"
+msgstr "Preparando el audio…"
+
+msgid "editor.audition.none"
+msgstr "Abre una partitura o añade notas."
+
+msgid "editor.audition.retry"
+msgstr "Espera un momento y vuelve a intentarlo."
+
+msgid "editor.audition.error"
+msgstr "No se pudo reproducir la partitura. Inténtalo de nuevo."
+
+msgid "editor.audition.original"
+msgstr "Reproduciendo la versión guardada"
+
+msgid "editor.audition.space"
+msgstr "Espacio"
+
+msgid "editor.audition.from_start"
+msgstr "Escuchar desde el principio"
+
+msgid "editor.audition.pause"
+msgstr "Pausar"
+
+msgid "editor.audition.pause_resume"
+msgstr "Pausar o reanudar la escucha"
+
+msgid "editor.audition.paused"
+msgstr "Escucha en pausa"
+
+msgid "editor.shortcuts.adjacent_notes"
+msgstr "Seleccionar el ataque anterior o siguiente"
+
+msgid "editor.shortcuts.chord_tones"
+msgstr "Cambiar de nota en el mismo pulso"
+
+msgid "editor.shortcuts.adjacent_measures"
+msgstr "Ir al compás anterior o siguiente"
+
+msgid "editor.goto_measure"
+msgstr "Ir al compás"
+
+msgid "editor.notes.note_entry"
+msgstr "Insertar notas"
+
+msgid "editor.notes.note_entry_help"
+msgstr "Pulsa A–G en el pentagrama para seguir la armadura. La duración se aplica a la próxima nota. N o Esc termina la entrada. Pulsa una cuerda para escribir el traste."
+
+msgid "editor.notes.fret"
+msgstr "Traste"
+
+msgid "editor.notes.place_pitch"
+msgstr "Usa ↑ / ↓ para mover la nota una posición o haz clic para colocarla. Intro o Esc termina el movimiento."
+
+msgid "editor.notes.occupied"
+msgstr "No hay espacio suficiente en este pulso. Libera espacio y vuelve a intentarlo."
+
+msgid "editor.notes.structure_unavailable"
+msgstr "Esta edición no está disponible para la notación en este punto."
+
+msgid "editor.notes.preview_unavailable"
+msgstr "No se pudo actualizar la partitura. Deshaz la edición o guarda y vuelve a abrir la partitura."
+
+msgid "editor.audition.all_tracks"
+msgstr "Todas las pistas"
+
+msgid "editor.musicxml.rhythm_error"
+msgstr "La notación en este punto no permite la edición o el silencio disponible es demasiado corto."
+
+msgid "editor.notes.save_before_export"
+msgstr "Guarda la partitura antes de exportarla."
+
+msgid "editor.notes.dotted"
+msgstr "Duración con puntillo"
+
+msgid "editor.workbench.file"
+msgstr "Archivo"
+
+msgid "editor.workbench.score"
+msgstr "Partitura"
+
+msgid "editor.workbench.track"
+msgstr "Pista"
+
+msgid "editor.workbench.enter_title"
+msgstr "Escribe un título antes de guardar."
+
+msgid "editor.repeat.title"
+msgstr "Repeticiones"
+
+msgid "editor.repeat.measure"
+msgstr "Compases"
+
+msgid "editor.repeat.start"
+msgstr "Iniciar repetición en el primer compás"
+
+msgid "editor.repeat.end"
+msgstr "Terminar repetición en el último compás"
+
+msgid "editor.repeat.ending"
+msgstr "Casilla"
+
+msgid "editor.repeat.keep"
+msgstr "Conservar las casillas actuales"
+
+msgid "editor.repeat.none"
+msgstr "Ninguna"
+
+msgid "editor.repeat.midi"
+msgstr "Guarda en Guitar Pro o MusicXML para conservar las repeticiones y las casillas."
+
+msgid "editor.workbench.open_library"
+msgstr "Abrir desde la biblioteca"
+
+msgid "editor.workbench.untitled"
+msgstr "Partitura sin título"
+
+msgid "editor.workbench.trial_save_first"
+msgstr "Guarda la partitura antes de probarla en el juego."
+
+msgid "editor.notes.key"
+msgstr "Tonalidad"
+
+msgid "editor.notes.key_major"
+msgstr "{note} mayor"
+
+msgid "editor.notes.key_minor"
+msgstr "{note} menor"
+
+msgid "editor.notes.standard_tuning"
+msgstr "Afinación estándar"
+
+msgid "editor.notes.thirty_second"
+msgstr "Fusa"
+
+msgid "editor.notes.dotted_thirty_second"
+msgstr "Fusa con puntillo"
+
+msgid "editor.notes.strum_midi_unsupported"
+msgstr "Elige Guitar Pro o MusicXML para conservar la dirección del rasgueo."
+
+msgid "editor.chord.entry"
+msgstr "Acorde"
+
+msgid "editor.chord.frets"
+msgstr "Trastes · De grave a agudo"
+
+msgid "editor.chord.apply"
+msgstr "Aplicar acorde"
+
+msgid "editor.chord.strum"
+msgstr "Dirección del rasgueo"
+
+msgid "editor.chord.simultaneous"
+msgstr "Simultáneo"
+
+msgid "editor.chord.down"
+msgstr "Rasgueo abajo"
+
+msgid "editor.chord.up"
+msgstr "Rasgueo arriba"
+
+msgid "editor.chord.string"
+msgstr "Cuerda {string}"
+
+msgid "editor.chord.invalid"
+msgstr "Introduce trastes válidos en al menos dos cuerdas."
+
+msgid "editor.chord.symbol"
+msgstr "Cifrado de acorde"
+
+msgid "editor.chord.select_beat"
+msgstr "Selecciona una nota o un silencio para cifrar este pulso."
+
+msgid "editor.chord.symbol_invalid"
+msgstr "Escribe un acorde como E♭maj7, B♭-7 o C/G."
+
+msgid "editor.chord.symbol_midi"
+msgstr "Elige Guitar Pro o MusicXML para guardar el cifrado de acordes."
+
+msgid "editor.chord.symbol_example"
+msgstr "Ej. E♭maj7"
+
+msgid "editor.notes.triplet"
+msgstr "Tresillo"
+
+msgid "editor.notes.eighth_triplet"
+msgstr "Tresillo de corcheas · tres por negra"
+
+msgid "editor.notes.triplet_incomplete"
+msgstr "Completa cada tresillo con tres corcheas o silencios en el mismo compás."
+
+msgid "editor.notes.entry_active"
+msgstr "● Escribiendo"
+
+msgid "editor.shortcuts.shift_octave"
+msgstr "Subir / bajar la nota seleccionada una octava"
+
+msgid "editor.notes.octave_range"
+msgstr "Esta octava queda fuera del registro del instrumento."
+
+msgid "editor.notes.first_note_hint %s"
+msgstr "Elige una duración y pulsa «%s» para escribir en el pentagrama. En la tablatura, pulsa una cuerda y escribe el traste."
+
+msgid "editor.lines.tie"
+msgstr "Ligadura de unión"
+
+msgid "editor.lines.slur"
+msgstr "Ligadura de fraseo"
+
+msgid "editor.lines.tie_hint"
+msgstr "Ligar a la misma altura en el siguiente pulso o prolongar la última nota del borrador"
+
+msgid "editor.lines.slur_hint"
+msgstr "Selecciona la primera y la última nota de la frase; repite para quitar la ligadura"
+
+msgid "editor.lines.same_pitch"
+msgstr "La siguiente nota debe tener la misma altura."
+
+msgid "editor.lines.choose_first"
+msgstr "Selecciona la primera nota de la ligadura."
+
+msgid "editor.lines.choose_last"
+msgstr "Selecciona una nota posterior para cerrar la ligadura. Esc cancela."
+
+msgid "editor.lines.musicxml"
+msgstr "Elige MusicXML para conservar estas ligaduras."
+
+msgid "editor.accidental.sharp"
+msgstr "Sostenido: eleva un semitono la nota natural"
+
+msgid "editor.accidental.flat"
+msgstr "Bemol: baja un semitono la nota natural"
+
+msgid "editor.accidental.natural"
+msgstr "Becuadro: cancela la alteración de la nota"
+
+msgid "editor.accidental.musicxml"
+msgstr "Elige MusicXML para conservar las alteraciones escritas."
+
+msgid "editor.marks.position"
+msgstr "Posición"
+
+msgid "editor.marks.auto"
+msgstr "Auto"
+
+msgid "editor.marks.left_hand"
+msgstr "Dedo izquierdo"
+
+msgid "editor.marks.circle"
+msgstr "Cuerda en círculo"
+
+msgid "editor.marks.position_hint"
+msgstr "Asigna las notas siguientes a esta posición. Al inicio, la entrada comienza en su registro grave."
+
+msgid "editor.marks.finger_hint"
+msgstr "Indica el dedo de la mano izquierda para la nota. 0 indica cuerda al aire y T el pulgar."
+
+msgid "editor.marks.circle_hint"
+msgstr "Muestra la cuerda bajo la nota. El número sigue la digitación."
+
+msgid "editor.marks.fine_hint"
+msgstr "Coloca Fine al final de la nota o del silencio."
+
+msgid "editor.marks.musicxml"
+msgstr "Guarda como MusicXML para conservar las posiciones, los dedos, las cuerdas en círculo y Fine."
+
+msgid "editor.marks.fine"
+msgstr "Fine"
+
+msgid "editor.marks.courtesy_hint"
+msgstr "Añade o quita los paréntesis de la alteración de cortesía sin cambiar la altura."
+
+msgid "editor.setup.print_tempo"
+msgstr "Mostrar indicación de tempo"
+
+msgid "editor.setup.beams_one"
+msgstr "Barras por pulso"
+
+msgid "editor.setup.beams_two"
+msgstr "Barras por dos pulsos"
+
+msgid "editor.setup.print_layout_format"
+msgstr "Guarda en MusicXML para conservar la visibilidad del tempo y las barras de dos pulsos."
+
+msgid "editor.notes.break_beam"
+msgstr "Separar barra"
+
+msgid "editor.notes.break_beam_hint"
+msgstr "Empieza un grupo en la corchea seleccionada. Vuelve a pulsar para unirla a la nota anterior."
+
+msgid "editor.rhythm.normal"
+msgstr "Cabeza normal"
+
+msgid "editor.rhythm.slash"
+msgstr "Barra rítmica"
+
+msgid "editor.rhythm.slash_stem"
+msgstr "Barra con plica"
+
+msgid "editor.rhythm.diamond"
+msgstr "Cabeza de rombo"
+
+msgid "editor.rhythm.head_hint"
+msgstr "Cambia la cabeza del pulso seleccionado. Las barras y los rombos también hacen sonar el acorde."
+
+msgid "editor.rhythm.blank"
+msgstr "Pista de guitarra vacía"
+
+msgid "editor.rhythm.accompaniment"
+msgstr "Acompañamiento de acordes"
+
+msgid "editor.rhythm.source"
+msgstr "Origen de los acordes"
+
+msgid "editor.rhythm.pattern"
+msgstr "Ritmo de acompañamiento"
+
+msgid "editor.rhythm.written"
+msgstr "Seguir las indicaciones rítmicas"
+
+msgid "editor.rhythm.each_beat"
+msgstr "Tocar en cada pulso"
+
+msgid "editor.rhythm.copy_part"
+msgstr "Usar el ritmo y las digitaciones de {name}"
+
+msgid "editor.rhythm.repeat"
+msgstr "Repetir el acorde en el siguiente pulso"
+
+msgid "editor.rhythm.musicxml"
+msgstr "Guarda en MusicXML para conservar las cabezas rítmicas de los acordes."
+
+msgid "editor.track.no_harmony"
+msgstr "La pista seleccionada no tiene símbolos de acorde. Añade nombres de acordes a la partitura."
+
+msgid "editor.track.unsupported_voicing"
+msgstr "No hay digitación de guitarra disponible para este acorde. Elige una pista de acompañamiento para usar sus digitaciones."
+
+msgid "library.search"
+msgstr "Buscar por título"
+
+msgid "editor.library.search"
+msgstr "Buscar por título o página"
+
+msgid "editor.library.no_match"
+msgstr "No hay partituras coincidentes"
+
+msgid "editor.metadata.subtitle"
+msgstr "Subtítulo"
+
+msgid "editor.metadata.score_text"
+msgstr "Textos de la partitura y nombres de diagramas"
+
+msgid "editor.metadata.translation"
+msgstr "Traducción"
+
+msgid "editor.metadata.above"
+msgstr "Encima"
+
+msgid "editor.metadata.below"
+msgstr "Debajo"
+
+msgid "editor.metadata.mark_position"
+msgstr "Compás {bar} · Pulso {beat} · {position} · {text}"
+
+msgid "open_strings.heading"
+msgstr "Control con cuerdas al aire"
+
+msgid "open_strings.select_all"
+msgstr "Seleccionar todo"
+
+#. Tooltip for the dash in Select all when only some page checkboxes are enabled.
+msgid "open_strings.mixed"
+msgstr "Algunas pantallas están activadas"
+
+msgid "open_strings.home"
+msgstr "Menú principal"
+
+msgid "open_strings.songs"
+msgstr "Biblioteca de canciones"
+
+msgid "open_strings.song_detail"
+msgstr "Preparación de la canción"
+
+msgid "open_strings.pause"
+msgstr "Menú de pausa"
+
+msgid "open_strings.results"
+msgstr "Resultados"
+
+msgid "open_strings.exit_confirmation"
+msgstr "Confirmación de salida"
+
+msgid "open_strings.onboarding"
+msgstr "Tutorial"
+
+msgid "editor.technique.prebend_half"
+msgstr "Prebend de medio tono"
+
+msgid "editor.technique.prebend_full"
+msgstr "Prebend de un tono"
+
+msgid "editor.technique.bend_release_half"
+msgstr "Bend y retorno de medio tono"
+
+msgid "editor.technique.bend_release_full"
+msgstr "Bend y retorno de un tono"
+
+msgid "editor.technique.prebend_release_half"
+msgstr "Prebend y retorno de medio tono"
+
+msgid "editor.technique.prebend_release_full"
+msgstr "Prebend y retorno de un tono"
+
+msgid "editor.technique.slide_in_from_below"
+msgstr "Deslizar desde una nota más grave"
+
+msgid "editor.technique.slide_in_from_above"
+msgstr "Deslizar desde una nota más aguda"
+
+msgid "editor.technique.slide_out_up"
+msgstr "Deslizar hacia una nota más aguda"
+
+msgid "editor.technique.slide_out_down"
+msgstr "Deslizar hacia una nota más grave"
+
+msgid "editor.technique.multiple"
+msgid_plural "editor.technique.multiple.other"
+msgstr[0] "{count} técnica"
+msgstr[1] "{count} técnicas"
+
+msgid "editor.technique.slide_lower_fret"
+msgstr "Este deslizamiento requiere un traste más bajo. Selecciona una nota pisada en la tablatura."
+
+msgid "editor.audition.options"
+msgstr "Ajustes de reproducción"
+
+msgid "editor.audition.rate"
+msgstr "Velocidad de reproducción"
+
+msgid "editor.audition.first_measure"
+msgstr "Primer compás del bucle"
+
+msgid "editor.audition.last_measure"
+msgstr "Último compás del bucle"
+
+msgid "editor.audition.solo"
+msgstr "Solo"
+
+msgid "editor.audition.solo_help"
+msgstr "Escuchar solo esta pista"
+
+msgid "editor.measure.title"
+msgstr "Compás"
+
+msgid "editor.measure.select"
+msgstr "Seleccionar el compás actual"
+
+msgid "editor.measure.insert"
+msgstr "Insertar un compás vacío antes"
+
+msgid "editor.measure.delete"
+msgstr "Eliminar el compás actual"
+
+msgid "editor.measure.settings"
+msgstr "Ajustes del compás"
+
+msgid "editor.measure.inherit"
+msgstr "Heredar del compás anterior"
+
+msgid "editor.measure.copy"
+msgstr "Copiar compases seleccionados"
+
+msgid "editor.measure.cut"
+msgstr "Cortar compases seleccionados"
+
+msgid "editor.clipboard.cut"
+msgstr "Cortar"
+
+msgid "editor.clipboard.copy"
+msgstr "Copiar"
+
+msgid "editor.clipboard.paste"
+msgstr "Pegar"
+
+msgid "editor.measure.paste"
+msgstr "Pegar en el compás vacío actual"
+
+msgid "editor.notes.quarter_triplet"
+msgstr "Tresillo de negras"
+
+msgid "editor.notes.sixteenth_triplet"
+msgstr "Tresillo de semicorcheas"
+
+msgid "editor.notes.triplet_tooltip"
+msgstr "Activa o desactiva el tresillo de negras, corcheas o semicorcheas"
+
+msgid "editor.technique.source_unavailable"
+msgstr "Elige una nota con cuerda y traste escritos. Las técnicas enlazadas o personalizadas se conservan."
+
+msgid "editor.print.export"
+msgstr "Exportar la parte actual como PDF…"
+
+msgid "editor.print.exporting"
+msgstr "Exportando la parte…"
+
+msgid "editor.print.saved"
+msgstr "Parte exportada como PDF."
+
+msgid "editor.print.failed"
+msgstr "No se pudo exportar la parte como PDF. Comprueba la ubicación y vuelve a intentarlo."
+
+msgid "editor.print.settings"
+msgstr "Impresión de la parte"
+
+msgid "editor.print.continue"
+msgstr "Elegir dónde guardar"
+
+msgid "editor.print.paper_size"
+msgstr "Tamaño del papel"
+
+msgid "editor.print.letter"
+msgstr "Carta de EE. UU."
+
+msgid "editor.print.breaks_before"
+msgstr "Empezar página antes de estos compases"
+
+msgid "editor.print.breaks_placeholder"
+msgstr "Vacío para paginación automática, p. ej. 8, 17, 26"
+
+msgid "editor.print.invalid_breaks"
+msgstr "Introduce números de compás entre 2 y {last}, separados por comas."
+
+msgid "editor.print.a4"
+msgstr "A4"
+
+msgid "editor.voices.number %d"
+msgstr "Voz %d"
+
+msgid "editor.voices.choose"
+msgstr "Elige la voz que quieres editar. Las voces empiezan en el mismo pulso y pueden tocar ritmos distintos a la vez."
+
+msgid "editor.voices.midi_overlap"
+msgstr "En esta pista MIDI, dos voces tocan la misma altura al mismo tiempo. Usa MusicXML para conservar las voces independientes."
+
+msgid "editor.tuplets.ratio"
+msgstr "n:m"
+
+msgid "editor.tuplets.title"
+msgstr "Grupo irregular"
+
+msgid "editor.tuplets.tooltip"
+msgstr "Define una proporción para las notas o silencios seleccionados."
+
+msgid "editor.tuplets.actual"
+msgstr "Número de notas en el grupo"
+
+msgid "editor.tuplets.normal"
+msgstr "Número de notas normales de la misma duración"
+
+msgid "editor.tuplets.remove"
+msgstr "Quitar grupo irregular"
+
+msgid "editor.tuplets.invalid"
+msgstr "Selecciona figuras iguales en un compás o subdivide una nota adecuada."
+
+msgid "editor.tuplets.duration"
+msgstr "Cambia la proporción o quita el grupo antes de cambiar las figuras."
+
+msgid "editor.tuplets.selection"
+msgstr "Selecciona el grupo entero para cortar, copiar o insertar a su lado."
+
+msgid "editor.tuplets.musicxml"
+msgstr "Usa MusicXML o MXL para conservar los corchetes y las duraciones exactas."
+
+msgid "editor.print.rendering"
+msgstr "Gráficos"
+
+msgid "editor.print.vector"
+msgstr "Vectorial"
+
+msgid "editor.print.bitmap"
+msgstr "Mapa de bits · 300 ppp"
+
+msgid "editor.print.margins"
+msgstr "Márgenes mínimos (mm)"
+
+msgid "editor.print.left"
+msgstr "Izquierda"
+
+msgid "editor.print.right"
+msgstr "Derecha"
+
+msgid "editor.print.top"
+msgstr "Arriba"
+
+msgid "editor.print.bottom"
+msgstr "Abajo"
+
+msgid "editor.print.raster_fallback"
+msgstr "El PDF se ha guardado a 300 ppp porque un glifo no tiene contorno vectorial."
+
+msgid "editor.technique.bend_curve"
+msgstr "Curva de bend"
+
+msgid "editor.technique.bend_positions"
+msgstr "Inicio, inicio y fin del pico, final (%)"
+
+msgid "editor.technique.bend_values"
+msgstr "Altura de inicio, pico y final (semitonos)"
+
+msgid "editor.technique.point_position"
+msgstr "Posición (%)"
+
+msgid "editor.technique.point_pitch"
+msgstr "Altura (semitonos)"
+
+msgid "editor.technique.add_bend_point"
+msgstr "Añadir punto de bend"
+
+msgid "editor.technique.native_harmonic"
+msgstr "Tipo de armónico"
+
+msgid "editor.technique.harmonic_node"
+msgstr "Nodo del armónico (traste)"
+
+msgid "editor.technique.harmonic_natural"
+msgstr "Armónico natural"
+
+msgid "editor.technique.harmonic_artificial"
+msgstr "Armónico artificial"
+
+msgid "editor.technique.harmonic_pinch"
+msgstr "Armónico de pellizco"
+
+msgid "editor.technique.harmonic_tap"
+msgstr "Armónico por tapping"
+
+msgid "editor.technique.harmonic_semi"
+msgstr "Semiarmónico"
+
+msgid "editor.technique.harmonic_feedback"
+msgstr "Armónico de realimentación"
+
+msgid "editor.technique.legato_slide"
+msgstr "Deslizamiento ligado"

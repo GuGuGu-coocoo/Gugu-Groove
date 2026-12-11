@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/onboarding_guide.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/onboarding_spotlight.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/onboarding_technique_lesson.tscn" id="3"]
 
 [node name="OnboardingGuide" type="Control"]
 layout_mode = 3
@@ -128,6 +129,11 @@ autowrap_mode = 3
 metadata/font_role = "caption"
 metadata/ui_color_role = "accent"
 
+[node name="TechniqueLesson" parent="Placement/Card/Content" instance=ExtResource("3")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
 [node name="Navigation" type="HFlowContainer" parent="Placement/Card/Content"]
 layout_mode = 2
 mouse_filter = 2
@@ -157,6 +163,7 @@ metadata/font_role = "compact_button"
 metadata/layout_owned_height = true
 
 [node name="Previous" type="Button" parent="Placement/Card/Content/Navigation"]
+metadata/menu_string = 4
 unique_name_in_owner = true
 auto_translate_mode = 2
 custom_minimum_size = Vector2(0, 46)
@@ -169,6 +176,7 @@ metadata/layout_owned_height = true
 metadata/compact_shortcut_padding = true
 
 [node name="Next" type="Button" parent="Placement/Card/Content/Navigation"]
+metadata/menu_string = 6
 unique_name_in_owner = true
 auto_translate_mode = 2
 custom_minimum_size = Vector2(0, 46)

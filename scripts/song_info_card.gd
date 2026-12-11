@@ -1,8 +1,21 @@
 extends VBoxContainer
+
+const Locale = preload("res://scripts/ui_locale.gd")
+const ChordDiagram = preload("res://scripts/chord_diagram.gd")
+const ChartLibrary = preload("res://scripts/chart_library.gd")
 ## The library and preparation tab present the same unscaled score information.
 
+var _chord_shapes: Array = []
+var _metadata_locale := ""
 
-func show_song(track: Dictionary, title: String, info: Dictionary) -> void:
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_translate_chord_diagrams()
+
+
+func show_song(track: Dictionary, title: String, info: Dictionary, metadata_locale := "") -> void:
+	_metadata_locale = metadata_locale
 	%Kind.hide()
 	_field(%Title, title)
 	var author := str(info.get("author", ""))
@@ -13,7 +26,7 @@ func show_song(track: Dictionary, title: String, info: Dictionary) -> void:
 	%Cover.texture = image.get_meta("display_texture") if image != null else null
 	%Cover.visible = image != null
 
-	var tempo := String.num(info.bpm, 2).trim_suffix(".0") if info.has("bpm") else ""
+	var tempo := Locale.decimal(float(info.bpm), 2) if info.has("bpm") else ""
 	var length_text := ""
 	if info.has("duration_seconds"):
 		var seconds := roundi(info.duration_seconds)
@@ -40,6 +53,8 @@ func show_song(track: Dictionary, title: String, info: Dictionary) -> void:
 	_field(%Description, str(info.get("description", "")))
 	%AboutCaption.text = tr("简介")
 	$DescriptionGroup.visible = %Description.visible
+	_show_chord_diagrams(info.get("chord_diagrams", []))
+	_translate_chord_diagrams()
 
 
 func show_status(title: String, kind: String, message: String) -> void:
@@ -50,6 +65,7 @@ func show_status(title: String, kind: String, message: String) -> void:
 	%Cover.hide()
 	$Release.hide()
 	$DescriptionGroup.hide()
+	_show_chord_diagrams([])
 	$Rule.hide()
 	$Score.show()
 	$Score/Metrics.show()
@@ -60,6 +76,47 @@ func show_status(title: String, kind: String, message: String) -> void:
 	%NotesCaption.hide()
 	%Tuning.hide()
 	%Capo.hide()
+
+
+func _show_chord_diagrams(value: Variant) -> void:
+	var shapes: Array = value if value is Array else []
+	if shapes == _chord_shapes: return
+	_chord_shapes = shapes
+	var flow: HFlowContainer = %ChordDiagramFlow
+	for card in flow.get_children():
+		flow.remove_child(card)
+		card.queue_free()
+	$ChordDiagrams.visible = not shapes.is_empty()
+	for shape: Dictionary in shapes:
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+		card.mouse_filter = Control.MOUSE_FILTER_PASS
+		var caption := Label.new()
+		caption.theme_type_variation = &"ChordLabel"
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		caption.mouse_filter = Control.MOUSE_FILTER_PASS
+		card.add_child(caption)
+		var diagram := ChordDiagram.new()
+		diagram.shape = shape
+		diagram.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(diagram)
+		flow.add_child(card)
+
+
+func _translate_chord_diagrams() -> void:
+	_field(%ChordDiagramCaption, tr("和弦指法表"))
+	var locale := Locale.resolve(TranslationServer.get_locale())
+	var metadata_locale := _metadata_locale if not _metadata_locale.is_empty() else TranslationServer.get_locale()
+	for index in _chord_shapes.size():
+		var shape: Dictionary = _chord_shapes[index]
+		var name := ChartLibrary.chord_diagram_name(shape, metadata_locale)
+		if shape.has("source_page"):
+			var source_format: String = {"zh_CN": "第 %d 页", "zh_TW": "第 %d 頁"}.get(locale, "p. %d")
+			name += " · " + source_format % int(shape.source_page)
+		var caption: Label = %ChordDiagramFlow.get_child(index).get_child(0)
+		_field(caption, name)
+		caption.tooltip_text = name
 
 
 func _metric(label: Label, value: String, reserve_column := true) -> void:

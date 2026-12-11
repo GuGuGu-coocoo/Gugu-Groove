@@ -169,6 +169,19 @@ final class SignalAnalyzer {
     private var scoreEpoch = 0, scoreFed = 0, scoreRevision = 0
     private var scoreObserver: (([String: Any]) -> Void)?
     private var publicOnsetObserver: (([String: Any]) -> Void)?
+    private let lowLegatoStream: OpaquePointer?
+    var lowLegatoWitnessEnabled: Bool { lowLegatoStream != nil }
+    private var lowLegatoEpoch = 1
+    private var lowLegatoFedTotal = 0
+    private var lastLegatoCaptureFrame: UInt64?
+    private let phaseLegato: OpaquePointer?
+    var phaseLegatoWitnessEnabled: Bool { phaseLegato != nil }
+    private struct LowLegatoFrame {
+        let begin: Double
+        let end: Double
+        let value: LowLegatoObservation
+    }
+    private var lowLegatoFrames: [LowLegatoFrame] = []
     private var guitarBank: OpaquePointer?
     private var bankThreshold = 1.0, bankEpoch = 0, bankFedTotal = 0
     private var bankObserver: ((Int, Double, Double, Double, Double) -> Void)?
@@ -214,9 +227,15 @@ final class SignalAnalyzer {
     var pendingAttacks: [PendingAttack] = []
 
     init(rate: Double, window: Int, gateDB: Double, chords: Bool,
-         automaticGate: Bool = false, gateMargin: Double = 10, tuning: Bool = false, extendedGuitar: Bool = false) {
+         automaticGate: Bool = false, gateMargin: Double = 10, tuning: Bool = false, extendedGuitar: Bool = false,
+         lowLegatoWitness: Bool = false, phaseLegatoWitness: Bool = false) {
         self.rate = rate; self.window = window; chordsEnabled = chords; tuningEnabled = tuning
         extendedGuitarEnabled = extendedGuitar
+        if phaseLegatoWitness, let captureRate = UInt32(exactly: rate) {
+            phaseLegato = phase_harmonic_create(captureRate)
+        } else {
+            phaseLegato = nil
+        }
         technique_detector_init(&technique, rate)
         noiseGate = NoiseGate(manualDB: gateDB, automatic: automaticGate, marginDB: gateMargin)
         pitchDSP = probe_dsp_create(UInt32(window))!
@@ -225,6 +244,15 @@ final class SignalAnalyzer {
         fastPolyDSP = probe_dsp_create(2048)!
         polyDSP = probe_dsp_create(4096)!
         causalModel = causal_pitch_tracker_create(rate)
+        if lowLegatoWitness, let captureRate = UInt32(exactly: rate) {
+            lowLegatoStream = low_legato_stream_create(captureRate)
+            if lowLegatoStream != nil {
+                // The witness emits at most once per 5 ms, including at 8 kHz.
+                lowLegatoFrames.reserveCapacity(Int(ceil(Double(hop) * 200 / rate)))
+            }
+        } else {
+            lowLegatoStream = nil
+        }
         for dsp in [pitchDSP, fastPolyDSP, polyDSP] + attackDSPs { probe_dsp_set_extended_guitar(dsp, extendedGuitar) }
         if let dsp = tuningDSP { probe_dsp_set_extended_guitar(dsp, extendedGuitar) }
         probe_poly_prepare(fastPolyDSP, rate); probe_poly_prepare(polyDSP, rate)
@@ -238,6 +266,8 @@ final class SignalAnalyzer {
         fresh_dyad_destroy(freshDyad)
         treble_score_destroy(trebleScore)
         guitar_attack_bank_destroy(guitarBank)
+        low_legato_stream_destroy(lowLegatoStream)
+        phase_harmonic_destroy(phaseLegato)
         causal_pitch_tracker_destroy(causalModel)
         probe_dsp_destroy(pitchDSP)
         if let dsp = tuningDSP { probe_dsp_destroy(dsp) }
@@ -447,6 +477,70 @@ final class SignalAnalyzer {
                 attackModelRows[index] = positive ? min(100, attackModelRows[index] + 1) : 0
             }
         }
+    }
+
+    private func resetLowLegato(at frame: Int) {
+        guard let stream = lowLegatoStream else { return }
+        low_legato_stream_reset(stream, UInt64(frame))
+        lowLegatoEpoch += 1
+        lowLegatoFedTotal = frame
+        lowLegatoFrames.removeAll(keepingCapacity: true)
+    }
+
+    private func feedLowLegato(gateWasOpen: Bool) {
+        guard let stream = lowLegatoStream else { return }
+        // A gate may open on this hop. Begin with the next sample so that a
+        // later qualified window cannot reuse PCM acquired under a closed gate.
+        let gateOpen = noiseGate.isOpen && !noiseGate.calibrating
+        guard gateWasOpen && gateOpen else {
+            if gateWasOpen || gateOpen { resetLowLegato(at: total) }
+            return
+        }
+        lowLegatoFrames.removeAll(keepingCapacity: true)
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        ring.withUnsafeBufferPointer { pcm in
+            while lowLegatoFedTotal < total {
+                let frame = lowLegatoFedTotal
+                let offset = frame % pcm.count
+                let count = min(total - frame, pcm.count - offset)
+                low_legato_stream_push(stream, pcm.baseAddress! + offset, UInt32(count), UInt64(frame), {
+                    context, begin, frontier, observation, qualified in
+                    guard qualified, let context, let observation, frontier > begin else { return }
+                    let owner = Unmanaged<SignalAnalyzer>.fromOpaque(context).takeUnretainedValue()
+                    guard frontier <= UInt64(owner.total), UInt64(owner.total) - begin <= UInt64(owner.ring.count) else { return }
+                    // Wire timestamps use the measured final sample, not the
+                    // position of the first sample outside the window.
+                    let start = owner.sampleTimes[Int(begin) % owner.ring.count]
+                    let end = owner.sampleTimes[Int(frontier - 1) % owner.ring.count]
+                    guard start.isFinite, end.isFinite, start > 0, start < end, end <= owner.lastTime else { return }
+                    owner.lowLegatoFrames.append(LowLegatoFrame(begin: start, end: end, value: observation.pointee))
+                }, context)
+                lowLegatoFedTotal += count
+            }
+        }
+    }
+
+    private func phaseLegatoObservation(gateWasOpen: Bool, time: Double, decision: Double,
+                                        measured: Bool) -> [String: Any]? {
+        guard let phaseLegato else { return nil }
+        let gateOpen = noiseGate.isOpen && !noiseGate.calibrating
+        if gateWasOpen && !gateOpen { phase_harmonic_interrupt(phaseLegato, UInt64(total)) }
+        if !gateWasOpen && gateOpen { phase_harmonic_reset(phaseLegato, UInt64(total)) }
+        guard gateWasOpen, gateOpen, measured, attackNotes.count == 1, onsetID > 0, partialOnsetFrame >= 0,
+              time.isFinite, decision.isFinite, time <= decision + 1e-6 else { return nil }
+        var observation = PhaseHarmonicObservation()
+        let found = ring.withUnsafeBufferPointer { pcm in
+            phase_harmonic_observe(phaseLegato, pcm.baseAddress, UInt32(pcm.count), UInt64(total - 1),
+                                   UInt64(partialOnsetFrame), Int32(onsetID), Int32(attackNotes[0]), &observation)
+        }
+        guard found else { return nil }
+        let begin = sampleTimes[Int(observation.begin_frame) % ring.count]
+        let end = sampleTimes[Int(observation.end_frame - 1) % ring.count]
+        guard begin.isFinite, end.isFinite, begin > 0, begin < end, end <= time else { return nil }
+        return ["midi": Int(observation.fit.midi), "fine_midi": observation.fit.fine_midi,
+                "votes": Int(observation.fit.votes), "margin": observation.fit.margin,
+                "onset": onsetID, "epoch": discontinuities, "origin": attackNotes[0], "frame": observation.end_frame,
+                "start_host": begin, "end_host": end, "span_ms": observation.span_ms, "joint": true]
     }
 
     // Replay observers share the live sample clock, but own independent evidence.
@@ -792,6 +886,9 @@ final class SignalAnalyzer {
 
     func resetRecognition() {
         guitar_attack_bank_reset(guitarBank); bankEpoch = total; bankFedTotal = total
+        resetLowLegato(at: total)
+        phase_harmonic_interrupt(phaseLegato, UInt64(total))
+        lastLegatoCaptureFrame = nil
         lastDetectedOnset = .nan; lastOnsetAvailable = .nan
         causalEpoch = total
         causalPitchMIDI = -1; causalPitchFrames = 0; causalPitchCents = 0; lastOnsetMethod = "none"
@@ -848,6 +945,9 @@ final class SignalAnalyzer {
     }
 
     func configureAnalysisModes(chords: Bool, tuning: Bool, extendedGuitar: Bool? = nil) {
+        if chordsEnabled != chords || tuningEnabled != tuning || (extendedGuitar ?? extendedGuitarEnabled) != extendedGuitarEnabled {
+            resetLowLegato(at: total)
+        }
         if let extended = extendedGuitar, extended != extendedGuitarEnabled {
             extendedGuitarEnabled = extended
             // The command is handled by the consumer, never the Core Audio callback.
@@ -929,7 +1029,7 @@ final class SignalAnalyzer {
     }
 
     func feed(samples: UnsafePointer<Float>, times: UnsafePointer<Double>, count: Int,
-              availableTimes: UnsafePointer<Double>? = nil) {
+              availableTimes: UnsafePointer<Double>? = nil, framePositions: UnsafePointer<UInt64>? = nil) {
         let samplePeriod = 1 / rate
         for i in 0..<count {
             let time = times[i]
@@ -938,6 +1038,21 @@ final class SignalAnalyzer {
             let sampleIsFinite = sample.isFinite
             if lastTime.isFinite && time.isFinite && abs(time - lastTime - samplePeriod) > 0.001 {
                 discontinuities += 1; resetHistory()
+            }
+            if lowLegatoWitnessEnabled || phaseLegatoWitnessEnabled {
+                let position = framePositions?[i]
+                if !sampleIsFinite || !time.isFinite || !available.isFinite || time <= 0 || available + 1e-6 < time {
+                    resetLowLegato(at: total + 1)
+                    phase_harmonic_interrupt(phaseLegato, UInt64(total + 1))
+                } else if let position, let previous = lastLegatoCaptureFrame, position != previous &+ 1 {
+                    resetLowLegato(at: total)
+                    phase_harmonic_interrupt(phaseLegato, UInt64(total))
+                } else if lastTime.isFinite && (time <= lastTime ||
+                    (position == nil && time - lastTime > 1.5 * samplePeriod)) {
+                    resetLowLegato(at: total)
+                    phase_harmonic_interrupt(phaseLegato, UInt64(total))
+                }
+                lastLegatoCaptureFrame = position
             }
             lastTime = time
             let value = sampleIsFinite ? sample : 0
@@ -1656,6 +1771,7 @@ final class SignalAnalyzer {
 
     func analyzePitch(time: Double, availableTime: Double) {
         let start = probe_host_seconds()
+        let legatoGateWasOpen = noiseGate.isOpen && !noiseGate.calibrating
         if let bank = guitarBank { feedGuitarBank(bank) }
         feedCausalModel()
         var result = ProbePitch()
@@ -1959,7 +2075,25 @@ final class SignalAnalyzer {
         // Keep latest on the current observation and emit it last. Historical
         // attack evidence is explicitly excluded from continuous-pitch input.
         emitPendingAttacks(time: time)
-        onPitch?(latest)
+        var current = latest
+        if lowLegatoWitnessEnabled {
+            feedLowLegato(gateWasOpen: legatoGateWasOpen)
+            current["low_legato_epoch"] = lowLegatoEpoch
+            if !lowLegatoFrames.isEmpty && decisionTime.isFinite && time <= decisionTime + 1e-6 {
+                current["low_legato_observations"] = lowLegatoFrames.map { frame -> [String: Any] in
+                    ["midi": Int(frame.value.midi),
+                     "source_begin_host_seconds": frame.begin,
+                     "source_end_host_seconds": frame.end,
+                     "support": frame.value.support, "margin": frame.value.margin,
+                     "periodicity": frame.value.periodicity, "odd_partials": Int(frame.value.odd_partials)]
+                }
+            }
+        }
+        if let phase = phaseLegatoObservation(gateWasOpen: legatoGateWasOpen, time: time, decision: decisionTime,
+                                               measured: recognitionLatency >= 0 && (recognitionMIDI == midi || measuredComponents)) {
+            current["phase_legato"] = phase
+        }
+        onPitch?(current)
     }
 
     func clearChord() {

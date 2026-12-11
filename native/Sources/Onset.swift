@@ -51,9 +51,12 @@ private struct OnsetBand {
 // low-E waveform cycles. All storage is allocated once, not during feed().
 struct OnsetDetector {
     static let bandFrequencies: [Double] = [75, 110, 165, 247, 370, 555, 832, 1248, 1872, 2808]
+    private static let rapidAttackDefault = ProcessInfo.processInfo.environment["GUGU_GROOVE_RAPID_ONSET"] != "0"
     private static let bins = 20
     private static let channels = 11 // full-band energy and ten filtered bands
     private static let fallBins = 128
+    private static let fallBlock = 16
+    private static let fallBlocks = fallBins / fallBlock
     private var filters = [OnsetBand](repeating: OnsetBand(), count: 10)
     private var sums = [Double](repeating: 0, count: channels)
     private var energies = [Double](repeating: 0, count: channels * bins)
@@ -64,6 +67,7 @@ struct OnsetDetector {
     private var current = [Double](repeating: 0, count: channels)
     // Past envelope falls only: this adds no look-ahead or onset waiting time.
     private var recentFalls = [Double](repeating: 0, count: channels * fallBins)
+    private var fallBlockPeaks = [Double](repeating: 0, count: channels * fallBlocks)
     private var fallCursor = 0
     private var crossingHistory = [Double](repeating: 0, count: bins)
     private var crossingSum = 0.0, zeroCrossingRate = 0.0
@@ -90,6 +94,7 @@ struct OnsetDetector {
     private var belowGateBins = 0
     private var suppressedBins = 0
     private var invalidBins = 0
+    private let rapidAttackEnabled = Self.rapidAttackDefault
 
     mutating func acceptPeriodic(_ event: Onset) {
         lastOnset = event.time; quietArmed = false; riseArmed = false
@@ -99,6 +104,34 @@ struct OnsetDetector {
     }
 
     var minimumInterval = 0.060
+
+    private func recentFallPeak(channel: Int, writingBlock: Int) -> Double {
+        let firstBin = channel * Self.fallBins + writingBlock * Self.fallBlock
+        let firstPeak = channel * Self.fallBlocks
+        var peak = 0.0
+        // During a wrap the writing block contains both old and new bins.
+        // Completed blocks can always use their cached maximum.
+        for index in firstBin..<(firstBin + Self.fallBlock) { peak = max(peak, recentFalls[index]) }
+        for block in 0..<Self.fallBlocks where block != writingBlock {
+            peak = max(peak, fallBlockPeaks[firstPeak + block])
+        }
+        return peak
+    }
+
+    // Compare upper-band energy share over two causal 5 ms windows. A rise
+    // of the same spectral blend (e.g. beating) cannot on its own end the hold.
+    private func rapidAttackBrightness(recentEnergy: Double, priorEnergy: Double) -> Bool {
+        var recentBands = 0.0, priorBands = 0.0
+        for channel in 5..<Self.channels {
+            for back in 1...5 {
+                let recent = (cursor - back + Self.bins) % Self.bins
+                let prior = (cursor - back - 10 + Self.bins) % Self.bins
+                recentBands += energies[channel * Self.bins + recent]
+                priorBands += energies[channel * Self.bins + prior]
+            }
+        }
+        return recentBands * priorEnergy > 1.6 * priorBands * recentEnergy && recentBands > 0.015 * recentEnergy
+    }
 
     mutating func feed(_ sample: Float, time: Double, availableTime: Double,
                        rate: Double, gateDB: Double) -> Onset? {
@@ -192,13 +225,17 @@ struct OnsetDetector {
         }
         let changedShape = shapeDot * shapeDot < shapeCurrent * shapeBaseline * 0.9801 // cosine < 0.99
         let fastRise = energy - delayed[delayCursor]
+        let writingBlock = fallCursor / Self.fallBlock
+        let startsBlock = fallCursor % Self.fallBlock == 0
         for channel in 0..<Self.channels {
             let delta = current[channel] - delayed[channel * 6 + delayCursor]
-            recentFalls[channel * Self.fallBins + fallCursor] = max(0, -delta)
+            let fall = max(0, -delta)
+            let blockIndex = channel * Self.fallBlocks + writingBlock
+            recentFalls[channel * Self.fallBins + fallCursor] = fall
+            fallBlockPeaks[blockIndex] = startsBlock ? fall : max(fallBlockPeaks[blockIndex], fall)
         }
         fallCursor = (fallCursor + 1) % Self.fallBins
-        var recentFall = 0.0
-        for index in 0..<Self.fallBins { recentFall = max(recentFall, recentFalls[index]) }
+        let recentFall = recentFallPeak(channel: 0, writingBlock: writingBlock)
         // Smooth beating rises about as quickly as it falls. A fresh full-band
         // attack must grow faster; a damped re-pick has its own bounded path.
         // Harmonic beating can rise ~30% faster than its last local fall.
@@ -248,10 +285,7 @@ struct OnsetDetector {
         var abruptBandRise = false
         if bandWinner >= 0 {
             let channel = bandWinner + 1
-            var bandFall = 0.0
-            for index in 0..<Self.fallBins {
-                bandFall = max(bandFall, recentFalls[channel * Self.fallBins + index])
-            }
+            let bandFall = recentFallPeak(channel: channel, writingBlock: writingBlock)
             let asymmetry = bandNovelty > 2.2 ? 1.25 : 1.5
             abruptBandRise = current[channel] - delayed[channel * 6 + delayCursor] > bandFall * asymmetry
         }
@@ -262,7 +296,14 @@ struct OnsetDetector {
         lastRise = spectralAttack ? bandNovelty : rise
         let valid = binTime.isFinite && availableTime.isFinite
         let aboveGate = energy > gateEnergy
-        let ready = binTime - lastOnset >= minimumInterval
+        let age = binTime - lastOnset
+        // Earlier separation needs a trough in the preceding window. A bright
+        // swell in the previous pick can otherwise steal the next attack's ID.
+        let separated = age >= 0.049 || priorShortEnergy < peaks[0] * 0.10
+        let ready = age >= minimumInterval ||
+            (rapidAttackEnabled && minimumInterval == 0.060 && age >= 0.042 && separated && aboveGate && spectralAttack &&
+             rise > 2.0 && shortEnergy > priorShortEnergy * 1.9 && abruptRise && fastRise > peaks[0] * 0.18 &&
+             rapidAttackBrightness(recentEnergy: shortEnergy, priorEnergy: priorShortEnergy))
         var result: Onset?
         if valid && aboveGate && ready && (fullAttack || spectralAttack || dampedRecovery) {
             lastOnset = binTime; quietArmed = false; riseArmed = false

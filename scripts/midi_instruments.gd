@@ -1,6 +1,7 @@
 class_name GuitarMidiInstruments
 extends RefCounted
 ## GM program numbers are zero-based; author track names remain independent.
+const Locale = preload("res://scripts/ui_locale.gd")
 const NAMES := [
 	"原声大钢琴",
 	"明亮钢琴",
@@ -167,9 +168,17 @@ static func part_name_source(track: Dictionary) -> String:
 
 
 static func part_name(track: Dictionary) -> String:
+	var authored := Locale.authored_label(track.get("name_translations", {}), TranslationServer.get_locale(), "")
+	if not authored.is_empty(): return authored
 	var original := str(track.get("name", track.get("id", "")))
 	var key := _known_name_key(original)
-	return TranslationServer.translate(key) if not key.is_empty() else original
+	var unnamed := int(track.get("unnamed_track_number", 0))
+	var channel_number := int(track.get("name_channel_number", 0))
+	var name := original
+	if unnamed > 0: name = TranslationServer.translate("音轨 %d") % unnamed
+	elif not key.is_empty(): name = TranslationServer.translate(key)
+	if channel_number > 0: name += TranslationServer.translate(" · 通道 %d") % channel_number
+	return name
 
 
 static func name_for(program: int, percussion := false) -> String:
@@ -183,7 +192,7 @@ static func track_name(track: Dictionary) -> String:
 	var original := str(track.get("instrument", {}).get("source_name", "")).strip_edges()
 	if not original.is_empty():
 		var key := _known_name_key(original)
-		return TranslationServer.translate(key) if not key.is_empty() else original
+		return String(TranslationServer.translate(key)) if not key.is_empty() else original
 	return name_for(int(track.get("program", -1)), bool(track.get("percussion", false)))
 
 

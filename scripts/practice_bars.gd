@@ -4,6 +4,32 @@ extends RefCounted
 
 const MAX_PLAYBACK_BARS := 16000 # Same limit as the Guitar Pro / MusicXML importer.
 
+static func is_solo_track(track: Dictionary) -> bool:
+	var pattern := RegEx.create_from_string("(?i)(?<![a-z0-9])solo(?![a-z0-9])|独奏|獨奏")
+	var names: Array = [track.get("name", "")]
+	names.append_array(track.get("name_translations", {}).values())
+	return names.any(func(label: String) -> bool: return pattern.search(label) != null)
+
+
+## The first and last occupied playback measures, using the original clock.
+static func solo_span(track: Dictionary, bars: Array[Dictionary]) -> Vector2i:
+	if bars.is_empty() or not is_solo_track(track): return Vector2i(-1, -1)
+	var first := INF
+	var end := -INF
+	for note: Dictionary in track.get("notes", []):
+		var beat := float(note.beat)
+		first = minf(first, beat)
+		end = maxf(end, beat + float(note.duration_beats))
+	if not is_finite(first) or end <= first: return Vector2i(-1, -1)
+	var first_bar := 0
+	while first_bar + 1 < bars.size() and float(bars[first_bar].end_beat) <= first:
+		first_bar += 1
+	var last_bar := first_bar
+	while last_bar + 1 < bars.size() and float(bars[last_bar].end_beat) < end - 0.000001:
+		last_bar += 1
+	return Vector2i(first_bar, last_bar)
+
+
 static func ranges(track: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var length := float(track.get("length_beats", 0))

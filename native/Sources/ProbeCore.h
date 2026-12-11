@@ -10,6 +10,12 @@
 #include "../portable/causal_pitch_tracker.h"
 #include "../portable/causal_pitch_model.h"
 #include "../portable/guitar_attack_bank.h"
+#include "../portable/low_legato_witness.h"
+#include "../portable/phase_harmonic.h"
+#include "../portable/polyphonic_witness.h"
+#ifdef ROLL_BASS_REPLAY
+#include "../portable/roll_bass_witness.h"
+#endif
 #include "../portable/score_point_tracker.h"
 #include "../portable/acoustic_voicing.h"
 #include "../portable/fresh_dyad.h"

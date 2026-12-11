@@ -4,6 +4,7 @@ Positive offset means source recording time = score time + offset. This never
 changes original media or removes written rests from the score. Internal MIDI
 stems already share a score clock and never need this acoustic matching.
 """
+from array import array
 import bisect
 import hashlib
 import json
@@ -12,42 +13,27 @@ import os
 from pathlib import Path
 import re
 import statistics
+import struct
 import subprocess
+import sys
 import time
-from backing_compiler import compiler_command
+from backing_dependencies import INPUTS, alignment_output_fingerprint, build_tool, digest
 
 VERSION = 2
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'tools/alignment_features.c'
+SOURCE = ROOT / INPUTS["alignment"]["source"]
 MAX_SECONDS = 240
 
 
-def _hash_file(path):
-    value = hashlib.sha256()
-    with Path(path).open('rb') as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b''):
-            value.update(block)
-    return value.hexdigest()
-
-
-def _build_features():
-    signature = _hash_file(SOURCE)
+def feature_build():
     directory = ROOT / 'build/backing-tools'
-    directory.mkdir(parents=True, exist_ok=True)
     binary = directory / ('alignment-features.exe' if os.name == 'nt' else 'alignment-features')
-    stamp = directory / 'alignment.sha256'
-    if binary.exists() and stamp.exists() and stamp.read_text().strip() == signature:
-        return binary
-    compiler = compiler_command(ROOT)
-    if Path(compiler[0]).stem.lower() == 'cl':
-        command = compiler + ['/nologo', '/O2', '/std:c11', str(SOURCE), f'/Fe:{binary}']
-    else:
-        command = compiler + ['-O3', '-std=c11', str(SOURCE), '-o', str(binary)]
-        if os.name != 'nt': command.append('-lm')
-    result = subprocess.run(command, cwd=directory, capture_output=True, text=True, timeout=30)
-    if result.returncode: raise RuntimeError('Optional alignment feature tool could not be built')
-    stamp.write_text(signature)
-    return binary
+    return binary, directory / 'alignment.sha256', digest([SOURCE])
+
+
+def _build_features(*, low_priority=False):
+    return build_tool(ROOT, feature_build(), SOURCE, '-O3', 'Optional alignment feature tool',
+                      low_priority=low_priority, timeout=30)
 
 
 def _seconds(beat, tempos):
@@ -158,35 +144,75 @@ def _extract(source, ffmpeg):
     return json.loads(result.stdout)
 
 
+def _native_coarse_scores(points, chroma, bass, start, hop, midpoint):
+    """Compute all 601 candidates in the offline feature process."""
+    # Python 3.12 and later use compensated accumulation for float sum().
+    header = struct.pack('=IIIddd', len(points), len(chroma), sys.version_info >= (3, 12), start, hop, midpoint)
+    reference = array('d', (value for at, c, b in points for value in (at, *c, *b)))
+    features = array('d', (value for c, b in zip(chroma, bass) for value in (*c, *b)))
+    try:
+        result = subprocess.run([str(_build_features()), '--coarse'],
+                                input=header + reference.tobytes() + features.tobytes(),
+                                capture_output=True, timeout=5)
+        if result.returncode == 0 and len(result.stdout) == 601 * 3 * 8:
+            return struct.iter_unpack('=ddd', result.stdout)
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
 def _match(points, features):
     chroma = _whiten(features['chroma']); bass = _whiten(features['bass'])
     start, hop = features['harmony_start'], features['harmony_hop']
     duration = features['duration_seconds']
     usable = [point for point in points if 3 < point[0] < duration - 3]
     if len(usable) < 32: return None
-    def score(offset, selected=usable, scale=1.0):
-        total = 0.0; count = 0
+    midpoint = (usable[0][0] + usable[-1][0]) / 2
+    first_size = sum(seconds < midpoint for seconds, _, _ in usable)
+    second_size = len(usable) - first_size
+
+    def scores(offset, selected, scale):
+        total = first_total = second_total = 0.0
+        count = first_count = second_count = 0
         for seconds, expected, expected_bass in selected:
             index = round((seconds * scale + offset - start) / hop)
             if index < 0 or index >= len(chroma): continue
             actual, actual_bass = chroma[index], bass[index]
-            total += sum(a * b for a, b in zip(actual, expected)) + .4 * sum(a * b for a, b in zip(actual_bass, expected_bass))
+            value = sum(a * b for a, b in zip(actual, expected)) + .4 * sum(a * b for a, b in zip(actual_bass, expected_bass))
+            # Independent accumulators preserve the original per-segment sum
+            # order and avoid evaluating the same chroma and bass products twice.
+            total += value
             count += 1
-        return total / count if count >= max(24, len(selected) * .75) else -100
-    coarse = [(score(index / 10), index / 10) for index in range(-300, 301)]
+            if seconds < midpoint:
+                first_total += value
+                first_count += 1
+            else:
+                second_total += value
+                second_count += 1
+        return (total / count if count >= max(24, len(selected) * .75) else -100,
+                first_total / first_count if first_count >= max(24, first_size * .75) else -100,
+                second_total / second_count if second_count >= max(24, second_size * .75) else -100)
+
+    def score(offset, selected=usable, scale=1.0):
+        return scores(offset, selected, scale)[0]
+
+    coarse = []
+    first_coarse = []
+    second_coarse = []
+    native = _native_coarse_scores(usable, chroma, bass, start, hop, midpoint)
+    offsets = [step / 10 for step in range(-300, 301)]
+    matches = native if native is not None else (scores(offset, usable, 1.0) for offset in offsets)
+    for offset, (whole, first, second) in zip(offsets, matches):
+        coarse.append((whole, offset))
+        first_coarse.append((first, offset))
+        second_coarse.append((second, offset))
+    zero_score = coarse[300][0]
     coarse.sort(reverse=True)
     best_score, offset = coarse[0]
     # Exclude the same broad local peak; compare musically distinct alignments.
     rivals = [value for value, candidate in coarse if abs(candidate - offset) > .8]
     rival = max(rivals, default=-100)
-    zero_score = score(0)
-    midpoint = (usable[0][0] + usable[-1][0]) / 2
-    first = [point for point in usable if point[0] < midpoint]
-    second = [point for point in usable if point[0] >= midpoint]
-    segments = []
-    for segment in (first, second):
-        local = max((score(index / 10, segment), index / 10) for index in range(-300, 301))
-        segments.append(local[1])
+    segments = [max(first_coarse)[1], max(second_coarse)[1]]
     return {'offset': offset, 'score': best_score, 'zero_score': zero_score, 'rival_score': rival,
             'margin': best_score - rival, 'segment_offsets': segments, 'points': len(usable), 'score_at': score}
 
@@ -233,9 +259,10 @@ def resolve_alignment(song, source_path, ffmpeg_path, cache_directory):
     points, tempos, mode = _reference(song)
     if not points:
         return {'offset_seconds': 0.0, 'status': 'uncertain', 'confidence': 0.0, 'reason': mode}
-    signature = hashlib.sha256((str(VERSION) + _hash_file(__file__) + _hash_file(source_path) + _hash_file(SOURCE)
-                               + json.dumps(song['backing'].get('alignment_reference', {}), sort_keys=True)
-                               + json.dumps(tempos, sort_keys=True)).encode()).hexdigest()
+    reference = {"chords_and_notes": song["backing"].get("alignment_reference", {}),
+                 "tempo_map": tempos, "length_beats": song["backing"]["length_beats"]}
+    signature = hashlib.sha256((str(VERSION) + alignment_output_fingerprint(ROOT) +
+                               digest([source_path]) + json.dumps(reference, sort_keys=True)).encode()).hexdigest()
     directory = Path(cache_directory); directory.mkdir(parents=True, exist_ok=True)
     cache = directory / ('alignment-' + signature + '.json')
     if cache.exists():

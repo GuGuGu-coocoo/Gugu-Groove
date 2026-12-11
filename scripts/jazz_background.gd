@@ -12,6 +12,7 @@ const REHEARSAL_CLIPS: Array[String] = [
 const NEXT_CLIP_LEAD := 0.5
 const FRAME_INTERVAL := 1.0 / 30.0
 const MAX_RENDER_EDGE := 1440.0
+const PLAYBACK_MODES := ["shuffle", "sequential", "single"]
 
 @export_file("*.ogv") var video_path := VIDEO_PATH
 var video_player: VideoStreamPlayer
@@ -26,6 +27,9 @@ var _elapsed := FRAME_INTERVAL
 var _video_source: TextureRect
 var _standby_player: VideoStreamPlayer
 var _background_choice := "jazz_bar"
+var _custom_clips: Array[String] = []
+var _playback_mode := "shuffle"
+var _active_playback_mode := "shuffle"
 var _active_clips: Array[String] = []
 var _queued_clips: Array[String] = []
 
@@ -34,6 +38,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	video_player = $VideoPlayer
 	_standby_player = $StandbyPlayer
+	video_player.volume = 0.0
+	_standby_player.volume = 0.0
 	horizontal_viewport = $GaussianHorizontal
 	presentation = $Presentation
 	_video_source = $GaussianHorizontal/VideoSource
@@ -48,38 +54,70 @@ func _ready() -> void:
 	_select_video()
 
 
-func set_background_choice(background_key: String) -> void:
-	if background_key == _background_choice:
+func set_background_choice(background_key: String, custom_clips: Array[String] = [], playback_mode: String = "shuffle", reload := false) -> void:
+	var mode := playback_mode if playback_mode in PLAYBACK_MODES else "shuffle"
+	if not reload and background_key == _background_choice and custom_clips == _custom_clips and mode == _playback_mode:
 		return
 	_background_choice = background_key
+	_custom_clips = custom_clips.duplicate()
+	_playback_mode = mode
 	if is_node_ready() and DisplayServer.get_name() != "headless":
 		_select_video()
 
 
 func _select_video() -> void:
-	var clips: Array[String] = []
+	if _play_playlist(_available_clips(_custom_clips), _playback_mode): return
 	if _background_choice == "rehearsal_studio":
-		clips.assign(REHEARSAL_CLIPS.filter(_has_ogg_header))
+		var clips := _available_clips(REHEARSAL_CLIPS)
 		if clips.size() < REHEARSAL_CLIPS.size():
 			push_warning("Some local rehearsal studio video files are missing.")
-	if clips.is_empty():
-		var source := video_path
-		if not _has_ogg_header(source) and source == VIDEO_PATH:
-			source = FULL_RES_VIDEO_PATH
-		if not _has_ogg_header(source):
-			push_warning("Local jazz-stage video is missing; see assets/jazz_stage/README.md")
-			set_process(video_player.stream != null)
-			return
-		clips.append(source)
-	var round_clips := clips.duplicate()
-	round_clips.shuffle()
-	var first_path: String = round_clips.pop_front()
-	var candidate := video_player if video_player.stream == null else _standby_player
-	if _prime_video(candidate, first_path, clips.size() == 1):
-		_active_clips = clips
-		_queued_clips = round_clips
-		_present_video(candidate)
+		var mode := "shuffle" if _playback_mode == "single" else _playback_mode
+		if _play_playlist(clips, mode): return
+	var sources: Array[String] = [video_path]
+	if video_path == VIDEO_PATH: sources.append(FULL_RES_VIDEO_PATH)
+	if _play_playlist(_available_clips(sources), "single"): return
+	push_warning("Local jazz-stage video is missing; see assets/jazz_stage/README.md")
 	set_process(video_player.stream != null)
+
+
+func _play_playlist(clips: Array[String], mode: String) -> bool:
+	if clips.is_empty(): return false
+	var queued := _clip_round(clips, mode)
+	var candidate := video_player if video_player.stream == null else _standby_player
+	while not queued.is_empty():
+		var path: String = queued.pop_front()
+		if not _prime_video(candidate, path, mode == "single" or clips.size() == 1):
+			clips.erase(path)
+			continue
+		if mode == "single":
+			clips.assign([path])
+			queued.clear()
+		_active_clips = clips
+		_active_playback_mode = mode
+		_queued_clips = queued
+		_present_video(candidate)
+		set_process(true)
+		return true
+	return false
+
+
+static func _available_clips(paths: Array[String]) -> Array[String]:
+	var clips: Array[String] = []
+	for path: String in paths:
+		if path not in clips and path.get_extension().to_lower() == "ogv" and _has_ogg_header(path):
+			clips.append(path)
+	return clips
+
+
+static func _clip_round(clips: Array[String], mode: String, previous := "") -> Array[String]:
+	var queued := clips.duplicate()
+	if mode != "shuffle": return queued
+	queued.shuffle()
+	if queued.size() > 1 and queued[0] == previous:
+		var swap_index := randi_range(1, queued.size() - 1)
+		queued[0] = queued[swap_index]
+		queued[swap_index] = previous
+	return queued
 
 
 func _prime_video(player: VideoStreamPlayer, path: String, loop: bool) -> bool:
@@ -87,6 +125,7 @@ func _prime_video(player: VideoStreamPlayer, path: String, loop: bool) -> bool:
 	stream.file = path
 	player.paused = true
 	player.loop = loop
+	player.volume = 0.0
 	player.stream = stream
 	if player.get_stream_length() <= 0.0:
 		player.stream = null
@@ -113,18 +152,20 @@ func _present_video(player: VideoStreamPlayer) -> void:
 
 
 func _prepare_next_clip() -> void:
-	if _queued_clips.is_empty():
-		_queued_clips = _active_clips.duplicate()
-		_queued_clips.shuffle()
-		var active_stream := video_player.stream as VideoStreamTheora
-		if _queued_clips[0] == active_stream.file:
-			var swap_index := randi_range(1, _queued_clips.size() - 1)
-			_queued_clips[0] = _queued_clips[swap_index]
-			_queued_clips[swap_index] = active_stream.file
-	while not _queued_clips.is_empty():
+	var current := (video_player.stream as VideoStreamTheora).file
+	for _attempt in _active_clips.size():
+		if _active_clips.size() <= 1: break
+		if _queued_clips.is_empty():
+			_queued_clips = _clip_round(_active_clips, _active_playback_mode, current)
 		var source: String = _queued_clips.pop_front()
+		if source == current: continue
 		if _prime_video(_standby_player, source, false):
 			return
+		_active_clips.erase(source)
+	if _active_clips.size() == 1:
+		# Fall back to looping the last playable clip if a later file fails to decode.
+		video_player.loop = true
+		if not video_player.is_playing(): video_player.play()
 
 
 func _on_video_finished(player: VideoStreamPlayer) -> void:
@@ -134,7 +175,7 @@ func _on_video_finished(player: VideoStreamPlayer) -> void:
 		_prepare_next_clip()
 	if _standby_player.stream != null:
 		_present_video(_standby_player)
-	else:
+	elif not player.loop:
 		# Keep the last rendered frame if every remaining clip failed to open.
 		set_process(false)
 

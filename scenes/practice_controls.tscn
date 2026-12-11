@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/practice_controls.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/string_badge.gd" id="2_badge"]
 
 [node name="PracticeControls" type="VBoxContainer"]
 auto_translate_mode = 1
@@ -55,6 +56,12 @@ popup/item_1/text = "逐音符"
 popup/item_1/id = 1
 metadata/font_role = "caption"
 theme_override_font_sizes/font_size = 20
+
+[node name="ModeString" type="Control" parent="ChoiceRow/Choices/Mode"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+script = ExtResource("2_badge")
 
 [node name="Loop" type="CheckBox" parent="ChoiceRow/Choices"]
 unique_name_in_owner = true

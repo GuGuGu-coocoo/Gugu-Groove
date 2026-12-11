@@ -6,6 +6,7 @@ signal preference_changed(device: String)
 signal devices_refreshed
 signal problem(message: String)
 
+const UIMessages = preload("res://scripts/ui_messages.gd")
 const DEFAULT_DEVICE := "Default"
 
 class SystemOutput extends RefCounted:
@@ -71,7 +72,7 @@ func refresh_devices() -> void:
 		_devices = next
 		device_select.clear()
 		for device in _devices:
-			device_select.add_item("")
+			device_select.add_item("" if device == DEFAULT_DEVICE else device)
 			device_select.set_item_metadata(device_select.item_count - 1, device)
 	var requested := preferred_device if _devices.has(preferred_device) else DEFAULT_DEVICE
 	if backend.output_device() != requested: backend.select_output(requested)
@@ -115,31 +116,20 @@ func _save_preference() -> void:
 
 
 func refresh_translation() -> void:
-	_set_text(%Heading, "声音输出设备")
-	_set_text(refresh_button, "刷新输出设备")
-	var items := {}
-	for index in range(device_select.item_count):
-		var device := str(device_select.get_item_metadata(index))
-		var source := "系统默认输出" if device == DEFAULT_DEVICE else device
-		device_select.set_item_text(index, tr(source) if device == DEFAULT_DEVICE else source)
-		# The parent translation pass translates only the default label, never names.
-		if device == DEFAULT_DEVICE: items[index] = {"source": source, "values": null}
-	device_select.set_meta("i18n_items", items)
+	UIMessages.apply(%Heading, "声音输出设备")
+	UIMessages.apply(refresh_button, "刷新输出设备")
+	# The first entry is reserved for Default. Hardware names are not message keys.
+	UIMessages.apply_item(device_select, 0, "系统默认输出")
 	device_select.tooltip_text = tr("系统默认输出") if active_device == DEFAULT_DEVICE else active_device
 	if _save_failed:
-		_set_text(status_label, "输出设备已切换，但设置保存失败。")
+		UIMessages.apply(status_label, "输出设备已切换，但设置保存失败。")
 	elif _load_failed:
-		_set_text(status_label, "无法读取输出设备设置，暂用系统默认。")
+		UIMessages.apply(status_label, "无法读取输出设备设置，暂用系统默认。")
 	elif preferred_device != active_device:
 		var source := "所选输出设备不可用，暂用系统默认：%s" if not _devices.has(preferred_device) else "无法使用所选输出设备，暂用系统默认：%s"
-		_set_text(status_label, source, preferred_device)
+		UIMessages.apply(status_label, source, preferred_device)
 	else:
-		_set_text(status_label, "")
-
-
-func _set_text(node: Control, source: String, values: Variant = null) -> void:
-	node.set_meta("i18n_text", {"source": source, "values": values})
-	node.set("text", tr(source) % values if values != null else tr(source))
+		UIMessages.apply(status_label, "")
 
 
 func _on_visibility_changed() -> void:

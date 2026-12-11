@@ -1,0 +1,128 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/score_editor_pdf_layout.gd" id="layout"]
+
+[node name="PrintLayout" type="ConfirmationDialog" groups=["score_editor_confirmation"]]
+theme_type_variation = &"ScoreEditorConfirmation"
+visible = false
+min_size = Vector2i(355, 130)
+unresizable = true
+transient = true
+exclusive = true
+dialog_hide_on_ok = false
+script = ExtResource("layout")
+
+[node name="Settings" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 7
+
+[node name="Page" type="HBoxContainer" parent="Settings"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="Settings/Page"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "editor.print.paper_size"
+
+[node name="Paper" type="OptionButton" parent="Settings/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ScoreEditorOption"
+item_count = 2
+selected = 0
+popup/item_0/text = "editor.print.a4"
+popup/item_0/id = 0
+popup/item_1/text = "editor.print.letter"
+popup/item_1/id = 1
+
+[node name="FormatRow" type="HBoxContainer" parent="Settings"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="Settings/FormatRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "editor.print.rendering"
+
+[node name="Output" type="OptionButton" parent="Settings/FormatRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="MarginsLabel" type="Label" parent="Settings"]
+layout_mode = 2
+text = "editor.print.margins"
+
+[node name="Margins" type="GridContainer" parent="Settings"]
+layout_mode = 2
+columns = 4
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 4
+
+[node name="LeftLabel" type="Label" parent="Settings/Margins"]
+layout_mode = 2
+text = "editor.print.left"
+
+[node name="Left" type="SpinBox" parent="Settings/Margins"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 60.0
+step = 0.1
+value = 6.8
+update_on_text_changed = true
+
+[node name="RightLabel" type="Label" parent="Settings/Margins"]
+layout_mode = 2
+text = "editor.print.right"
+
+[node name="Right" type="SpinBox" parent="Settings/Margins"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 60.0
+step = 0.1
+value = 6.8
+update_on_text_changed = true
+
+[node name="TopLabel" type="Label" parent="Settings/Margins"]
+layout_mode = 2
+text = "editor.print.top"
+
+[node name="Top" type="SpinBox" parent="Settings/Margins"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 60.0
+step = 0.1
+value = 6.8
+update_on_text_changed = true
+
+[node name="BottomLabel" type="Label" parent="Settings/Margins"]
+layout_mode = 2
+text = "editor.print.bottom"
+
+[node name="Bottom" type="SpinBox" parent="Settings/Margins"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 60.0
+step = 0.1
+value = 6.8
+update_on_text_changed = true
+
+[node name="BreaksLabel" type="Label" parent="Settings"]
+layout_mode = 2
+text = "editor.print.breaks_before"
+
+[node name="Breaks" type="LineEdit" parent="Settings"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ScoreEditorField"
+placeholder_text = "editor.print.breaks_placeholder"
+
+[node name="Notice" type="Label" parent="Settings"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 2

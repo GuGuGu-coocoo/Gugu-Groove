@@ -6,6 +6,11 @@ const ChordVoicing = preload("res://scripts/chord_voicing_match.gd")
 const VOICE_SUPPORT := 0.50
 
 
+# Read at process startup so the original native-wire behavior can be restored
+# without rebuilding either audio engine.
+static var corroborated_rivals := bool(ProjectSettings.get_setting("audio/recognition/corroborated_rivals", true))
+
+
 static func supported(wanted: Array[int], plan: Dictionary, voices: Dictionary, extras: Dictionary, public: bool) -> bool:
 	if voices.is_empty() or wanted.is_empty(): return false
 	var heard: Array[int] = []
@@ -96,7 +101,7 @@ static func packet_voices(pitch: Dictionary, wanted: Array[int], plan: Dictionar
 	return observed
 
 
-static func has_established_rival(pitch: Dictionary, wanted: Array[int]) -> bool:
+static func has_established_rival(pitch: Dictionary, wanted: Array[int], public_edge := Callable(), protect_bass := false) -> bool:
 	var onset := int(pitch.get("onset_id", 0))
 	if pitch.get("recognition_measured", false):
 		for midi: int in pitch.get("onset_notes", []):
@@ -107,11 +112,149 @@ static func has_established_rival(pitch: Dictionary, wanted: Array[int]) -> bool
 	var active: Array = pitch.get("active_midis", [])
 	for voice: Dictionary in pitch.get("onset_candidates", []):
 		var midi := int(voice.midi)
-		if int(voice.get("onset_id", 0)) != onset or wanted.has(midi) or not active.has(midi): continue
+		if int(voice.get("onset_id", 0)) != onset or wanted.has(midi): continue
+		# Godot JSON MIDI values are floats. In-memory detector packets can carry ints.
+		if not active.has(midi) and (not corroborated_rivals or not active.has(float(midi))): continue
 		if voice.get("fundamental_growth", false) and int(voice.get("growth_hops", 0)) >= 3 \
 				and int(voice.get("harmonic_support", 0)) >= 2 and float(voice.get("support_ms", 0.0)) >= 24.0:
-			return true
+			# A high dyad's strong-fit exception must still protect an established lower voice.
+			if not corroborated_rivals or (protect_bass and midi < int(wanted.min())) or _has_current_attack(pitch, midi, public_edge): return true
 	return false
+
+
+static func _has_current_attack(pitch: Dictionary, midi: int, public_edge: Callable) -> bool:
+	var onset := int(pitch.get("onset_id", 0))
+	var origin := float(pitch.get("onset_host_seconds", 0.0))
+	var sample := float(pitch.get("sample_host_seconds", 0.0))
+	if onset <= 0 or not is_finite(origin) or not is_finite(sample) or sample < origin: return false
+	for evidence: Dictionary in pitch.get("onset_evidence", []):
+		if int(evidence.get("midi", -1)) != midi or int(evidence.get("onset_id", 0)) != onset: continue
+		var first := float(evidence.get("first_observed_host_seconds", -INF))
+		var last := float(evidence.get("last_observed_host_seconds", INF))
+		if evidence.get("fundamental_growth", false) and first >= origin and first <= last and last <= sample + .000001:
+			return true
+	return public_edge.is_valid() and public_edge.call(pitch, midi)
+
+
+static func has_mature_chord_voices(pitch: Dictionary, heard: Array[int]) -> bool:
+	if pitch.get("attack_revision_only", false) or not pitch.has("onset_candidates"): return false
+	var origin := float(pitch.get("onset_host_seconds", 0.0))
+	var sample := float(pitch.get("sample_host_seconds", 0.0))
+	var frontier := float(pitch.get("onset_evidence_observed_until_host_seconds", 0.0))
+	if not is_finite(origin) or not is_finite(sample) or not is_finite(frontier) or origin <= 0.0 or frontier > sample + .000001: return false
+	# Leave several periods of the lowest string and time for the last new
+	# string to develop. A broad fixed correction horizon is unnecessary
+	# when all the written attacks are already present and independently growing.
+	var lowest_hz := 440.0 * pow(2.0, (float(heard.min()) - 69.0) / 12.0)
+	if frontier - origin < maxf(.044, 3.0 / lowest_hz): return false
+	var onset := int(pitch.get("onset_id", 0))
+	var fresh: Array[int] = []
+	for voice: Dictionary in pitch.get("onset_evidence", []):
+		var midi := int(voice.midi)
+		if not heard.has(midi) or int(voice.get("onset_id", 0)) != onset or not voice.get("fundamental_growth", false): continue
+		if int(voice.get("growth_hops", 0)) < 3 or int(voice.get("harmonic_support", 0)) < 2: continue
+		var first := float(voice.get("first_observed_host_seconds", 0.0))
+		var last := float(voice.get("last_observed_host_seconds", 0.0))
+		if not is_finite(first) or not is_finite(last) or first < origin or last > frontier + .000001: continue
+		if last - first < .010 or frontier - first < .016: continue
+		fresh.append(midi)
+	return heard.all(fresh.has)
+
+
+static func corroborated_dyad_voice(pitch: Dictionary, wanted: Array[int], native: Array[int]) -> int:
+	if wanted.size() != 2 or native.size() != 1 or not wanted.has(native[0]) or not pitch.has("onset_notes"): return -1
+	if pitch.get("attack_revision_only", false) or not pitch.get("recognition_measured", false): return -1
+	if not pitch.get("noise_gate", {}).get("gate_open", false): return -1
+	var origin := float(pitch.get("onset_host_seconds", 0.0))
+	var sample := float(pitch.get("sample_host_seconds", 0.0))
+	var onset := int(pitch.get("onset_id", 0))
+	if onset <= 0 or not is_finite(origin) or not is_finite(sample) or origin <= 0.0 or sample - origin < .030 or sample - origin > .160: return -1
+	var missing := wanted[1] if wanted[0] == native[0] else wanted[0]
+	var harmonic_steps := [12, 19, 24, 28, 31, 34, 36]
+	if missing - native[0] in harmonic_steps: return -1
+
+	var model: Dictionary = pitch.get("causal_model", {})
+	var model_end := float(model.get("source_end_host_seconds", 0.0))
+	if not model.get("available", false) or not is_finite(model_end) or model_end < origin or model_end > sample + .000001 or sample - model_end > .050: return -1
+	if not missing in PackedInt32Array(model.get("present_midis", [])) or missing in PackedInt32Array(model.get("rejected_harmonic_midis", [])): return -1
+	var stable := false
+	for note: Dictionary in pitch.get("notes", []):
+		var observed := float(note.get("observed_host_seconds", 0.0))
+		if note.get("source", "") != "sparse_template" or not note.get("stable", false) or float(note.get("confidence", 0.0)) < .70: continue
+		if absf(float(note.get("cents", INF))) > 35.0 or not is_finite(observed) or observed < origin or observed > sample + .000001 or sample - observed > .045: continue
+		if missing - int(note.midi) in harmonic_steps: return -1
+		stable = stable or int(note.midi) == missing
+	if not stable: return -1
+
+	# The template and model must agree with independent growth in this pick.
+	# Earlier ringing, pitch-class-only support and historical revisions do not count.
+	var missing_level := -INF
+	var native_level := INF
+	var rival_level := -INF
+	for field in ["onset_evidence", "onset_candidates"]:
+		for voice: Dictionary in pitch.get(field, []):
+			if int(voice.get("onset_id", 0)) != onset or not voice.get("fundamental_growth", false): continue
+			if int(voice.get("growth_hops", 0)) < 3 or int(voice.get("harmonic_support", 0)) < 2 or float(voice.get("support_ms", 0.0)) < 16.0: continue
+			var first := float(voice.get("first_observed_host_seconds", 0.0))
+			var last := float(voice.get("last_observed_host_seconds", 0.0))
+			var level := float(voice.get("peak_level_db", -INF))
+			if not is_finite(first) or not is_finite(last) or not is_finite(level): continue
+			if first < origin - .006 or first > last or last > sample + .000001 or last - first < .008 or sample - last > .040: continue
+			var midi := int(voice.midi)
+			if midi == missing and voice.get("actual_partial_support", false):
+				missing_level = maxf(missing_level, level)
+			elif midi == native[0]:
+				native_level = minf(native_level, level)
+			elif midi != missing:
+				rival_level = maxf(rival_level, level)
+	var weakest := minf(missing_level, native_level)
+	return missing if is_finite(missing_level) and rival_level < weakest - 10.0 else -1
+
+
+static func confirmed_chord_components(pitch: Dictionary, wanted: Array[int], attacked: Array[int]) -> Array[int]:
+	var result: Array[int] = []
+	if wanted.size() < 3 or attacked.is_empty() or not attacked.all(wanted.has) \
+			or pitch.get("attack_revision_only", false) or not pitch.get("recognition_measured", false): return result
+	var origin := float(pitch.get("onset_host_seconds", 0.0))
+	var sample := float(pitch.get("sample_host_seconds", 0.0))
+	if origin <= 0.0 or sample - origin < .030 or sample - origin > .160: return result
+	if has_established_rival(pitch, wanted) or has_strong_contradiction(pitch, wanted, origin, false): return result
+	var model: Dictionary = pitch.get("causal_model", {})
+	var model_end := float(model.get("source_end_host_seconds", 0.0))
+	if not model.get("available", false) or model_end < origin or model_end > sample + .000001 or sample - model_end > .050: return result
+	var present := PackedInt32Array(model.get("present_midis", []))
+	var harmonics := PackedInt32Array(model.get("rejected_harmonic_midis", []))
+	var stable := {}
+	for voice: Dictionary in pitch.get("notes", []):
+		var observed := float(voice.get("observed_host_seconds", 0.0))
+		if voice.get("source", "") == "sparse_template" and voice.get("stable", false) \
+				and float(voice.get("confidence", 0.0)) >= .72 and absf(float(voice.get("cents", INF))) <= 35.0 \
+				and observed >= origin and observed <= sample and sample - observed <= .045:
+			stable[int(voice.midi)] = true
+	var onset := int(pitch.get("onset_id", 0))
+	var strongest_extra := -INF
+	var measured := {}
+	for voice: Dictionary in pitch.get("onset_candidates", []):
+		var midi := int(voice.midi)
+		if int(voice.get("onset_id", 0)) != onset or not voice.get("fundamental_growth", false) or not voice.get("actual_partial_support", false): continue
+		if int(voice.get("growth_hops", 0)) < 3 or int(voice.get("harmonic_support", 0)) < 2: continue
+		var first := float(voice.get("first_observed_host_seconds", 0.0))
+		var last := float(voice.get("last_observed_host_seconds", 0.0))
+		var level := float(voice.get("peak_level_db", -INF))
+		if not is_finite(level) or first < origin - .006 or first > last or last < origin + .012 or last > sample or sample - last > .040: continue
+		if wanted.has(midi):
+			measured[midi] = maxf(level, float(measured.get(midi, -INF)))
+		else:
+			strongest_extra = maxf(strongest_extra, level)
+	for midi: int in measured:
+		if not stable.has(midi) or attacked.has(midi) or not present.has(midi) or harmonics.has(midi): continue
+		if strongest_extra >= float(measured[midi]) - 10.0: continue
+		# A mistagged upper partial must not earn another string's points.
+		var harmonic_steps := [12, 19, 24, 28, 31, 34, 36]
+		if attacked.any(func(lower: int) -> bool: return midi - lower in harmonic_steps) \
+				or stable.keys().any(func(lower: int) -> bool: return midi - lower in harmonic_steps): continue
+		result.append(midi)
+	return result
 
 
 static func repeated_voices(pitch: Dictionary, wanted: Array[int], plan: Dictionary, origin: float, sample: float, retry := false) -> Array[int]:
@@ -124,9 +267,9 @@ static func repeated_voices(pitch: Dictionary, wanted: Array[int], plan: Diction
 		var midi := int(voice.midi)
 		if not active.has(midi) or not voice.get("stable", false): continue
 		if absf(float(voice.get("cents", INF))) > 45.0: continue
-		var observed := float(voice.get("observed_host_seconds", 0.0))
+		var observed_host := float(voice.get("observed_host_seconds", 0.0))
 		var level := float(voice.get("level_db", -INF))
-		if not is_finite(level) or not is_finite(observed) or observed < origin or observed > sample or sample - observed > .045: continue
+		if not is_finite(level) or not is_finite(observed_host) or observed_host < origin or observed_host > sample or sample - observed_host > .045: continue
 		var confidence := float(voice.get("confidence", 0.0))
 		if wanted.has(midi):
 			# A still-audible string can be weaker on the reverse stroke.
@@ -206,11 +349,11 @@ static func repeated_voices(pitch: Dictionary, wanted: Array[int], plan: Diction
 
 # Corroborate a public single-note edge with a fresh fundamental during a
 # ringing chord, even when the broadband result has not selected a note.
-static func corroborates_single_edge(pitch: Dictionary, wanted: Array[int]) -> bool:
+static func corroborates_single_edge(pitch: Dictionary, wanted: Array[int], public_edge := Callable()) -> bool:
 	var model: Dictionary = pitch.get("causal_model", {})
 	var present: Array[int] = []
 	present.assign(model.get("present_midis", []))
-	if not present.has(wanted[0]) or has_established_rival(pitch, wanted): return false
+	if not present.has(wanted[0]) or has_established_rival(pitch, wanted, public_edge): return false
 	var onset := int(pitch.get("onset_id", 0))
 	if onset <= 0 or pitch.get("recognition_final", false): return false
 	var sample := float(pitch.get("sample_host_seconds", 0.0))

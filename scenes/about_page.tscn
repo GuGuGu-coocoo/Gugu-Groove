@@ -36,6 +36,15 @@ theme_override_font_sizes/font_size = 20
 unique_name_in_owner = true
 metadata/ui_color_role = "accent"
 
+[node name="RecognitionVersion" type="Label" parent="Header"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+size_flags_horizontal = 3
+metadata/font_role = "caption"
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 18
+
 [node name="HeaderRule" type="HSeparator" parent="."]
 layout_mode = 2
 
@@ -141,10 +150,11 @@ theme_override_constants/separation = 8
 
 [node name="Role" type="Label" parent="Production/Credits/Interface"]
 layout_mode = 2
-text = "UI"
+text = "界面设计"
 horizontal_alignment = 1
 metadata/font_role = "caption"
 metadata/ui_color_role = "accent"
+metadata/i18n_text = {"source": "界面设计", "values": null}
 
 [node name="Names" type="VBoxContainer" parent="Production/Credits/Interface"]
 layout_mode = 2
@@ -262,9 +272,9 @@ theme_override_constants/separation = 8
 [node name="CreditsTitle" type="Label" parent="CreditsIntro"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "素材来源"
+auto_translate_mode = 2
+text = "Sources and Licenses"
 metadata/font_role = "body"
-metadata/i18n_text = {"source": "素材来源", "values": null}
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 24
 
@@ -286,12 +296,12 @@ button_pressed = false
 flat = true
 alignment = 0
 autowrap_mode = 3
-text = "引擎与组件"
+auto_translate_mode = 2
+text = "Engine and components"
 metadata/font_role = "body"
 metadata/layout_owned_style = true
 metadata/layout_owned_width = true
 metadata/layout_owned_height = true
-metadata/i18n_text = {"source": "引擎与组件", "values": null}
 
 [node name="ComponentsArrow" type="Label" parent="Components/Heading"]
 unique_name_in_owner = true
@@ -308,9 +318,9 @@ theme_override_constants/separation = 14
 [node name="ComponentsText" type="RichTextLabel" parent="Components/ComponentsBody"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\n游戏引擎。[url=source:godot]项目来源[/url] · [url=license:godot]许可正文[/url] · [url=license:godot_third_party]引擎第三方声明[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\n用于曲谱导入和生成伴奏 MIDI。修正了回跳后的结尾选择和延音时值。[url=source:alphatab]项目来源[/url] · [url=license:alphatab]许可正文[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\n用于低延迟降噪。跳过未启用的滤波器初始化，并调整了 Windows 的 AVX 检测。[url=source:specbleach]项目来源[/url] · [url=license:specbleach]许可正文[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\n采用 S-s3 模型的音高、辅助起音参数和校准数据，由本项目以原生 C 实现推理。[url=source:jit_mpe]项目来源[/url] · [url=license:jit_mpe]许可正文[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]项目来源[/url] · [url=license:cjson]许可正文[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling；TinySoundFont 基于 Steve Folta 的 SFZero\n歌曲伴奏与 MIDI 读取；分别采用 MIT 与 zlib 许可。[url=source:tinysoundfont]项目来源[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\n随 libspecbleach 使用，保留其独立版权与许可。[url=license:pffft]许可正文[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\n乐谱符号字体。[url=source:bravura]项目来源[/url] · [url=license:bravura]许可正文[/url]"
+auto_translate_mode = 2
+text = "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\nGame engine. [url=source:godot]Source[/url] · [url=license:godot]License[/url] · [url=license:godot_third_party]Engine third-party notices[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\nImports scores and generates accompaniment MIDI. Patched repeat endings and tied-note durations. [url=source:alphatab]Source[/url] · [url=license:alphatab]License[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\nLow-latency noise reduction. Skips setup for unused filters and uses revised AVX detection on Windows. [url=source:specbleach]Source[/url] · [url=license:specbleach]License[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\nUses the S-s3 model's pitch and auxiliary onset parameters and calibration data, with inference implemented in native C. [url=source:jit_mpe]Source[/url] · [url=license:jit_mpe]License[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]Source[/url] · [url=license:cjson]License[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling; TinySoundFont is based on SFZero by Steve Folta\nSong accompaniment and MIDI reading; MIT and zlib respectively. [url=source:tinysoundfont]Source[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\nUsed with libspecbleach; retains its own copyright and license. [url=license:pffft]License[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\nMusic notation font. [url=source:bravura]Source[/url] · [url=license:bravura]License[/url]"
 metadata/font_role = "caption"
-metadata/i18n_text = {"source": "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\n游戏引擎。[url=source:godot]项目来源[/url] · [url=license:godot]许可正文[/url] · [url=license:godot_third_party]引擎第三方声明[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\n用于曲谱导入和生成伴奏 MIDI。修正了回跳后的结尾选择和延音时值。[url=source:alphatab]项目来源[/url] · [url=license:alphatab]许可正文[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\n用于低延迟降噪。跳过未启用的滤波器初始化，并调整了 Windows 的 AVX 检测。[url=source:specbleach]项目来源[/url] · [url=license:specbleach]许可正文[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\n采用 S-s3 模型的音高、辅助起音参数和校准数据，由本项目以原生 C 实现推理。[url=source:jit_mpe]项目来源[/url] · [url=license:jit_mpe]许可正文[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]项目来源[/url] · [url=license:cjson]许可正文[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling；TinySoundFont 基于 Steve Folta 的 SFZero\n歌曲伴奏与 MIDI 读取；分别采用 MIT 与 zlib 许可。[url=source:tinysoundfont]项目来源[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\n随 libspecbleach 使用，保留其独立版权与许可。[url=license:pffft]许可正文[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\n乐谱符号字体。[url=source:bravura]项目来源[/url] · [url=license:bravura]许可正文[/url]", "values": null}
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
@@ -336,12 +346,12 @@ button_pressed = false
 flat = true
 alignment = 0
 autowrap_mode = 3
-text = "声音与效果"
+auto_translate_mode = 2
+text = "Sound and effects"
 metadata/font_role = "body"
 metadata/layout_owned_style = true
 metadata/layout_owned_width = true
 metadata/layout_owned_height = true
-metadata/i18n_text = {"source": "声音与效果", "values": null}
 
 [node name="AudioArrow" type="Label" parent="Audio/Heading"]
 unique_name_in_owner = true
@@ -358,9 +368,9 @@ theme_override_constants/separation = 14
 [node name="AudioText" type="RichTextLabel" parent="Audio/AudioBody"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\n轻量伴奏音源，取自 alphaTab 1.8.4，音源文件未修改。[url=source:sonivox]来源[/url] · [url=license:sonivox]许可声明[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\n每根空弦只取 800 毫秒做菜单提示音，调整了电平和淡入淡出。[url=source:menu_strings]采样来源[/url] · [url=license:menu_strings]许可正文[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\n箱体音色只取 LargeCombo 和 HighPowerStack 的静态左声道响应，重新采样并统一电平。[url=source:airwindows]项目来源[/url] · [url=license:airwindows]许可正文[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\n混响沿用 Freeverb 的 12 组延迟长度，反馈网络重新实现，混合方式参考 [url=source:signalsmith]Geraint Luff（Signalsmith Audio）[/url]。[url=source:freeverb]原始实现镜像[/url] · [url=license:freeverb]作者声明[/url]"
+auto_translate_mode = 2
+text = "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\nLightweight accompaniment sound bank from alphaTab 1.8.4, used without modifying the sound bank file. [url=source:sonivox]Source[/url] · [url=license:sonivox]License notice[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\nMenu cues use an 800 ms excerpt from each open-string recording, with adjusted levels and fades. [url=source:menu_strings]Sample source[/url] · [url=license:menu_strings]License[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\nCabinet sounds use the static left-channel responses from LargeCombo and HighPowerStack, resampled and level-matched. [url=source:airwindows]Source[/url] · [url=license:airwindows]License[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\nThe reverb retains Freeverb's 12 delay lengths. Its feedback network was rebuilt with mixing based on [url=source:signalsmith]Geraint Luff's Signalsmith Audio design[/url]. [url=source:freeverb]Original implementation mirror[/url] · [url=license:freeverb]Author’s notice[/url]"
 metadata/font_role = "caption"
-metadata/i18n_text = {"source": "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\n轻量伴奏音源，取自 alphaTab 1.8.4，音源文件未修改。[url=source:sonivox]来源[/url] · [url=license:sonivox]许可声明[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\n每根空弦只取 800 毫秒做菜单提示音，调整了电平和淡入淡出。[url=source:menu_strings]采样来源[/url] · [url=license:menu_strings]许可正文[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\n箱体音色只取 LargeCombo 和 HighPowerStack 的静态左声道响应，重新采样并统一电平。[url=source:airwindows]项目来源[/url] · [url=license:airwindows]许可正文[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\n混响沿用 Freeverb 的 12 组延迟长度，反馈网络重新实现，混合方式参考 [url=source:signalsmith]Geraint Luff（Signalsmith Audio）[/url]。[url=source:freeverb]原始实现镜像[/url] · [url=license:freeverb]作者声明[/url]", "values": null}
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
@@ -386,12 +396,12 @@ button_pressed = false
 flat = true
 alignment = 0
 autowrap_mode = 3
-text = "舞台与美术"
+auto_translate_mode = 2
+text = "Stage and artwork"
 metadata/font_role = "body"
 metadata/layout_owned_style = true
 metadata/layout_owned_width = true
 metadata/layout_owned_height = true
-metadata/i18n_text = {"source": "舞台与美术", "values": null}
 
 [node name="StageArrow" type="Label" parent="Stage/Heading"]
 unique_name_in_owner = true
@@ -408,9 +418,9 @@ theme_override_constants/separation = 14
 [node name="StageText" type="RichTextLabel" parent="Stage/StageBody"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "[b]排练棚背景[/b]\n室内和乐器由本项目建模并在 Blender 渲染。电吉他琴体正面和琴头取自同一幅生成的絮状枫木贴图，分别取样，另做深绿染色与透明亮漆。\n\n[b]排练棚贴图与天光[/b] · Poly Haven · [url=license:polyhaven]CC0[/url]\n[url=source:studio_oak]White Oak Veneer[/url] · Jenelle van Heerden。逐板调整木纹方向。\n[url=source:studio_carpet]Dirty Carpet[/url] · Rohit Seervi。地毯贴图上叠加了建模的绒圈。\n[url=source:studio_sky]Kloofendal Overcast (Pure Sky)[/url] · Greg Zaal。用作天光，另加暖阳。\n\n[b]排练棚主题[/b]\n原稿生成模型为 GPT Image 2。四套主题的字标均重绘为矢量。\n[b]踏板铭牌[/b]取金属卷边和选中灯透镜，烤漆颗粒重新着色。\n[b]排练谱夹[/b]裁取金属夹、绿夹签与纸纹。\n[b]玻璃夹层[/b]的折射与选中亮光在 Godot 中实时绘制。\n[b]室内导视[/b]取样牌面纹理并重新着色。\n\n[b]音乐戏票主题[/b]\n从生成的纸面截取纤维样本，拼接成设置和音频实验室使用的纸纹。\n\n[b]爵士酒吧背景[/b]\n本项目布置场景、调整材质与灯光，再渲染为视频。\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\n导入后调整为红色漆面并修改摆位。[url=source:es335]模型来源[/url] · [url=license:es335]CC BY 4.0[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\n本地来源记录为 CC0；场景中调整部分材质与摆位。[url=source:piano]钢琴[/url] · [url=source:drums]鼓组[/url] · [url=source:table_lamp]桌灯[/url]\n\n[b]Double Bass[/b] · Grab3D\n本地来源记录为 CC0。[url=source:bass]模型来源[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet（Rico Cilliers、colormass）的颜色贴图用于幕布。Plank Flooring 与 Dark Wood（Dario Barresi、Dimitrios Savva、Rico Cilliers）的木纹用于地板和桌面。另使用 Red Brick（Rob Tuytel）与 Dining Chair 02（James Ray Cock）。\n[url=source:velvet]绒布[/url] · [url=source:flooring]地板[/url] · [url=source:dark_wood]深色木纹[/url] · [url=source:brick]砖墙[/url] · [url=source:chair]座椅[/url] · [url=license:polyhaven]许可[/url]\n\n[b]效果器美术[/b]\n生图模型：GPT Image 2。外壳、字标、旋钮和开关分层制作。表针和指示灯随音频或开关状态绘制。"
+auto_translate_mode = 2
+text = "[b]Rehearsal studio background[/b]\nThe room and instruments were modeled for the game and rendered in Blender. The electric guitar body and headstock use separate crops of the same generated quilted maple texture, with a dark green stain and glossy clear coat added in Blender.\n\n[b]Rehearsal studio textures and skylight[/b] · Poly Haven · [url=license:polyhaven]CC0[/url]\n[url=source:studio_oak]White Oak Veneer[/url] · Jenelle van Heerden. Wood grain was oriented for each panel.\n[url=source:studio_carpet]Dirty Carpet[/url] · Rohit Seervi. Modeled yarn loops were added over the carpet texture.\n[url=source:studio_sky]Kloofendal Overcast (Pure Sky)[/url] · Greg Zaal. Used for ambient light, with warm sunlight added separately.\n\n[b]Rehearsal studio themes[/b]\nConcept art generated with GPT Image 2. The four wordmarks were redrawn as vectors.\n[b]Pedalboard[/b] uses the rolled metal edges and indicator lens, with recolored enamel grain.\n[b]Score clipboard[/b] uses crops of the metal clip, green tab and paper grain.\n[b]Laminated glass[/b] has real-time refraction and selection glints drawn by Godot.\n[b]Studio signs[/b] uses a recolored sample of the sign texture.\n\n[b]Concert ticket theme[/b]\nCropped fibers from a generated paper sample were blended into the paper texture used in Settings and Tools.\n\n[b]Jazz bar background[/b]\nThe scene was staged, relit and rendered into video for the game.\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\nAdjusted to a red lacquer finish and repositioned after import. [url=source:es335]Model source[/url] · [url=license:es335]CC BY 4.0[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\nLocal source records identify these as CC0; some materials and positions were adjusted for the scene. [url=source:piano]Piano[/url] · [url=source:drums]Drums[/url] · [url=source:table_lamp]Table lamp[/url]\n\n[b]Double Bass[/b] · Grab3D\nLocal source records identify this as CC0. [url=source:bass]Model source[/url]\n\n[b]Poly Haven[/b] · CC0\nThe curtains use the color map from Velour Velvet (Rico Cilliers and colormass). The floor and tabletops use wood textures from Plank Flooring and Dark Wood (Dario Barresi, Dimitrios Savva and Rico Cilliers). The scene also uses Red Brick (Rob Tuytel) and Dining Chair 02 (James Ray Cock).\n[url=source:velvet]Velvet[/url] · [url=source:flooring]Flooring[/url] · [url=source:dark_wood]Dark wood[/url] · [url=source:brick]Brick[/url] · [url=source:chair]Chair[/url] · [url=license:polyhaven]License[/url]\n\n[b]Effects artwork[/b]\nImage generation model: GPT Image 2. Enclosures, wordmarks, knobs and switches are layered assets. Meter needles and indicator lights are drawn in response to audio or switch state."
 metadata/font_role = "caption"
-metadata/i18n_text = {"source": "[b]排练棚背景[/b]\n室内和乐器由本项目建模并在 Blender 渲染。电吉他琴体正面和琴头取自同一幅生成的絮状枫木贴图，分别取样，另做深绿染色与透明亮漆。\n\n[b]排练棚贴图与天光[/b] · Poly Haven · [url=license:polyhaven]CC0[/url]\n[url=source:studio_oak]White Oak Veneer[/url] · Jenelle van Heerden。逐板调整木纹方向。\n[url=source:studio_carpet]Dirty Carpet[/url] · Rohit Seervi。地毯贴图上叠加了建模的绒圈。\n[url=source:studio_sky]Kloofendal Overcast (Pure Sky)[/url] · Greg Zaal。用作天光，另加暖阳。\n\n[b]排练棚主题[/b]\n原稿生成模型为 GPT Image 2。四套主题的字标均重绘为矢量。\n[b]踏板铭牌[/b]取金属卷边和选中灯透镜，烤漆颗粒重新着色。\n[b]排练谱夹[/b]裁取金属夹、绿夹签与纸纹。\n[b]玻璃夹层[/b]的折射与选中亮光在 Godot 中实时绘制。\n[b]室内导视[/b]取样牌面纹理并重新着色。\n\n[b]音乐戏票主题[/b]\n从生成的纸面截取纤维样本，拼接成设置和音频实验室使用的纸纹。\n\n[b]爵士酒吧背景[/b]\n本项目布置场景、调整材质与灯光，再渲染为视频。\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\n导入后调整为红色漆面并修改摆位。[url=source:es335]模型来源[/url] · [url=license:es335]CC BY 4.0[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\n本地来源记录为 CC0；场景中调整部分材质与摆位。[url=source:piano]钢琴[/url] · [url=source:drums]鼓组[/url] · [url=source:table_lamp]桌灯[/url]\n\n[b]Double Bass[/b] · Grab3D\n本地来源记录为 CC0。[url=source:bass]模型来源[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet（Rico Cilliers、colormass）的颜色贴图用于幕布。Plank Flooring 与 Dark Wood（Dario Barresi、Dimitrios Savva、Rico Cilliers）的木纹用于地板和桌面。另使用 Red Brick（Rob Tuytel）与 Dining Chair 02（James Ray Cock）。\n[url=source:velvet]绒布[/url] · [url=source:flooring]地板[/url] · [url=source:dark_wood]深色木纹[/url] · [url=source:brick]砖墙[/url] · [url=source:chair]座椅[/url] · [url=license:polyhaven]许可[/url]\n\n[b]效果器美术[/b]\n生图模型：GPT Image 2。外壳、字标、旋钮和开关分层制作。表针和指示灯随音频或开关状态绘制。", "values": null}
 bbcode_enabled = true
 fit_content = true
 scroll_active = false

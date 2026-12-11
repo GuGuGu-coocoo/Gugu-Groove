@@ -2,10 +2,18 @@ extends Control
 ## Paint button states independently of native focus so their light can fade.
 signal active_ink_changed(active: bool)
 
+const LibrarySearchCaption = preload("res://scripts/library_search_caption.gd")
 const Badge = preload("res://scripts/string_badge.gd")
 const UISelection = preload("res://scripts/ui_selection.gd")
 const FADE_SECONDS := 0.22
 const INK_STATES := ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]
+const ICON_INK_STATES := {
+	&"icon_hover_color": &"font_hover_color",
+	&"icon_pressed_color": &"font_pressed_color",
+	&"icon_focus_color": &"font_focus_color",
+	&"icon_hover_pressed_color": &"font_hover_pressed_color",
+	&"icon_disabled_color": &"font_disabled_color",
+}
 var _progress := 0.0
 var _idle: StateLayer
 var _selected: StateLayer
@@ -13,6 +21,7 @@ var _disabled_box: StyleBox
 var _normal_box: StyleBox
 var _hover_box: StyleBox
 var _pressed_box: StyleBox
+var _adaptive_metal_ink := false
 var uses_active_ink := false
 var _caption: MultilineCaption
 
@@ -31,8 +40,12 @@ class MultilineCaption extends Control:
 		var font := button.get_theme_font("font")
 		var color := button.get_theme_color("font_disabled_color" if button.disabled else "font_color")
 		var lines: Array = get_parent().caption_layout()
-		for line in lines:
-			if line.has("width") and line.ink.size.x > line.width:
+		for index in lines.size():
+			var line: Dictionary = lines[index]
+			var query := str(button.get_meta("library_search_query", "")) if index == 0 else ""
+			if not query.is_empty() and line.has("width"):
+				LibrarySearchCaption.draw(self, line, query, font, color, button.get_theme_color("caret_color", "LineEdit"))
+			elif line.has("width") and line.ink.size.x > line.width:
 				var clipped := TextLine.new()
 				clipped.add_string(line.text, font, int(line.font_size))
 				clipped.width = line.width
@@ -64,7 +77,8 @@ func caption_layout() -> Array[Dictionary]:
 	for line in lines:
 		var bounds: Rect2 = line.ink
 		var origin := Vector2(button.size.x * 0.5 - bounds.get_center().x, offset_y + float(line.baseline.y)).round()
-		if button.has_meta("song") and button.alignment == HORIZONTAL_ALIGNMENT_LEFT:
+		if (button.has_meta("song") or button.has_meta("library_virtual_row") or not str(button.get_meta("library_search_query", "")).is_empty()) \
+				and button.alignment == HORIZONTAL_ALIGNMENT_LEFT:
 			var frame := button.get_theme_stylebox("normal")
 			origin.x = frame.get_content_margin(SIDE_LEFT)
 			line["width"] = maxf(0, button.size.x - origin.x - frame.get_content_margin(SIDE_RIGHT))
@@ -74,11 +88,11 @@ func caption_layout() -> Array[Dictionary]:
 
 
 static func caption_style(button: Button, base: StyleBox, center_offset: float = 0.0) -> StyleBoxEmpty:
-	if "\n" in button.text:
-		var multiline := StyleBoxEmpty.new()
+	if button.text.is_empty() or _paint_caption(button):
+		var margins := StyleBoxEmpty.new()
 		for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
-			multiline.set_content_margin(side, base.get_content_margin(side))
-		return multiline
+			margins.set_content_margin(side, base.get_content_margin(side))
+		return margins
 	var font := button.get_theme_font("font")
 	var font_size := button.get_theme_font_size("font_size")
 	var bounds := Badge.ink_bounds(font, font_size, button.text)
@@ -91,6 +105,14 @@ static func caption_style(button: Button, base: StyleBox, center_offset: float =
 	box.set_content_margin(SIDE_TOP, base.get_content_margin(SIDE_TOP) + dy)
 	box.set_content_margin(SIDE_BOTTOM, base.get_content_margin(SIDE_BOTTOM) - dy)
 	return box
+
+
+static func _paint_caption(button: Button) -> bool:
+	return button.has_meta("library_virtual_row") or "\n" in button.text or not str(button.get_meta("library_search_query", "")).is_empty()
+
+
+func refresh_caption() -> void:
+	if is_instance_valid(_caption): _caption.queue_redraw()
 
 
 func _init() -> void:
@@ -106,7 +128,7 @@ func _make_layer() -> StateLayer:
 	return layer
 
 
-func configure(normal: StyleBox, hover: StyleBox, disabled: StyleBox, safe_left := 0.0, safe_right := 0.0, pressed: StyleBox = null) -> void:
+func configure(normal: StyleBox, hover: StyleBox, disabled: StyleBox, safe_left := 0.0, safe_right := 0.0, pressed: StyleBox = null, adaptive_metal_ink := false) -> void:
 	if _idle == null:
 		_idle = _make_layer()
 		_selected = _make_layer()
@@ -118,7 +140,7 @@ func configure(normal: StyleBox, hover: StyleBox, disabled: StyleBox, safe_left 
 	_idle.queue_redraw()
 	_selected.queue_redraw()
 	var button := get_parent() as Button
-	if _pressed_box != null and pressed == null:
+	if _adaptive_metal_ink and not adaptive_metal_ink:
 		button.begin_bulk_theme_override()
 		for state in INK_STATES: button.remove_theme_color_override(state)
 		button.end_bulk_theme_override()
@@ -128,6 +150,7 @@ func configure(normal: StyleBox, hover: StyleBox, disabled: StyleBox, safe_left 
 			uses_active_ink = false
 			active_ink_changed.emit(false)
 	_pressed_box = pressed
+	_adaptive_metal_ink = adaptive_metal_ink
 	UISelection.bind_pointer(button)
 	var empty := caption_style(button, normal)
 	var ink_shift := empty.get_content_margin(SIDE_LEFT) - normal.get_content_margin(SIDE_LEFT)
@@ -137,19 +160,20 @@ func configure(normal: StyleBox, hover: StyleBox, disabled: StyleBox, safe_left 
 		empty.set_content_margin(SIDE_RIGHT, maxf(normal.get_content_margin(SIDE_RIGHT), safe_right) - ink_shift)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		button.add_theme_stylebox_override(state, empty)
-	var multiline := "\n" in button.text
-	if multiline and _caption == null:
+	var paint_caption := _paint_caption(button)
+	if paint_caption and _caption == null:
 		_caption = MultilineCaption.new()
 		_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_caption)
 		_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if _caption != null:
-		_caption.visible = multiline
+		_caption.visible = paint_caption
 		_caption.queue_redraw()
 	# Self modulation hides only this Button's native text, leaving its real
 	# text/accessibility data and its independently painted children intact.
-	button.self_modulate.a = 0.0 if multiline else 1.0
+	button.self_modulate.a = 0.0 if paint_caption else 1.0
 	_update_layers(true)
+	_refresh_icon_ink(button)
 
 
 func _process(delta: float) -> void:
@@ -180,6 +204,7 @@ func _update_layers(refresh_ink := false) -> void:
 			_selected.box = box
 			_selected.queue_redraw()
 		if button.disabled: amount = 0.0
+	if _adaptive_metal_ink:
 		var active := amount >= 0.55
 		if refresh_ink or uses_active_ink != active: _update_pedalboard_ink(button, active)
 		if uses_active_ink != active:
@@ -196,7 +221,16 @@ func _update_pedalboard_ink(button: Button, active: bool) -> void:
 		button.begin_bulk_theme_override()
 		for state in INK_STATES: button.add_theme_color_override(state, ink)
 		button.end_bulk_theme_override()
+		_refresh_icon_ink(button)
 	var result := button.get_node_or_null("BestResult") as Label
 	if result != null:
 		var result_ink := ink if active else button.get_theme_color("caret_color", "LineEdit")
 		if result.get_theme_color("font_color") != result_ink: result.add_theme_color_override("font_color", result_ink)
+
+
+func _refresh_icon_ink(button: Button) -> void:
+	if not button.has_meta("theme_tint_icon") or button.icon == null: return
+	button.begin_bulk_theme_override()
+	for icon_state: StringName in ICON_INK_STATES:
+		button.add_theme_color_override(icon_state, button.get_theme_color(ICON_INK_STATES[icon_state]))
+	button.end_bulk_theme_override()

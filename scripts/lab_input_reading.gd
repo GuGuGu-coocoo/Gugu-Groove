@@ -41,4 +41,4 @@ func update(lane: Dictionary, now: float) -> void:
 	# The chord and its observed voices must always come from the same snapshot.
 	# Carrying individual voices across frames would invent notes in the next grip.
 	var key := "" if notes.is_empty() and name in ["—", "已关闭"] else notes + "/" + name
-	harmony.observe(key, {"notes": notes, "chord": chord}, now)
+	harmony.observe(key, {"notes": notes, "voices": voices, "chord": chord}, now)

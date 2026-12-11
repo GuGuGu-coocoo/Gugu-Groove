@@ -27,6 +27,7 @@ struct CausalPitchTracker {
     void *onset_context;
     bool onset_seed, onset_positive[88];
     uint64_t last_edge_row[88];
+    int magnitude_begin[2], magnitude_end[2];
 };
 
 static const int lengths[2] = {3763, 15053};
@@ -47,6 +48,7 @@ static bool prepare(CausalPitchTracker *t) {
             t->windows[channel][i] = (float)(value / sum);
         }
         double df = (double)RATE / fft_lengths[channel];
+        int magnitude_begin = fft_lengths[channel] / 2 + 1, magnitude_end = 0;
         for (int band = 0; band < BANDS; ++band) {
             PitchBand *b = &t->bands[channel][band];
             double midi = 21 + (band - 1) / 3.0;
@@ -71,7 +73,13 @@ static bool prepare(CausalPitchTracker *t) {
                 b->weights[0] = (float)(1 - (index - b->first));
                 b->weights[1] = (float)(index - b->first);
             }
+            int end = b->first + b->count;
+            if (b->first < 0 || end > fft_lengths[channel] / 2 + 1) return false;
+            if (b->first < magnitude_begin) magnitude_begin = b->first;
+            if (end > magnitude_end) magnitude_end = end;
         }
+        t->magnitude_begin[channel] = magnitude_begin;
+        t->magnitude_end[channel] = magnitude_end;
     }
     return true;
 }
@@ -148,7 +156,8 @@ static void analyse(CausalPitchTracker *t) {
         memset(t->imag, 0, nfft * sizeof(float));
         DSPSplitComplex split = {t->real, t->imag};
         vDSP_fft_zip(t->fft, &split, 1, channel ? 14 : 12, FFT_FORWARD);
-        for (int i = 0; i <= nfft / 2; ++i)
+        // Only bins reached by the precomputed pitch bands need magnitudes.
+        for (int i = t->magnitude_begin[channel]; i < t->magnitude_end[channel]; ++i)
             t->magnitudes[i] = sqrtf(t->real[i] * t->real[i] + t->imag[i] * t->imag[i]);
         for (int band = 0; band < BANDS; ++band) {
             const PitchBand *b = &t->bands[channel][band];

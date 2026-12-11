@@ -15,6 +15,20 @@ static func file_path(path: String) -> String:
 	return ProjectSettings.globalize_path(path)
 
 
+static func python_executable() -> String:
+	if OS.has_feature(WINDOWS_PLAYTEST):
+		return file_path("res://runtime/python/python.exe")
+	var configured := OS.get_environment("GUGU_GROOVE_PYTHON")
+	if not configured.is_empty(): return configured
+	return "python" if OS.get_name() == "Windows" else "/usr/bin/python3"
+
+
+static func mac_recording_runtime() -> String:
+	if OS.get_name() != "macOS": return ""
+	var resources := OS.get_executable_path().get_base_dir().path_join("../Resources").simplify_path()
+	return resources if FileAccess.file_exists(resources.path_join("tools/recording_archive.py")) else ""
+
+
 static func project_path(path: String) -> String:
 	if OS.has_feature(WINDOWS_PLAYTEST):
 		var base := OS.get_executable_path().get_base_dir() + "/"

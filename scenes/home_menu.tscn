@@ -19,6 +19,7 @@ size_flags_horizontal = 3
 script = ExtResource("1_home")
 metadata/button_group_alignment = 4
 metadata/button_group_min_width = 405.0
+metadata/external_ui_id = "home_menu"
 
 [node name="Title" type="Label" parent="HomeMenu"]
 layout_mode = 2
@@ -39,7 +40,8 @@ size_flags_horizontal = 4
 theme_type_variation = &"HomeButton"
 theme_override_font_sizes/font_size = 23
 text = "开始游戏"
-metadata/direct_note = true
+metadata/menu_string = 1
+metadata/caption_context = &"home menu"
 
 [node name="AudioLab" type="Button" parent="HomeMenu"]
 layout_mode = 2
@@ -48,7 +50,8 @@ size_flags_horizontal = 4
 theme_type_variation = &"HomeButton"
 theme_override_font_sizes/font_size = 23
 text = "音频实验室"
-metadata/direct_note = true
+metadata/menu_string = 2
+metadata/caption_context = &"home menu"
 
 [node name="Calibration" type="Button" parent="HomeMenu"]
 layout_mode = 2
@@ -56,8 +59,9 @@ custom_minimum_size = Vector2(0, 70)
 size_flags_horizontal = 4
 theme_type_variation = &"HomeButton"
 theme_override_font_sizes/font_size = 23
-text = "延迟校准"
-metadata/direct_note = true
+text = "editor.title"
+metadata/menu_string = 3
+metadata/i18n_text = {"source": "editor.title", "values": null}
 
 [node name="Tuner" type="Button" parent="HomeMenu"]
 layout_mode = 2
@@ -66,7 +70,8 @@ size_flags_horizontal = 4
 theme_type_variation = &"HomeButton"
 theme_override_font_sizes/font_size = 23
 text = "调音器"
-metadata/direct_note = true
+metadata/menu_string = 4
+metadata/caption_context = &"home menu"
 
 [node name="Settings" type="Button" parent="HomeMenu"]
 layout_mode = 2
@@ -75,7 +80,8 @@ size_flags_horizontal = 4
 theme_type_variation = &"HomeButton"
 theme_override_font_sizes/font_size = 23
 text = "设置"
-metadata/direct_note = true
+metadata/menu_string = 5
+metadata/caption_context = &"home menu"
 
 [node name="Exit" type="Button" parent="HomeMenu"]
 layout_mode = 2
@@ -84,7 +90,8 @@ size_flags_horizontal = 4
 theme_type_variation = &"HomeButton"
 theme_override_font_sizes/font_size = 23
 text = "退出游戏"
-metadata/direct_note = true
+metadata/menu_string = 6
+metadata/caption_context = &"home menu"
 
 [node name="LaminatedPlates" type="Node2D" parent="HomeMenu"]
 visible = false

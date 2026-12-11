@@ -5,6 +5,12 @@
 #include "wasapi_capture.h"
 #include "../portable/monitor_runtime.h"
 typedef struct WinCaptureWorker WinCaptureWorker;
+typedef struct {
+    uint32_t capacity_packets, queued_packets, high_water_packets, overflow_frames;
+    uint64_t queued_frames, storage_bytes;
+    // Reserved capacity at the negotiated period, not an initial playback delay.
+    double reserve_seconds;
+} WinCaptureQueueStats;
 
 // Opens the device on its producer thread, but does not start capture until
 // win_capture_worker_start. This permits analyzer allocation/pre-warming.
@@ -25,10 +31,13 @@ int32_t win_capture_worker_read(WinCaptureWorker *worker, float *samples, uint32
 // returns queued packet count. Does not consume PCM or map timestamps; an empty
 // queue leaves packet untouched. Mapped fields are NAN for an unconsumed packet.
 uint32_t win_capture_worker_pending_packet(WinCaptureWorker *worker, WinCapturePacket *packet);
+// Consumer thread only. Queued frame totals refer to the same immutable snapshot.
+void win_capture_worker_queue_stats(WinCaptureWorker *worker, WinCaptureQueueStats *stats);
 void win_capture_worker_close(WinCaptureWorker *worker);
 #ifdef WIN_CAPTURE_WORKER_TESTING
 // Deterministic queue fixtures only; not compiled into the production helper.
 WinCaptureWorker *win_capture_worker_test_open(uint32_t rate, uint32_t packet_capacity);
+WinCaptureWorker *win_capture_worker_test_open_format(uint32_t rate, uint32_t packet_capacity, uint32_t period_frames);
 int32_t win_capture_worker_test_push(WinCaptureWorker *worker, const WinCapturePacket *packet, const float *samples);
 void win_capture_worker_test_error(WinCaptureWorker *worker, int32_t error);
 #endif

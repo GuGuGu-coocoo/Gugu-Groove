@@ -1,19 +1,22 @@
 extends RefCounted
 ## Match public per-pitch rising edges to causal, score-eligible live observations.
+const ChordVoicing = preload("res://scripts/chord_voicing_match.gd")
 const FastAttack = preload("res://scripts/fast_attack_route.gd")
 const ALIGN_SECONDS := 0.05
 var _edges: Array[Dictionary] = []
+var _chord_edges: Array[Dictionary] = []
 var _session := ""
 var _epoch := -1
 
 
 func clear() -> void:
 	_edges.clear()
+	_chord_edges.clear()
 	_session = ""
 	_epoch = -1
 
 
-func observe(event: Dictionary) -> bool:
+func observe(event: Dictionary, chord_group := -1) -> bool:
 	var session := str(event.get("session_id", ""))
 	var source := float(event.get("source_host_seconds", 0))
 	var origin := float(event.get("estimated_host_seconds", 0))
@@ -26,33 +29,105 @@ func observe(event: Dictionary) -> bool:
 		clear()
 		_session = session
 		_epoch = epoch
-	# Reordered or duplicate datagrams must not create a second attack.
-	if _edges.size() and source < float(_edges[-1].source_host_seconds): return false
-	for previous in _edges:
+	# Each detector has ordered samples, but their results can arrive in a
+	# different order. Companion edges only participate in their chord.
+	var edges := _edges if chord_group < 0 else _chord_edges
+	if edges.size() and source < float(edges[-1].source_host_seconds): return false
+	for previous in edges:
 		if int(previous.midi) == midi and float(previous.source_host_seconds) == source: return false
 	var logit := minf(float(event.onset_logit) - 0.5, float(event.presence_logit))
-	_edges.append({"support": 1.0 - 0.5 * exp(-2.0 * maxf(0.0, logit)), "midi": midi, "source_host_seconds": source, "estimated_host_seconds": origin, "available_host_seconds": float(event.get("available_host_seconds", source)), "owner": 0})
-	while not _edges.is_empty() and source - float(_edges[0].source_host_seconds) > 0.300:
-		_edges.pop_front()
+	edges.append({"support": 1.0 - 0.5 * exp(-2.0 * maxf(0.0, logit)), "midi": midi, "source_host_seconds": source, "estimated_host_seconds": origin, "available_host_seconds": float(event.get("available_host_seconds", source)), "owner": 0, "chord_group": chord_group})
+	while not edges.is_empty() and source - float(edges[0].source_host_seconds) > 0.300:
+		edges.pop_front()
 	return true
 
 
-func nearby(session: String, epoch: int, origin: float, sample: float, width: float, floor_host: float) -> Array[Dictionary]:
+# An edge already claimed by a different path still identifies an audible attack.
+func has_rival_edge(pitch: Dictionary, midi: int) -> bool:
+	if _session != pitch.get("session_id", "") or _epoch != int(pitch.get("discontinuities", 0)): return false
+	var origin := float(pitch.onset_host_seconds)
+	var sample := float(pitch.sample_host_seconds)
+	var available := maxf(sample, float(pitch.get("available_host_seconds", sample)))
+	if not is_finite(available): return false
+	for edge in _edges:
+		if int(edge.midi) != midi or float(edge.support) < .60: continue
+		var source := float(edge.source_host_seconds)
+		var estimate := float(edge.estimated_host_seconds)
+		if source >= origin and source <= sample and estimate >= origin - .018 and estimate <= origin + .075001 \
+				and float(edge.available_host_seconds) <= available + .000001: return true
+	return false
+
+
+func nearby(session: String, epoch: int, origin: float, sample: float, width: float, floor_host: float, include_owned := false) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if _session != session or _epoch != epoch: return result
 	for edge in _edges:
-		if int(edge.owner) != 0 or float(edge.source_host_seconds) > sample or float(edge.estimated_host_seconds) < floor_host: continue
+		if (not include_owned and int(edge.owner) != 0) or float(edge.source_host_seconds) > sample or float(edge.estimated_host_seconds) < floor_host: continue
 		if absf(float(edge.estimated_host_seconds) - origin) <= width + 0.000001: result.append(edge)
 	return result
 
 
-func clustered(event: Dictionary, wanted: Array[int], plan: Dictionary, floor_host: float) -> Dictionary:
+# A free-choice string is absent from the fixed-shape PCM request. Match its
+# independently heard pitch to this pick, leaving the other credited voices intact.
+func with_fingering_evidence(observed: Array[int], plan: Dictionary, packet: Dictionary, floor_host: float,
+		native: Array[int] = [], claim := true) -> Array[int]:
+	if not plan.has("alternate_midis") or not observed.any(func(m: int) -> bool: return plan.midis.has(m) and not plan.alternate_midis.has(m)): return observed
+	var onset := int(packet.get("onset_id", 0))
+	var origin := float(packet.get("onset_host_seconds", 0))
+	var sample := float(packet.get("sample_host_seconds", 0))
+	if origin <= 0 or sample < origin or sample > origin + .160: return observed
+	var result := observed.duplicate()
+	for written: int in plan.alternate_midis:
+		var choices: Array = plan.alternate_midis[written]
+		if observed.has(ChordVoicing.played_midi(written, choices, observed)): continue
+		var midi := ChordVoicing.played_midi(written, choices, native)
+		if native.has(midi):
+			result.append(midi)
+			continue
+		if str(packet.get("session_id", "")) != _session or int(packet.get("discontinuities", 0)) != _epoch: continue
+		for edge in _edges:
+			midi = int(edge.midi)
+			if ChordVoicing.played_midi(written, choices, [midi]) != midi: continue
+			if float(edge.support) < .60 or float(edge.source_host_seconds) > sample or float(edge.estimated_host_seconds) < floor_host: continue
+			if absf(float(edge.estimated_host_seconds) - origin) > ALIGN_SECONDS: continue
+			if edge.owner != 0 and (onset <= 0 or edge.owner != onset): continue
+			if claim: edge.owner = onset if onset > 0 else -1
+			result.append(midi)
+			break
+	return result
+
+
+func scoped_chord_witnesses(session: String, epoch: int, chord_group: int, origin: float, frontier: float, available: float, floor_host: float) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if session != _session or epoch != _epoch: return result
+	for edge in _chord_edges:
+		if int(edge.chord_group) != chord_group or int(edge.owner) != 0 or float(edge.support) < .65: continue
+		var estimate := float(edge.estimated_host_seconds)
+		if estimate < maxf(origin - .012, floor_host) or estimate > origin + .090: continue
+		if float(edge.source_host_seconds) > frontier or float(edge.available_host_seconds) > available: continue
+		result.append(edge)
+	return result
+
+
+func clustered(event: Dictionary, wanted: Array[int], plan: Dictionary, floor_host: float, chord_group := -1) -> Dictionary:
 	var origin := float(event.estimated_host_seconds)
-	var witnesses := nearby(str(event.session_id), int(event.get("discontinuities", 0)), origin, float(event.source_host_seconds), 0.060, floor_host)
+	var frontier := float(event.source_host_seconds)
+	var epoch := int(event.get("discontinuities", 0))
+	var witnesses := nearby(str(event.session_id), epoch, origin, frontier, 0.060, floor_host)
+	if chord_group >= 0 and str(event.session_id) == _session and epoch == _epoch:
+		var available := float(event.get("decision_host_seconds", event.get("available_host_seconds", frontier)))
+		# The two sources can arrive in either order on the game clock.
+		witnesses = witnesses.filter(func(edge: Dictionary) -> bool: return float(edge.available_host_seconds) <= available)
+		for edge in _chord_edges:
+			var estimate := float(edge.estimated_host_seconds)
+			if edge.chord_group == chord_group and edge.owner == 0 and edge.source_host_seconds <= frontier \
+					and edge.available_host_seconds <= available and estimate >= floor_host and absf(estimate - origin) <= 0.060001:
+				witnesses.append(edge)
 	if wanted.size() == 2 and _older_neighbor_pair(witnesses, wanted): return {}
 	var voices := {}
 	for edge in witnesses:
 		voices[edge.midi] = maxf(float(edge.support), float(voices.get(edge.midi, 0.0)))
+	if plan.has("alternate_midis"): wanted = ChordVoicing.played_voicing(wanted, plan, voices.keys())
 	if not FastAttack.supported(wanted, plan, voices, {}, true):
 		var frame := _same_frame_pair(event, wanted, witnesses)
 		return {} if frame.is_empty() else {"midis": wanted.duplicate(), "witnesses": frame}
@@ -82,7 +157,8 @@ func _same_frame_pair(event: Dictionary, wanted: Array[int], witnesses: Array[Di
 			frame.append(edge)
 		elif not expected and absf(float(edge.estimated_host_seconds) - origin) <= .025:
 			return []
-	if frame.size() != 2: return []
+	# Both detectors can report the same string in the same frame.
+	if not wanted.all(func(midi: int) -> bool: return frame.any(func(edge: Dictionary) -> bool: return int(edge.midi) == midi)): return []
 	return frame
 
 
@@ -266,6 +342,14 @@ func single(pitch: Dictionary, wanted: int, earliest_wall: int, time_map: Callab
 # This physical attack may subsequently appear via the other detector.
 func claim_single(edge: Dictionary) -> void:
 	edge.owner = -1
+
+
+func claim_report(event: Dictionary, chord_group: int) -> void:
+	var edges := _edges if chord_group < 0 else _chord_edges
+	for edge in edges:
+		if edge.chord_group == chord_group and edge.midi == event.midi and edge.source_host_seconds == event.source_host_seconds:
+			claim_single(edge)
+			return
 
 
 # A raw-waveform fit can rescue a pluck without the generic pitch detector.

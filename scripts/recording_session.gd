@@ -5,56 +5,27 @@ extends RefCounted
 var folder := ""
 var manifest: Dictionary = {}
 var error := ""
+var audio_only := false
+var _audio_take_index := 0
 # Optional deterministic local timestamp for file-storage tests.
 var started_datetime_override := ""
 
 
-# Read historical files on a low-priority worker. Only Main may finalize a
-# manifest or launch analysis. A clean folder returns no data to the game.
-static func inspect_reports(path: String) -> Dictionary:
+static func read_manifest(path: String) -> Dictionary:
 	var manifest_path := path.path_join("session.json")
 	if not FileAccess.file_exists(manifest_path): return {}
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
-	if not data is Dictionary or not data.get("segments", []) is Array: return {}
-	var report_path := path.path_join("report.md")
-	var summary_needed := not FileAccess.file_exists(report_path) or FileAccess.get_modified_time(manifest_path) > FileAccess.get_modified_time(report_path)
-	if not summary_needed:
-		var json_path := path.path_join("report.json")
-		var report: Variant = JSON.parse_string(FileAccess.get_file_as_string(json_path)) if FileAccess.file_exists(json_path) else null
-		var old: Variant = report.get("session") if report is Dictionary else null
-		summary_needed = not old is Dictionary or old.get("status") != data.get("status") or old.get("reason") != data.get("reason")
-	var finalizations: Array[Dictionary] = []
-	var analyses: Array[String] = []
-	for segment in data.get("segments", []):
-		if not segment is Dictionary: continue
-		var name := str(segment.get("wav_file", ""))
-		if name != name.get_file() or not name.ends_with(".wav"): continue
-		var wav := path.path_join(name)
-		if not FileAccess.file_exists(wav): continue
-		var events := FileAccess.open(wav.get_basename() + ".events.jsonl", FileAccess.READ)
-		if events == null: continue
-		var offset := maxi(0, events.get_length() - 65536)
-		events.seek(offset)
-		var tail := events.get_buffer(events.get_length() - offset)
-		if offset > 0: tail = tail.slice(tail.find(10) + 1)
-		# The last line is written by the native recorder and ends with a newline.
-		var lines := tail.get_string_from_utf8().strip_edges().rsplit("\n", true, 1)
-		if lines.is_empty(): continue
-		var recording_end: Variant = JSON.parse_string(lines[-1])
-		if not recording_end is Dictionary or recording_end.get("type") != "recording_end" or not recording_end.get("finalized", false): continue
-		var expected := "saved" if recording_end.get("ok", false) else "failed"
-		if segment.get("status") != expected or segment.get("frames") != recording_end.get("frames"):
-			finalizations.append({"path": wav, "status": recording_end})
-		if recording_end.get("ok", false) and not FileAccess.file_exists(wav.get_basename() + ".analysis.md"):
-			analyses.append(wav)
-	if not summary_needed and finalizations.is_empty() and analyses.is_empty(): return {}
-	return {"manifest": data, "finalizations": finalizations, "analyses": analyses}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(manifest_path)) != OK: return {}
+	var data: Variant = json.data
+	return data if data is Dictionary and data.get("segments") is Array else {}
 
 
-func begin(root_absolute: String, title: String, metadata: Dictionary = {}, defer_chart := false) -> bool:
+func begin(root_absolute: String, title: String, metadata: Dictionary = {}, defer_chart := false, wav_only := false) -> bool:
 	error = ""
 	folder = ""
 	manifest = {}
+	audio_only = wav_only
+	_audio_take_index = 0
 	if not root_absolute.is_absolute_path():
 		error = "Recording root must be an absolute path."
 		return false
@@ -78,12 +49,15 @@ func begin(root_absolute: String, title: String, metadata: Dictionary = {}, defe
 			error = "Could not create recording session: %s" % error_string(result)
 			return false
 		suffix += 1
+	if audio_only: return true
 	var details := metadata.duplicate()
 	var chart: Variant = details.get("chart", {})
 	details.erase("chart")
 	details = details.duplicate(true)
 	var zone := Time.get_time_zone_from_system()
-	manifest = {"schema_version": 1, "song_title": title, "started_at_local": started,
+	manifest = {"schema_version": 2, "recording_id": Crypto.new().generate_random_bytes(16).hex_encode(),
+		"writer_pid": OS.get_process_id(),
+		"archive_state": "pending", "integrity": {}, "song_title": title, "started_at_local": started,
 		"started_at_unix": Time.get_unix_time_from_system(), "timezone_offset_minutes": zone.get("bias", 0),
 		"timezone_name": zone.get("name", ""), "status": "recording", "metadata": details,
 		"chart_file": "chart.json", "segments": []}
@@ -95,9 +69,14 @@ func begin(root_absolute: String, title: String, metadata: Dictionary = {}, defe
 
 func next_take(metadata: Dictionary = {}) -> String:
 	error = ""
-	if folder.is_empty() or manifest.get("status", "") != "recording":
+	if folder.is_empty() or (not audio_only and manifest.get("status", "") != "recording"):
 		error = "No open recording session."
 		return ""
+	if audio_only:
+		_audio_take_index += 1
+		while FileAccess.file_exists(folder.path_join("take-%03d.wav" % _audio_take_index)):
+			_audio_take_index += 1
+		return folder.path_join("take-%03d.wav" % _audio_take_index)
 	var segments: Array = manifest["segments"]
 	var index := 1 if segments.is_empty() else int(segments[-1]["index"]) + 1
 	var prefix := "take-%03d" % index
@@ -115,13 +94,16 @@ func next_take(metadata: Dictionary = {}) -> String:
 
 
 func finish_take(path: String, status: Dictionary) -> void:
+	if audio_only: return
 	error = ""
 	if folder.is_empty() or path.get_base_dir() != folder:
 		error = "Recording take is outside this session."
 		return
 	for take: Dictionary in manifest.get("segments", []):
 		if take["wav_file"] != path.get_file(): continue
-		for key in ["active", "finalized", "ok", "sample_rate", "channels", "frames", "duration_seconds", "reason", "error"]:
+		for key in ["active", "finalized", "ok", "sample_rate", "channels", "frames", "duration_seconds",
+				"reason", "error", "started_host_seconds", "ended_host_seconds", "first_sample_host_seconds",
+				"last_sample_host_seconds", "discontinuities"]:
 			if status.has(key): take[key] = status[key]
 		if not bool(status.get("ok", true)):
 			take["status"] = "failed"
@@ -135,9 +117,18 @@ func finish_take(path: String, status: Dictionary) -> void:
 	error = "Recording take is not registered in this session."
 
 
+func mark_trace_error(path: String, detail: String) -> void:
+	if path.get_base_dir() != folder: return
+	for take: Dictionary in manifest.get("segments", []):
+		if take["wav_file"] == path.get_file():
+			take["trace_error"] = detail
+			_save()
+			return
+
+
 func end(reason: String, summary: Dictionary = {}) -> void:
 	error = ""
-	if folder.is_empty(): return
+	if audio_only or folder.is_empty(): return
 	manifest["status"] = "complete" if reason == "complete" else "stopped"
 	manifest["reason"] = reason
 	manifest["ended_at_local"] = _local_datetime()
@@ -196,7 +187,7 @@ static func _write_json(path: String, value: Variant, indent: String) -> String:
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		return "Could not write %s: %s" % [path.get_file(), error_string(FileAccess.get_open_error())]
-	file.store_string(JSON.stringify(value, indent, not indent.is_empty()) + "\n")
+	file.store_string(JSON.stringify(value, indent, not indent.is_empty(), true) + "\n")
 	file.flush()
 	var result := file.get_error()
 	file.close()

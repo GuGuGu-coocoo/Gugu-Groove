@@ -14,7 +14,8 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 52)
 size_flags_horizontal = 1
 clip_text = true
-text = "下一个 · 1弦"
+text = "下一个"
+metadata/menu_string = 1
 
 [node name="Previous" type="Button" parent="."]
 metadata/font_role = "caption"
@@ -24,7 +25,8 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 52)
 size_flags_horizontal = 1
 clip_text = true
-text = "上一个 · 2弦"
+text = "上一个"
+metadata/menu_string = 2
 
 [node name="Confirm" type="Button" parent="."]
 metadata/font_role = "caption"
@@ -34,4 +36,5 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 52)
 size_flags_horizontal = 1
 clip_text = true
-text = "确定 · 3弦"
+text = "确定"
+metadata/menu_string = 3

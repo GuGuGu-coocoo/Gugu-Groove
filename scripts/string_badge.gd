@@ -1,15 +1,19 @@
 extends Control
 const GlowStroke = preload("res://scripts/ui_glow.gd")
+const ThemeLibrary = preload("res://scripts/ui_theme_library.gd")
 const UISelection = preload("res://scripts/ui_selection.gd")
 const RehearsalHome = preload("res://scripts/ui_rehearsal_home.gd")
 ## Reusable circular hint for an open-string menu shortcut.
 
 const DIAMETER := 30.0
+const SHORTCUT_GROUP := &"open_string_shortcut_badges"
 const SELECTION_SECONDS := 0.22
 var number := 1
 var disabled := false
 static var _rehearsal_fonts: Dictionary[String, SystemFont] = {}
 var use_rehearsal_numerals := false
+static var _caption_spacer: Texture2D
+var _button_style := "ticket"
 var home_style := false
 var _last_disabled := false
 var _last_selected := false
@@ -25,19 +29,72 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _ready() -> void:
+	add_to_group(SHORTCUT_GROUP)
+
+
 func set_number(value: int) -> void:
 	number = clampi(value, 1, 6)
 	queue_redraw()
 
 
 func set_disabled(value: bool) -> void:
+	if disabled == value: return
 	disabled = value
 	queue_redraw()
 
 
-func set_home_style(value: bool) -> void:
-	home_style = value
-	queue_redraw()
+func show_on_button(string_number: int, style: String, on_home_menu: bool) -> void:
+	_button_style = style
+	home_style = on_home_menu
+	set_number(string_number)
+	show()
+	var button := get_parent() as Button
+	var reserve_icon: bool = home_style and style != "vinyl" and not _uses_ticket_shape(button) \
+		and not button.get_parent().uses_rehearsal_layout()
+	if reserve_icon and _caption_spacer == null:
+		var image := Image.create(80, 44, false, Image.FORMAT_RGBA8)
+		image.fill(Color.TRANSPARENT)
+		_caption_spacer = ImageTexture.create_from_image(image)
+	button.icon = _caption_spacer if reserve_icon else null
+	position_in_button()
+
+
+func hide_on_button() -> void:
+	hide()
+	var button := get_parent() as Button
+	if button.icon == _caption_spacer: button.icon = null
+
+
+func _uses_ticket_shape(button: Button) -> bool:
+	return _button_style == "ticket" and button.theme_type_variation not in ["SettingsButton", "OnboardingPrimary"]
+
+
+func position_in_button() -> void:
+	var button := get_parent() as Button
+	if home_style and button.get_parent().uses_rehearsal_layout():
+		button.get_parent().position_rehearsal_badge(button, self)
+		return
+	var diameter := button.size.y * 0.616 + 2.0
+	var left := 12.0
+	var center_y := button.size.y * 0.5
+	var is_ticket := _uses_ticket_shape(button)
+	if is_ticket:
+		diameter = ThemeLibrary.ticket_badge_diameter(button.size)
+		var geometry := ThemeLibrary.ticket_button_geometry(button.size, diameter)
+		left = geometry.badge_center_x - diameter * 0.5
+		center_y = geometry.center_y
+	elif home_style:
+		var menu := button.get_parent()
+		var reference_scale: float = menu.reference_scale()
+		diameter = 72.0 * 0.616 * reference_scale + 2.0
+		center_y = menu.content_center_y(button)
+		if _button_style == "vinyl": left = 36.0 - diameter * 0.5
+		if _button_style == "staff": left = 33.0 * reference_scale - diameter * 0.5
+	custom_minimum_size = Vector2(diameter, diameter)
+	size = custom_minimum_size
+	var top := center_y - diameter * 0.5
+	position = Vector2(left, top if is_ticket else maxf(0.0, top))
 
 
 func _effective_disabled() -> bool:
@@ -238,13 +295,13 @@ func _draw() -> void:
 	font_size = maxi(1, int(diameter * 0.65))
 	var style := _style_id()
 	var is_rehearsal := style in RehearsalHome.STYLES
-	var solid_button := button != null and button.theme_type_variation == &"OnboardingPrimary"
+	var simple_ring := style == "external" or (button != null and button.theme_type_variation == &"OnboardingPrimary")
 	if is_rehearsal and home_style:
 		if use_rehearsal_numerals:
 			font = _numeral_font(style)
 		font_size = maxi(1, roundi(diameter * (0.74 if style == "laminated" or style == "wayfinding" else 0.67)))
 	if not _effective_disabled():
-		if solid_button:
+		if simple_ring:
 			draw_circle(center, radius, color, false, maxf(1.0, diameter * 0.04), true)
 		elif is_rehearsal:
 			color = _draw_rehearsal_ring(center, radius, style, color)
@@ -266,7 +323,7 @@ func _draw() -> void:
 	# tabular digits on the same optical centreline.
 	var text := str(number)
 	var text_origin := Vector2(0.0, roundf(center.y - _number_bounds.get_center().y))
-	if not is_rehearsal and not solid_button and not _effective_disabled() and _selection_mix > 0.0:
+	if not is_rehearsal and not simple_ring and not _effective_disabled() and _selection_mix > 0.0:
 		var accent := button.get_theme_color("caret_color", "LineEdit") if button != null else color
 		var ember := _tint_reference(Color(1.0, 0.24, 0.02), accent, style)
 		for layer in [[6, 0.04], [4, 0.08], [2, 0.22]]:

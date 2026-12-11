@@ -35,6 +35,10 @@ typedef char argument_char;
 
 #define RATE 48000
 #define BLOCK 256
+/* Keep synthesis chunks on their established event/effect boundaries. Larger
+ * I/O batches apply only to already rendered samples and file buffering. */
+#define IO_BLOCK 4096
+#define IO_BUFFER (256 * 1024)
 
 static int read_bytes(void *file, void *destination, unsigned int count) {
     return (int)fread(destination, 1, count, file);
@@ -160,12 +164,13 @@ static void stats_report(audio_stats *stats, uint32_t frames) {
 static int analyze_float(const argument_char *source) {
     FILE *file = open_path(source, ARG("rb"));
     if (!file) return 3;
+    setvbuf(file, NULL, _IOFBF, IO_BUFFER);
     audio_stats stats;
     if (!stats_init(&stats)) { fclose(file); return 4; }
-    float samples[BLOCK * 2];
+    float samples[IO_BLOCK * 2];
     size_t count;
     uint64_t total = 0;
-    while ((count = fread(samples, sizeof(float), BLOCK * 2, file))) {
+    while ((count = fread(samples, sizeof(float), IO_BLOCK * 2, file))) {
         total += count;
         if (total > (uint64_t)RATE * 7200 * 2 || count % 2) { stats.invalid = 1; break; }
         stats_add(&stats, samples, (uint32_t)count);
@@ -189,13 +194,14 @@ static int mix_peak(int count, argument_char **sources) {
     for (int index = 0; index < count; ++index) {
         files[index] = open_path(sources[index], ARG("rb"));
         if (!files[index]) { failed = 1; break; }
+        setvbuf(files[index], NULL, _IOFBF, IO_BUFFER);
     }
     while (!failed) {
-        double sum[BLOCK * 2] = {0};
+        double sum[IO_BLOCK * 2] = {0};
         size_t longest = 0;
         for (int index = 0; index < count; ++index) {
-            float samples[BLOCK * 2];
-            size_t length = fread(samples, sizeof(float), BLOCK * 2, files[index]);
+            float samples[IO_BLOCK * 2];
+            size_t length = fread(samples, sizeof(float), IO_BLOCK * 2, files[index]);
             totals[index] += length;
             if (ferror(files[index]) || length % 2 || totals[index] > (uint64_t)RATE * 7200 * 2) {
                 failed = 1; break;
@@ -222,13 +228,15 @@ static int convert_pcm(const argument_char *source, const argument_char *destina
     if (!input) return 3;
     FILE *output = open_path(destination, ARG("wb"));
     if (!output) { fclose(input); return 4; }
+    setvbuf(input, NULL, _IOFBF, IO_BUFFER);
+    setvbuf(output, NULL, _IOFBF, IO_BUFFER);
     wave_header(output, total);
-    float samples[BLOCK * 2];
-    unsigned char pcm[BLOCK * 4];
+    float samples[IO_BLOCK * 2];
+    unsigned char pcm[IO_BLOCK * 4];
     uint32_t remaining = total;
     int failed = 0;
     while (remaining) {
-        uint32_t count = remaining < BLOCK ? remaining : BLOCK;
+        uint32_t count = remaining < IO_BLOCK ? remaining : IO_BLOCK;
         if (fread(samples, sizeof(float), count * 2, input) != count * 2) { failed = 1; break; }
         for (uint32_t index = 0; index < count * 2; ++index) {
             float value = fmaxf(-1.0f, fminf(1.0f, (float)(samples[index] * gain)));
@@ -273,6 +281,7 @@ static int render_main(int argc, argument_char **argv) {
         tsf_channel_set_presetnumber(font, channel, 0, channel == 9);
     FILE *file = open_path(argv[3], ARG("wb"));
     if (!file) { fprintf(stderr, "Cannot create the rendered audio\n"); tml_free(first); tsf_close(font); return 4; }
+    setvbuf(file, NULL, _IOFBF, IO_BUFFER);
     /* Native floats are local preparation intermediates, never shipped assets.
      * Retain full headroom until the shared source-group attenuation is known. */
     float samples[BLOCK * 2];

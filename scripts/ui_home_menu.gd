@@ -14,6 +14,12 @@ const Rehearsal = preload("res://scripts/ui_rehearsal_home.gd")
 			for child in get_children():
 				if child is Label: child.self_modulate = Color.WHITE
 		style_id = value
+		if style_id == "external":
+			$Title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			for button in _buttons():
+				for state in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]:
+					button.remove_theme_stylebox_override(state)
+			_sync_ticket_layers()
 		var glass := get_node_or_null("LaminatedPlates") as Node2D
 		if glass != null: glass.visible = style_id == "laminated"
 		_rehearsal_selection.fill(0.0)
@@ -234,6 +240,7 @@ func _sync_ticket_layers() -> void:
 				for state in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 					button.remove_theme_color_override(state)
 				button.remove_meta("staff_caption_mix")
+		if style_id == "external": continue
 		if style_id not in ["ticket", "staff"]:
 			_align_caption(button)
 			continue
@@ -264,7 +271,7 @@ func content_center_y(button: Button) -> float:
 	if style_id == "pedalboard":
 		# Keep text and string shortcuts aligned to the horizontal face when
 		# the focus shoulder rises, inside a stable maximum-sized hit area.
-		return (button.size.y + Rehearsal.PEDAL_SHOULDER * _reference_scale()) * 0.5
+		return (button.size.y + Rehearsal.PEDAL_SHOULDER * reference_scale()) * 0.5
 	return button.size.y * 0.5
 
 
@@ -276,9 +283,9 @@ func _align_caption(button: Button) -> void:
 		var slot: Rect2 = Rehearsal.SLOTS[style_id][index]
 		base.set_content_margin(SIDE_TOP, 1.0)
 		base.set_content_margin(SIDE_BOTTOM, 1.0)
-		base.set_content_margin(SIDE_LEFT, (float(Rehearsal.LABEL_X[style_id]) - slot.position.x) * _reference_scale())
+		base.set_content_margin(SIDE_LEFT, (float(Rehearsal.LABEL_X[style_id]) - slot.position.x) * reference_scale())
 		var unused_width := 78.0 if style_id == "wayfinding" else 15.0
-		base.set_content_margin(SIDE_RIGHT, unused_width * _reference_scale())
+		base.set_content_margin(SIDE_RIGHT, unused_width * reference_scale())
 	elif style_id == "ticket":
 		var library = preload("res://scripts/ui_theme_library.gd")
 		var inset: float = library.ticket_button_geometry(button.size, library.ticket_badge_diameter(button.size)).text_start
@@ -314,7 +321,7 @@ func _buttons() -> Array[Button]:
 	return buttons
 
 
-func _reference_scale() -> float:
+func reference_scale() -> float:
 	var viewport := get_viewport_rect().size
 	if uses_rehearsal_layout(): return Rehearsal.reference_scale(viewport)
 	# Preserve the selected 16:9 composition, while keeping the complete menu
@@ -325,7 +332,7 @@ func _reference_scale() -> float:
 func _vinyl_geometry(buttons: Array[Button]) -> Dictionary:
 	if buttons.is_empty():
 		return {}
-	var layout_scale := _reference_scale()
+	var layout_scale := reference_scale()
 	return {"center": VINYL_REFERENCE_CENTER * layout_scale - global_position,
 		"radius": VINYL_REFERENCE_RADII[2] * layout_scale,
 		"outer_center": VINYL_REFERENCE_TRACK_CENTERS[3] * layout_scale - global_position,
@@ -337,6 +344,9 @@ func _vinyl_geometry(buttons: Array[Button]) -> Dictionary:
 func _apply_arc_layout() -> void:
 	_layout_pending = false
 	if not is_inside_tree():
+		return
+	if style_id == "external":
+		if is_instance_valid(_record_art): _record_art.hide()
 		return
 	if uses_rehearsal_layout():
 		_apply_rehearsal_layout()
@@ -360,7 +370,7 @@ func _apply_arc_layout() -> void:
 				break
 		# Match the selected compositions directly instead of inheriting the
 		# VBox's default row spacing, which compressed A and stretched C.
-		var layout_scale := _reference_scale()
+		var layout_scale := reference_scale()
 		for i in range(buttons.size()):
 			var button := buttons[i]
 			var reference_x := 457.0 if style_id == "ticket" else 308.0
@@ -495,6 +505,8 @@ func _rehearsal_caption_font(base_font: Font) -> Font:
 	if not _rehearsal_default_font:
 		return base_font
 	if OS.has_feature("windows"):
+		if TranslationServer.get_locale() != "zh_CN":
+			return base_font
 		# Use a regular Chinese UI face directly. Emboldening the system fallback
 		# made the smaller gaps in Chinese glyphs disappear on Windows.
 		if _windows_caption_font == null:
@@ -510,7 +522,7 @@ func _rehearsal_caption_font(base_font: Font) -> Font:
 
 
 func _apply_rehearsal_layout() -> void:
-	var scale := _reference_scale()
+	var layout_scale := reference_scale()
 	var origin := Rehearsal.reference_origin(get_viewport_rect().size) - global_position
 	var base_font := get_theme_default_font()
 	var font := _rehearsal_caption_font(base_font)
@@ -522,23 +534,23 @@ func _apply_rehearsal_layout() -> void:
 		button.add_theme_font_override("font", font)
 		var text_left := float(Rehearsal.LABEL_X[style_id]) - slot.position.x
 		var text_right := 78.0 if style_id == "wayfinding" else 15.0
-		var text_area := (slot.size - Vector2(text_left + text_right, 14.0)) * scale
-		var font_size := _rehearsal_font_size(font, button.text, float(Rehearsal.LABEL_SIZE[style_id]) * scale, text_area)
+		var text_area := (slot.size - Vector2(text_left + text_right, 14.0)) * layout_scale
+		var font_size := _rehearsal_font_size(font, button.text, float(Rehearsal.LABEL_SIZE[style_id]) * layout_scale, text_area)
 		button.add_theme_font_size_override("font_size", font_size)
 		_align_caption(button)
 		var shoulder := Rehearsal.PEDAL_SHOULDER if style_id == "pedalboard" else 0.0
-		button.position = origin + (slot.position - Vector2(0, shoulder)) * scale
-		button.size = (slot.size + Vector2(0, shoulder)) * scale
+		button.position = origin + (slot.position - Vector2(0, shoulder)) * layout_scale
+		button.size = (slot.size + Vector2(0, shoulder)) * layout_scale
 		if style_id == "pedalboard": apply_caption_color(button)
 		var badge := button.get_node_or_null("StringBadge") as Control
 		if badge != null: position_rehearsal_badge(button, badge)
 	for child in get_children():
 		if child is Label:
 			var title_rect: Rect2 = Rehearsal.TITLE_BOUNDS[style_id]
-			child.position = origin + title_rect.position * scale
-			child.size = title_rect.size * scale
+			child.position = origin + title_rect.position * layout_scale
+			child.size = title_rect.size * layout_scale
 			child.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			var title_font_size := _rehearsal_font_size(base_font, child.text, 52.0 * scale, title_rect.size * scale)
+			var title_font_size := _rehearsal_font_size(base_font, child.text, 52.0 * layout_scale, title_rect.size * layout_scale)
 			child.add_theme_font_size_override("font_size", title_font_size)
 			var hand_lettered := _rehearsal_default_font and _rehearsal.title_texture(style_id) != null
 			child.self_modulate.a = 0.0 if hand_lettered else 1.0
@@ -548,8 +560,8 @@ func _apply_rehearsal_layout() -> void:
 func position_rehearsal_badge(button: Button, badge: Control) -> void:
 	var index := clampi(int(button.get_meta("string_shortcut", 1)) - 1, 0, 5)
 	var slot: Rect2 = Rehearsal.SLOTS[style_id][index]
-	var diameter := float(Rehearsal.BADGE_SIZE[style_id]) * _reference_scale()
-	var center_x := (Rehearsal.badge_center_x(style_id, index) - slot.position.x) * _reference_scale()
+	var diameter := float(Rehearsal.BADGE_SIZE[style_id]) * reference_scale()
+	var center_x := (Rehearsal.badge_center_x(style_id, index) - slot.position.x) * reference_scale()
 	badge.use_rehearsal_numerals = _rehearsal_default_font
 	badge.custom_minimum_size = Vector2.ONE * diameter
 	badge.size = badge.custom_minimum_size
@@ -572,7 +584,7 @@ func _update_rehearsal_selection(delta: float) -> void:
 
 
 func _draw_ticket_title_rule() -> void:
-	var layout_scale := _reference_scale()
+	var layout_scale := reference_scale()
 	var center := Vector2(622.0, 213.0) * layout_scale - global_position
 	var accent := get_theme_color("caret_color", "LineEdit")
 	for direction in [-1.0, 1.0]:
@@ -655,7 +667,7 @@ func _vinyl_outer_center(center: Vector2, layout_scale: float) -> Vector2:
 
 
 func _draw_vinyl_band(center: Vector2, inner: float, outer: float, color: Color) -> void:
-	var layout_scale := _reference_scale()
+	var layout_scale := reference_scale()
 	var outer_center := _vinyl_outer_center(center, layout_scale)
 	# Both edges are sampled at a common height. The quiet material begins
 	# below the top cut and fades away along the lower arc.

@@ -6,38 +6,44 @@ const CAPTURE_BUFFERS := [16, 32, 64, 128, 256, 512]
 const InputDeviceConfig = preload("res://scripts/input_device_config.gd")
 const Feel = preload("res://scripts/feel_lab.gd")
 const Highway = preload("res://scripts/note_highway.gd")
+const JudgmentText = preload("res://scripts/judgment_text.gd")
 const PerformanceStaff = preload("res://scripts/performance_staff.gd")
 const Midi = preload("res://scripts/midi_chart.gd")
 const Navigation = preload("res://scripts/note_navigation.gd")
+const RETURN_HOME_EXTRA_START_DB := 3.0
 const Metronome = preload("res://scripts/beat_metronome.gd")
 const MetronomeMeterSettings = preload("res://scenes/metronome_meter_settings.tscn")
 const MenuStringSound = preload("res://scripts/menu_string_sound.gd")
 const BeatLights = preload("res://scripts/beat_lights.gd")
 const Tuner = preload("res://scripts/tuner.gd")
+const RecordingReports = preload("res://scripts/recording_reports.gd")
 const RecordingSession = preload("res://scripts/recording_session.gd")
-const RECORDING_WORKER_MIN_NOTES := 256
+const RecordingTrace = preload("res://scripts/recording_trace.gd")
+const RECORDING_ERROR_NOTICE_USEC := 6000000
 # Full model vectors are recorded once in each take's native .events.jsonl.
 const GAME_PITCH_NATIVE_ONLY_FIELDS := ["causal_model.logits"]
 const GAME_PITCH_CLOCK_FIELDS := {"input_received_usec": "AudioProbe packet receipt", "received_usec": "game event timestamp after callbacks and before disk writes"}
 const JazzBackground = preload("res://scenes/jazz_background_video.tscn")
+const BackgroundPlayer = preload("res://scripts/jazz_background.gd")
 const UIThemeLibrary = preload("res://scripts/ui_theme_library.gd")
+const ThemePackStore = preload("res://scripts/theme_pack_store.gd")
+const ExternalUiStyle = preload("res://scripts/external_ui_style.gd")
 const UITypography = preload("res://scripts/ui_typography.gd")
 const StringBadge = preload("res://scripts/string_badge.gd")
+const OpenStringControlSettings = preload("res://scripts/open_string_control_settings.gd")
 const ButtonFeedback = preload("res://scripts/ui_button_feedback.gd")
 const TransientScrollbars = preload("res://scripts/transient_scrollbars.gd")
 const UISelection = preload("res://scripts/ui_selection.gd")
 const GameProgress = preload("res://scenes/game_progress.tscn")
 const PracticeBars = preload("res://scripts/practice_bars.gd")
 const PracticeResultView = preload("res://scripts/practice_result_view.gd")
-const PracticeControls = preload("res://scenes/practice_skip.tscn")
+const SongTransportControls = preload("res://scenes/practice_skip.tscn")
 const CalibrationResults = preload("res://scenes/calibration_results.tscn")
 const SessionPause = preload("res://scenes/session_pause.tscn")
 const HomeLayout = preload("res://scenes/home_menu.tscn")
-const NavigationButton = preload("res://scenes/navigation_button.tscn")
 const NavigationHeader = preload("res://scenes/navigation_header.tscn")
 const StableReadout = preload("res://scripts/stable_readout.gd")
 const StatusNotice = preload("res://scenes/status_notice.tscn")
-const AudioOutputSettings = preload("res://scenes/audio_output_settings.tscn")
 const SettingsPage = preload("res://scenes/settings_page.tscn")
 const OnboardingGuide = preload("res://scenes/onboarding_guide.tscn")
 const ONBOARDING_SONG := "热身/空弦练习/空弦练习.mid"
@@ -48,6 +54,9 @@ const SongLibraryScene = preload("res://scenes/song_library.tscn")
 const BpmSpinBox = preload("res://scripts/bpm_spin_box.gd")
 const LibraryFileImport = preload("res://scripts/library_file_import.gd")
 const ChartLibrary = preload("res://scripts/chart_library.gd")
+const CollectionCatalog = preload("res://scripts/collection_catalog.gd")
+const ScoreIssue = preload("res://scripts/score_issue.gd")
+const BackingPreparation = preload("res://scripts/backing_preparation.gd")
 const BackingPlayer = preload("res://scripts/backing_player.gd")
 const AUDIO_LAB_PATH := "res://scenes/audio_lab.tscn"
 const EffectsChain = preload("res://scripts/effects_chain.gd")
@@ -55,20 +64,41 @@ const NoiseFloorLearning = preload("res://scripts/noise_floor_learning.gd")
 const LabInputReading = preload("res://scripts/lab_input_reading.gd")
 const ChordFingerings = preload("res://scripts/chord_fingerings.gd")
 const SongDetail = preload("res://scenes/song_detail.tscn")
+const SCORE_EDITOR_SHELL_PATH := "res://scenes/score_editor_shell.tscn"
+const SCORE_EDITOR_FINGERINGS_PATH := "res://scenes/midi_fingering_panel.tscn"
+const SCORE_EDITOR_SESSION_PATH := "res://scripts/score_editor_session.gd"
+const SCORE_EDITOR_AUDITION_PATH := "res://scripts/score_editor_audition.gd"
+const SCORE_EDITOR_COLLECTIONS_PATH := "res://scripts/score_collection_dialogs.gd"
 const Instruments = preload("res://scripts/midi_instruments.gd")
 const Career = preload("res://scripts/player_career.gd")
 const SongLibraryRow = preload("res://scenes/song_library_row.tscn")
+const SongLibraryWindow = preload("res://scripts/song_library_window.gd")
+const SongCollectionTitles = preload("res://scripts/song_collection_titles.gd")
 const PlayerCareerScene = preload("res://scenes/player_career.tscn")
 const PlayerCornerScene = preload("res://scenes/player_corner.tscn")
+const UIMessages = preload("res://scripts/ui_messages.gd")
+const Locale = preload("res://scripts/ui_locale.gd")
+const MusicDisplay = preload("res://scripts/music_display.gd")
 const ENGLISH_TEXT = preload("res://locales/en.po")
+const CHINESE_TEXT = preload("res://locales/zh_CN.po")
+const LANGUAGES := Locale.LANGUAGES
 const SONG_FOLDER := "res://songs"
+const APP_EXERCISES := {
+	"res://songs/热身/空弦练习/空弦练习.mid": ["空弦练习", "从一弦到六弦，每根空弦弹四拍，熟悉六根弦的音高与逐弦切换。", "exercise.open_strings.description"],
+	"res://songs/热身/爬格子_全指板/爬格子_全指板.mid": ["爬格子 · 1–12把位往返", "每根弦连续弹四品，逐把位上移并交替换弦方向，到 12–15 品后沿完整路线倒序返回。", "exercise.chromatic.description"],
+	"res://songs/热身/爬格子_1234组合_1至12把位/爬格子_1234组合_1至12把位.mid": ["爬格子 · 1234组合（1–12把位）", "每根弦依次弹奏 1234、4321、1434、2434，逐把位上移并交替换弦方向，完成 12–15 品后结束。", "exercise.finger_patterns.description"],
+	"res://songs/热身/小星星/小星星.mid": ["小星星", "传统《小星星》旋律的单音吉他练习，包含重复乐句和较长的句末音。", "exercise.twinkle.description"],
+	"res://songs/热身/欢乐颂_慢速换把练习/欢乐颂_慢速换把练习.mid": ["欢乐颂 · 慢速换把练习（0–12品）", "《欢乐颂》主题的单音换把练习，依次移调至 C、F 和 A 大调，段落间留出移手空拍。", "exercise.ode.description"],
+}
 const PRIVATE_PLAYTEST_ROOT := "user://private_playtest"
 const NOTATION_MODES := ChartLibrary.NOTATION_MODES
 const SCORE_SCROLL_MODES := ["fixed", "adaptive"]
 const BACKGROUND_VIDEOS := ["jazz_bar", "rehearsal_studio"]
 const NOTATION_ORDERS := ["staff_top", "tab_top"]
 enum InteractionState { MENU, TESTING, PAUSED, EXIT_CONFIRM }
-enum OnboardingStep { DEVICE, STRING_CONTROLS, TUNER, SONG, CALIBRATION, LAB, SETTINGS }
+enum OnboardingStep { DEVICE, STRING_CONTROLS, TUNER, TECHNIQUES, SONG, CALIBRATION, LAB, SETTINGS }
+enum AudioLabTab { CALIBRATION, EFFECTS, CHORDS }
+const AUDIO_LAB_TABS := ["calibration", "effects", "chords"]
 const BG := Color("17151a")
 const PANEL := Color(0.065, 0.075, 0.095, 0.88)
 const LINE := Color(0.56, 0.64, 0.74, 0.28)
@@ -83,6 +113,21 @@ var probe: GuitarAudioProbe
 var feel: GuitarFeelLab
 var pages: Dictionary = {}
 var current_page := "home"
+var _midi_fingering_panel: Control
+var _fingering_save_thread: Thread
+var _fingering_exit := "score_editor"
+var _game_shell: MarginContainer
+var _score_shell: PanelContainer
+var _score_editor: Node
+var _score_workspace: Control
+var _score_metadata: Control
+var _score_notes: Control
+var _score_collections: Node
+var _metadata_exit := "score_editor"
+var _score_metadata_return := "score_editor"
+var _after_editor_close: Callable
+var _keep_editor_open_after_close := false
+var _editor_trial_preparing := false
 var _input_clip_until_usec := 0
 var pending_start := false
 var pending_game := false
@@ -108,8 +153,10 @@ var notation_mode := "tab"
 var notation_order := "staff_top"
 var score_scroll_mode := "fixed"
 var score_scroll_select: OptionButton
+var judgment_style := JudgmentText.DEFAULT_STYLE
 var accept_song_notation := true
 var hide_staff_string_colors := false
+var show_fretboard := true
 var accept_song_notation_switch: CheckBox
 var notation_mode_select: OptionButton
 var notation_order_select: OptionButton
@@ -130,24 +177,29 @@ var _gate_age := 0.0
 var song_list: VBoxContainer
 var library_status: Label
 var song_info: Label
+var song_track_best: Label
 var song_info_card: VBoxContainer
 var song_track: OptionButton
 var song_start: Button
 var detail_practice: Control
 var pause_practice: Control
-var wait_controls: HBoxContainer
+var song_transport_controls: HBoxContainer
 var previous_note: Button
 var skip_note: Button
 var _practice_bars: Array[Dictionary] = []
+var _practice_first_bar := 1
 var _practice_options: Dictionary = {}
 var _playing_options: Dictionary = {}
 var _pause_snapshot: Dictionary = {}
+var _new_track_record := false
 var song_track_info: Label
 var selected_song: Dictionary = {}
 var active_song: Dictionary = {}
 var active_track: Dictionary = {}
 var navigation: GuitarNoteNavigation
 var note_control_enabled := true
+var _open_string_pages: Dictionary = {}
+var _open_string_settings: Control
 var _restart_capture := false
 var _capture_chords := false
 var _capture_tuning := false
@@ -168,17 +220,49 @@ var library_next: Button
 var library_previous: Button
 var library_confirm: Button
 var library_folder := SONG_FOLDER
+var library_import_cache_root := ""
 var _library_collection := ""
 var _library_root_selection := ""
+var _song_search: LineEdit
+# Set when leaving a player's list and consumed after its layout is visible again.
+var _song_list_return: Dictionary = {}
+# The editor shares the library screen and keeps its own browsing position.
+var _editor_library_search: LineEdit
+var _editor_search_restore_path := ""
+var _editor_library_return: Dictionary = {}
+var _editor_library_location: Dictionary = {}
+var _library_restore_selection := ""
 var _library_cache: Dictionary = {}
+var _library_localized_songs: Dictionary = {}
 var _library_queue: Array[String] = []
 var _library_import_thread: Thread
+var _library_open_thread: Thread
+var _library_open_path := ""
 var _library_import_path := ""
 var _library_watch_thread: Thread
+var _library_watch_request: ChartLibrary.CatalogScan
+var _library_watch_stale := false
 var _library_force_refresh := false
 var _library_catalog: Variant = null
-var _library_drop_errors: Array[String] = []
-var _library_rows: Dictionary = {}
+var _library_captions := {}
+var _library_collections := {}
+var _library_entries: Array[Dictionary] = []
+var _library_visible_entries: Array[Dictionary] = []
+var _library_visible_indices := {}
+var _library_search_titles := {}
+var _library_search_locale := ""
+var _library_window: Control
+var _library_collection_titles: Control
+var _library_bests := {}
+var _library_rating_rows := {}
+var _library_rating_thread: Thread
+var _library_rating_stamp := ""
+var _library_ratings_dirty := false
+var _library_drop_errors: Array[Dictionary] = []
+var _library_drop_thread: Thread
+var _library_drop_queue: Array[Callable] = []
+var _score_picker_destination := ""
+var _library_rows: Dictionary[String, Button] = {}
 var _library_rendered_collection: Variant = null
 var _chart_load_thread: Thread
 var _chart_load_key: Array = []
@@ -202,6 +286,7 @@ var pause_overlay: Control
 var pause_continue: Button
 var pause_restart: Button
 var pause_title: Label
+var pause_song_title: Label
 var pause_result: Label
 var pause_rating: VBoxContainer
 var pause_percentage: Label
@@ -247,9 +332,12 @@ var _pause_return_focus: Control
 var _resume_needs_restart := false
 var _restart_when_backing_ready := false
 var settings_store_path := "user://app_settings.cfg"
-var current_language := "zh_CN"
+var current_language := "en"
+var language_preference := "system"
 var language_select: OptionButton
-var ui_style := "ticket"
+var music_display := MusicDisplay.new()
+var _chord_dictionary: Control
+var ui_style := "staff"
 var ui_font_family := ""
 var ui_color_overrides: Dictionary = {}
 var ui_style_select: OptionButton
@@ -259,51 +347,59 @@ var ui_text_scale_select: OptionButton
 var window_mode := "windowed"
 var window_mode_select: OptionButton
 var background_video := "jazz_bar"
+var _theme_packs := ThemePackStore.new()
+var _theme_style_id := "staff"
+var _background_playback := "shuffle"
+var _external_style: Dictionary = {}
+var _external_layout := ExternalUiStyle.new()
+var _theme_import_thread: Thread
+var _theme_select: OptionButton
+var _playback_select: OptionButton
 var _typography_pending := false
 var _library_navigation_grid: GridContainer
 var ui_color_buttons: Dictionary = {}
 var home_menu: VBoxContainer
-var _home_badge_placeholder: Texture2D
 var _interface_settings := ConfigFile.new()
 var _language_ready := false
 var _library_count := 0
-var _library_errors: Array = []
+var _library_errors: Array[Dictionary] = []
 var calibration_readout_slot: Control
 var calibration_info: VBoxContainer
 var calibration_detail: Label
 var calibration_record_status: Label
 var recalibrate_button: Button
 var diagnostic_record_switch: CheckBox
+var _prep_record_song: CheckBox
+var _game_record_song: CheckBox
+var _record_next_song := false
+var _record_this_song := false
+var _record_replay_song := false
+var _song_attempt_started := false
 var diagnostic_settings_status: Label
+var _recording_analysis_dialog: FileDialog
 var diagnostic_recordings_folder := "res://recordings"
 var _private_playtest := false
 var _diagnostic_wav_path := ""
-var _game_recording: FileAccess
+var _game_recording: RecordingTrace
+var _recording_traces: Dictionary = {}
 var _recording_initial_chart: Dictionary = {}
-var _recording_header_thread: Thread
-var _recording_queued_lines := PackedStringArray()
-var _recording_active_acknowledged := false
-var _recorded_transport_key: Array = []
-var _last_recording: Dictionary = {}
+var _recorded_transport_anchor: Dictionary = {}
 var _recording_busy := false
-var _analysis_jobs: Dictionary = {}
-var _recovery_folders := PackedStringArray()
-var _recovery_next := 0
-var _recovery_thread: Thread
-var _recovery_folder := ""
+var _recording_error_until_usec := 0
+var _recording_reports := RecordingReports.new()
 var _pending_recording_start := false
 var _waiting_recording_path := ""
 var _finalized_recordings: Dictionary = {}
 var _recording_attempt
 var _recording_owners: Dictionary = {}
 var _recorded_target_ids: Dictionary = {}
-var _session_reports_pending: Dictionary = {}
 var song_bpm: SpinBox
 var song_bpm_reset: Button
 var pause_bpm: SpinBox
 var calibration_bpm: SpinBox
 var calibration_setup_bpm: SpinBox
 var calibration_setup_detail: Control
+var calibration_practice: Control
 var calibration_score_tabs: TabContainer
 var calibration_bpm_reset: Button
 var calibration_start: Button
@@ -313,30 +409,38 @@ var jazz_background: Control
 var backing_player: GuitarBackingPlayer
 var _audio_lab_texture_requests: Array[String] = []
 var lab_tabs: TabContainer
+var _routing_audio_lab := false
 var score_tabs: TabContainer
 var score_preview: Control
+var _calibration_score_preview: Control
+var _fullscreen_score_preview: Control
+var _score_preview_parent: Node
+var _score_preview_owner: Node
+var _score_reading_view: PanelContainer
+var _song_track_parent: Node
+var _song_track_owner: Node
+var _song_track_style: StringName
+var _song_track_height: float
 var detail_mixer: GuitarSongTrackMixer
 var detail_backing_panel: Control
 var pause_mixer: GuitarSongTrackMixer
 var backing_status: Label
 var pause_backing_status: Label
 var _mix_song_key := ""
+var _selected_song_history_id := ""
 var _mix_settings: Dictionary = {}
 var _mix_overrides: Dictionary = {}
 var _manual_practice_track_ids: Dictionary = {}
-var _backing_pid := -1
-var _backing_job_key := ""
-var _backing_job_folder := ""
+var _backing_preparation := BackingPreparation.new()
 var _backing_ready_key := ""
 var _backing_loading_key := ""
 var _backing_preview_key := ""
 var _backing_preview_alignment: Dictionary = {}
 var _backing_error := ""
 var _backing_failed_key := ""
-var backing_cache_root := "user://backing_audio"
-var _backing_generation := ""
-var _backing_queue: Array[Dictionary] = []
-var _backing_background_failures: Dictionary = {}
+var backing_cache_root: String:
+	get: return _backing_preparation.cache_root
+	set(value): _backing_preparation.cache_root = value
 var _backing_alignment: Dictionary = {}
 var player_store_root := ""
 var career: PlayerCareer
@@ -344,20 +448,35 @@ var player_panel: Control
 var player_corner: Control
 var _player_return_focus: Control
 var _pending_profile_import := ""
+var _pending_save_conflict_id := ""
+
+
+func _init() -> void:
+	_backing_preparation.finished.connect(_on_backing_preparation_finished)
+	_backing_preparation.launch_failed.connect(_on_backing_launch_failed)
+	_recording_reports.report_finished.connect(_on_recording_report_finished)
+	_recording_reports.archive_finished.connect(_on_recording_archive_finished)
 
 
 func _ready() -> void:
+	var starts_in_score_editor := "--score-editor" in OS.get_cmdline_user_args()
 	var playtest_export := OS.has_feature(AppIdentity.WINDOWS_PLAYTEST)
 	if playtest_export:
 		library_folder = AppIdentity.file_path(SONG_FOLDER)
 		OS.set_environment("PYTHONUTF8", "1")
 	if playtest_export or "--private-playtest" in OS.get_cmdline_user_args():
 		_configure_private_playtest()
-	_warm_audio_lab_textures()
+	elif diagnostic_recordings_folder == "res://recordings" and not AppIdentity.mac_recording_runtime().is_empty():
+		diagnostic_recordings_folder = "user://recordings"
+	if not starts_in_score_editor:
+		if DisplayServer.get_name() != "headless": _backing_preparation.prewarm_tools()
+		_warm_audio_lab_textures()
 	if settings_store_path == "user://app_settings.cfg" and calibration_store_path == "user://input_calibration.cfg":
 		var migration := AppIdentity.migrate_preferences()
 		for message: String in migration.errors: push_warning(message)
 	var fresh_settings := not FileAccess.file_exists(settings_store_path)
+	_theme_packs.style_validator = ExternalUiStyle.validate_style
+	_theme_packs.load_installed()
 	_load_language()
 	_apply_window_mode()
 	if ui_style == "ticket": UIThemeLibrary.PanelGrain.prepare()
@@ -390,28 +509,33 @@ func _ready() -> void:
 	probe.devices_updated.connect(_on_devices)
 	probe.frame_received.connect(_on_frame)
 	probe.state_changed.connect(_on_state)
-	probe.problem.connect(_problem)
+	probe.problem.connect(_probe_problem)
 	probe.pitch_received.connect(feel.handle_pitch)
 	probe.public_onset_voice_received.connect(feel.handle_public_onset_voice)
+	probe.polyphonic_witness_received.connect(feel.handle_polyphonic_witness)
+	probe.slow_roll_received.connect(feel.handle_slow_roll)
+	probe.joint_pitch_set_received.connect(feel.handle_joint_pitch_set)
+	probe.group_query_received.connect(feel.handle_group_query)
 	probe.score_points_received.connect(feel.handle_score_points)
 	probe.pitch_received.connect(_handle_navigation_pitch)
 	probe.pitch_received.connect(_on_selected_pitch)
 	probe.recording_updated.connect(_on_recording)
+	probe.recording_observation.connect(_write_game_event)
 	probe.monitor_status_changed.connect(_refresh_monitor_status)
 	probe.effects_status_changed.connect(_refresh_effects_status)
 	_apply_monitor_effects()
 	_connect_performance_signals()
 	add_child(probe)
-	_show_page("home")
+	_show_page("score_editor" if starts_in_score_editor else "home")
 	if not career.error.is_empty(): _player_error(career.error)
-	_recover_recording_reports()
+	_recording_reports.scan_existing(_recordings_path())
 	_set_text(get_window(), AppIdentity.DISPLAY_NAME, null, "title")
 	_language_ready = true
 	resized.connect(_queue_typography)
 	_check_library_changes.call_deferred()
 	get_window().focus_entered.connect(_check_library_changes)
 	get_window().files_dropped.connect(_import_dropped_scores)
-	_start_onboarding_if_needed(fresh_settings)
+	if not starts_in_score_editor: _start_onboarding_if_needed(fresh_settings)
 
 
 func _configure_private_playtest(data_root := PRIVATE_PLAYTEST_ROOT) -> void:
@@ -421,11 +545,13 @@ func _configure_private_playtest(data_root := PRIVATE_PLAYTEST_ROOT) -> void:
 	calibration_store_path = data_root.path_join("input_calibration.cfg")
 	player_store_root = data_root.path_join("players")
 	diagnostic_recordings_folder = data_root.path_join("recordings")
+	_theme_packs.root_path = data_root.path_join("theme_packs")
 
 
 func _connect_performance_signals() -> void:
 	feel.loop_round_completed.connect(_on_loop_round_completed)
 	feel.judged.connect(_on_judged)
+	feel.chord_judged.connect(func(event: Dictionary) -> void: _write_game_event("chord_judged", event))
 	feel.chord_voice_omitted.connect(_on_chord_voice_omitted)
 	feel.completed.connect(_finish_career_attempt.bind("complete"))
 	feel.changed.connect(_update_game)
@@ -437,193 +563,126 @@ func _load_language() -> void:
 
 
 func _apply_interface_preferences() -> void:
-	var default_language := "zh_CN"
-	if _private_playtest and OS.get_locale_language() != "zh":
-		default_language = "en"
-	var default_style := "clipboard" if _private_playtest else "ticket"
+	var saved_open_string_pages: Variant = _interface_settings.get_value("gameplay", "open_string_pages", {})
+	_open_string_pages = {}
+	for page: String in OpenStringControlSettings.PAGE_IDS:
+		var enabled: Variant = saved_open_string_pages.get(page, true) if saved_open_string_pages is Dictionary else true
+		_open_string_pages[page] = enabled if enabled is bool else true
 	var default_background := "rehearsal_studio" if _private_playtest else "jazz_bar"
-	var saved := str(_interface_settings.get_value("interface", "language", default_language))
-	var saved_style := str(_interface_settings.get_value("interface", "style", default_style))
-	if saved_style == "skylight":
-		saved_style = "pedalboard"
-		_interface_settings.set_value("interface", "style", saved_style)
-		if _interface_settings.save(settings_store_path) != OK:
-			push_warning("Could not save the replacement interface style preference.")
-	ui_style = saved_style if saved_style in UIThemeLibrary.STYLES else default_style
-	_load_ui_colors()
+	var saved := str(_interface_settings.get_value("interface", "language", "system"))
+	var saved_background := str(_interface_settings.get_value("interface", "background_video", default_background))
+	background_video = saved_background if saved_background in BACKGROUND_VIDEOS or _theme_packs.packs.has(saved_background) else default_background
+	_load_background_style(str(_interface_settings.get_value("interface", "style", "")))
+	_load_background_playback()
 	ui_font_family = str(_interface_settings.get_value("interface", "font_family", ""))
 	ui_text_scale = clampf(float(_interface_settings.get_value("interface", "text_scale", 1.0)), 1.0, 1.5)
 	window_mode = "fullscreen" if str(_interface_settings.get_value("interface", "window_mode", "windowed")) == "fullscreen" else "windowed"
-	var saved_background := str(_interface_settings.get_value("interface", "background_video", default_background))
-	background_video = saved_background if saved_background in BACKGROUND_VIDEOS else default_background
 	var saved_notation := str(_interface_settings.get_value("interface", "notation_mode", "tab"))
 	var saved_order := str(_interface_settings.get_value("interface", "notation_order", "staff_top"))
 	notation_mode = saved_notation if saved_notation in NOTATION_MODES else "tab"
 	notation_order = saved_order if saved_order in NOTATION_ORDERS else "staff_top"
 	var saved_scroll := str(_interface_settings.get_value("interface", "score_scroll_mode", "fixed"))
 	score_scroll_mode = saved_scroll if saved_scroll in SCORE_SCROLL_MODES else "fixed"
+	judgment_style = JudgmentText.normalize_style(str(_interface_settings.get_value("interface", "judgment_style", JudgmentText.DEFAULT_STYLE)))
 	accept_song_notation = bool(_interface_settings.get_value("interface", "accept_song_notation", true))
 	hide_staff_string_colors = bool(_interface_settings.get_value("interface", "hide_staff_string_colors", false))
-	current_language = "en" if saved.begins_with("en") else "zh_CN"
+	show_fretboard = bool(_interface_settings.get_value("interface", "show_fretboard", true))
+	language_preference = Locale.resolve(saved, "system")
+	current_language = Locale.resolve(OS.get_locale()) if language_preference == "system" else language_preference
+	var note_system := str(_interface_settings.get_value("interface", "note_system", "letters"))
+	var accidentals := str(_interface_settings.get_value("interface", "accidentals", "symbols"))
+	music_display.note_system = note_system if note_system in MusicDisplay.NOTE_SYSTEMS else "letters"
+	music_display.accidentals = accidentals if accidentals in MusicDisplay.ACCIDENTALS else "symbols"
 	TranslationServer.set_locale(current_language)
 
 
 func set_language(locale: String) -> void:
-	var selected := "en" if locale.begins_with("en") else "zh_CN"
-	if selected == current_language: return
-	current_language = selected
-	TranslationServer.set_locale(current_language)
-	_interface_settings.set_value("interface", "language", current_language)
+	var preference := Locale.resolve(locale, "system") if locale != "system" else locale
+	if preference == "system" and locale != "system": return
+	if preference == language_preference: return
+	language_preference = preference
+	_interface_settings.set_value("interface", "language", language_preference)
 	if _interface_settings.save(settings_store_path) != OK:
 		push_warning("Could not save interface language preference.")
+	var selected := Locale.resolve(OS.get_locale()) if preference == "system" else preference
+	if selected != current_language:
+		current_language = selected
+		theme.default_font = _ui_system_font()
+		tuner.set_ui_font(theme.default_font)
+		game_highway.set_ui_font(theme.default_font)
+		TranslationServer.set_locale(current_language)
 	_refresh_localized_ui()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and _language_ready:
 		_refresh_localized_ui()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST and current_page == "midi_fingering":
+		_request_fingering_exit("quit")
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST and current_page in ["score_editor_metadata", "score_editor_notes"]:
+		_request_editor_form_exit("quit")
 
 
-# Retain the original key and format arguments so a locale change updates the
-# existing controls without rebuilding pages or touching audio/game state.
 func _set_text(target: Object, source: String, values: Variant = null, property := "text") -> void:
-	if target is Node and target.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED:
-		target.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	var key := "i18n_" + property
-	var previous: Dictionary = target.get_meta(key, {})
-	var source_changed: bool = previous.get("source") != source or previous.get("values") != values
-	if source_changed:
-		target.set_meta(key, {"source": source, "values": values})
-	var translated := tr(source)
-	var display := translated % values if values != null else translated
-	if property == "text" and target is Button and not target is OptionButton and not target is CheckBox:
-		var song_row := target.has_meta("song") or target.has_meta("entry")
-		var shortcut := 0 if song_row else _shortcut_number(display)
-		_set_string_badge(target, shortcut)
-		display = _without_shortcut(display, shortcut)
-	var display_changed: bool = target.get(property) != display
-	if display_changed: target.set(property, display)
-	if property == "text" and target is Button and target.is_inside_tree() and (source_changed or display_changed):
+	if target == notice and property == "text": notice.remove_meta("probe_status")
+	var changed := UIMessages.apply(target, source, values, property)
+	if changed and property == "text" and target is Button and target.is_inside_tree():
 		_fit_button_width(target)
 		if target.has_node("_StateFeedback"): _style_action_button(target)
 
 
-func _shortcut_number(text: String) -> int:
-	for number in range(1, 7):
-		for marker in ["%d弦" % number, "String %d" % number]:
-			if text.begins_with(marker + " · ") or text.ends_with(" · " + marker) or text.ends_with(" / " + marker):
-				return number
-	return 0
-
-
-func _without_shortcut(text: String, number: int) -> String:
-	if number == 0: return text
-	for marker: String in ["%d弦" % number, "String %d" % number]:
-		var prefix: String = marker + " · "
-		if text.begins_with(prefix): return text.substr(prefix.length()).strip_edges()
-		for separator: String in [" · ", " / "]:
-			var suffix: String = separator + marker
-			if text.ends_with(suffix): return text.left(text.length() - suffix.length()).strip_edges()
-	return text
+# The scene declares the string. Page state controls when it can activate the button.
+func _enable_menu_string(button: Button, enabled := true) -> void:
+	var number := int(button.get_meta("menu_string", 0)) if enabled else 0
+	if number == int(button.get_meta("string_shortcut", 0)): return
+	_set_string_badge(button, number)
+	if button.is_inside_tree():
+		_fit_button_width(button)
+		_style_action_button(button)
 
 
 func _set_string_badge(button: Button, number: int) -> void:
-	var badge := button.get_node_or_null("StringBadge")
+	var badge := button.get_node_or_null("StringBadge") as StringBadge
 	if number <= 0:
-		if badge != null: badge.hide()
+		if badge != null: badge.hide_on_button()
 		if button.has_meta("string_shortcut"): button.remove_meta("string_shortcut")
-		if button.icon == _home_badge_placeholder: button.icon = null
 		return
 	button.set_meta("string_shortcut", number)
 	if badge == null:
 		badge = StringBadge.new()
 		badge.name = "StringBadge"
 		button.add_child(badge)
-		button.resized.connect(func() -> void: _position_string_badge(button))
-	badge.set_number(number)
-	var is_home := is_instance_valid(home_menu) and button.get_parent() == home_menu
-	badge.set_home_style(is_home)
-	badge.show()
-	if ui_style == "ticket" and button.theme_type_variation not in ["SettingsButton", "OnboardingPrimary"]:
-		button.icon = null
-		_position_string_badge(button)
-		return
-	if is_home:
-		if ui_style == "vinyl" or home_menu.uses_rehearsal_layout():
-			button.icon = null
-			_position_string_badge(button)
-			return
-		if _home_badge_placeholder == null:
-			var img := Image.create(80, 44, false, Image.FORMAT_RGBA8)
-			img.fill(Color.TRANSPARENT)
-			_home_badge_placeholder = ImageTexture.create_from_image(img)
-		button.icon = _home_badge_placeholder
-	else:
-		button.icon = null
-	_position_string_badge(button)
-
-
-func _position_string_badge(button: Button) -> void:
-	var badge := button.get_node_or_null("StringBadge")
-	if badge == null: return
-	var is_home := is_instance_valid(home_menu) and button.get_parent() == home_menu
-	if is_home and home_menu.uses_rehearsal_layout():
-		home_menu.position_rehearsal_badge(button, badge)
-		return
-	var diameter := button.size.y * 0.616 + 2.0
-	var reference_scale: float = home_menu._reference_scale() if is_home else 1.0
-	if is_home:
-		# Every home theme uses the same 72px reference-row proportion.
-		diameter = 72.0 * 0.616 * reference_scale + 2.0
-	if ui_style == "ticket" and button.theme_type_variation not in ["SettingsButton", "OnboardingPrimary"]:
-		diameter = UIThemeLibrary.ticket_badge_diameter(button.size)
-	var left := 12.0
-	if is_home and ui_style == "vinyl":
-		left = 36.0 - diameter * 0.5
-	var center_y: float = home_menu.content_center_y(button) if is_home else button.size.y * 0.5
-	badge.position = Vector2(left, maxf(0, center_y - diameter * 0.5))
-	badge.custom_minimum_size = Vector2(diameter, diameter)
-	badge.size = Vector2(diameter, diameter)
-	if is_home and ui_style == "staff":
-		badge.position.x = 33.0 * reference_scale - diameter * 0.5
-	if ui_style == "ticket" and button.theme_type_variation not in ["SettingsButton", "OnboardingPrimary"]:
-		var geometry := UIThemeLibrary.ticket_button_geometry(button.size, diameter)
-		badge.position = Vector2(geometry.badge_center_x - diameter * 0.5, geometry.center_y - diameter * 0.5)
+		button.resized.connect(badge.position_in_button)
+	badge.show_on_button(number, ui_style, is_instance_valid(home_menu) and button.get_parent() == home_menu)
 
 
 func _set_item_text(option: OptionButton, index: int, source: String, values: Variant = null) -> void:
-	var items: Dictionary = option.get_meta("i18n_items", {})
-	items[index] = {"source": source, "values": values}
-	option.set_meta("i18n_items", items)
-	var translated := tr(source)
-	option.set_item_text(index, translated % values if values != null else translated)
+	UIMessages.apply_item(option, index, source, values)
 	if option.is_inside_tree(): _fit_button_width(option)
 
 
-func _english_text(source: String, values: Variant = null) -> String:
-	var translated := String(ENGLISH_TEXT.get_message(source))
+func _english_text(source: String, values: Variant = null, context := &"") -> String:
+	var translated := String(ENGLISH_TEXT.get_message(source, context))
 	if translated.is_empty(): translated = source
-	return translated % values if values != null else translated
+	return Locale.render(translated, values)
+
+
+func _width_captions(source: String, values: Variant = null, context := &"") -> Array[String]:
+	var chinese := String(CHINESE_TEXT.get_message(source, context))
+	return [_english_text(source, values, context), Locale.render(chinese if not chinese.is_empty() else source, values),
+		Locale.render(String(tr(source, context)), values)]
 
 
 func _button_captions(button: Button) -> Array[String]:
-	var captions: Array[String] = []
-	var song_row := button.has_meta("song") or button.has_meta("entry")
-	for caption in _button_captions_with_shortcuts(button):
-		captions.append(caption if song_row else _without_shortcut(caption, _shortcut_number(caption)))
-	return captions
-
-
-func _button_captions_with_shortcuts(button: Button) -> Array[String]:
 	var captions: Array[String] = []
 	if button is OptionButton:
 		if button == song_track:
 			for index in range(button.item_count):
 				var track: Dictionary = button.get_item_metadata(index)
 				if _is_generic_guitar_track(track):
+					captions.append(_practice_track_caption(track))
 					var guitar_name := Instruments.part_name_source(track)
-					captions.append(guitar_name)
-					captions.append(_english_text(guitar_name))
+					captions.append_array(_width_captions(guitar_name))
 					continue
 				var track_name := Instruments.part_name_source(track)
 				var english_name := _english_text(track_name)
@@ -631,31 +690,34 @@ func _button_captions_with_shortcuts(button: Button) -> Array[String]:
 					var instrument_key := Instruments.source_name(track)
 					captions.append(track_name + " · " + instrument_key)
 					captions.append(english_name + " · " + _english_text(instrument_key))
+					captions.append(_practice_track_caption(track))
 					continue
 				var suffix := "" if bool(track.get("playable", false)) else "（暂不支持）"
 				captions.append(track_name + suffix)
 				captions.append(english_name + _english_text(suffix))
+				captions.append(_practice_track_caption(track))
 			return captions
 		var items: Dictionary = button.get_meta("i18n_items", {})
 		for index in range(button.item_count):
 			var item_entry: Dictionary = items.get(index, {"source": button.get_item_text(index), "values": null})
 			var item_source := str(item_entry["source"])
 			var item_values: Variant = item_entry["values"]
-			captions.append(item_source % item_values if item_values != null else item_source)
-			captions.append(_english_text(item_source, item_values))
+			captions.append_array(_width_captions(item_source, item_values))
 		return captions
 	if button.has_meta("song"):
 		var song: Dictionary = button.get_meta("song")
-		var title := str(song.get("metadata", {}).get("title", song.get("title", "")))
-		var english_title := _english_text(title) if _is_bundled_song(song) and not song.get("metadata", {}).has("title") else title
-		return [_song_row_caption(song, title), _song_row_caption(song, english_title)]
+		var canonical := _song_title(song, false)
+		var english_info := ChartLibrary.localized_metadata(song, "en")
+		var english_title := str(english_info.get("title", _english_text(canonical) if _is_bundled_song(song) else canonical))
+		return [_song_row_caption(song, canonical, ""), _song_row_caption(song, english_title, "en"),
+			_song_row_caption(song, _song_title(song), _song_metadata_locale())]
 	var entry: Dictionary = button.get_meta("i18n_text", {"source": button.text, "values": null})
 	var source := str(entry["source"])
 	var values: Variant = entry["values"]
-	captions.assign([source % values if values != null else source, _english_text(source, values)])
+	var context := StringName(button.get_meta("caption_context", &""))
+	captions.assign(_width_captions(source, values, context))
 	for variant: String in button.get_meta("layout_caption_variants", []):
-		captions.append(variant)
-		captions.append(_english_text(variant))
+		captions.append_array(_width_captions(variant, null, context))
 	return captions
 
 
@@ -665,7 +727,6 @@ func _button_width(button: Button) -> float:
 	var font_size := button.get_theme_font_size("font_size")
 	var text_width := 0.0
 	for caption in _button_captions(button):
-		caption = _without_shortcut(caption, _shortcut_number(caption))
 		for line in caption.split("\n"):
 			text_width = maxf(text_width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 	var padding := button.get_theme_stylebox("normal").get_minimum_size().x
@@ -679,7 +740,10 @@ func _button_width(button: Button) -> float:
 	return ceilf(text_width + padding + 2)
 
 
-func _fit_button_width(button: Button) -> void:
+func _fit_button_width(candidate: Variant) -> void:
+	if not is_instance_valid(candidate): return
+	var button := candidate as Button
+	if button == null or button.is_queued_for_deletion(): return
 	if button is ColorPickerButton: return
 	if bool(button.get_meta("layout_owned_width", false)): return
 	var parent := button.get_parent()
@@ -706,6 +770,7 @@ func _align_menu_buttons(parent: Node) -> void:
 	for button in buttons:
 		# Measure each caption independently, then apply the group maximum once;
 		# unchanged state updates never shrink and re-expand an aligned column.
+		if ui_style == "external" and bool(button.get_meta("layout_owned_width", false)): continue
 		if not is_equal_approx(button.custom_minimum_size.x, width): button.custom_minimum_size.x = width
 		button.size_flags_horizontal = int(parent.get_meta("button_group_alignment"))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT if parent == home_menu and ui_style == "staff" else HORIZONTAL_ALIGNMENT_CENTER
@@ -721,23 +786,8 @@ func _refresh_button_widths(node: Node) -> void:
 		if is_instance_valid(home_menu): _align_menu_buttons.call_deferred(home_menu)
 
 
-func _refresh_control_language(node: Node) -> void:
-	for property: String in ["text", "tooltip_text", "accessibility_name", "placeholder_text", "prefix", "title"]:
-		var key := "i18n_" + property
-		if node.has_meta(key):
-			var entry: Dictionary = node.get_meta(key)
-			_set_text(node, str(entry["source"]), entry["values"], property)
-	if node is OptionButton:
-		var items: Dictionary = node.get_meta("i18n_items", {})
-		for index: int in items:
-			if index < node.item_count:
-				var entry: Dictionary = items[index]
-				_set_item_text(node, index, str(entry["source"]), entry["values"])
-	for child in node.get_children(): _refresh_control_language(child)
-
-
 func _refresh_tab_titles() -> void:
-	for tabs: TabContainer in [score_tabs, calibration_score_tabs, lab_tabs]:
+	for tabs: TabContainer in [score_tabs, calibration_score_tabs]:
 		if not is_instance_valid(tabs): continue
 		for i in tabs.get_tab_count():
 			tabs.set_tab_title(i, tr(str(tabs.get_tab_control(i).name)))
@@ -745,27 +795,36 @@ func _refresh_tab_titles() -> void:
 
 func _refresh_localized_ui() -> void:
 	_refresh_tab_titles()
-	_refresh_control_language(self)
+	UIMessages.refresh_tree(self)
 	_set_text(get_window(), AppIdentity.DISPLAY_NAME, null, "title")
-	if is_instance_valid(language_select): language_select.select(1 if current_language == "en" else 0)
+	if is_instance_valid(language_select):
+		language_select.select(LANGUAGES.size() if language_preference == "system" else LANGUAGES.keys().find(language_preference))
+		_refresh_music_display()
 	_refresh_library_captions()
+	if is_instance_valid(_song_search) and not _is_editor_library(): _filter_song_list()
 	_update_library_status()
 	_refresh_library_preview_text()
+	if current_page == "songs" and not _library_collection.is_empty():
+		_set_text(page_title, "%s", _collection_display_name(_library_collection))
+	elif current_page == "game":
+		_update_page_title()
 	_sync_onboarding_guide()
 	if not selected_song.is_empty():
 		_refresh_track_captions()
 		_update_song_info()
 	_update_calibration_info()
 	if is_instance_valid(probe):
-		_set_button_caption(settings_capture, "停止采集" if probe.state == "running" else ("重新连接" if probe.can_retry_capture() else "启动采集"))
+		_set_text(settings_capture, "停止采集" if probe.state == "running" else ("重新连接" if probe.can_retry_capture() else "启动采集"))
 		_refresh_input_labels(probe.last_frame, false)
+		if notice.get_meta("probe_status", false): _show_probe_status(probe.state_detail)
 	_update_game()
-	_update_note_button_labels()
+	_sync_header_shortcuts()
 	if is_instance_valid(output_settings): output_settings.refresh_translation()
 	if is_instance_valid(settings_view): settings_view.refresh_translation()
 	if is_instance_valid(about_view): about_view.refresh_translation()
 	_sync_mixer_tracks()
 	_update_backing_status()
+	_update_calibration_controls()
 	_style_home_typography()
 	_apply_typography()
 	_refresh_button_widths(self)
@@ -773,72 +832,137 @@ func _refresh_localized_ui() -> void:
 	game_highway.queue_redraw()
 
 
-func _song_title(song: Dictionary) -> String:
-	if song.get("metadata", {}).has("title"): return song.metadata.title
+func _song_metadata_locale() -> String:
+	return OS.get_locale() if language_preference == "system" else current_language
+
+
+func _song_title(song: Dictionary, localized := true) -> String:
+	var metadata: Dictionary = song.get("metadata", {})
+	if localized and metadata.has("translations"):
+		var translated := ChartLibrary.translated_fields(song, _song_metadata_locale())
+		if translated.has("title"): return translated.title
+	if metadata.has("title"):
+		var exercise: Array = APP_EXERCISES.get(AppIdentity.project_path(str(song.get("path", ""))), [])
+		var metadata_title: String = metadata.title
+		return tr(metadata_title) if localized and not exercise.is_empty() and metadata_title == exercise[0] else metadata_title
 	var title := str(song.get("title", "曲目信息"))
-	return tr(title) if _is_bundled_song(song) else title
+	return tr(title) if localized and _is_bundled_song(song) else title
+
+
+func _score_display_song(song: Dictionary) -> Dictionary:
+	var displayed := song.duplicate()
+	var info := ChartLibrary.localized_metadata(song, _song_metadata_locale())
+	displayed["title"] = _song_title(song)
+	for field: String in ["subtitle", "artist", "album"]:
+		if info.has(field): displayed[field] = info[field]
+	if info.has("author"): displayed["composer"] = info.author
+	return displayed
 
 
 func _is_bundled_song(song: Dictionary) -> bool:
-	return AppIdentity.project_path(str(song.get("path", ""))) in [
-		"res://songs/热身/空弦练习/空弦练习.mid",
-		"res://songs/热身/爬格子_全指板/爬格子_全指板.mid",
-		"res://songs/热身/爬格子_1234组合_1至12把位/爬格子_1234组合_1至12把位.mid",
+	var path := AppIdentity.project_path(str(song.get("path", "")))
+	return APP_EXERCISES.has(path) or path in [
 	]
 
 
-func _song_row_caption(song: Dictionary, title: String) -> String:
-	var author := str(ChartLibrary.song_info(song).get("author", ""))
+func _song_row_caption(song: Dictionary, title: String, locale: String) -> String:
+	var author := str(ChartLibrary.song_info(song, {}, locale).get("author", ""))
 	return title if author.is_empty() else title + "\n" + author
 
 
-func _refresh_library_captions(only_button: Button = null) -> void:
+func _collection_display_name(path: String, entry := {}) -> String:
+	if entry.is_empty() and _library_catalog != null:
+		for collection: Dictionary in _library_catalog:
+			if collection.kind == "collection" and collection.path == path:
+				entry = collection
+				break
+	if entry.is_empty(): entry = {"metadata": ChartLibrary.collection_metadata(path)}
+	return str(ChartLibrary.localized_metadata(entry, _song_metadata_locale()).get("title", path.get_file()))
+
+
+func _refresh_library_captions(only_button: Button = null, previous_titles: Dictionary = {}) -> void:
 	if not is_instance_valid(song_list): return
-	var bests := {}
-	if career != null:
+	if only_button == null:
+		_library_bests.clear()
+	if only_button == null and career != null:
 		for record: Dictionary in career.active_stats().best_by_song:
-			bests[str(record.song_id)] = Career.primary_rating(record)
+			_library_bests[str(record.song_id)] = Career.primary_rating(record)
+		_library_ratings_dirty = not _library_bests.is_empty()
 	var accent: Color = _ui_colors().accent
 	for child: Button in ([only_button] if only_button != null else _library_rows.values()):
 		var best_result := child.get_node_or_null("BestResult") as Label
 		if best_result != null:
 			best_result.visible = child.get_meta("entry", {}).get("kind", "") == "song"
-			var rating := float(bests.get(str(child.get_meta("song_id", "")), -1.0))
-			var caption := "%.1f%%" % rating if rating >= 0.0 else "—"
+			var path := str(child.get_meta("entry", {}).get("path", ""))
+			var badge: Dictionary = _library_rating_rows.get(path, {})
+			var song_id := str(child.get_meta("song_id", badge.get("id", "")))
+			var rating := float(_library_bests.get(song_id, -1.0))
+			var loaded: Dictionary = child.get_meta("song", badge.get("song", {}))
+			if career != null and loaded.has("_track_song_origins"):
+				rating = _edited_song_library_rating(loaded, song_id)
+			var caption := Locale.percent(rating, 1) if rating >= 0.0 else "—"
 			if best_result.text != caption: best_result.text = caption
 			if best_result.get_theme_color("font_color") != accent:
 				best_result.add_theme_color_override("font_color", accent)
 		if child.has_meta("song"):
 			var song: Dictionary = child.get_meta("song")
-			_set_text(child, "%s", _song_row_caption(song, _song_title(song)))
+			_set_library_caption(child, _song_row_caption(song, _song_title(song), _song_metadata_locale()))
 		elif child.get_meta("entry", {}).get("kind", "") == "collection":
 			var entry: Dictionary = child.get_meta("entry")
-			_set_text(child, "%s\n曲集 · %d 首曲目", [entry.title, entry.files.size()])
+			_set_library_caption(child, "%s\n%s" % [_collection_display_name(entry.path, entry), Locale.count("library.collection_tracks", entry.files.size())])
 		else:
-			_set_text(child, "%s", child.get_meta("entry", {}).get("title", ""))
+			var entry: Dictionary = child.get_meta("entry")
+			var indexed: Dictionary = _library_captions.get(entry.path, {})
+			var text := str(previous_titles.get(entry.path, entry.title))
+			if not indexed.is_empty(): text = _song_row_caption(indexed, _song_title(indexed), _song_metadata_locale())
+			_set_library_caption(child, text)
+
+
+func _set_library_caption(button: Button, text: String) -> void:
+	if not button.has_meta("library_virtual_row"):
+		_set_text(button, "%s", text)
+		return
+	UIMessages.apply(button, "%s", text)
+	var feedback := button.get_node_or_null("_StateFeedback") as ButtonFeedback
+	if feedback != null: feedback.refresh_caption()
+
+
+func _edited_song_library_rating(song: Dictionary, song_id: String) -> float:
+	# Only surviving parts can lend a record to the revised library row.
+	# An old record without a track still belongs to its actual song version.
+	var best := career.best_track_rating(song_id, "", [], "library")
+	var tracks: Array = song.get("tracks", [])
+	for index in tracks.size():
+		var track: Dictionary = tracks[index]
+		var origin := ChartLibrary.track_song_id(song, track, song_id)
+		var key := ChartLibrary.record_track_id(song, track)
+		best = maxf(best, career.best_track_rating(origin, key, _unique_track_names_in(tracks, track, index), "library"))
+	return best
 
 
 func _is_generic_guitar_track(track: Dictionary) -> bool:
 	# A generic part name identifies the playable instrument; its backing GM
 	# timbre does not restrict the guitar the player uses. Keep authored names.
 	return Instruments.is_guitar_track(track) \
+		and int(track.get("name_channel_number", 0)) == 0 \
 		and Instruments.part_name_source(track) in ["吉他", "吉他1", "吉他2"]
 
 
-func _refresh_track_captions() -> void:
-	for index in range(song_track.item_count):
-		var track: Dictionary = song_track.get_item_metadata(index)
-		if _is_generic_guitar_track(track):
-			_set_item_text(song_track, index, Instruments.part_name_source(track))
-			continue
-		var track_name := Instruments.part_name(track)
-		if _is_bundled_song(selected_song):
-			track_name = tr(track_name)
-		if str(selected_song.get("format", "")) in ["guitar_pro", "musicxml", "midi"]:
-			_set_item_text(song_track, index, "%s · %s", [track_name, Instruments.track_name(track)])
-		else:
-			_set_item_text(song_track, index, "%s%s", [track_name, "" if bool(track.get("playable", false)) else tr("（暂不支持）")])
+func _practice_track_name(song: Dictionary, track: Dictionary) -> String:
+	var track_name := Instruments.part_name(track)
+	return tr(track_name) if _is_bundled_song(song) else track_name
 
+
+func _practice_track_caption(track: Dictionary) -> String:
+	if _is_generic_guitar_track(track): return Instruments.part_name(track)
+	var track_name := _practice_track_name(selected_song, track)
+	if str(selected_song.get("format", "")) in ["guitar_pro", "musicxml", "midi"]:
+		return Locale.message("%s · %s", [track_name, Instruments.track_name(track)])
+	return Locale.message("%s%s", [track_name, "" if bool(track.get("playable", false)) else tr("（暂不支持）")])
+
+
+func _refresh_track_captions() -> void:
+	_refresh_practice_track_labels(song_track.get_popup().visible)
 	_refresh_score_preview()
 
 
@@ -849,9 +973,10 @@ func _refresh_score_preview() -> void:
 		var key := _chart_key(track)
 		loading = key != _chart_failed_key and _begin_chart_load(track)
 		if loading: track = {}
-	elif current_page == "song_detail" and _chart_load_thread == null and not track.get("notes", []).is_empty() \
-			and not is_same(track, _preview_staff_source) and _song_notation_mode(selected_song) != "tab":
-		# An already loaded paper score stays visible while playback notation warms up.
+	elif current_page == "song_detail" and _chart_load_thread == null and not track.get("notes", []).is_empty() and (
+			not is_same(track.notes, _preview_note_source) or (not is_same(track, _preview_staff_source)
+			and _song_notation_mode(selected_song) != "tab")):
+		# Keep the paper visible while an already-loaded track gets its gameplay plan.
 		_begin_chart_load(track, true)
 	score_preview.set_score_loading(loading)
 	if not track.is_empty():
@@ -859,24 +984,25 @@ func _refresh_score_preview() -> void:
 		track = track.duplicate()
 		track["score_bpm"] = track.get("score_bpm", track.get("bpm", 60))
 		track["bpm"] = _selected_bpm
-	var song := selected_song.duplicate()
-	song["title"] = _song_title(selected_song)
-	var info := ChartLibrary.song_info(selected_song)
-	if info.has("author"): song["composer"] = info.author
-	if info.has("artist"): song["artist"] = info.artist
-	if info.has("album"): song["album"] = info.album
+	var song := _score_display_song(selected_song)
 	if _is_bundled_song(song) and track.has("name"): track["name"] = tr(str(track["name"]))
-	score_preview.set_score(song, track)
+	score_preview.set_score(song, track, false, _practice_first_bar - 1 if _practice_first_bar > 1 else -1)
 
 
 func _process(delta: float) -> void:
 	_poll_onboarding_input()
-	_poll_recording_header()
+	_poll_recording_traces()
+	_poll_midi_fingering_save()
+	_poll_library_drop()
 	_poll_library_import()
+	_poll_library_ratings()
 	_poll_chart_load()
+	if _library_watch_request != null and current_page in ["game", "calibration"]:
+		_library_watch_request.cancel()
+		_library_watch_request = null
 	_poll_library_watch()
 	_library_watch_age += delta
-	if _library_watch_age >= 1.0 and current_page in ["home", "songs", "song_detail"]:
+	if _library_watch_age >= (4.0 if not _library_captions.is_empty() else 1.0) and current_page in ["home", "songs", "song_detail"]:
 		_library_watch_age = 0.0
 		_check_library_changes()
 	_poll_backing_preparation()
@@ -896,20 +1022,65 @@ func _process(delta: float) -> void:
 		_write_recording_targets()
 		if interaction_state == InteractionState.TESTING and feel.phase == "complete":
 			_stop_diagnostic_recording("complete")
+			_record_this_song = false
 			_set_interaction_state(InteractionState.MENU)
 	_update_recording_analysis_status()
-	var input_ready := feel.capture_active and not feel.calibrating
 	navigation.enabled = _note_navigation_ready()
-	if pause_overlay.visible: _update_pause_actions(input_ready)
-	pause_button.disabled = not input_ready or (current_page in ["game", "calibration"] and not feel.follow_active)
+	if pause_overlay.visible: _update_pause_actions()
+	pause_button.disabled = current_page in ["game", "calibration"] and (
+		not feel.capture_active or feel.calibrating or not feel.follow_active)
 
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo: return
+	if is_instance_valid(_recording_analysis_dialog) and _recording_analysis_dialog.visible: return
 	if is_instance_valid(player_panel) and player_panel.visible: return
 	if is_instance_valid(effects_editor) and effects_editor.has_open_dialog(): return
 	var escape: bool = event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE
 	var space: bool = event.keycode == KEY_SPACE or event.physical_keycode == KEY_SPACE
+	if _fullscreen_score_preview != null:
+		if escape:
+			_close_score_fullscreen()
+			get_viewport().set_input_as_handled()
+		return
+	if current_page in ["score_editor", "score_editor_notes"]:
+		var collection_dialog_open: bool = is_instance_valid(_score_collections) and _score_collections.has_open_dialog()
+		var notes_open := current_page == "score_editor_notes"
+		if not _score_editor.has_open_dialog() and not _score_workspace.has_preview_dialog() and not collection_dialog_open \
+				and (not notes_open or not _score_notes.has_open_dialog()):
+			if escape:
+				if not notes_open or not _score_notes.cancel_surface_action(): _go_back()
+				get_viewport().set_input_as_handled()
+			elif _score_workspace.handle_file_shortcut(event):
+				get_viewport().set_input_as_handled()
+		return
+	if _is_editor_library():
+		var collection_dialog_open: bool = is_instance_valid(_score_collections) and _score_collections.has_open_dialog()
+		if not _score_picker_destination.is_empty() or collection_dialog_open: return
+		if event.is_command_or_control_pressed() and event.keycode == KEY_F:
+			_editor_library_search.grab_focus()
+			_editor_library_search.select_all()
+			get_viewport().set_input_as_handled()
+		elif event.keycode in [KEY_DOWN, KEY_UP] and (_editor_library_search.has_focus() or get_viewport().gui_get_focus_owner() == library_primary):
+			_move_library_selection(1 if event.keycode == KEY_DOWN else -1)
+			get_viewport().set_input_as_handled()
+		elif escape:
+			if not _editor_library_search.text.is_empty():
+				_editor_library_search.clear()
+				_editor_search_changed("")
+			else: _go_back()
+			get_viewport().set_input_as_handled()
+		return
+	if current_page == "midi_fingering":
+		if escape and not _midi_fingering_panel.has_open_dialog():
+			_request_fingering_exit("score_editor")
+			get_viewport().set_input_as_handled()
+		return
+	if current_page == "score_editor_metadata":
+		if escape and not _active_editor_form().has_open_dialog():
+			_request_editor_form_exit("score_editor")
+			get_viewport().set_input_as_handled()
+		return
 	if interaction_state == InteractionState.EXIT_CONFIRM:
 		if escape:
 			_cancel_exit()
@@ -917,16 +1088,23 @@ func _input(event: InputEvent) -> void:
 		else: return
 		get_viewport().set_input_as_handled()
 		return
+	if current_page == "songs" and is_instance_valid(_library_window) and is_instance_valid(library_primary) \
+			and get_viewport().gui_get_focus_owner() == library_primary and event.keycode in [KEY_DOWN, KEY_UP]:
+		_move_library_selection(1 if event.keycode == KEY_DOWN else -1)
+		get_viewport().set_input_as_handled()
+		return
 	if not escape and not space: return
-	if space and current_page == "latency" and interaction_state == InteractionState.TESTING and get_viewport().gui_get_focus_owner() is LineEdit:
-		return # Allow spaces while entering a chord name.
 	if current_page == "home": return
-	if space and current_page not in ["game", "calibration", "latency", "tuner"]: return
+	var paused := interaction_state == InteractionState.PAUSED
+	if space and not paused:
+		if current_page not in ["game", "calibration", "latency", "tuner"]: return
+		if current_page == "latency" and get_viewport().gui_get_focus_owner() is LineEdit:
+			return # Allow spaces while entering a chord name.
 	if current_page == "game" and feel.phase == "complete":
 		get_viewport().set_input_as_handled()
 		return
 	var previous_state := interaction_state
-	if interaction_state == InteractionState.PAUSED: _continue_session()
+	if paused: _continue_session()
 	elif escape or interaction_state == InteractionState.TESTING: _pause_test()
 	else: return
 	if interaction_state != previous_state and is_instance_valid(menu_string_sound): menu_string_sound.play_soft()
@@ -946,33 +1124,90 @@ func _style(fill: Color, border := Color.TRANSPARENT, radius := 14, padding := 2
 	return box
 
 
+func _ui_system_font() -> SystemFont:
+	return Locale.ui_font(current_language, ui_font_family)
+
+
 func _build_theme() -> void:
-	var font := SystemFont.new()
-	var names := PackedStringArray()
-	if not ui_font_family.is_empty(): names.append(ui_font_family)
-	names.append_array(PackedStringArray(["Heiti SC", "PingFang SC", "Helvetica Neue"]))
-	font.font_names = names
-	theme = UIThemeLibrary.build_theme(ui_style, font, ui_color_overrides)
+	theme = UIThemeLibrary.build_theme(ui_style, _ui_system_font(), _current_palette_overrides())
+	if not _external_style.is_empty(): ExternalUiStyle.apply_to_theme(theme, _external_style)
 
 
 func _load_ui_colors() -> void:
 	ui_color_overrides = {}
+	var section := _theme_color_section()
 	for role in ["ink", "accent", "panel"]:
-		var section := "ui_colors_" + ui_style
 		if _interface_settings.has_section_key(section, role):
 			var value: Variant = _interface_settings.get_value(section, role)
 			if value is Color: ui_color_overrides[role] = value
 
 
 func _ui_colors() -> Dictionary:
-	return UIThemeLibrary.resolved_palette(ui_style, ui_color_overrides)
+	return UIThemeLibrary.resolved_palette(ui_style, _current_palette_overrides())
+
+
+func _current_palette_overrides() -> Dictionary:
+	return ExternalUiStyle.palette(_external_style).merged(ui_color_overrides, true)
+
+
+func _theme_color_section() -> String:
+	return "ui_colors_" + (ui_style if _external_style.is_empty() else background_video + "/" + _theme_style_id)
+
+
+func _load_background_style(legacy_style := "") -> void:
+	var saved := str(_interface_settings.get_value("interface", "style_" + background_video, legacy_style))
+	if background_video == "rehearsal_studio" and saved == "skylight": saved = "pedalboard"
+	var pack: Dictionary = _theme_packs.packs.get(background_video, {})
+	var default_id: String = UIThemeLibrary.BACKGROUND_STYLES[background_video].default if pack.is_empty() else pack.default_style
+	var choices := _theme_style_choices()
+	_select_theme_style(saved if choices.has(saved) else default_id)
+
+
+func _theme_style_choices() -> Dictionary:
+	var choices := {}
+	if background_video in BACKGROUND_VIDEOS:
+		for style_id: String in UIThemeLibrary.BACKGROUND_STYLES[background_video].choices:
+			choices[style_id] = UIThemeLibrary.STYLE_CAPTIONS[style_id]
+	else:
+		for style: Dictionary in _theme_packs.packs[background_video].styles:
+			choices[style.id] = style.name
+	return choices
+
+
+func _select_theme_style(style_id: String) -> void:
+	_theme_style_id = style_id
+	_external_style = {}
+	ui_style = style_id
+	if background_video not in BACKGROUND_VIDEOS:
+		var pack: Dictionary = _theme_packs.packs[background_video]
+		for style: Dictionary in pack.styles:
+			if style.id != style_id: continue
+			var prepared := ExternalUiStyle.prepare(style, pack.asset_root)
+			if prepared.ok:
+				_external_style = prepared.style
+			else:
+				push_warning(str(prepared.error))
+			break
+		ui_style = "external"
+	_load_ui_colors()
+
+
+func _remember_background_style() -> void:
+	_interface_settings.set_value("interface", "style_" + background_video, _theme_style_id)
+
+
+func _refresh_style_options() -> void:
+	ui_style_select.clear()
+	ui_style_select.remove_meta("i18n_items")
+	var choices := _theme_style_choices()
+	for style_id: String in choices:
+		_add_theme_option(ui_style_select, style_id, choices[style_id], background_video in BACKGROUND_VIDEOS, _theme_style_id)
 
 
 func set_ui_style(style_id: String) -> void:
-	if style_id not in UIThemeLibrary.STYLES: return
-	ui_style = style_id
-	_load_ui_colors()
-	_interface_settings.set_value("interface", "style", ui_style)
+	if not _theme_style_choices().has(style_id): return
+	_select_theme_style(style_id)
+	_remember_background_style()
 	if _interface_settings.save(settings_store_path) != OK:
 		push_warning("Could not save interface style preference.")
 	_apply_ui_theme()
@@ -981,16 +1216,17 @@ func set_ui_style(style_id: String) -> void:
 func set_ui_color(role: String, color: Color) -> void:
 	if role not in ["ink", "accent", "panel"]: return
 	ui_color_overrides[role] = color
-	_interface_settings.set_value("ui_colors_" + ui_style, role, color)
+	_interface_settings.set_value(_theme_color_section(), role, color)
 	if _interface_settings.save(settings_store_path) != OK:
 		push_warning("Could not save interface colors.")
 	_apply_ui_theme()
 
 
 func reset_ui_colors() -> void:
+	var section := _theme_color_section()
 	for role in ["ink", "accent", "panel"]:
-		if _interface_settings.has_section_key("ui_colors_" + ui_style, role):
-			_interface_settings.erase_section_key("ui_colors_" + ui_style, role)
+		if _interface_settings.has_section_key(section, role):
+			_interface_settings.erase_section_key(section, role)
 	ui_color_overrides = {}
 	if _interface_settings.save(settings_store_path) != OK:
 		push_warning("Could not save interface colors.")
@@ -1031,11 +1267,136 @@ func _apply_window_mode() -> void:
 
 
 func _on_background_video_selected(index: int) -> void:
-	background_video = BACKGROUND_VIDEOS[index]
-	jazz_background.set_background_choice(background_video)
+	if index < 0 or index >= _theme_select.item_count: return
+	var choice := str(_theme_select.get_item_metadata(index))
+	if choice != background_video: _activate_theme_pack(choice)
+
+
+func _activate_theme_pack(id: String, reload := false) -> void:
+	_remember_background_style()
+	background_video = id
+	_load_background_style()
+	_load_background_playback()
+	_refresh_theme_pack_controls()
+	_apply_background_playback(reload)
 	_interface_settings.set_value("interface", "background_video", background_video)
 	if _interface_settings.save(settings_store_path) != OK:
-		push_warning("Could not save background video preference.")
+		push_warning("Could not save theme pack preference.")
+	_apply_ui_theme()
+
+
+func _add_theme_option(option: OptionButton, id: String, caption: String, translated: bool, selected: String) -> void:
+	var index := option.item_count
+	option.add_item(caption)
+	option.set_item_metadata(index, id)
+	if translated: _set_item_text(option, index, caption)
+	if id == selected: option.select(index)
+
+
+func _refresh_theme_pack_controls() -> void:
+	_theme_select.clear()
+	_theme_select.remove_meta("i18n_items")
+	_add_theme_option(_theme_select, "jazz_bar", "爵士酒吧", true, background_video)
+	_add_theme_option(_theme_select, "rehearsal_studio", "排练棚", true, background_video)
+	var installed := _theme_packs.packs.keys()
+	installed.sort()
+	for id: String in installed:
+		_add_theme_option(_theme_select, id, _theme_packs.packs[id].name, false, background_video)
+	_refresh_style_options()
+	_refresh_background_playback_options()
+
+
+func _theme_videos() -> Array:
+	if background_video == "rehearsal_studio":
+		var videos := []
+		for path: String in BackgroundPlayer.REHEARSAL_CLIPS:
+			videos.append({"file": path.get_file(), "path": path, "name": ""})
+		return videos
+	return _theme_packs.packs.get(background_video, {}).get("videos", [])
+
+
+func _load_background_playback() -> void:
+	var saved := str(_interface_settings.get_value("interface", "playback_" + background_video, "shuffle"))
+	_background_playback = "shuffle"
+	if saved in ["shuffle", "sequential"]:
+		_background_playback = saved
+		return
+	for video: Dictionary in _theme_videos():
+		if saved == "video:" + str(video.file):
+			_background_playback = saved
+			return
+
+
+func _refresh_background_playback_options() -> void:
+	var videos := _theme_videos()
+	_playback_select.get_parent().visible = videos.size() > 1
+	_playback_select.clear()
+	_playback_select.remove_meta("i18n_items")
+	if videos.size() < 2: return
+	_add_theme_option(_playback_select, "shuffle", "随机播放", true, _background_playback)
+	_add_theme_option(_playback_select, "sequential", "按顺序播放", true, _background_playback)
+	for video: Dictionary in videos:
+		var id := "video:" + str(video.file)
+		var caption := str(video.name)
+		_add_theme_option(_playback_select, id, caption if not caption.is_empty() else str(video.file).get_file(), false, _background_playback)
+		if background_video == "rehearsal_studio":
+			_set_item_text(_playback_select, _playback_select.item_count - 1, "视频 %d", _playback_select.item_count - 2)
+
+
+func _on_background_playback_selected(index: int) -> void:
+	_background_playback = str(_playback_select.get_item_metadata(index))
+	_interface_settings.set_value("interface", "playback_" + background_video, _background_playback)
+	if _interface_settings.save(settings_store_path) != OK:
+		push_warning("Could not save background playback preference.")
+	_apply_background_playback()
+
+
+func _apply_background_playback(reload := false) -> void:
+	var clips: Array[String] = []
+	var single := _background_playback.begins_with("video:")
+	for video: Dictionary in _theme_videos():
+		if not single or _background_playback == "video:" + str(video.file): clips.append(video.path)
+	jazz_background.set_background_choice(background_video, clips, "single" if single else _background_playback, reload)
+
+
+func _open_theme_pack_picker() -> void:
+	var dialog: FileDialog = settings_view.get_node("%ThemePackFile")
+	dialog.popup_centered_ratio(0.60)
+
+
+func _import_theme_pack(path: String) -> void:
+	if _theme_import_thread != null: return
+	var button: Button = settings_view.get_node("%ImportThemePack")
+	button.disabled = true
+	_set_text(settings_view.get_node("%ThemePackStatus"), "正在导入主题包…")
+	_theme_import_thread = Thread.new()
+	if _theme_import_thread.start(_install_theme_archive.bind(path, _theme_packs.root_path)) != OK:
+		_theme_import_thread = null
+		_finish_theme_import({"ok": false, "error": ThemePackStore.ERROR_INSTALL}, {})
+
+
+func _install_theme_archive(path: String, install_root: String) -> void:
+	var installer := ThemePackStore.new()
+	installer.root_path = install_root
+	installer.style_validator = ExternalUiStyle.validate_style
+	var result := installer.import_zip(path)
+	_finish_theme_import.call_deferred(result, installer.packs.get(result.get("id", ""), {}))
+
+
+func _finish_theme_import(result: Dictionary, pack: Dictionary) -> void:
+	if _theme_import_thread != null:
+		_theme_import_thread.wait_to_finish()
+		_theme_import_thread = null
+	settings_view.get_node("%ImportThemePack").disabled = false
+	var status: Label = settings_view.get_node("%ThemePackStatus")
+	if not result.ok:
+		_set_text(status, result.error)
+		return
+	_theme_packs.packs[pack.id] = pack
+	_activate_theme_pack(pack.id, pack.id == background_video)
+	var layout_error := ExternalUiStyle.validate_layout(self, _external_style)
+	if layout_error.is_empty(): _set_text(status, "已导入：%s", pack.name)
+	else: _set_text(status, layout_error)
 
 
 func _role_size(role: String) -> int:
@@ -1067,7 +1428,8 @@ func _update_library_navigation_columns() -> void:
 		var widest := 0.0
 		for button in _library_navigation_grid.get_children():
 			if button is Button: widest = maxf(widest, _button_width(button))
-		var available := (_library_navigation_grid.get_parent() as Control).size.x
+		var bar := _library_navigation_grid.get_parent() as HBoxContainer
+		var available := bar.size.x
 		var columns := clampi(floori((available + 12.0) / maxf(widest + 12.0, 1.0)), 1, 3)
 		_library_navigation_grid.columns = columns
 
@@ -1075,6 +1437,7 @@ func _update_library_navigation_columns() -> void:
 func _apply_font_roles(node: Node) -> void:
 	if node.has_meta("font_role") and node is Control:
 		var role := str(node.get_meta("font_role"))
+		if node == song_track and node.theme_type_variation == &"ScorePreviewTrack": role = "caption"
 		var role_size := _role_size(role)
 		if node.get_theme_font_size("font_size") != role_size: node.add_theme_font_size_override("font_size", role_size)
 		if node is RichTextLabel:
@@ -1090,7 +1453,7 @@ func _apply_font_roles(node: Node) -> void:
 		elif node is OptionButton:
 			node.get_popup().add_theme_font_size_override("font_size", role_size)
 			if node == ui_text_scale_select: node.custom_minimum_size.x = _button_width(node)
-			if node == ui_style_select: node.custom_minimum_size.x = maxf(235.0, _button_width(node))
+			if node == ui_style_select and ui_style != "external": node.custom_minimum_size.x = maxf(235.0, _button_width(node))
 			if node == buffer_select:
 				var buffer_option: OptionButton = node
 				var caption := tr("%d 采样点 · %.2f ms") % [CAPTURE_BUFFERS.back(), 64.0]
@@ -1113,8 +1476,14 @@ func _apply_font_roles(node: Node) -> void:
 
 
 func _apply_ui_theme(rebuild := true) -> void:
+	_external_layout.restore_layout()
 	if rebuild: _build_theme()
 	_apply_ui_colors(self)
+	if is_instance_valid(_score_shell): _style_score_editor_shell(_ui_colors())
+	_apply_judgment_contrast()
+	if is_instance_valid(pause_song_title):
+		# Leave the clipboard clip and the pedalboard's lowered corner clear.
+		pause_song_title.set_anchor(SIDE_RIGHT, {"clipboard": 0.33, "pedalboard": 0.72}.get(ui_style, 1.0), true)
 	if is_instance_valid(tuner): tuner.set_ui_font(theme.default_font)
 	if is_instance_valid(game_highway): game_highway.set_ui_font(theme.default_font)
 	if is_instance_valid(home_menu):
@@ -1123,8 +1492,7 @@ func _apply_ui_theme(rebuild := true) -> void:
 		home_menu.set("style_id", ui_style)
 		for button in home_menu.get_children():
 			if button is Button: _set_string_badge(button, int(button.get_meta("string_shortcut", 0)))
-	if is_instance_valid(ui_style_select):
-		ui_style_select.select(UIThemeLibrary.STYLES.find(ui_style))
+	if is_instance_valid(ui_style_select): ui_style_select.select(_theme_style_choices().keys().find(_theme_style_id))
 	for role in ui_color_buttons:
 		ui_color_buttons[role].color = _ui_colors()[role]
 	_style_home_typography()
@@ -1132,6 +1500,9 @@ func _apply_ui_theme(rebuild := true) -> void:
 	_apply_typography()
 	_refresh_player_ui()
 	if _onboarding_visible(): _sync_onboarding_guide()
+	if not _external_style.is_empty():
+		var layout_error := _external_layout.apply_layout(self, _external_style)
+		if not layout_error.is_empty(): push_warning(layout_error)
 
 
 func _style_home_typography() -> void:
@@ -1141,8 +1512,8 @@ func _style_home_typography() -> void:
 	var previous_fonts: Array[Font] = []
 	for button in home_menu._buttons():
 		previous_fonts.append(button.get_theme_font("font"))
-		var font_size := maxi(1, floori((20.0 if ui_style == "vinyl" else 24.0) * home_menu._reference_scale()))
-		if current_language == "en":
+		var font_size := _role_size("button") if ui_style == "external" else maxi(1, floori((20.0 if ui_style == "vinyl" else 24.0) * home_menu.reference_scale()))
+		if current_language in ["en", "fr", "es", "fi"]:
 			var caption_font := FontVariation.new()
 			caption_font.base_font = theme.default_font
 			caption_font.spacing_glyph = {"ticket": 1, "vinyl": 0, "staff": 1}.get(ui_style, 0)
@@ -1164,15 +1535,25 @@ func _apply_ui_colors(node: Node, colors: Dictionary = {}) -> void:
 	elif node is RichTextLabel and node.has_meta("ui_color_role"):
 		node.add_theme_color_override("default_color", colors[str(node.get_meta("ui_color_role"))])
 	if node is PanelContainer and node.has_meta("ui_panel"):
-		var panel_style: StyleBox = UIThemeLibrary.settings_panel_style(ui_style, ui_color_overrides) if node.has_meta("settings_panel") else UIThemeLibrary.panel_style(ui_style, ui_color_overrides)
-		if node.has_meta("pause_panel"):
-			panel_style = UIThemeLibrary.pause_panel_style(ui_style, ui_color_overrides, node.has_meta("translucent_pause_panel"))
+		var panel_style := _ui_panel_style(node)
 		if node.has_meta("onboarding_surface") and ui_style in ["ticket", "staff", "vinyl"]:
 			panel_style.fill = Color(panel_style.fill, 0.96)
 		node.add_theme_stylebox_override("panel", panel_style)
 	if node == game_progress:
 		node.queue_redraw()
 	for child in node.get_children(): _apply_ui_colors(child, colors)
+
+
+func _ui_panel_style(node: Control) -> StyleBox:
+	var in_settings := node.has_meta("settings_panel")
+	if not _external_style.is_empty():
+		var custom_panel := ExternalUiStyle.panel_style(_external_style, "settings" if in_settings else "panel")
+		if custom_panel != null: return custom_panel
+	var overrides := _current_palette_overrides()
+	if in_settings: return UIThemeLibrary.settings_panel_style(ui_style, overrides)
+	if node.has_meta("pause_panel"):
+		return UIThemeLibrary.pause_panel_style(ui_style, overrides, node.has_meta("translucent_pause_panel"))
+	return UIThemeLibrary.panel_style(ui_style, overrides)
 
 
 func _label(text: String, font_size := 16, color := INK) -> Label:
@@ -1205,47 +1586,39 @@ func _row(parent: Node) -> HBoxContainer:
 	return box
 
 
-func _button(text: String, parent: Node, action: Callable, row_scene: PackedScene = null) -> Button:
-	var navigation_action := "back" if "返回上一页" in text else ("home" if "返回主菜单" in text else "")
-	if not navigation_action.is_empty():
-		var navigation_button := NavigationButton.instantiate() as Button
-		parent.add_child(navigation_button)
-		_bind_navigation_button(navigation_button, navigation_action)
-		return navigation_button
+func _button(text: String, parent: Node, action: Callable, menu_string := 0, row_scene: PackedScene = null) -> Button:
 	var button := row_scene.instantiate() as Button if row_scene != null else Button.new()
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_bind_action_button(button, text, action)
+	if menu_string > 0: button.set_meta("menu_string", menu_string)
+	button.text = text
+	_bind_action_button(button, action, 0)
 	parent.add_child(button)
 	return button
 
 
-func _bind_action_button(button: Button, text: String, action: Callable) -> void:
+func _bind_action_button(button: Button, action: Callable, resize_flags: int = CONNECT_DEFERRED) -> void:
 	UISelection.bind_pointer(button)
-	button.resized.connect(func() -> void: _style_action_button(button))
-	_set_text(button, text)
+	_enable_menu_string(button)
+	button.resized.connect(_style_action_button.bind(button), resize_flags)
+	# Scene text may already be localized when the button is bound.
+	var caption: Dictionary = button.get_meta("i18n_text", {})
+	_set_text(button, str(caption.get("source", button.text)), caption.get("values"))
 	button.pressed.connect(func() -> void:
 		_play_menu_button_sound(button)
 		action.call())
 	_style_action_button.call_deferred(button)
 
 
-func _bind_navigation_button(button: Button, action: String) -> void:
+func _bind_navigation_button(button: Button) -> void:
 	if button.get_meta("navigation_bound", false): return
 	button.set_meta("navigation_bound", true)
-	button.set_meta("navigation_action", action)
 	button.theme_type_variation = "NavigationButton"
 	button.custom_minimum_size.y = 60
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	if action == "settings": button.set_meta("string_shortcut", 5)
-	UISelection.bind_pointer(button)
-	button.resized.connect(func() -> void: _style_action_button.call_deferred(button))
-	_set_text(button, "返回上一页 · 4弦" if action == "back" else ("设置 · 5弦" if action == "settings" else "返回主菜单 · 6弦"))
-	button.pressed.connect(func() -> void:
-		_play_menu_button_sound(button)
-		if action == "back": _go_back()
-		elif action == "settings": _open_pause_settings()
-		else: _show_page("home"))
-	_style_action_button.call_deferred(button)
+	match button.get_meta("navigation_action"):
+		"back": _bind_action_button(button, _go_back)
+		"settings": _bind_action_button(button, _open_pause_settings)
+		"home": _bind_action_button(button, _show_page.bind("home"))
 
 
 func _play_menu_button_sound(button: Button) -> void:
@@ -1258,15 +1631,17 @@ func _play_menu_button_sound(button: Button) -> void:
 
 
 func _button_sound_string(button: BaseButton) -> int:
-	match str(button.get_meta("navigation_action", "")):
-		"back": return 4
-		"home": return 6
+	if _is_editor_library(): return 0
+	if button.get_meta("navigation_action", "") in ["back", "home"]:
+		return int(button.get_meta("menu_string", 0))
 	return int(button.get_meta("string_shortcut", 0))
 
 
 func _register_unmarked_button_sound(node: Node) -> void:
 	if not node is BaseButton or not is_ancestor_of(node): return
 	var button := node as BaseButton
+	if button.has_meta("menu_cue_bound"): return
+	button.set_meta("menu_cue_bound", true)
 	button.pressed.connect(func() -> void:
 		if not is_instance_valid(button) or button.disabled or _guitar_menu_activation or not is_instance_valid(menu_string_sound): return
 		if _button_sound_string(button) == 0:
@@ -1284,8 +1659,10 @@ func _activate_guitar_menu_button(button: Button) -> void:
 		_guitar_menu_activation = previous
 
 
-func _focus_visible_button(button: Button) -> void:
-	if is_instance_valid(button) and button.is_visible_in_tree() and not button.disabled:
+func _focus_visible_button(candidate: Variant) -> void:
+	if not is_instance_valid(candidate): return
+	var button := candidate as Button
+	if button != null and not button.is_queued_for_deletion() and button.is_visible_in_tree() and not button.disabled:
 		UISelection.focus(button)
 
 
@@ -1307,7 +1684,7 @@ func _panel(parent: Node) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.set_meta("ui_panel", true)
-	panel.add_theme_stylebox_override("panel", UIThemeLibrary.panel_style(ui_style, ui_color_overrides))
+	panel.add_theme_stylebox_override("panel", _ui_panel_style(panel))
 	parent.add_child(panel)
 	return _column(panel)
 
@@ -1348,7 +1725,7 @@ func _set_selected_bpm(value: float) -> void:
 		_pause_snapshot = {}
 		feel.set_paused_bpm(_selected_bpm)
 		if career != null:
-			career.note_tempo(_selected_bpm, feel.beat_at_time(feel._now()))
+			career.note_tempo(_selected_bpm, feel.current_beat())
 	if not selected_song.is_empty():
 		_update_song_info()
 		_refresh_score_preview()
@@ -1356,7 +1733,7 @@ func _set_selected_bpm(value: float) -> void:
 
 
 func _song_default_bpm() -> float:
-	return clampf(float(selected_song.get("backing", {}).get("bpm", _selected_song_track().get("bpm", 60))), 30, 999)
+	return ChartLibrary.default_bpm(selected_song, _selected_song_track())
 
 
 func _restore_default_bpm() -> void:
@@ -1366,16 +1743,6 @@ func _restore_default_bpm() -> void:
 	# A focused SpinBox retains pending text even when its value is set again.
 	field.get_line_edit().text = str(roundi(default_bpm))
 	_set_selected_bpm(default_bpm)
-
-
-func _bind_bpm_reset(button: Button) -> void:
-	_set_text(button, "恢复默认 BPM · 1弦")
-	UISelection.bind_pointer(button)
-	button.resized.connect(func() -> void: _style_action_button.call_deferred(button))
-	button.pressed.connect(func() -> void:
-		_play_menu_button_sound(button)
-		_restore_default_bpm())
-	_style_action_button.call_deferred(button)
 
 
 func _scaled_track(track: Dictionary) -> Dictionary:
@@ -1399,20 +1766,8 @@ func _has_backing() -> bool:
 	return not str(_backing_song().get("backing", {}).get("import_manifest", "")).is_empty()
 
 
-func _backing_key_for(song: Dictionary, bpm: float) -> String:
-	var backing: Dictionary = song.get("backing", {})
-	var manifest := str(backing.get("import_manifest", ""))
-	if manifest.is_empty(): return ""
-	if _backing_generation.is_empty():
-		for path in ["res://tools/prepare_backing.py", "res://tools/backing_render.c", "res://tools/auto_backing_alignment.py", "res://tools/alignment_features.c", "res://assets/audio/soundfonts/sonivox.sf2"]:
-			var source := AppIdentity.file_path(path)
-			if FileAccess.file_exists(source): _backing_generation += FileAccess.get_sha256(source)
-	var audio: Dictionary = backing.get("external_audio", {})
-	return (manifest + "|" + JSON.stringify(audio) + "|" + str(bpm) + "|" + _backing_generation).sha256_text()
-
-
 func _backing_key() -> String:
-	return _backing_key_for(_backing_song(), _selected_bpm)
+	return _backing_preparation.key_for(_backing_song(), _selected_bpm)
 
 
 func _backing_is_ready() -> bool:
@@ -1428,26 +1783,32 @@ func _backing_can_play() -> bool:
 	return true
 
 
-func _backing_python() -> String:
-	if OS.has_feature(AppIdentity.WINDOWS_PLAYTEST):
-		return AppIdentity.file_path("res://runtime/python/python.exe")
-	var configured := OS.get_environment("GUGU_GROOVE_PYTHON")
-	if not configured.is_empty(): return configured
-	return "python" if OS.get_name() == "Windows" else "/usr/bin/python3"
+func _backing_can_begin_count_in() -> bool:
+	return _backing_can_play() or _backing_failed_key != _backing_key()
 
 
-func _prepared_backing_path(key: String) -> String:
-	return ProjectSettings.globalize_path(backing_cache_root.path_join(key).path_join("backing.json"))
-
-
-func _prepared_backing(key: String) -> Dictionary:
-	var path := _prepared_backing_path(key)
-	if not FileAccess.file_exists(path): return {}
-	var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not value is Dictionary or not bool(value.get("ok", false)) or int(value.get("version", 0)) != 5: return {}
-	for track: Dictionary in value.get("tracks", []):
-		if not FileAccess.file_exists(str(track.get("audio_path", ""))): return {}
-	return value
+func _finish_pending_song_start() -> void:
+	if not feel.awaiting_start_backing or current_page != "game" or interaction_state != InteractionState.TESTING or not feel.follow_active:
+		return
+	var ready := _backing_can_play()
+	if not ready and _backing_failed_key == _backing_key():
+		_show_page("song_detail")
+		_update_song_info()
+		return
+	# Keep the four clicks on the original clock. A genuinely late load
+	# freezes before the downbeat so neither the backing nor a note is skipped.
+	if not feel.paused and feel._now() >= feel.count_in_until:
+		if feel.pause_follow(feel.count_in_until - 1) and _recording_attempt != null and not _recording_attempt.audio_only:
+			_stop_diagnostic_recording("backing_start_wait", true)
+	if ready:
+		feel.awaiting_start_backing = false
+		if feel.paused:
+			feel.resume_follow()
+			notice.hide()
+			_begin_diagnostic_recording()
+	elif feel.paused and not notice.visible:
+		_set_text(notice, "导入音频…")
+		notice.show()
 
 
 func _clear_library_backing() -> void:
@@ -1459,14 +1820,20 @@ func _clear_library_backing() -> void:
 	if is_instance_valid(backing_player): backing_player.clear()
 
 
+func _has_retained_backing(key: String, bpm: float) -> bool:
+	if key.is_empty(): return false
+	if backing_player.is_loading(): return key in [_backing_preview_key, _backing_loading_key]
+	return key in [_backing_preview_key, _backing_ready_key] and backing_player.is_prepared_for(bpm)
+
+
 func _preload_library_backing(song: Dictionary) -> void:
 	if current_page != "songs" or not is_instance_valid(backing_player): return
-	var bpm := clampf(float(song.get("backing", {}).get("bpm", 60)), 30, 999)
-	var key := _backing_key_for(song, bpm)
+	var bpm := ChartLibrary.default_bpm(song, _preview_track(song))
+	var key := _backing_preparation.key_for(song, bpm)
 	if key == _backing_preview_key: return
 	# Returning from song detail keeps the selected song's stems in the player.
 	# Reloading large WAVs here stalls the output mixer during the navigation cue.
-	if not key.is_empty() and (key == _backing_loading_key or key == _backing_ready_key):
+	if _has_retained_backing(key, bpm):
 		_backing_preview_key = key
 		_backing_preview_alignment = _backing_alignment.duplicate(true)
 		_backing_loading_key = ""
@@ -1474,7 +1841,7 @@ func _preload_library_backing(song: Dictionary) -> void:
 		return
 	_clear_library_backing()
 	if key.is_empty(): return
-	var cached := _prepared_backing(key)
+	var cached := _backing_preparation.prepared_manifest(key)
 	if cached.is_empty(): return
 	_backing_preview_key = key
 	_backing_preview_alignment = cached.get("alignment", {}).duplicate(true)
@@ -1484,39 +1851,21 @@ func _preload_library_backing(song: Dictionary) -> void:
 	backing_player.request_prepared(cached)
 
 
-func _enqueue_backing(song: Dictionary, priority := false, bpm := 0.0) -> void:
-	var backing: Dictionary = song.get("backing", {})
-	if str(backing.get("import_manifest", "")).is_empty(): return
-	if bpm <= 0: bpm = float(backing.get("bpm", 60))
-	var key := _backing_key_for(song, bpm)
-	if key == _backing_job_key and _backing_pid > 0: return
-	if _backing_background_failures.has(key) or not _prepared_backing(key).is_empty(): return
-	for index in range(_backing_queue.size() - 1, -1, -1):
-		if _backing_queue[index].key == key:
-			if not priority: return
-			_backing_queue.remove_at(index)
-	var job := {"key": key, "manifest": str(backing["import_manifest"]), "bpm": bpm}
-	if priority: _backing_queue.push_front(job)
-	else: _backing_queue.append(job)
-
-
 func _start_backing_job() -> void:
-	if _backing_pid > 0 or _backing_queue.is_empty(): return
-	if current_page in ["game", "calibration"] and not feel.paused and feel.phase != "complete": return
-	var job: Dictionary = _backing_queue.pop_front()
-	_backing_job_key = str(job.key)
-	_backing_job_folder = ProjectSettings.globalize_path(backing_cache_root.path_join(_backing_job_key))
-	_backing_pid = OS.create_process(_backing_python(), PackedStringArray([
-		AppIdentity.file_path("res://tools/prepare_backing.py"),
-		"--song-import", str(job.manifest), "--bpm", str(job.bpm), "--output", _backing_job_folder]))
-	if _backing_pid < 0:
-		_backing_background_failures[_backing_job_key] = true
-		if _backing_job_key == _backing_key():
-			_backing_failed_key = _backing_job_key
-			_backing_error = "无法启动伴奏准备程序，请检查 Python 和 C 编译器配置。"
+	if current_page in ["game", "calibration"] and not feel.paused and feel.phase != "complete" and not feel.awaiting_start_backing: return
+	_backing_preparation.start_next()
+
+
+func _on_backing_launch_failed(key: String) -> void:
+	if key == _backing_key():
+		_backing_failed_key = key
+		_backing_error = "无法启动伴奏准备程序，请检查 Python 和 C 编译器配置。"
 
 
 func _request_backing_preparation() -> void:
+	# This player loads only the active song and tempo. A queued request for a
+	# previous song or BPM should never become the next render.
+	_backing_preparation.clear_queue()
 	if not _has_backing() or not is_instance_valid(backing_player):
 		_update_backing_status()
 		return
@@ -1524,22 +1873,22 @@ func _request_backing_preparation() -> void:
 	if (key == _backing_ready_key and backing_player.is_prepared_for(_selected_bpm)) or key == _backing_loading_key or key == _backing_failed_key:
 		_update_backing_status()
 		return
-	if _backing_background_failures.has(key):
+	if _backing_preparation.has_failed(key):
 		_backing_failed_key = key
 		_backing_error = "伴奏准备失败，请检查本地组件和曲谱文件。"
 		_update_backing_status()
 		return
-	var cached := _prepared_backing(key)
+	var cached := _backing_preparation.prepared_manifest(key)
 	if not cached.is_empty():
 		_backing_loading_key = key
 		_backing_alignment = cached.get("alignment", {}).duplicate(true)
 		_backing_error = ""
 		backing_player.request_prepared(cached)
 	else:
-		_enqueue_backing(_backing_song(), true, _selected_bpm)
+		_backing_preparation.enqueue(_backing_song(), true, _selected_bpm)
 		_start_backing_job()
 	_update_backing_status()
-	if is_instance_valid(song_start) and current_page == "song_detail": song_start.disabled = not _backing_can_play() or not bool(_selected_song_track().get("playable", false))
+	if is_instance_valid(song_start) and current_page == "song_detail": song_start.disabled = not _backing_can_begin_count_in() or not bool(_selected_song_track().get("playable", false))
 
 
 func _poll_backing_preparation() -> void:
@@ -1557,33 +1906,29 @@ func _poll_backing_preparation() -> void:
 				_backing_error = "伴奏准备失败，请检查本地组件和曲谱文件。"
 				push_warning("Backing audio load failed: %s" % backing_player.error)
 			_update_song_info()
-	if _backing_pid > 0 and not OS.is_process_running(_backing_pid):
-		_backing_pid = -1
-		var result := _prepared_backing(_backing_job_key)
-		if result.is_empty():
-			_backing_background_failures[_backing_job_key] = true
-			var path := _prepared_backing_path(_backing_job_key)
-			var failure: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else {}
-			var detail := str(failure.get("error", "")) if failure is Dictionary else ""
-			push_warning("Backing preparation failed (%s): %s" % [_backing_job_key, detail if not detail.is_empty() else "No valid prepared backing manifest."])
-		if _backing_job_key == _backing_key() and _has_backing():
-			if not result.is_empty():
-				_backing_loading_key = _backing_job_key
-				_backing_alignment = result.get("alignment", {}).duplicate(true)
-				_backing_error = ""
-				backing_player.request_prepared(result)
-			else:
-				_backing_failed_key = _backing_job_key
-				_backing_error = "伴奏准备失败，请检查本地组件和曲谱文件。"
-			if not selected_song.is_empty(): _update_song_info()
-		_request_backing_preparation()
-		if current_page == "songs": _update_library_preview()
+	_backing_preparation.poll()
+	_finish_pending_song_start()
 	if _restart_when_backing_ready:
 		if current_page != "game" or (interaction_state != InteractionState.PAUSED and feel.phase != "complete") or _backing_failed_key == _backing_key():
 			_restart_when_backing_ready = false
 		elif feel.capture_active and not feel.calibrating and _backing_can_play():
 			_restart_game()
 	_start_backing_job()
+
+
+func _on_backing_preparation_finished(key: String, result: Dictionary) -> void:
+	if key == _backing_key() and _has_backing():
+		if not result.is_empty():
+			_backing_loading_key = key
+			_backing_alignment = result.get("alignment", {}).duplicate(true)
+			_backing_error = ""
+			backing_player.request_prepared(result)
+		else:
+			_backing_failed_key = key
+			_backing_error = "伴奏准备失败，请检查本地组件和曲谱文件。"
+		if not selected_song.is_empty(): _update_song_info()
+	_request_backing_preparation()
+	if current_page == "songs": _update_library_preview()
 
 
 func _on_mix_changed(id: String, enabled: bool, volume: float) -> void:
@@ -1641,7 +1986,7 @@ func _preview_mix_track(id: String, volume: float) -> void:
 	if backing_player.preview_track_id == id:
 		_stop_track_preview()
 		return
-	var from_seconds: float = score_preview.selected_start_seconds() if preparing else _paused_song_seconds()
+	var from_seconds: float = score_preview.preview_start_seconds() if preparing else _paused_song_seconds()
 	if not backing_player.start_preview(id, from_seconds, volume):
 		_on_backing_preview_changed(backing_player.preview_track_id)
 
@@ -1657,8 +2002,8 @@ func _preview_mix(restart_at_selection := false) -> void:
 	if not (preparing or paused_song) or not _has_backing() or not _backing_is_ready():
 		_on_mix_preview_changed(false)
 		return
-	var from_seconds: float = score_preview.selected_start_seconds() if preparing else _paused_song_seconds()
-	var restarting := preparing and restart_at_selection and from_seconds >= 0.0
+	var from_seconds: float = score_preview.preview_start_seconds() if preparing else _paused_song_seconds()
+	var restarting: bool = preparing and restart_at_selection and score_preview.selected_start_seconds() >= 0.0
 	if not restarting and (backing_player.mix_preview_active or (preparing and not backing_player.preview_track_id.is_empty())):
 		_stop_track_preview()
 		return
@@ -1667,7 +2012,7 @@ func _preview_mix(restart_at_selection := false) -> void:
 
 
 func _paused_song_seconds() -> float:
-	return maxf(0.0, float(feel._now() - feel.chart_start_usec) / 1000000.0)
+	return feel.current_song_seconds()
 
 
 func _on_mix_preview_changed(active: bool) -> void:
@@ -1732,8 +2077,10 @@ func _update_backing_status() -> void:
 	var message := "伴奏已就绪" if _backing_is_ready() else ("导入音频…" if _backing_error.is_empty() else _backing_error)
 	if has_backing and not _backing_is_ready() and _backing_can_play(): message = "伴奏已静音"
 	if _backing_is_ready():
-		for state: Dictionary in _backing_alignment.values():
-			if state.get("status", "") == "uncertain": message = "伴奏已就绪 · 无法确认录音起点"
+		for id: String in _backing_alignment:
+			if bool(_mix_settings.get(id, {}).get("enabled", false)) and _backing_alignment[id].get("status", "") == "uncertain":
+				message = "伴奏已就绪 · 无法确认录音起点"
+				break
 	if is_instance_valid(backing_status):
 		_set_text(backing_status, message if has_backing else "")
 	if is_instance_valid(pause_backing_status):
@@ -1743,6 +2090,7 @@ func _update_backing_status() -> void:
 
 func _build_tuner(parent: Node) -> void:
 	tuner = Tuner.new()
+	tuner.music_display = music_display
 	tuner.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(tuner)
 
@@ -1761,17 +2109,10 @@ func _on_chord_voice_omitted(note: Dictionary) -> void:
 	if _game_recording == null: return
 	var id := int(note["id"])
 	if not _recorded_target_ids.has(id):
-		for scheduled in feel.target_notes:
-			if int(scheduled["id"]) != id: continue
-			var target := scheduled.duplicate()
-			target["loop_round"] = feel.loop_round
-			target["wait_mode"] = feel.wait_mode
-			target["chart_due_usec"] = note["due_usec"]
-			target["due_usec"] = int(note["due_usec"]) + feel._wait_shift_usec
-			target["arrival_wall_usec"] = target["due_usec"]
+		var target: Dictionary = feel.recording_target_for_event(id, int(note["due_usec"]))
+		if not target.is_empty():
 			_write_game_event("target", {"note": target})
 			_recorded_target_ids[id] = true
-			break
 	var event := note.duplicate()
 	event["chart_due_usec"] = note["due_usec"]
 	_write_game_event("chord_voice_omitted", event)
@@ -1783,91 +2124,62 @@ func _on_judged(event: Dictionary) -> void:
 		_write_game_event("judge", event)
 		return
 	_write_recording_targets()
-	var value := event.duplicate()
-	var chart_due := int(event.get("due_usec", feel._now()))
-	value["chart_due_usec"] = chart_due
-	value["due_usec"] = chart_due + feel._wait_shift_usec
-	value["loop_round"] = feel.loop_round
-	value["wait_mode"] = feel.wait_mode
+	var value: Dictionary = feel.recording_practice_judgment(event)
 	var id := int(event.get("id", -1))
 	# Log resolved targets using actual scheduled IDs. Pending future waits
 	# have no predictable wall-clock due time, even if the beat is known.
 	if id >= 0 and event.get("grade") != "WRONG" and not _recorded_target_ids.has(id):
-		for target in feel.target_notes:
-			if int(target["id"]) != id: continue
-			var note := target.duplicate()
-			note["chart_due_usec"] = chart_due
-			note["arrival_wall_usec"] = value["due_usec"]
-			note["wait_mode"] = feel.wait_mode
-			note["loop_round"] = feel.loop_round
-			# A wait never grades arrival lateness. Use the accepted pitch/onset
-			# as the WAV inspection anchor, keeping the original arrival separately.
-			note["due_usec"] = value["due_usec"]
-			if feel.wait_mode and event.get("reason") != "score_conflict":
-				note["due_usec"] = int(event.get("input_wall_usec", int(feel.clock_usec.call())))
+		var note: Dictionary = feel.recording_target_for_event(id, int(value["chart_due_usec"]), event)
+		if not note.is_empty():
 			_write_game_event("target", {"note": note})
 			_recorded_target_ids[id] = true
-			break
 	_write_game_event("judge", value)
 
 
-func _write_game_event(type: String, event: Dictionary = {}) -> void:
+func _write_game_event(type: String, event: Dictionary = {}, packet_received_usec := -1) -> void:
 	if _game_recording == null: return
-	var value := event.duplicate()
-	if type == "pitch" and event.has("received_usec"):
+	var tick := Time.get_ticks_usec()
+	var value := event.duplicate(true)
+	value.erase("token")
+	if packet_received_usec >= 0:
+		value["input_received_usec"] = packet_received_usec
+	elif event.has("received_usec"):
 		value["input_received_usec"] = event["received_usec"]
 	if type == "pitch" and value.get("causal_model", {}).has("logits"):
 		# This dictionary is also consumed by live judgment. Copy its model
 		# before removing only the vector already saved by the native recorder.
-		var model: Dictionary = value["causal_model"].duplicate()
-		model.erase("logits")
-		value["causal_model"] = model
+		value["causal_model"].erase("logits")
 	value["type"] = type
-	value["received_usec"] = Time.get_ticks_usec()
-	var line := JSON.stringify(value, "", false)
-	if _recording_header_thread != null:
-		_recording_queued_lines.append(line)
-	else:
-		_game_recording.store_line(line)
+	value["received_usec"] = tick
+	_game_recording.append(value)
 
 
-static func _write_recording_header(file: FileAccess, header: Dictionary, directory: String, chart: Dictionary) -> String:
-	var error := RecordingSession.write_chart_snapshot(directory, chart) if not chart.is_empty() else ""
-	file.store_line(JSON.stringify(header, "", false))
-	file.flush()
-	if file.get_error() != OK:
-		return "Could not write %s: %s" % [file.get_path().get_file(), error_string(file.get_error())]
-	return error
-
-
-func _poll_recording_header(wait := false) -> void:
-	if _recording_header_thread == null or (not wait and _recording_header_thread.is_alive()): return
-	var error: String = _recording_header_thread.wait_to_finish()
-	_recording_header_thread = null
-	# Main owns all later writes. Drain the short prefix in the order in which
-	# events arrived, including the initial practice transport anchor.
-	for line in _recording_queued_lines:
-		_game_recording.store_line(line)
-	if not _recording_queued_lines.is_empty(): _game_recording.flush()
-	_recording_queued_lines.clear()
-	if _recording_active_acknowledged:
-		_recording_active_acknowledged = false
-		_recording_busy = false
-		_set_text(calibration_record_status, "诊断录音中")
-	if not error.is_empty(): _report_recording_write_error(error)
+func _poll_recording_traces(wait := false) -> void:
+	if _recording_traces.is_empty(): return
+	for path: String in _recording_traces.keys():
+		var entry: Dictionary = _recording_traces[path]
+		var writer: RecordingTrace = entry["writer"]
+		if not wait and writer.is_writing(): continue
+		var error := writer.join()
+		_recording_traces.erase(path)
+		if writer == _game_recording:
+			_game_recording = null
+			probe.record_observations = false
+		if not error.is_empty():
+			entry["session"].mark_trace_error(path, error)
+			_report_recording_write_error(error)
 
 
 func _report_recording_write_error(error: String) -> void:
-	_set_text(calibration_record_status, "无法创建判定诊断文件")
-	_set_text(diagnostic_settings_status, "无法创建判定诊断文件")
+	_set_text(calibration_record_status, "recording.archive.incomplete")
+	_set_text(diagnostic_settings_status, "recording.archive.incomplete")
 	push_warning(error)
 
 
 func _close_recording_trace() -> void:
-	_recording_active_acknowledged = false
-	_poll_recording_header(true)
+	if is_instance_valid(probe): probe.record_observations = false
 	if _game_recording == null: return
-	_game_recording.close()
+	_game_recording.seal()
 	_game_recording = null
 
 
@@ -1881,68 +2193,36 @@ func _flush_unclaimed_recording_chart() -> void:
 
 
 func _open_recordings_folder() -> void:
-	var folder := ProjectSettings.globalize_path(diagnostic_recordings_folder)
-	DirAccess.make_dir_recursive_absolute(folder)
-	OS.shell_open(folder)
+	var folder := _recordings_path()
+	if DirAccess.make_dir_recursive_absolute(folder) == OK: OS.shell_open(folder)
 
 
-func _launch_take_analysis(path: String) -> void:
-	var report := path.get_basename() + ".analysis.md"
-	if _analysis_jobs.has(report): return
-	var process := OS.create_process(_backing_python(), PackedStringArray([AppIdentity.file_path("res://tools/analyze_calibration_recording.py"), path, "--game", path.get_basename() + ".game.jsonl"]))
-	_analysis_jobs[report] = process
-
-
-func _recover_recording_reports() -> void:
-	var base := ProjectSettings.globalize_path(diagnostic_recordings_folder)
-	var directory := DirAccess.open(base)
-	if directory == null: return
-	# Snapshot pre-existing folders. A new attempt in this game owns a new folder.
-	_recovery_folders.clear()
-	_recovery_next = 0
-	for folder_name in directory.get_directories():
-		_recovery_folders.append(base.path_join(folder_name))
-	_recovery_folders.reverse() # Recently interrupted takes get repaired first.
-
-
-func _poll_recording_recovery() -> void:
-	# Apply repairs and launch offline analysis only when the player is free.
-	if current_page in ["game", "calibration", "latency", "tuner"]: return
-	if is_instance_valid(backing_player) and backing_player.is_loading(): return
-	if _recovery_thread != null:
-		if _recovery_thread.is_alive(): return
-		var plan: Dictionary = _recovery_thread.wait_to_finish()
-		_recovery_thread = null
-		if not plan.is_empty():
-			var session := RecordingSession.new()
-			session.folder = _recovery_folder
-			session.manifest = plan.manifest
-			for repair: Dictionary in plan.finalizations:
-				session.finish_take(repair.path, repair.status)
-			for path: String in plan.analyses: _launch_take_analysis(path)
-			_session_reports_pending[_recovery_folder] = true
-	if _recovery_next >= _recovery_folders.size(): return
-	# A scan reads one historical report at a time. Give the current song, its
-	# backing preparation and fresh analyses priority over unrelated history.
-	if not _analysis_jobs.is_empty(): return
-	_recovery_folder = _recovery_folders[_recovery_next]
-	_recovery_next += 1
-	# The live attempt and its subprocesses finalize their own reports.
-	if _recording_attempt != null and _recording_attempt.folder == _recovery_folder: return
-	for path: String in _recording_owners:
-		if path.get_base_dir() == _recovery_folder: return
-	var worker := Thread.new()
-	if worker.start(RecordingSession.inspect_reports.bind(_recovery_folder), Thread.PRIORITY_LOW) == OK:
-		_recovery_thread = worker
-	else:
-		_recovery_next -= 1
+func _recordings_path() -> String:
+	return ProjectSettings.globalize_path(diagnostic_recordings_folder)
 
 
 func _recording_summary() -> Dictionary:
-	var result: Dictionary = (feel.summary if feel.phase == "complete" else feel.performance_result()).duplicate()
-	result.merge({"combo": feel.combo, "phase": feel.phase, "beat": feel.beat_at_time(feel._now()),
-		"scoring": feel.scoring_snapshot()}, true)
-	return result
+	return feel.recording_result_snapshot()
+
+
+func _select_recording_to_analyze() -> void:
+	if not is_instance_valid(_recording_analysis_dialog):
+		_recording_analysis_dialog = FileDialog.new()
+		_recording_analysis_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+		_recording_analysis_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_recording_analysis_dialog.use_native_dialog = true
+		_recording_analysis_dialog.dir_selected.connect(_request_recording_analysis)
+		add_child(_recording_analysis_dialog)
+	_set_text(_recording_analysis_dialog, "recording.analysis.choose", null, "title")
+	_recording_analysis_dialog.current_dir = _recordings_path()
+	_recording_analysis_dialog.popup_centered_ratio(0.65)
+
+
+func _request_recording_analysis(folder: String) -> void:
+	if _recording_reports.request_analysis(folder):
+		_set_text(diagnostic_settings_status, "recording.analysis.requested")
+	else:
+		_set_text(diagnostic_settings_status, "recording.analysis.unavailable")
 
 
 func _ensure_recording_attempt() -> bool:
@@ -1951,14 +2231,35 @@ func _ensure_recording_attempt() -> bool:
 	var config: Dictionary = input_settings[0]
 	var device: OptionButton = config["device"]
 	var selected: Dictionary = device.get_item_metadata(device.selected) if device.selected >= 0 else {}
+	var attempt := RecordingSession.new()
+	if not diagnostic_record_switch.button_pressed:
+		if not attempt.begin(_recordings_path(), title, {"input": {"device": selected}}, false, true):
+			_show_recording_error(tr("无法创建录音文件夹"))
+			push_warning(attempt.error)
+			return false
+		_recording_attempt = attempt
+		return true
+	var lanes: Array = probe.last_frame.get("lanes", [])
+	var lane: Dictionary = lanes[0] if not lanes.is_empty() else {}
 	var input := {"device": selected.duplicate(true), "channel": config["channel"].selected,
-		"sample_rate_requested": _capture_rate_requested, "sample_rate_actual": _selected_rate(),
+		"driver": "simulation" if probe.simulation else "Core Audio" if OS.get_name() == "macOS" else "WASAPI" if OS.get_name() == "Windows" else null,
+		"sample_rate_requested": _capture_rate_requested, "sample_rate_actual": lane.get("rate"),
 		"buffer_requested": CAPTURE_BUFFERS[buffer_select.selected],
+		"buffer_actual": lane.get("buffer_frames"), "channel_actual": lane.get("channel"),
 		"analysis_window": [2048, 4096, 1024][window_select.selected], "noise_gate": _gate_settings()[0],
 		"extended_guitar": _capture_extended_guitar}
-	var attempt = RecordingSession.new()
+	var chart: Dictionary = feel.recording_chart_snapshot()
+	chart["song_title"] = title
+	var song_session := current_page == "game"
+	var track := {"id": active_track.get("id"), "name": active_track.get("name")} if song_session else {}
 	var metadata := {"mode": current_page, "song_path": active_song.get("path", "") if current_page == "game" else "",
+		"song_id": _selected_song_history_id if song_session else null, "track": track,
+		"practice": feel.recording_take_timing(),
 		"app_version": ProjectSettings.get_setting("application/config/version"), "simulation": probe.simulation,
+		"runtime": {"platform": OS.get_name(), "godot": Engine.get_version_info().get("string"), "native": probe.recording_build_identity()},
+		"recognition_engine_version": ProjectSettings.get_setting("audio/recognition/engine_version"),
+		"recognition": {"chords": _capture_chords, "low_legato_witness_requested": Probe.wait_low_legato_enabled(),
+			"low_legato_witness_active": lane.get("low_legato_witness"), "polyphonic_witness_requested": ProjectSettings.get_setting("audio/recognition/polyphonic_witness", true)},
 		"game_pitch_native_only_fields": GAME_PITCH_NATIVE_ONLY_FIELDS,
 		"game_pitch_clock_fields": GAME_PITCH_CLOCK_FIELDS,
 		"input": input, "bpm": feel.bpm, "timing_offset_ms": feel.active_timing_offset_ms,
@@ -1966,113 +2267,67 @@ func _ensure_recording_attempt() -> bool:
 		"backing": {"source_format": _backing_song().get("format", ""), "mix": _mix_settings.duplicate(true) if _has_backing() else {},
 			"prepared_bpm": backing_player.target_bpm if _has_backing() and is_instance_valid(backing_player) else 0.0,
 			"alignment": _backing_alignment.duplicate(true)},
-		"chart": {"notes": feel._song_notes if feel.uses_practice_transport else feel._chart, "tempo_map": feel._tempo_map,
-			"meter_map": feel.meter_map, "string_count": feel.string_count,
-			"tuning": feel.tuning, "practice_start_beat": feel.practice_start_beat,
-			"bpm": feel.bpm, "beats_per_bar": feel.beats_per_bar, "length_beats": feel._loop_beats,
-			"looping": feel._looping, "song_title": title}}
-	if feel.uses_practice_transport:
-		metadata["chart"]["length_beats"] = feel._song_end
-		metadata["chart"]["practice_start_beat"] = feel._song_start
-	var source: Array = metadata["chart"]["notes"]
-	var defer_chart := not _recording_busy and source.size() >= RECORDING_WORKER_MIN_NOTES
-	if not attempt.begin(ProjectSettings.globalize_path(diagnostic_recordings_folder), title, metadata, defer_chart):
+		"chart": chart}
+	if not attempt.begin(_recordings_path(), title, metadata, true):
 		_set_text(calibration_record_status, "无法创建录音文件夹")
 		_set_text(diagnostic_settings_status, "无法创建录音文件夹")
+		if current_page == "game": _show_recording_error(tr("无法创建录音文件夹"))
 		push_warning(attempt.error)
 		return false
 	_recording_attempt = attempt
-	if defer_chart:
-		_recording_initial_chart = metadata["chart"]
-		_recording_initial_chart["tempo_map"] = feel._tempo_map.duplicate(true)
-		_recording_initial_chart["meter_map"] = feel.meter_map.duplicate()
-		_recording_initial_chart["tuning"] = feel.tuning.duplicate()
-		var snapshot: Array[Dictionary] = []
-		# Judgment changes only the note dictionaries' top-level fields. The
-		# nested score annotations are read-only for both playback and recording.
-		for note: Dictionary in source: snapshot.append(note.duplicate())
-		_recording_initial_chart["notes"] = snapshot
+	_recording_initial_chart = chart
 	return true
 
 
 func _recording_targets() -> Array[Dictionary]:
-	var targets: Array[Dictionary] = []
-	if feel.uses_practice_transport: return targets
-	var completed: Dictionary = {}
-	for scheduled in feel.target_notes:
-		if str(scheduled.get("status", "pending")) != "pending": completed[int(scheduled["id"])] = true
-	var source: Array = feel.target_notes if feel._looping else feel._chart
-	var earliest := feel._now() - int((feel.active_timing_offset_ms + feel.active_hit_window_ms + Feel.DELIVERY_GRACE_MS) * 1000)
-	for index in range(source.size()):
-		var original: Dictionary = source[index]
-		var id := int(original.get("id", index))
-		if completed.has(id) or _recorded_target_ids.has(id): continue
-		var due_usec := feel.time_at_beat(float(original["beat"]))
-		if due_usec < earliest: continue
-		var note := original.duplicate()
-		note["id"] = id
-		note["due_usec"] = due_usec
-		note["duration_usec"] = feel.time_at_beat(float(note["beat"]) + float(note["duration_beats"])) - due_usec
-		targets.append(note)
-		_recorded_target_ids[id] = true
+	var targets: Array[Dictionary] = feel.recording_pending_targets(_recorded_target_ids)
+	for note in targets: _recorded_target_ids[note["id"]] = true
 	return targets
 
 
 func _write_recording_targets() -> void:
 	if _game_recording == null: return
 	if feel.uses_practice_transport:
-		var key := [feel.chart_revision, feel.waiting_for_input, feel._wait_shift_usec]
-		if key == _recorded_transport_key: return
-		_recorded_transport_key = key
-		var anchor := {"wall_usec": int(feel.clock_usec.call()), "chart_usec": feel._now(),
-			"chart_beat": feel.beat_at_time(feel._now()), "wait_shift_usec": feel._wait_shift_usec,
-			"wait_mode": feel.wait_mode, "loop_round": feel.loop_round, "loop_enabled": feel.loop_enabled,
-			"waiting": feel.waiting_for_input, "chart_revision": feel.chart_revision}
-		if feel.waiting_for_input:
-			anchor["wait_started_wall_usec"] = feel._wait_started_wall
-			var group: Array = []
-			for note in feel._next_wait_group(true):
-				group.append({"id": note["id"], "beat": note["beat"], "midi": note["midi"], "string": note["string"]})
-			anchor["waiting_targets"] = group
+		var anchor: Dictionary = feel.recording_transport_anchor_after(_recorded_transport_anchor)
+		if anchor.is_empty(): return
+		_recorded_transport_anchor = anchor
 		_write_game_event("practice_transport", anchor)
-	elif feel._looping:
+	elif feel.has_repeating_schedule():
 		for note in _recording_targets(): _write_game_event("target", {"note": note})
 
 
 func _begin_diagnostic_recording() -> void:
-	if current_page not in ["game", "calibration"] or not diagnostic_record_switch.button_pressed or feel.paused or not feel.follow_active or feel.phase == "complete": return
+	if current_page not in ["game", "calibration"] or not _recording_requested() or feel.paused or not feel.follow_active or feel.phase == "complete": return
 	if not _diagnostic_wav_path.is_empty(): return
 	if not _ensure_recording_attempt(): return
 	if _recording_busy:
 		_pending_recording_start = true
 		return
+	if _recording_attempt.audio_only:
+		_diagnostic_wav_path = _recording_attempt.next_take()
+		if _diagnostic_wav_path.is_empty():
+			_show_recording_error(tr("无法创建录音文件夹"))
+			return
+		_recording_owners[_diagnostic_wav_path] = _recording_attempt
+		_recording_busy = true
+		probe.record_audio_only(_diagnostic_wav_path)
+		return
 	_recorded_target_ids.clear()
-	_recorded_transport_key.clear()
+	_recorded_transport_anchor.clear()
 	var targets := _recording_targets()
-	var metadata := {"chart_start_usec": feel.chart_start_usec,
-		"count_in_until": feel.count_in_until, "clock_offset_seconds": probe.clock_offset_seconds,
+	var metadata: Dictionary = feel.recording_take_timing()
+	metadata.merge({"clock_offset_seconds": probe.clock_offset_seconds,
+		"clock_rtt_ms": probe.clock_rtt_ms if probe.clock_ready and is_finite(probe.clock_rtt_ms) else null,
+		"recognition_engine_version": ProjectSettings.get_setting("audio/recognition/engine_version"),
 		"game_pitch_native_only_fields": GAME_PITCH_NATIVE_ONLY_FIELDS,
 		"game_pitch_clock_fields": GAME_PITCH_CLOCK_FIELDS,
-		"clock_ready": probe.clock_ready, "bpm": feel.bpm, "timing_offset_ms": feel.active_timing_offset_ms,
-		"tempo_map": feel._tempo_map.duplicate(true), "timing_scale": feel.active_timing_scale,
-		"meter_map": feel.meter_map.duplicate(true), "string_count": feel.string_count,
-		"tuning": feel.tuning.duplicate(), "practice_start_beat": feel.practice_start_beat,
-		"hit_window_ms": feel.active_hit_window_ms, "delivery_grace_ms": Feel.DELIVERY_GRACE_MS,
+		"clock_ready": probe.clock_ready,
 		"targets": targets, "recording_start_usec": Time.get_ticks_usec(), "phase": current_page,
 		"song_title": _recording_attempt.manifest["song_title"], "session_folder": _recording_attempt.folder,
 		"simulation": probe.simulation, "scoring": feel.scoring_snapshot(),
 		"backing": {"mix": _mix_settings.duplicate(true) if _has_backing() else {},
 			"prepared_bpm": backing_player.target_bpm if _has_backing() and is_instance_valid(backing_player) else 0.0,
-			"alignment": _backing_alignment.duplicate(true)}}
-	if feel.uses_practice_transport:
-		metadata["practice_transport"] = true
-		metadata["wait_mode"] = feel.wait_mode
-		metadata["loop_enabled"] = feel.loop_enabled
-		metadata["loop_round"] = feel.loop_round
-		metadata["practice_end_beat"] = feel._loop_beats
-		metadata["chart_start_usec"] = feel.chart_start_usec + feel._wait_shift_usec
-		metadata["count_in_until"] = feel.count_in_until + feel._wait_shift_usec
-		if feel.wait_mode: metadata["timing_offset_ms"] = 0.0
+			"alignment": _backing_alignment.duplicate(true)}})
 	if current_page == "calibration":
 		metadata["metronome_output"] = {"device": AudioServer.output_device, "driver": AudioServer.get_driver_name(),
 			"driver_latency_ms": 1000.0 * AudioServer.get_output_latency(), "enabled_after_count_in": metronome.enabled}
@@ -2084,32 +2339,25 @@ func _begin_diagnostic_recording() -> void:
 	if _diagnostic_wav_path.is_empty():
 		_flush_unclaimed_recording_chart()
 		_set_text(diagnostic_settings_status, "无法创建判定诊断文件")
+		if current_page == "game": _show_recording_error(tr("无法创建判定诊断文件"))
 		return
 	_recording_owners[_diagnostic_wav_path] = _recording_attempt
 	metadata["wav_path"] = _diagnostic_wav_path
-	_game_recording = FileAccess.open(_diagnostic_wav_path.get_basename() + ".game.jsonl", FileAccess.WRITE)
-	if _game_recording == null:
+	var event_header := metadata.duplicate()
+	event_header["type"] = "session"
+	event_header["received_usec"] = Time.get_ticks_usec()
+	var writer := RecordingTrace.new()
+	var error := writer.begin(_diagnostic_wav_path.get_basename() + ".game.jsonl", event_header, _recording_initial_chart)
+	if not error.is_empty():
 		_flush_unclaimed_recording_chart()
-		_recording_attempt.finish_take(_diagnostic_wav_path, {"ok": false, "error": "Could not create game event file"})
-		_recording_owners.erase(_diagnostic_wav_path)
-		_diagnostic_wav_path = ""
-		_set_text(calibration_record_status, "无法创建判定诊断文件")
-		_set_text(diagnostic_settings_status, "无法创建判定诊断文件")
-		return
-	var header := metadata.duplicate()
-	header["type"] = "session"
-	header["received_usec"] = Time.get_ticks_usec()
-	var directory := _diagnostic_wav_path.get_base_dir()
-	if not _recording_initial_chart.is_empty() or targets.size() >= RECORDING_WORKER_MIN_NOTES:
-		var writer := Thread.new()
-		if writer.start(_write_recording_header.bind(_game_recording, header, directory, _recording_initial_chart), Thread.PRIORITY_LOW) == OK:
-			_recording_header_thread = writer
-	if _recording_header_thread == null:
-		var error := _write_recording_header(_game_recording, header, directory, _recording_initial_chart)
-		if not error.is_empty(): _report_recording_write_error(error)
-	_recording_initial_chart = {}
-	if feel.uses_practice_transport: _write_recording_targets()
-	if _recording_header_thread == null: _game_recording.flush()
+		_recording_attempt.mark_trace_error(_diagnostic_wav_path, error)
+		_report_recording_write_error(error)
+	else:
+		_game_recording = writer
+		_recording_traces[_diagnostic_wav_path] = {"writer": writer, "session": _recording_attempt}
+		_recording_initial_chart = {}
+		probe.record_observations = true
+		if feel.uses_practice_transport: _write_recording_targets()
 	_recording_busy = true
 	_set_text(calibration_record_status, "正在准备诊断录音…")
 	calibration_record_status.show()
@@ -2117,44 +2365,89 @@ func _begin_diagnostic_recording() -> void:
 	# client UDP datagrams above its small default send limit (about 9 KB).
 	var native_metadata := {"game_events_path": _diagnostic_wav_path.get_basename() + ".game.jsonl"}
 	for key in ["song_title", "phase", "bpm", "session_folder", "recording_start_usec", "simulation",
+		"recognition_engine_version",
 		"clock_offset_seconds", "clock_ready", "timing_offset_ms", "timing_scale", "hit_window_ms",
 		"delivery_grace_ms", "chart_start_usec", "count_in_until", "game_pitch_native_only_fields", "game_pitch_clock_fields"]:
 		native_metadata[key] = metadata[key]
 	probe.record_start(_diagnostic_wav_path, native_metadata)
 
 
-func _stop_diagnostic_recording(reason: String) -> void:
+func _recording_requested() -> bool:
+	return diagnostic_record_switch.button_pressed or (current_page == "game" and _record_this_song)
+
+
+func _sync_song_recording_controls() -> void:
+	if not is_instance_valid(_game_record_song): return
+	var developer := diagnostic_record_switch.button_pressed
+	var hint_values := {"folder": _recordings_path()}
+	_prep_record_song.set_pressed_no_signal(developer or _record_next_song)
+	_prep_record_song.disabled = developer
+	_set_text(_prep_record_song, "recording.developer.locked_hint" if developer else "recording.once.prep_hint", hint_values, "tooltip_text")
+	var result := current_page == "game" and feel.phase == "complete"
+	_game_record_song.set_pressed_no_signal(developer or (_record_replay_song if result else _record_this_song))
+	_game_record_song.disabled = developer
+	var hint := "recording.once.replay_hint" if result else "recording.once.game_hint"
+	_set_text(_game_record_song, "recording.developer.locked_hint" if developer else hint, hint_values, "tooltip_text")
+	_game_record_song.visible = current_page == "game"
+
+
+func _on_song_recording_toggled(enabled: bool) -> void:
+	if diagnostic_record_switch.button_pressed:
+		_game_record_song.set_pressed_no_signal(true)
+		return
+	if current_page == "game" and feel.phase == "complete":
+		_record_replay_song = enabled
+		return
+	_record_this_song = enabled
+	if enabled:
+		_begin_diagnostic_recording()
+	else:
+		_stop_diagnostic_recording("unchecked", true)
+
+
+func _apply_developer_recording_preference(enabled: bool) -> void:
+	if _recording_attempt != null and _recording_attempt.audio_only == enabled:
+		_stop_diagnostic_recording("mode_changed")
+	_sync_song_recording_controls()
+	_begin_diagnostic_recording()
+
+
+func _stop_diagnostic_recording(reason: String, keep_attempt := false) -> void:
 	_pending_recording_start = false
-	if _recording_attempt != null and reason != "pause":
-		_recording_attempt.end(reason, _recording_summary())
-		_session_reports_pending[_recording_attempt.folder] = true
+	if _recording_attempt != null and not keep_attempt:
+		if not _recording_attempt.audio_only:
+			_flush_unclaimed_recording_chart()
+			_recording_attempt.end(reason, _recording_summary())
+			_recording_reports.queue_archive(_recording_attempt.folder)
 		_recording_attempt = null
 	if _diagnostic_wav_path.is_empty(): return
-	_write_recording_targets()
-	_write_game_event("end", {"reason": reason, "summary": _recording_summary()})
+	var recording_session = _recording_owners.get(_diagnostic_wav_path)
+	var diagnostic: bool = recording_session != null and not recording_session.audio_only
+	if _game_recording != null:
+		_write_recording_targets()
+		_write_game_event("end", {"reason": reason, "summary": _recording_summary()})
 	var path := _diagnostic_wav_path
 	_diagnostic_wav_path = ""
 	_waiting_recording_path = path
 	_recording_busy = true
 	if is_instance_valid(probe): probe.record_stop(reason, path)
 	_close_recording_trace()
-	_set_text(calibration_record_status, "正在保存诊断录音…")
+	if diagnostic: _set_text(calibration_record_status, "正在保存诊断录音…")
 
 
 func _on_recording(status: Dictionary) -> void:
 	var path := str(status.get("wav_path", ""))
 	var active := bool(status.get("active", false))
 	var recording_session = _recording_owners.get(path)
-	if recording_session != null: recording_session.finish_take(path, status)
+	var diagnostic: bool = recording_session != null and not recording_session.audio_only
+	if diagnostic: recording_session.finish_take(path, status)
 	if active:
 		if path != _diagnostic_wav_path:
 			probe.record_stop("cancelled", path)
 			return
-		if _recording_header_thread != null:
-			_recording_active_acknowledged = true
-		else:
-			_recording_busy = false
-			_set_text(calibration_record_status, "诊断录音中")
+		_recording_error_until_usec = 0
+		_recording_busy = false
+		if diagnostic: _set_text(calibration_record_status, "诊断录音中")
 	elif bool(status.get("finalized", false)) and bool(status.get("ok", false)):
 		if path == _waiting_recording_path:
 			_waiting_recording_path = ""
@@ -2167,13 +2460,11 @@ func _on_recording(status: Dictionary) -> void:
 		if _finalized_recordings.has(path): return
 		_finalized_recordings[path] = true
 		_recording_owners.erase(path)
-		_last_recording = status.duplicate()
-		_launch_take_analysis(path)
-		_set_text(calibration_record_status, "录音已保存，正在分析…")
-		_set_text(diagnostic_settings_status, "录音已保存：%s", path.get_file())
+		if diagnostic:
+			_set_text(calibration_record_status, "录音已保存：%s", path.get_file())
+			_set_text(diagnostic_settings_status, "录音已保存：%s", path.get_file())
 	elif not bool(status.get("ok", true)):
 		_recording_owners.erase(path)
-		if recording_session != null: _session_reports_pending[recording_session.folder] = true
 		if path == _waiting_recording_path:
 			_waiting_recording_path = ""
 			_recording_busy = false
@@ -2183,73 +2474,92 @@ func _on_recording(status: Dictionary) -> void:
 			_close_recording_trace()
 			_diagnostic_wav_path = ""
 		var error := probe.localize_native_message(str(status.get("error", "")))
-		_set_text(calibration_record_status, "录音未保存：%s", error)
-		_set_text(diagnostic_settings_status, "录音未保存：%s", error)
+		if diagnostic:
+			_set_text(calibration_record_status, "录音未保存：%s", error)
+			_set_text(diagnostic_settings_status, "录音未保存：%s", error)
+		if current_page == "game" and recording_session != null: _show_recording_error(error)
 	if _pending_recording_start and not _recording_busy:
 		_pending_recording_start = false
 		_begin_diagnostic_recording()
 	if current_page == "calibration" and calibration_results.visible: _update_calibration_results()
 
 
+func _show_recording_error(detail: String) -> void:
+	_recording_error_until_usec = Time.get_ticks_usec() + RECORDING_ERROR_NOTICE_USEC
+	_set_text(notice, "录音未保存：%s", detail)
+	notice.show()
+
+
 func _update_recording_analysis_status() -> void:
-	_poll_recording_recovery()
-	for path: String in _analysis_jobs.keys():
-		if int(_analysis_jobs[path]) > 0 and OS.is_process_running(int(_analysis_jobs[path])): continue
-		_analysis_jobs.erase(path)
-		if FileAccess.file_exists(path):
-			_set_text(calibration_record_status, "诊断已生成：%s", path.get_file())
-			_set_text(diagnostic_settings_status, "诊断已生成：%s", path.get_base_dir().get_file() + "/" + path.get_file())
-		else:
-			_set_text(calibration_record_status, "分析未完成，请检查录音文件夹")
-			_set_text(diagnostic_settings_status, "分析未完成，请检查录音文件夹")
-		if path.get_file() != "report.md": _session_reports_pending[path.get_base_dir()] = true
-	for folder: String in _session_reports_pending.keys():
-		var pending := false
-		for path: String in _recording_owners:
-			if path.get_base_dir() == folder: pending = true
-		for path: String in _analysis_jobs:
-			if path.get_base_dir() == folder: pending = true
-		if pending: continue
-		_session_reports_pending.erase(folder)
-		var process := OS.create_process(_backing_python(), PackedStringArray([AppIdentity.file_path("res://tools/summarize_recording_session.py"), folder]))
-		_analysis_jobs[folder.path_join("report.md")] = process
+	if _recording_reports.is_idle(): return
+	var showing_result := current_page in ["game", "calibration"] and feel.phase == "complete"
+	var idle_page := showing_result or current_page not in ["game", "calibration", "latency", "tuner"]
+	var allow_work := idle_page and (not is_instance_valid(backing_player) or not backing_player.is_loading())
+	var active_folder: String = _recording_attempt.folder if _recording_attempt != null else ""
+	_recording_reports.poll(allow_work, active_folder, _recording_owners, _recording_traces)
+
+
+func _on_recording_archive_finished(folder: String, state: String) -> void:
+	var messages := {"ready": "recording.archive.ready", "incomplete": "recording.archive.incomplete", "codec_unavailable": "recording.archive.codec_unavailable"}
+	var caption: String = messages.get(state, "recording.archive.pending")
+	_set_text(calibration_record_status, caption)
+	_set_text(diagnostic_settings_status, caption)
+	if state != "ready": push_warning("Recording archive %s: %s" % [state, folder.get_file()])
+
+
+func _on_recording_report_finished(path: String, success: bool) -> void:
+	if success:
+		_set_text(calibration_record_status, "诊断已生成：%s", path.get_file())
+		_set_text(diagnostic_settings_status, "诊断已生成：%s", path.get_base_dir().get_file() + "/" + path.get_file())
+	else:
+		_set_text(calibration_record_status, "分析未完成，请检查录音文件夹")
+		_set_text(diagnostic_settings_status, "分析未完成，请检查录音文件夹")
 
 
 func _exit_tree() -> void:
+	if _is_audio_lab_page(current_page) or _is_audio_lab_page(_settings_return_page): _remember_audio_lab_tab()
+	if _theme_import_thread != null: _theme_import_thread.wait_to_finish()
 	UIThemeLibrary.PanelGrain.finish_preload()
 	for path in _audio_lab_texture_requests:
 		ResourceLoader.load_threaded_get(path)
-	if _recovery_thread != null: _recovery_thread.wait_to_finish()
+	_recording_reports.finish_scan()
 	_finish_career_attempt("app_exit")
 	_library_queue.clear()
+	if _library_drop_thread != null: _library_drop_thread.wait_to_finish()
 	if _library_import_thread != null: _library_import_thread.wait_to_finish()
+	if _library_open_thread != null: _library_open_thread.wait_to_finish()
+	if _fingering_save_thread != null: _fingering_save_thread.wait_to_finish()
+	if _library_watch_request != null: _library_watch_request.cancel()
 	if _library_watch_thread != null: _library_watch_thread.wait_to_finish()
+	if _library_rating_thread != null: _library_rating_thread.wait_to_finish()
 	if _chart_load_thread != null: _chart_load_thread.wait_to_finish()
-	if _recording_attempt != null:
+	if _recording_attempt != null and not _recording_attempt.audio_only:
+		_flush_unclaimed_recording_chart()
 		_recording_attempt.end("app_exit", _recording_summary())
 	if _game_recording != null:
 		_write_game_event("end", {"reason": "app_exit", "summary": _recording_summary()})
 		_close_recording_trace()
+	_poll_recording_traces(true)
 
 
 func _build_ui() -> void:
 	add_child(TransientScrollbars.new())
 	jazz_background = JazzBackground.instantiate()
-	jazz_background.set_background_choice(background_video)
+	_apply_background_playback()
 	jazz_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(jazz_background)
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_game_shell = MarginContainer.new()
+	_game_shell.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 36)
-	add_child(margin)
-	var layout := _column(margin)
+		_game_shell.add_theme_constant_override("margin_" + side, 36)
+	add_child(_game_shell)
+	var layout := _column(_game_shell)
 	header = NavigationHeader.instantiate()
 	layout.add_child(header)
 	back_button = header.get_node("BackButton")
 	home_button = header.get_node("HomeButton")
-	_bind_navigation_button(back_button, "back")
-	_bind_navigation_button(home_button, "home")
+	_bind_navigation_button(back_button)
+	_bind_navigation_button(home_button)
 	page_title = header.get_node("PageTitle")
 	page_title.set_meta("ui_color_role", "ink")
 	pause_button = header.get_node("PauseButton")
@@ -2257,7 +2567,7 @@ func _build_ui() -> void:
 	pause_button.pressed.connect(_pause_test)
 	UISelection.bind_pointer(pause_button)
 	pause_button.resized.connect(func() -> void: _style_action_button.call_deferred(pause_button))
-	for page_key in ["home", "songs", "song_detail", "calibration_setup", "latency", "game", "settings", "tuner"]:
+	for page_key in ["home", "songs", "song_detail", "latency", "game", "settings", "tuner"]:
 		var page := VBoxContainer.new()
 		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		layout.add_child(page)
@@ -2265,7 +2575,6 @@ func _build_ui() -> void:
 	_build_home(pages["home"])
 	_build_song_library(pages["songs"])
 	_build_song_detail(pages["song_detail"])
-	_build_calibration_setup(pages["calibration_setup"])
 	_initialize_effects()
 	_build_game(pages["game"])
 	_build_settings(pages["settings"])
@@ -2291,8 +2600,11 @@ func _build_ui() -> void:
 	_onboarding_guide.library_requested.connect(_browse_onboarding_library)
 	for button: Button in [_onboarding_guide.get_node("%Previous"), _onboarding_guide.get_node("%Next")]:
 		UISelection.bind_pointer(button)
+		_enable_menu_string(button)
 		button.pressed.connect(_play_menu_button_sound.bind(button))
 	add_child(_onboarding_guide)
+	_score_reading_view = preload("res://scenes/score_reading_view.tscn").instantiate()
+	add_child(_score_reading_view)
 
 
 func _build_home(parent: Node) -> void:
@@ -2300,18 +2612,13 @@ func _build_home(parent: Node) -> void:
 	parent.add_child(layout)
 	home_menu = layout.get_node("HomeMenu")
 	_set_text(home_menu.get_node("Title"), AppIdentity.DISPLAY_NAME)
-	var actions := [
-		["Play", "1弦 · 开始游戏", "songs"], ["AudioLab", "2弦 · 音频实验室", "latency"],
-		["Calibration", "3弦 · 延迟校准", "calibration_setup"], ["Tuner", "4弦 · 调音器", "tuner"],
-		["Settings", "5弦 · 设置", "settings"], ["Exit", "6弦 · 退出游戏", "exit"]
-	]
-	for item in actions:
-		var button: Button = home_menu.get_node(item[0])
-		var destination: String = item[2]
-		_bind_action_button(button, item[1], func() -> void:
-			if destination == "exit": _show_exit_confirmation()
-			else: _show_page(destination))
-		if destination == "songs": home_start = button
+	# Keep the legacy node name for installed theme layouts that reference it.
+	var pages_by_button := {"Play": "songs", "AudioLab": "latency", "Calibration": "score_editor",
+		"Tuner": "tuner", "Settings": "settings"}
+	for node_name: String in pages_by_button:
+		_bind_action_button(home_menu.get_node(node_name), _show_page.bind(pages_by_button[node_name]), 0)
+	_bind_action_button(home_menu.get_node("Exit"), _show_exit_confirmation, 0)
+	home_start = home_menu.get_node("Play")
 
 
 func _build_exit_overlay() -> void:
@@ -2332,8 +2639,8 @@ func _build_exit_overlay() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(title)
 	_space(body, 8)
-	exit_confirm_button = _button("1弦 · 确定退出", body, _confirm_exit)
-	exit_cancel_button = _button("6弦 · 取消", body, _cancel_exit)
+	exit_confirm_button = _button("确定退出", body, _confirm_exit, 1)
+	exit_cancel_button = _button("取消", body, _cancel_exit, 6)
 	for button in [exit_confirm_button, exit_cancel_button]:
 		button.custom_minimum_size.y = 60
 		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -2385,41 +2692,32 @@ func _build_pause_overlay() -> void:
 	pause_practice = pause_overlay.get_node("%PracticeControls")
 	pause_practice.options_changed.connect(_edit_practice_options)
 	pause_title = pause_overlay.get_node("%Title")
+	pause_song_title = pause_overlay.get_node("%SongTitle")
 	pause_rating = pause_overlay.get_node("%Rating")
 	pause_percentage = pause_overlay.get_node("%Percentage")
 	pause_result = pause_overlay.get_node("%Result")
 	pause_breakdown = pause_overlay.get_node("%Breakdown")
 	_set_text(pause_title, "已暂停")
 	_set_text(pause_overlay.get_node("%RatingCaption"), "演奏评分")
-	_set_text(pause_percentage, "全 Good 且延音完整 = 100%；Perfect 可超过 100%。", null, "tooltip_text")
+	_set_text(pause_percentage, "全 Good、延音完整且技巧全部完成 = 100%；Perfect 可超过 100%。", null, "tooltip_text")
 	pause_bpm = pause_overlay.get_node("%Bpm")
 	pause_bpm.value = _selected_bpm
 	pause_bpm.value_changed.connect(_set_selected_bpm)
-	_bind_pause_button(pause_overlay.get_node("%BpmMinus"), "−", func() -> void: pause_bpm.value -= 1)
-	_bind_pause_button(pause_overlay.get_node("%BpmPlus"), "+", func() -> void: pause_bpm.value += 1)
+	_bind_action_button(pause_overlay.get_node("%BpmMinus"), func() -> void: pause_bpm.value -= 1)
+	_bind_action_button(pause_overlay.get_node("%BpmPlus"), func() -> void: pause_bpm.value += 1)
 	pause_mixer = pause_overlay.get_node("%Mixer")
 	pause_mixer.set_tracks([])
 	_connect_mixer(pause_mixer)
 	pause_backing_status = pause_overlay.get_node("%BackingStatus")
 	pause_continue = pause_overlay.get_node("%Continue")
-	_bind_pause_button(pause_continue, "继续 · 3弦", _continue_session)
+	_bind_action_button(pause_continue, _continue_session)
 	pause_restart = pause_overlay.get_node("%Restart")
-	_bind_pause_button(pause_restart, "重新开始 · 2弦", _restart_session)
-	_bind_pause_button(pause_overlay.get_node("%Settings"), "设置 · 5弦", _open_pause_settings)
-	_bind_pause_button(pause_overlay.get_node("%AudioLab"), "音频实验室 · 1弦", _open_pause_lab)
-	_bind_navigation_button(pause_overlay.get_node("%Back"), "back")
-	_bind_navigation_button(pause_overlay.get_node("%Home"), "home")
+	_bind_action_button(pause_restart, _restart_session)
+	_bind_action_button(pause_overlay.get_node("%Settings"), _open_pause_settings)
+	_bind_action_button(pause_overlay.get_node("%AudioLab"), _open_pause_lab)
+	_bind_navigation_button(pause_overlay.get_node("%Back"))
+	_bind_navigation_button(pause_overlay.get_node("%Home"))
 	pause_overlay.hide()
-
-
-func _bind_pause_button(button: Button, caption: String, action: Callable) -> void:
-	_set_text(button, caption)
-	UISelection.bind_pointer(button)
-	button.resized.connect(func() -> void: _style_action_button.call_deferred(button))
-	button.pressed.connect(func() -> void:
-		_play_menu_button_sound(button)
-		action.call())
-	_style_action_button.call_deferred(button)
 
 
 func _build_calibration_results() -> void:
@@ -2432,18 +2730,11 @@ func _build_calibration_results() -> void:
 	content.move_child(calibration_bpm.get_parent(), calibration_result_apply.get_index())
 	apply_calibration_button = calibration_result_apply
 	recalibrate_button = calibration_result_retry
-	for button in [calibration_result_apply, calibration_result_retry]:
-		UISelection.bind_pointer(button)
-		button.resized.connect(func() -> void: _style_action_button.call_deferred(button))
-	calibration_result_apply.pressed.connect(func() -> void:
-		_play_menu_button_sound(calibration_result_apply)
-		_apply_calibration())
-	calibration_result_retry.pressed.connect(func() -> void:
-		_play_menu_button_sound(calibration_result_retry)
-		_retry_calibration_result())
-	_bind_navigation_button(calibration_results.get_node("%Back"), "back")
-	_bind_navigation_button(calibration_results.get_node("%Home"), "home")
-	_bind_navigation_button(calibration_results.get_node("%Settings"), "settings")
+	_bind_action_button(calibration_result_apply, _apply_calibration)
+	_bind_action_button(calibration_result_retry, _retry_calibration_result)
+	_bind_navigation_button(calibration_results.get_node("%Back"))
+	_bind_navigation_button(calibration_results.get_node("%Home"))
+	_bind_navigation_button(calibration_results.get_node("%Settings"))
 	_set_text(calibration_results.get_node("%Title"), "校准完成")
 	_set_text(calibration_results.get_node("%LatencyCaption"), "延迟补偿")
 	_style_calibration_results()
@@ -2473,8 +2764,9 @@ func _update_calibration_results() -> void:
 	# is intentionally not subtracted here; applying it belongs to gameplay.
 	if mapped_count > 0: _set_text(calibration_results.get_node("%Latency"), "%+.1f ms", float(feel.summary["mapped_timing_mean_ms"]))
 	else: _set_text(calibration_results.get_node("%Latency"), "— ms")
+	_set_text(calibration_results.get_node("%LatencyCaption"), "calibration.wait_mode_hint" if feel.wait_mode else "延迟补偿")
 	calibration_result_retry.disabled = not feel.capture_active or feel.calibrating or _recording_busy
-	_set_button_caption(calibration_result_retry, "重新校准 · 2弦")
+	_enable_menu_string(calibration_result_retry)
 
 
 func _style_pause_controls() -> void:
@@ -2485,8 +2777,10 @@ func _style_pause_controls() -> void:
 		_style_action_button(button)
 
 
-func _style_action_button(button: Button) -> void:
-	if not is_instance_valid(button) or button.is_queued_for_deletion(): return
+func _style_action_button(candidate: Variant) -> void:
+	if not is_instance_valid(candidate): return
+	var button := candidate as Button
+	if button == null or button.is_queued_for_deletion(): return
 	if button.has_meta("player_avatar") or button.has_meta("layout_owned_style"): return
 	if button is OptionButton or button is CheckBox or button is ColorPickerButton: return
 	if button.get_parent() == home_menu: return
@@ -2499,7 +2793,7 @@ func _style_action_button(button: Button) -> void:
 	var font_size := _role_size(str(button.get_meta("font_role"))) if button.has_meta("font_role") else (16 if compact else 18)
 	if button.get_theme_font_size("font_size") != font_size:
 		button.add_theme_font_size_override("font_size", font_size)
-	if button.has_meta("string_shortcut"): _position_string_badge(button)
+	if button.has_meta("string_shortcut"): button.get_node("StringBadge").position_in_button()
 	if not is_navigation and is_instance_valid(pause_overlay) and pause_overlay.is_ancestor_of(button):
 		button.theme_type_variation = "PauseButton" if ui_style == "vinyl" else ""
 	var type := str(button.theme_type_variation) if not button.theme_type_variation.is_empty() else "Button"
@@ -2534,8 +2828,10 @@ func _style_action_button(button: Button) -> void:
 		best_result.offset_left = -inset - width
 		safe_right = inset + width + font_size * 0.65
 	var hover := theme.get_stylebox("focus" if ui_style == "staff" and type in ["Button", "NavigationButton"] else "hover", type)
-	var pedalboard_pressed := theme.get_stylebox("pressed", type) if ui_style == "pedalboard" and type != "OnboardingPrimary" else null
-	feedback.configure(normal, hover, theme.get_stylebox("disabled", type), safe_left, safe_right, pedalboard_pressed)
+	var metal_ink := ui_style == "pedalboard" and type != "OnboardingPrimary"
+	var show_pressed := metal_ink or ui_style == "external" or bool(button.get_meta("show_pressed_state", false))
+	var pressed := theme.get_stylebox("pressed", type) if show_pressed else null
+	feedback.configure(normal, hover, theme.get_stylebox("disabled", type), safe_left, safe_right, pressed, metal_ink)
 	_fit_button_width.call_deferred(button)
 
 
@@ -2545,11 +2841,13 @@ func _set_interaction_state(state: InteractionState) -> void:
 	interaction_state = state
 	if current_page == "latency": _clear_lab_reading()
 	if is_instance_valid(jazz_background):
-		jazz_background.motion_enabled = state not in [InteractionState.PAUSED, InteractionState.EXIT_CONFIRM]
+		jazz_background.motion_enabled = not _is_score_editor_page(current_page) \
+			and state not in [InteractionState.PAUSED, InteractionState.EXIT_CONFIRM]
 	_sync_session_overlay()
 	_sync_onboarding_guide()
-	_update_note_button_labels()
+	_sync_header_shortcuts()
 	_configure_navigation()
+	_sync_song_recording_controls()
 	_sync_monitor_access()
 	_refresh_player_ui(false)
 
@@ -2568,20 +2866,28 @@ func _sync_session_overlay() -> void:
 	_update_pause_monitor_clearance()
 	pause_overlay.reserve_song_slots(current_page == "game")
 	if complete and not pause_overlay.visible:
-		pause_practice.set_options(_practice_bars.size(), _practice_options)
+		pause_practice.set_options(_practice_bars.size(), _practice_options, _practice_first_bar)
 	pause_overlay.visible = (interaction_state == InteractionState.PAUSED and not calibration_complete) or complete
 	pause_restart.visible = current_page in ["game", "calibration"] and not complete
 	pause_overlay.get_node("%AudioLab").visible = _can_open_pause_lab()
 	var song := current_page == "game"
+	var calibration_restart := current_page == "calibration" and not calibration_complete and _resume_needs_restart
 	_pause_monitor_volume_slot.visible = song and interaction_state == InteractionState.PAUSED and not complete
 	pause_rating.visible = song
-	pause_result.visible = not _pause_returns_to_page()
+	pause_result.get_parent().visible = song or calibration_restart
+	pause_overlay.set_new_record(complete and _new_track_record)
 	pause_breakdown.visible = song
 	pause_practice.visible = song
-	_update_wait_controls()
+	_update_song_transport_controls()
 	if not pause_overlay.visible: return
-	_update_pause_actions(feel.capture_active and not feel.calibrating)
-	pause_mixer.set_editable(not complete)
+	var song_name := _song_title(active_song) if song and not active_song.is_empty() else ""
+	pause_song_title.visible = not song_name.is_empty()
+	if pause_song_title.visible:
+		var track_name := _practice_track_name(active_song, active_track)
+		if not track_name.is_empty(): song_name += "· " + track_name
+		_set_text(pause_song_title, "%s", song_name)
+	_update_pause_actions()
+	pause_mixer.set_volume_only(complete)
 	if is_instance_valid(pause_mixer): pause_mixer.visible = current_page == "game" and _has_backing() and not pause_mixer.track_snapshot().is_empty()
 	pause_overlay.get_node("%Tracks").visible = pause_mixer.visible
 	_update_backing_status()
@@ -2597,19 +2903,28 @@ func _sync_session_overlay() -> void:
 	if song:
 		if not complete and _pause_snapshot.is_empty(): _pause_snapshot = feel.performance_result(true)
 		PracticeResultView.present(pause_overlay, feel.summary if complete else _pause_snapshot, _set_text, not complete, _resume_needs_restart)
-	else:
-		if _resume_needs_restart:
-			_set_text(pause_result, "输入设置已更改，本轮将重新开始。")
-		else:
-			_set_text(pause_result, "得分 %d · 连击 %d", [feel.score, feel.combo])
-	_set_button_caption(pause_continue, "返回校准 · 3弦" if current_page == "calibration" and feel.phase == "complete" else ("再来一次 · 3弦" if complete else ("重新开始 · 3弦" if _resume_needs_restart and not _pause_returns_to_page() else "继续 · 3弦")))
-	_set_button_caption(pause_restart, "重新校准 · 2弦" if current_page == "calibration" else "重新开始 · 2弦")
+	elif calibration_restart:
+		_set_text(pause_result, "输入设置已更改，本轮将重新开始。")
+	var continue_caption := "继续"
+	if current_page == "calibration" and feel.phase == "complete":
+		continue_caption = "返回校准"
+	elif complete:
+		continue_caption = "再来一次"
+	elif _resume_needs_restart and current_page in ["game", "calibration"]:
+		continue_caption = "重新开始"
+	_set_text(pause_continue, continue_caption)
+	_set_text(pause_restart, "重新校准" if current_page == "calibration" else "重新开始")
 
 
-func _update_pause_actions(input_ready: bool) -> void:
-	var backing_ready := current_page != "game" or _backing_can_play()
-	pause_continue.disabled = not _pause_returns_to_page() and (not input_ready or not backing_ready)
-	pause_restart.disabled = not input_ready or not backing_ready
+func _update_pause_actions() -> void:
+	var performance := current_page == "game" or (current_page == "calibration" and feel.phase != "complete")
+	var performance_ready := performance and _paused_performance_ready()
+	pause_continue.disabled = performance and not performance_ready
+	pause_restart.disabled = not performance_ready
+
+
+func _paused_performance_ready() -> bool:
+	return feel.capture_active and not feel.calibrating and (current_page != "game" or _backing_can_play())
 
 
 func _pause_returns_to_page() -> bool:
@@ -2670,7 +2985,7 @@ func _open_pause_settings() -> void:
 
 
 func _can_open_pause_lab() -> bool:
-	return _lab_return_page.is_empty() and current_page not in ["home", "latency"] and (
+	return _lab_return_page.is_empty() and current_page != "home" and not _is_audio_lab_page(current_page) and (
 		interaction_state == InteractionState.PAUSED or (current_page == "game" and feel.phase == "complete"))
 
 
@@ -2683,28 +2998,36 @@ func _open_pause_lab() -> void:
 	_lab_return_page = current_page
 	_lab_settings_return_page = _settings_return_page
 	_lab_started_capture = probe.state in ["idle", "stopping"]
+	var tab := _saved_audio_lab_tab()
+	# The pause shortcut is also an audition entry point. Keep Start unavailable
+	# in the calibration tab until the suspended session has been left.
+	_set_audio_lab_tab(AudioLabTab.EFFECTS if tab == AudioLabTab.CALIBRATION else tab)
+	calibration_setup_bpm.set_value_no_signal(60.0)
+	_update_calibration_info()
 	current_page = "latency"
-	for key in pages: pages[key].visible = key == "latency"
+	_show_page_container()
+	_set_settings_header_style(false)
 	_place_monitor_bar(true)
+	_sync_audio_lab_controls()
 	header.show()
 	_update_page_title()
 	notice.hide()
 	navigation.force_release()
 	_set_interaction_state(InteractionState.TESTING)
 	_sync_analysis_modes()
-	effects_editor.select_pedalboard()
 	if _lab_started_capture:
 		pending_start = true
 		if probe.state == "idle": _begin_capture()
 
 
 func _return_from_pause_lab() -> void:
+	_remember_audio_lab_tab()
 	current_page = _lab_return_page
 	_lab_return_page = ""
 	_settings_return_page = _lab_settings_return_page
 	_lab_settings_return_page = ""
-	var visible_page := "game" if current_page == "calibration" else current_page
-	for key in pages: pages[key].visible = key == visible_page
+	_show_page_container()
+	_set_settings_header_style(current_page == "settings")
 	_place_monitor_bar(false)
 	var performance := current_page in ["game", "calibration"]
 	header.visible = not performance
@@ -2729,7 +3052,7 @@ func _return_from_pause_settings() -> void:
 	current_page = _settings_return_page
 	_settings_return_page = ""
 	_set_settings_header_style(false)
-	for key in pages: pages[key].visible = key == ("game" if current_page == "calibration" else current_page)
+	_show_page_container()
 	header.visible = current_page not in ["game", "calibration"]
 	_update_page_title()
 	notice.hide()
@@ -2748,11 +3071,11 @@ func _pause_test() -> void:
 		_update_song_info()
 	_pause_return_focus = get_viewport().gui_get_focus_owner()
 	if interaction_state == InteractionState.TESTING:
-		_stop_diagnostic_recording("pause")
+		_stop_diagnostic_recording("pause", true)
 		if feel.follow_active and feel.phase != "complete": feel.pause_follow()
 	_pause_snapshot = {}
 	if current_page == "game":
-		pause_practice.set_options(_practice_bars.size(), _practice_options)
+		pause_practice.set_options(_practice_bars.size(), _practice_options, _practice_first_bar)
 	navigation.force_release()
 	_set_interaction_state(InteractionState.PAUSED)
 	pause_continue.grab_focus()
@@ -2760,13 +3083,12 @@ func _pause_test() -> void:
 
 func _resume_test() -> void:
 	_stop_track_preview()
-	if interaction_state != InteractionState.PAUSED or not feel.capture_active or feel.calibrating: return
-	if current_page == "game" and not _backing_can_play(): return
-	if current_page in ["latency", "tuner"]: pass
-	elif _resume_needs_restart:
-		_restart_game()
-		return
-	else:
+	if interaction_state != InteractionState.PAUSED: return
+	if current_page in ["game", "calibration"]:
+		if not _paused_performance_ready(): return
+		if _resume_needs_restart:
+			_restart_game()
+			return
 		if current_page == "game":
 			if career != null and not career.retry_pending_round():
 				_player_error(career.error)
@@ -2776,69 +3098,93 @@ func _resume_test() -> void:
 			_playing_options = _practice_options.duplicate()
 			if career != null and feel.wait_mode != previous_wait_mode:
 				career.discard_attempt()
-		if not feel.resume_follow(metronome.resume_calibration_clicks if current_page == "calibration" else Callable()): return
+		var resume_reference: Callable = metronome.resume_calibration_clicks if current_page == "calibration" and not feel.wait_mode else Callable()
+		if not feel.resume_follow(resume_reference): return
 	_input_interrupted = false
 	_set_interaction_state(InteractionState.TESTING)
 	if current_page in ["game", "calibration"]: _begin_diagnostic_recording()
 
 
-func _update_note_button_labels() -> void:
+func _sync_header_shortcuts() -> void:
 	if not is_instance_valid(back_button): return
-	var menu := interaction_state == InteractionState.MENU and not _onboarding_visible()
-	_set_button_caption(back_button, "返回上一页 · 4弦" if menu else "返回上一页")
-	_set_button_caption(home_button, "返回主菜单 · 6弦" if menu else "返回主菜单")
+	var editor_library := _is_editor_library()
+	var menu := interaction_state == InteractionState.MENU and not _onboarding_visible() and not editor_library
+	_enable_menu_string(back_button, menu)
+	_enable_menu_string(home_button, menu)
+	for button: Button in [library_next, library_previous, library_confirm]:
+		if is_instance_valid(button): _enable_menu_string(button, not editor_library)
 	pause_button.visible = interaction_state == InteractionState.TESTING and current_page != "game"
-
-
-func _set_button_caption(button: Button, caption: String, values: Variant = null) -> void:
-	_set_text(button, caption, values)
 
 
 func _build_song_library(parent: Node) -> void:
 	var view := SongLibraryScene.instantiate()
 	parent.add_child(view)
+	_song_search = view.get_node("%SongSearch")
+	_set_text(_song_search, "library.search", null, "placeholder_text")
+	_set_text(_song_search, "library.search", null, "accessibility_name")
+	_song_search.text_changed.connect(_song_search_changed)
+	_song_search.text_submitted.connect(_confirm_library_selection.unbind(1))
+	_editor_library_search = view.get_node("%EditorSearch")
+	_set_text(_editor_library_search, "editor.library.search", null, "placeholder_text")
+	_set_text(_editor_library_search, "editor.library.search", null, "accessibility_name")
+	_editor_library_search.text_changed.connect(_editor_search_changed)
+	_editor_library_search.text_submitted.connect(_confirm_library_selection.unbind(1))
 	var open: Button = view.get_node("%OpenFolder")
-	var refresh: Button = view.get_node("%Refresh")
+	var add_scores: Button = view.get_node("%AddScores")
+	var picker: FileDialog = view.get_node("%ScoreFileDialog")
+	var open_recordings: Button = view.get_node("%OpenRecordings")
 	_set_text(open, "打开曲谱文件夹")
-	_set_text(refresh, "刷新曲库")
-	open.pressed.connect(func() -> void:
-		_open_song_folder(library_folder if _library_collection.is_empty() else _library_collection))
-	refresh.pressed.connect(_force_refresh_song_library)
+	_set_text(add_scores, "library.add_scores")
+	_set_text(picker, "library.add_scores", null, "title")
+	_set_text(open_recordings, "打开录音文件夹")
+	_set_text(open_recordings, "recording.folder_hint", {"folder": _recordings_path()}, "tooltip_text")
+	open.pressed.connect(func() -> void: _open_song_folder(_current_library_folder()))
+	add_scores.pressed.connect(_open_score_picker.bind(picker))
+	picker.files_selected.connect(_import_picked_scores)
+	picker.canceled.connect(func() -> void: _score_picker_destination = "")
+	open_recordings.pressed.connect(_open_recordings_folder)
 	var controls := view.get_node("%Navigation")
 	_library_navigation_grid = controls
 	(controls.get_parent() as Control).resized.connect(_update_library_navigation_columns)
 	library_next = controls.get_node("%Next")
 	library_previous = controls.get_node("%Previous")
 	library_confirm = controls.get_node("%Confirm")
-	var bindings := [
-		[library_next, "下一个 · 1弦", _move_library_selection.bind(1)],
-		[library_previous, "上一个 · 2弦", _move_library_selection.bind(-1)],
-		[library_confirm, "确定 · 3弦", _confirm_library_selection],
-	]
-	for binding in bindings:
-		var button: Button = binding[0]
-		var action: Callable = binding[2]
-		UISelection.bind_pointer(button)
-		button.resized.connect(func() -> void: _style_action_button.call_deferred(button))
-		_set_text(button, binding[1])
-		button.pressed.connect(func() -> void:
-			_play_menu_button_sound(button)
-			action.call())
-		_style_action_button.call_deferred(button)
+	_bind_action_button(library_next, _move_library_selection.bind(1))
+	_bind_action_button(library_previous, _move_library_selection.bind(-1))
+	_bind_action_button(library_confirm, _confirm_library_selection)
 	library_status = view.get_node("%Status")
 	song_list = view.get_node("%SongList")
+	var song_scroll := song_list.get_parent() as ScrollContainer
+	song_scroll.get_v_scroll_bar().value_changed.connect(_update_library_window.unbind(1))
+	song_scroll.resized.connect(_update_library_window)
 	library_info_card = view.get_node("%SongInfoCard")
 	library_preview_title = library_info_card.get_node("%Title")
 	library_preview_kind = library_info_card.get_node("%Kind")
 	library_preview_info = library_info_card.get_node("%Summary")
+	_library_collection_titles = SongCollectionTitles.new()
+	_library_collection_titles.hide()
+	_library_collection_titles.setup(library_info_card.get_parent(), _library_caption_for_path)
+	library_info_card.add_child(_library_collection_titles)
 
 
 func _build_song_detail(parent: Node) -> void:
 	var detail := SongDetail.instantiate()
 	parent.add_child(detail)
+	_prep_record_song = detail.get_node("%RecordSong")
+	_set_text(_prep_record_song, "recording.once")
+	_set_text(_prep_record_song, "recording.once.prep_hint", {"folder": _recordings_path()}, "tooltip_text")
+	_prep_record_song.toggled.connect(func(enabled: bool) -> void:
+		if diagnostic_record_switch.button_pressed: _prep_record_song.set_pressed_no_signal(true)
+		else: _record_next_song = enabled)
 	song_info_card = detail.get_node("%SongInfoCard")
 	song_info = detail.get_node("%Title")
+	song_track_best = detail.get_node("%BestResult")
 	song_track = detail.get_node("%PracticeTrack")
+	_song_track_parent = song_track.get_parent()
+	_song_track_owner = song_track.owner
+	_set_text(song_track, "演奏轨道", null, "accessibility_name")
+	song_track.get_popup().about_to_popup.connect(_refresh_practice_track_labels.bind(true))
+	song_track.get_popup().popup_hide.connect(_refresh_practice_track_labels)
 	detail_practice = detail.get_node("%PracticeControls")
 	detail_practice.options_changed.connect(_edit_practice_options)
 	song_track.item_selected.connect(_on_practice_track_selected)
@@ -2849,7 +3195,7 @@ func _build_song_detail(parent: Node) -> void:
 	detail.get_node("%BpmMinus").pressed.connect(func() -> void: song_bpm.value -= 1)
 	detail.get_node("%BpmPlus").pressed.connect(func() -> void: song_bpm.value += 1)
 	song_bpm_reset = detail.get_node("%RestoreBpm")
-	_bind_bpm_reset(song_bpm_reset)
+	_bind_action_button(song_bpm_reset, _restore_default_bpm)
 	detail_backing_panel = detail.get_node("BackingPanel")
 	score_tabs = detail.get_node("%ScoreTabs")
 	score_preview = detail.get_node("%乐谱预览")
@@ -2857,52 +3203,438 @@ func _build_song_detail(parent: Node) -> void:
 	detail_mixer.set_tracks([])
 	_connect_mixer(detail_mixer)
 	score_preview.preview_requested.connect(_preview_mix)
+	score_preview.fullscreen_requested.connect(_toggle_score_fullscreen.bind(score_preview))
 	score_preview.mixer_toggled.connect(detail_mixer.set_panel_expanded)
 	score_tabs.tab_changed.connect(func(index: int) -> void:
 		if index != 0: _stop_track_preview())
 	backing_status = detail.get_node("%BackingStatus")
 	song_start = detail.get_node("%Start")
-	_set_text(song_start, "开始跟弹 · 3弦")
-	UISelection.bind_pointer(song_start)
-	song_start.resized.connect(func() -> void: _style_action_button.call_deferred(song_start))
-	song_start.pressed.connect(func() -> void:
-		_play_menu_button_sound(song_start)
-		_start_selected_song())
-	_style_action_button.call_deferred(song_start)
+	_bind_action_button(song_start, _start_selected_song)
 
 
-func _build_calibration_setup(parent: Node) -> void:
-	var detail := SongDetail.instantiate()
-	parent.add_child(detail)
+func _toggle_score_fullscreen(preview: Control) -> void:
+	if _fullscreen_score_preview != null:
+		_close_score_fullscreen()
+		return
+	if not preview.is_visible_in_tree(): return
+	_fullscreen_score_preview = preview
+	_score_preview_parent = preview.get_parent()
+	_score_preview_owner = preview.owner
+	preview.reparent(_score_reading_view.get_node("Inset"), false)
+	if preview == score_preview and song_track.item_count > 1:
+		var track_slot: Control = preview.get_node("%FullscreenTrackSlot")
+		_song_track_style = song_track.theme_type_variation
+		_song_track_height = song_track.custom_minimum_size.y
+		song_track.reparent(track_slot, false)
+		song_track.theme_type_variation = &"ScorePreviewTrack"
+		song_track.custom_minimum_size.y = preview.get_node("%PreviewPlay").custom_minimum_size.y
+		_apply_font_roles(song_track)
+		track_slot.show()
+	preview.set_fullscreen_preview(true)
+	_score_reading_view.show()
+	_show_page_container()
+	_sync_onboarding_guide()
+	navigation.force_release()
+	_focus_visible_button.call_deferred(preview.get_node("%Fullscreen"))
+
+
+func _close_score_fullscreen(restore_focus := true) -> void:
+	var preview := _fullscreen_score_preview
+	if preview == null: return
+	_fullscreen_score_preview = null
+	_score_reading_view.hide()
+	var track_slot: Control = preview.get_node("%FullscreenTrackSlot")
+	if song_track.get_parent() == track_slot:
+		song_track.get_popup().hide()
+		song_track.reparent(_song_track_parent, false)
+		song_track.owner = _song_track_owner
+		song_track.theme_type_variation = _song_track_style
+		song_track.custom_minimum_size.y = _song_track_height
+		_apply_font_roles(song_track)
+		track_slot.hide()
+	preview.reparent(_score_preview_parent, false)
+	# Restore the preparation scene's unique-name lookup after reparenting.
+	preview.owner = _score_preview_owner
+	_score_preview_parent = null
+	_score_preview_owner = null
+	preview.set_fullscreen_preview(false)
+	_show_page_container()
+	_sync_onboarding_guide()
+	navigation.force_release()
+	if restore_focus: _focus_visible_button.call_deferred(preview.get_node("%Fullscreen"))
+
+
+func _request_fingering_exit(target: String) -> void:
+	_fingering_exit = target
+	_midi_fingering_panel.request_close()
+
+
+func _close_midi_fingering() -> void:
+	get_tree().auto_accept_quit = true
+	current_page = "song_detail"
+	if _fingering_exit == "quit":
+		_exit_application()
+		return
+	_score_editor.accept_saved_document(selected_song, str(_selected_song_track().get("id", "")))
+	_show_page(_fingering_exit)
+
+
+func _save_midi_fingerings(changes: Dictionary) -> void:
+	if _fingering_save_thread != null: return
+	var path := str(selected_song.get("path", ""))
+	var source_hash := str(selected_song.get("source_sha256", ""))
+	_fingering_save_thread = Thread.new()
+	if _fingering_save_thread.start(_save_and_load_midi.bind(path, _selected_song_track(), changes.duplicate(true), source_hash)) != OK:
+		_fingering_save_thread = null
+		_midi_fingering_panel.finish_save(tr("无法保存弦品，请确认曲谱文件可写。"))
+
+
+static func _save_and_load_midi(path: String, track: Dictionary, changes: Dictionary, source_hash: String) -> Dictionary:
+	var saved := Midi.save_fingerings(path, track, changes, source_hash)
+	if not bool(saved.get("ok", false)): return saved
+	var song := ChartLibrary.load_song(path)
+	if not bool(song.get("ok", false)) or song.get("source_sha256", "") != saved.get("source_sha256", ""):
+		return {"ok": false, "saved": true}
+	return {"ok": true, "song": song}
+
+
+func _poll_midi_fingering_save() -> void:
+	if _fingering_save_thread == null or _fingering_save_thread.is_alive(): return
+	var result: Dictionary = _fingering_save_thread.wait_to_finish()
+	_fingering_save_thread = null
+	if not bool(result.get("ok", false)):
+		if result.get("saved", false):
+			_library_cache.erase(str(selected_song.get("path", "")))
+			_selected_catalog_song = {}
+			_midi_fingering_panel.finish_save()
+			_midi_fingering_panel.show_save_notice(tr("midi.fingering.reload_failed"))
+		else: _midi_fingering_panel.finish_save(ScoreIssue.describe(result.get("issue", {}), str(result.get("error", "")), false))
+		return
+	var song: Dictionary = result.song
+	var path := str(song["path"])
+	_library_cache[path] = song
+	_selected_catalog_song = song
+	selected_song = _copy_song_tracks(song)
+	var tracks_by_id := {}
+	for track: Dictionary in selected_song["tracks"]: tracks_by_id[track["id"]] = track
+	for index in song_track.item_count:
+		var previous: Dictionary = song_track.get_item_metadata(index)
+		song_track.set_item_metadata(index, tracks_by_id[previous["id"]])
+	_preview_note_source = []
+	_preview_note_plan = {}
+	_preview_staff_source = {}
+	_preview_staff_plan = {}
+	_backing_preparation.refresh_render_sources(selected_song)
+	var row: Button = _library_rows.get(path)
+	if is_instance_valid(row): _set_library_song(row, song)
+	_midi_fingering_panel.finish_save("", _selected_song_track(), _score_display_song(selected_song))
+
+
+func _ensure_score_editor() -> void:
+	if is_instance_valid(_score_editor): return
+	_score_shell = (load(SCORE_EDITOR_SHELL_PATH) as PackedScene).instantiate()
+	_score_shell.hide()
+	add_child(_score_shell)
+	_midi_fingering_panel = (load(SCORE_EDITOR_FINGERINGS_PATH) as PackedScene).instantiate()
+	_score_shell.get_node("%Fingering").add_child(_midi_fingering_panel)
+	_midi_fingering_panel.save_requested.connect(_save_midi_fingerings)
+	_midi_fingering_panel.closed.connect(_close_midi_fingering)
+	var editor_back: Button = _score_shell.get_node("%BackButton")
+	var editor_home: Button = _score_shell.get_node("%HomeButton")
+	_bind_action_button(editor_back, _go_back)
+	_bind_action_button(editor_home, _show_page.bind("home"))
+	_score_workspace = _score_shell.get_node("%Workspace")
+	_score_metadata = _score_shell.get_node("%Metadata")
+	_score_notes = _score_workspace.note_workspace()
+	_score_workspace.bind_chrome(_score_shell)
+	_score_notes.close_canceled.connect(func() -> void:
+		_after_editor_close = Callable()
+		_keep_editor_open_after_close = false)
+	pages["score_editor"] = _score_workspace
+	pages["score_editor_metadata"] = _score_metadata
+	_style_score_editor_shell(_ui_colors())
+	_apply_ui_colors(_score_shell)
+	_apply_font_roles(_score_shell)
+	_score_editor = load(SCORE_EDITOR_SESSION_PATH).new()
+	add_child(_score_editor)
+	_score_editor.title_for_display = _song_title
+	_score_editor.bind_workspace(_score_workspace)
+	_score_workspace.before_change = func(action: Callable) -> void: _run_editor_action(action, true)
+	_score_workspace.open_requested.connect(_run_editor_action.bind(_open_editor_library))
+	_score_workspace.external_open_requested.connect(_score_editor.open_picker)
+	_score_editor.before_open_document = func(path: String) -> void:
+		_run_editor_action(_score_editor.load_document.bind(path), true)
+	_score_editor.document_changed.connect(_refresh_editor_collection_action)
+	_score_editor.track_ready.connect(_edit_loaded_score)
+	_score_notes.active_source_track_changed.connect(_score_editor.restore_editor_track)
+	var audition: Node = load(SCORE_EDITOR_AUDITION_PATH).new()
+	audition.name = "ScoreEditorAudition"
+	add_child(audition)
+	audition.setup(_backing_preparation, _stored_audio_level.bind("metronome_volume"))
+	var backing_level := _stored_audio_level.bind("backing_volume")
+	var editor_shortcut_blocked := func() -> bool:
+		return _score_editor.has_open_dialog() or _score_workspace.has_preview_dialog() \
+			or (is_instance_valid(_score_collections) and _score_collections.has_open_dialog())
+	audition.bind(_score_notes.get_node("%Preview"), _score_notes.editor_audition_request, backing_level,
+		editor_shortcut_blocked, _score_notes.editor_audition_selection_beat, _score_notes.editor_audition_tracks)
+	_score_notes.audition_source_changed.connect(func() -> void: audition.stop())
+	audition.revision_paper_ready.connect(_score_notes.show_audition_paper)
+	audition.revision_paper_closed.connect(_score_notes.clear_audition_paper)
+	_score_editor.document_changed.connect(func() -> void: audition.stop())
+	_score_workspace.track_selected.connect(func(_index: int) -> void: audition.stop())
+	_score_workspace.fingering_requested.connect(_run_editor_action.bind(_open_editor_fingering))
+	_score_workspace.new_requested.connect(_run_editor_action.bind(_open_editor_notes.bind(true), true))
+	_score_workspace.metadata_requested.connect(_open_editor_metadata)
+	_score_metadata.draft_applied.connect(func(info: Dictionary) -> void:
+		_score_notes.apply_draft_metadata(info, _score_metadata.source_snapshot()))
+	_score_workspace.trial_requested.connect(_run_editor_action.bind(_prepare_editor_trial))
+	_score_workspace.export_requested.connect(_export_editor_score.bind(false))
+	_score_workspace.export_collection_requested.connect(_export_editor_score.bind(true))
+	for form: Control in [_score_metadata, _score_notes]:
+		form.closed.connect(_close_editor_form)
+		form.saved.connect(_reload_saved_editor_song)
+	for control: Control in [_score_workspace, _score_metadata, _score_notes]:
+		_apply_ui_colors(control)
+		_apply_font_roles(control)
+		_refresh_button_widths(control)
+
+
+func _editor_collection_source() -> String:
+	var score := ProjectSettings.globalize_path(str(_score_editor.song.get("path", ""))).simplify_path()
+	var root := ProjectSettings.globalize_path(library_folder).simplify_path().trim_suffix("/")
+	if not score.begins_with(root + "/"): return ""
+	var relative := score.trim_prefix(root + "/")
+	if not relative.contains("/"): return ""
+	var folder := root.path_join(relative.get_slice("/", 0))
+	if score.get_base_dir() == folder and ChartLibrary._is_single_score_bundle(folder): return ""
+	return folder
+
+
+func _refresh_editor_collection_action() -> void:
+	_score_workspace.set_collection_available(not _score_editor.song.is_empty())
+
+
+func _export_editor_score(collection: bool) -> void:
+	if current_page not in ["score_editor", "score_editor_notes"] or (current_page == "score_editor_notes" and _score_notes.is_new_score()): return
+	if current_page == "score_editor_notes" and not _score_notes.require_saved_score(): return
+	var score := str(_score_editor.song.get("path", ""))
+	if score.is_empty(): return
+	var source := _editor_collection_source() if collection else score
+	if source.is_empty():
+		_collection_dialogs().choose_collection_source(score.get_base_dir())
+		return
+	var filename := source.get_file() if collection else source.get_file().get_basename()
+	_collection_dialogs().choose_export(source, filename + ".zip", collection)
+
+
+func _collection_dialogs() -> Node:
+	if not is_instance_valid(_score_collections):
+		_score_collections = load(SCORE_EDITOR_COLLECTIONS_PATH).new()
+		add_child(_score_collections)
+		_score_collections.imported.connect(_on_collection_imported)
+		_score_collections.exported.connect(_on_collection_exported)
+	_score_collections.library_root = library_folder
+	return _score_collections
+
+
+func _on_collection_imported(result: Dictionary) -> void:
+	if result.get("ok", false):
+		_library_drop_errors.clear()
+		_check_library_changes(true)
+	else:
+		_library_drop_errors = [{"file": result.get("name", ""), "issue": result.get("issue", {}),
+			"fallback": result.get("error", "")}]
+	_update_library_status()
+
+
+func _on_collection_exported(result: Dictionary) -> void:
+	if result.get("ok", false):
+		var copied: bool = result.get("to_library", false)
+		if copied: _check_library_changes(true)
+		_score_workspace.set_status(tr("editor.archive.copied_to_library" if copied else "editor.archive.exported"))
+	else: _score_workspace.set_status(ScoreIssue.describe(result.get("issue", {}), str(result.get("error", "")), false))
+
+
+func _open_editor_fingering() -> void:
+	if not _prepare_editor_selection(false): return
+	var track := _selected_song_track()
+	if selected_song.get("format") != "midi" or track.get("notes", []).is_empty():
+		_show_page("score_editor")
+		return
+	_fingering_exit = "score_editor"
+	_midi_fingering_panel.open_score(_score_display_song(selected_song), track, music_display)
+	current_page = "midi_fingering"
+	get_tree().auto_accept_quit = false
+	_show_page_container()
+	navigation.force_release()
+	_set_interaction_state(InteractionState.MENU)
+
+
+func _prepare_editor_trial() -> void:
+	_prepare_editor_selection(true)
+
+
+func _prepare_editor_selection(trial: bool) -> bool:
+	if current_page != "score_editor" or not _score_editor.track.get("playable", false): return false
+	var track_id := str(_score_editor.track.get("id", ""))
+	_select_song(_score_editor.song, trial)
+	if current_page != "song_detail": return false
+	for index in song_track.item_count:
+		var track: Dictionary = song_track.get_item_metadata(index)
+		if str(track.get("id", "")) != track_id or index == song_track.selected: continue
+		song_track.select(index)
+		_on_practice_track_selected(index)
+		break
+	return str(_selected_song_track().get("id", "")) == track_id
+
+
+func _open_editor_metadata() -> void:
+	if current_page not in ["score_editor", "score_editor_notes"] or _score_editor.is_loading(): return
+	if current_page == "score_editor_notes" and not _score_notes.can_request_close(): return
+	if current_page == "score_editor_notes" and _score_notes.is_new_score():
+		_score_metadata.open_draft(_score_notes.draft_metadata(), _score_notes.metadata_paper_track())
+	else:
+		if _score_editor.song.is_empty(): return
+		_score_metadata.open(_score_editor.song, _score_notes.metadata_paper_track(), _score_notes.metadata_working_document())
+	_score_metadata_return = current_page
+	_metadata_exit = "score_editor"
+	current_page = "score_editor_metadata"
+	_show_page_container()
+	get_tree().auto_accept_quit = false
+
+
+func _edit_loaded_score() -> void:
+	if current_page not in ["score_editor", "score_editor_notes"] or _score_editor.is_loading(): return
+	var song: Dictionary = _score_editor.song
+	var track: Dictionary = _score_editor.track
+	var format := str(song.get("format", ""))
+	var writable := not track.is_empty() and (format in ["midi", "musicxml"] or (
+		format == "guitar_pro" and str(song.get("path", "")).get_extension().to_lower() in ChartLibrary.GUITAR_PRO_EDIT_EXTENSIONS))
+	if not writable:
+		current_page = "score_editor"
+		_score_workspace.show_browser()
+		_show_page_container()
+		get_tree().auto_accept_quit = true
+		return
+	if _score_notes.is_editing(song, track):
+		_score_notes.refresh_saved_paper(_score_display_song(song), track)
+		current_page = "score_editor_notes"
+		_show_page_container()
+		get_tree().auto_accept_quit = false
+		return
+	if current_page == "score_editor_notes" and _score_notes.is_editing_document(song) and _score_notes.choose_working_track(track):
+		return
+	_open_editor_notes(false)
+
+
+func _run_editor_action(action: Callable, keep_open := false) -> void:
+	if current_page != "score_editor_notes":
+		action.call()
+		return
+	if not _score_notes.can_request_close(): return
+	_score_workspace.notation_mode = _score_notes.editing_notation_mode()
+	_after_editor_close = action
+	_keep_editor_open_after_close = keep_open
+	_request_editor_form_exit("score_editor")
+
+
+func _open_editor_notes(create: bool) -> void:
+	if current_page not in ["score_editor", "score_editor_notes"]: return
+	_metadata_exit = "score_editor"
+	if create: _score_notes.open_draft(library_folder, music_display)
+	else:
+		var song: Dictionary = _score_editor.song
+		if song.is_empty(): return
+		var history_id := ChartLibrary.history_id(str(song.path), str(song.get("original_sha256", "")))
+		_score_notes.open_score(_score_display_song(song), _score_editor.track, music_display, history_id,
+			_score_workspace.preferred_notation())
+	if current_page == "score_editor": _show_page("score_editor_notes")
+	else: _show_page_container()
+	_score_notes.get_node("%Preview").grab_focus()
+	get_tree().auto_accept_quit = false
+
+
+func _reload_saved_editor_song(path: String) -> void:
+	if current_page == "score_editor_notes":
+		_score_workspace.notation_mode = _score_notes.editing_notation_mode()
+	var track_id: String = _score_notes.active_source_track_id() if current_page == "score_editor_notes" else str(_score_editor.track.get("id", ""))
+	# The background catalog refresh waits until we leave the editor. An
+	# immediate reopen must see the saved track list before that refresh.
+	var absolute := ProjectSettings.globalize_path(path).simplify_path()
+	for key: String in [path, absolute, ProjectSettings.localize_path(absolute)]:
+		_library_cache.erase(key)
+		if _library_import_path == key: _library_import_path = ""
+	_score_editor.load_document(path, track_id)
+	_check_library_changes(true)
+
+
+func _active_editor_form() -> Control:
+	return _score_metadata if current_page == "score_editor_metadata" else _score_notes
+
+
+func _request_editor_form_exit(target: String) -> void:
+	_metadata_exit = target
+	_active_editor_form().request_close()
+
+
+func _close_editor_form() -> void:
+	if current_page == "score_editor_metadata":
+		var destination := _metadata_exit
+		current_page = _score_metadata_return
+		_show_page_container()
+		get_tree().auto_accept_quit = current_page != "score_editor_notes"
+		if destination == "score_editor":
+			if not _score_notes.is_new_score() and not _score_notes.has_track_changes(): _edit_loaded_score()
+		elif current_page == "score_editor_notes":
+			_request_editor_form_exit(destination)
+		elif destination == "quit":
+			_exit_application()
+		else:
+			_show_page(destination)
+		return
+	var action := _after_editor_close
+	var keep_open := _keep_editor_open_after_close
+	_after_editor_close = Callable()
+	_keep_editor_open_after_close = false
+	if action.is_valid() and keep_open:
+		action.call()
+		return
+	get_tree().auto_accept_quit = true
+	current_page = "score_editor"
+	if action.is_valid():
+		_show_page_container()
+		action.call()
+		return
+	if _metadata_exit == "quit": _exit_application()
+	else: _show_page(_metadata_exit)
+
+
+func _bind_calibration_setup(detail: Control) -> void:
 	calibration_setup_detail = detail
-	detail.get_node("%PracticeTrack").get_parent().hide()
-	detail.get_node("%PracticeControls").hide()
-	detail.get_node("%BackingStatus").hide()
-	detail.get_node("%TrackInfo").set("reserved_lines", 2)
 	calibration_score_tabs = detail.get_node("%ScoreTabs")
+	_calibration_score_preview = detail.get_node("%乐谱预览")
+	_calibration_score_preview.fullscreen_requested.connect(_toggle_score_fullscreen.bind(_calibration_score_preview))
 	calibration_score_tabs.current_tab = 0
 	_set_text(detail.get_node("%Title"), "延迟校准")
+	calibration_practice = detail.get_node("%PracticeControls")
+	calibration_practice.options_changed.connect(func(_options: Dictionary, _mode_selected: bool) -> void: _sync_audio_lab_controls())
 	calibration_setup_bpm = detail.get_node("%Bpm")
-	calibration_setup_bpm.value_changed.connect(_set_selected_bpm)
+	calibration_setup_bpm.value_changed.connect(func(value: float) -> void:
+		if _lab_return_page.is_empty(): _set_selected_bpm(value))
 	detail.get_node("%BpmMinus").pressed.connect(func() -> void: calibration_setup_bpm.value -= 1)
 	detail.get_node("%BpmPlus").pressed.connect(func() -> void: calibration_setup_bpm.value += 1)
 	calibration_bpm_reset = detail.get_node("%RestoreBpm")
-	_bind_bpm_reset(calibration_bpm_reset)
+	_bind_action_button(calibration_bpm_reset, _restore_default_bpm)
 	calibration_start = detail.get_node("%Start")
-	_set_text(calibration_start, "开始校准 · 3弦")
-	UISelection.bind_pointer(calibration_start)
-	calibration_start.resized.connect(func() -> void: _style_action_button.call_deferred(calibration_start))
-	calibration_start.pressed.connect(func() -> void:
-		_play_menu_button_sound(calibration_start)
-		_start_calibration())
-	_style_action_button.call_deferred(calibration_start)
+	calibration_start.text = "开始校准"
+	_bind_action_button(calibration_start, _start_calibration)
 	_update_calibration_info()
 
 
 func _update_calibration_info() -> void:
 	if not is_instance_valid(calibration_setup_detail): return
-	var track := Feel.calibration_chart(_selected_bpm)
-	track["name"] = tr("一弦空弦 E4")
+	var track := Feel.calibration_chart(calibration_setup_bpm.value)
+	track["name"] = Locale.message("calibration.open_first", {"pitch": music_display.pitch(64)})
 	track["score_bars"] = ChartLibrary.Midi.score_bars(track)
 	var song := {"title": tr("延迟校准"), "composer": "Gugu Groove",
 		"description": tr("先 8 个四分音符，再 16 个八分音符 · 四拍预备")}
@@ -2912,15 +3644,17 @@ func _update_calibration_info() -> void:
 	var duration := "%d:%02d" % [seconds / 60, seconds % 60]
 	_set_text(calibration_setup_detail.get_node("%TrackInfo"), "%d BPM · %s 拍\n%d 个音符 · 时长 %s",
 		[roundi(track.bpm), "4/4", track.note_count, duration])
-	calibration_setup_detail.get_node("%乐谱预览").set_score(song, track)
+	_calibration_score_preview.set_score(song, track)
 	calibration_setup_detail.get_node("%SongInfoCard").show_song(track, song.title, info)
 
 
 func _start_calibration() -> void:
+	if current_page != "calibration_setup" or not _lab_return_page.is_empty(): return
 	if probe.state == "error":
-		_problem(probe.state_detail)
+		_probe_problem(probe.state_detail)
 		return
 	if calibration_setup_bpm.get_line_edit().has_focus(): calibration_setup_bpm.apply()
+	_selected_bpm = calibration_setup_bpm.value
 	_show_page("calibration")
 
 
@@ -2930,106 +3664,369 @@ func _refresh_songs(force_reload := false, stamp := "") -> void:
 		_library_catalog = ChartLibrary.list_entries(library_folder)
 	elif stamp.is_empty():
 		stamp = _library_stamp
-	if force_reload or stamp != _library_stamp:
+	var catalog_changed := force_reload or stamp != _library_stamp
+	if catalog_changed:
+		var refresh := not _library_stamp.is_empty() or force_reload
 		_library_stamp = stamp
-		_library_rendered_collection = null
-		_library_cache.clear()
-		_library_queue.clear()
-		# Discard a result started before the refresh and queue its path again.
-		_library_import_path = ""
-		_backing_queue.clear()
-		_library_errors.clear()
-		_library_pending_open = ""
+		if refresh:
+			_library_cache.clear()
+			_library_localized_songs.clear()
+			_library_rating_rows.clear()
+			if is_instance_valid(player_panel) and player_panel.visible: player_panel.refresh_song_titles()
+			_library_queue.clear()
+			# Let displaced workers finish, then load the current contents.
+			_library_import_path = ""
+			_library_open_path = ""
+			_backing_preparation.clear_queue()
+			_library_errors.clear()
+			if FileAccess.file_exists(_library_pending_open): _queue_library_import(_library_pending_open)
+			else: _library_pending_open = ""
+	if _library_catalog == null and not ChartLibrary.can_read_small_catalog(library_folder):
+		_check_library_changes()
+		_update_library_status()
+		return
 	var collections := {}
 	if _library_catalog != null:
 		for entry: Dictionary in _library_catalog:
 			if entry.kind == "collection": collections[entry.path] = entry.files
-		if not _library_collection.is_empty() and not collections.has(_library_collection): _library_collection = ""
+		if not _library_collection.is_empty() and not collections.has(_library_collection):
+			_library_collection = ""
+			if not _is_editor_library(): _reset_song_search()
 	elif not _library_collection.is_empty() and not DirAccess.dir_exists_absolute(_library_collection):
 		_library_collection = ""
-	if _library_rendered_collection == _library_collection:
-		if not is_instance_valid(library_primary):
-			library_primary = _library_rows.get(_library_root_selection, _library_rows.values().front() if not _library_rows.is_empty() else null)
+		if not _is_editor_library(): _reset_song_search()
+	var query := _editor_library_search.text.strip_edges().to_lower() if _is_editor_library() else ""
+	var list_key := _library_collection if query.is_empty() else _library_collection + "\n" + query
+	var same_list: bool = _library_rendered_collection == list_key
+	if same_list and not catalog_changed:
 		_present_library_list()
 		return
-	var previous := _library_root_selection if _library_collection.is_empty() else ""
-	if is_instance_valid(library_primary):
+	var previous_titles := {}
+	if same_list and not _is_editor_library():
+		if current_page == "songs" and _song_list_return.is_empty(): _remember_song_list()
+		if not _song_search.text.strip_edges().is_empty():
+			# File names can differ from imported titles. Keep matching rows in
+			# place while the refreshed metadata is loading in the background.
+			for path: String in _library_rows:
+				var row: Button = _library_rows[path]
+				previous_titles[path] = row.text.get_slice("\n", 0)
+	var previous := _library_restore_selection
+	if previous.is_empty() and _library_collection.is_empty(): previous = _library_root_selection
+	if _library_restore_selection.is_empty() and is_instance_valid(library_primary):
 		previous = str(library_primary.get_meta("entry", {}).get("path", previous))
-	for child in song_list.get_children():
-		song_list.remove_child(child)
-		child.queue_free()
-	_library_rows.clear()
-	_library_rendered_collection = _library_collection
+	_library_restore_selection = ""
+	_library_rendered_collection = list_key
 	var entries: Array[Dictionary]
 	if _library_catalog == null:
 		entries = ChartLibrary.list_entries(library_folder, _library_collection)
 	elif _library_collection.is_empty():
 		entries = _library_catalog
 	else:
-		entries = ChartLibrary.collection_entries(_library_collection, collections[_library_collection])
+		if _library_collections.has(_library_collection): entries = _library_collections[_library_collection]
+		else: entries = ChartLibrary.collection_entries(_library_collection, collections[_library_collection])
+	if not query.is_empty():
+		entries = _editor_search_results(entries, query)
+	_library_entries = entries
+	if entries.size() > ChartLibrary.LARGE_CATALOG_SIZE:
+		if not is_instance_valid(_library_window):
+			_clear_library_rows()
+			_library_window = SongLibraryWindow.new()
+			_library_window.setup(song_list.get_parent(), _library_rows, _make_library_row, _fill_virtual_library_row)
+			song_list.add_child(_library_window)
+		library_primary = null
+		_filter_virtual_library(previous)
+		_present_library_list()
+		return
+	_clear_library_rows()
 	var first: Button = null
 	var selected: Button
 	for entry: Dictionary in entries:
-		var button := _button("", song_list, _open_library_entry.bind(entry), SongLibraryRow)
+		var button := _make_library_row(song_list)
 		_library_rows[entry.path] = button
-		button.set_meta("entry", entry)
-		if entry.kind == "song": button.set_meta("song_id", ChartLibrary.history_id(entry.path))
-		button.set_meta("layout_owned_width", true)
-		button.set_meta("font_role", "list")
-		button.set_meta("caption_secondary_ratio", 20.0 / 26.0)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.clip_text = true
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.custom_minimum_size.y = 88
-		if entry.kind == "song" and _library_cache.has(entry.path): _set_library_song(button, _library_cache[entry.path])
-		button.tooltip_text = ""
-		_bind_library_item(button)
+		_fill_library_row(button, entry)
 		if str(entry.path) == previous: selected = button
 		if first == null: first = button
-		if entry.kind == "collection":
-			for path: String in entry.files: _queue_library_import(path)
-		else:
-			_queue_library_import(str(entry.path))
 	library_primary = selected if selected != null else first
 	_library_count = entries.size()
-	_refresh_library_captions()
+	_refresh_library_captions(null, previous_titles)
 	_apply_font_roles(song_list)
 	_refresh_button_widths(song_list)
 	_present_library_list()
 
 
+func _clear_library_rows() -> void:
+	for child in song_list.get_children():
+		song_list.remove_child(child)
+		child.queue_free()
+	_library_rows.clear()
+	_library_window = null
+
+
+func _make_library_row(parent: Node) -> Button:
+	var button := SongLibraryRow.instantiate() as Button
+	if parent == _library_window: button.set_meta("library_virtual_row", true)
+	_bind_action_button(button, func() -> void: _open_library_entry(button.get_meta("entry")), 0)
+	parent.add_child(button)
+	_bind_library_item(button)
+	if parent == _library_window: _apply_font_roles(button)
+	return button
+
+
+func _fill_library_row(button: Button, entry: Dictionary) -> void:
+	button.set_meta("entry", entry)
+	button.remove_meta("song")
+	button.remove_meta("song_id")
+	button.remove_meta("library_search_query")
+	if entry.kind != "song": return
+	if _library_cache.has(entry.path): _set_library_song(button, _library_cache[entry.path])
+	if not button.has_meta("song_id"): _library_ratings_dirty = not _library_bests.is_empty()
+
+
+func _fill_virtual_library_row(button: Button, entry: Dictionary) -> void:
+	_fill_library_row(button, entry)
+	if not _is_editor_library(): button.set_meta("library_search_query", _song_search.text.strip_edges())
+	_refresh_library_captions(button)
+	# The theme and typography survive reuse. Width is fitted by the normal
+	# resize hook, except when a recycled row changes between song/collection.
+	if bool(button.get_meta("library_was_song", false)) != (entry.kind == "song"):
+		button.set_meta("library_was_song", entry.kind == "song")
+		_style_action_button(button)
+
+
+func _filter_virtual_library(previous: String) -> void:
+	var query := "" if _is_editor_library() else _song_search.text.strip_edges().to_lower()
+	_library_visible_entries = _library_entries
+	if not query.is_empty():
+		_ensure_library_search_locale()
+		_library_visible_entries = _library_entries.filter(func(entry: Dictionary) -> bool:
+			return entry.kind == "song" and _library_search_title(entry).contains(query))
+	_library_visible_indices.clear()
+	for index in _library_visible_entries.size():
+		_library_visible_indices[_library_visible_entries[index].path] = index
+	_library_count = _library_visible_entries.size()
+	_library_window.set_entries(_library_visible_entries)
+	library_primary = null
+	if _library_count > 0:
+		var index: int = _library_visible_indices.get(previous, 0)
+		var entry := _library_visible_entries[index]
+		_library_window.reveal(index, false)
+		library_primary = _library_rows[entry.path]
+
+
+func _update_library_window() -> void:
+	if is_instance_valid(_library_window) and current_page == "songs":
+		_library_window.update_rows(str(_library_location().selected))
+
+
+func _ensure_library_search_locale() -> void:
+	var locale := _song_metadata_locale()
+	if locale != _library_search_locale:
+		_library_search_locale = locale
+		_library_search_titles.clear()
+
+
+func _library_search_title(entry: Dictionary) -> String:
+	if not _library_search_titles.has(entry.path):
+		var song: Dictionary = _library_cache.get(entry.path, _library_captions.get(entry.path, {}))
+		_library_search_titles[entry.path] = (_song_title(song) if song.get("ok", not song.is_empty()) else str(entry.title)).to_lower()
+	return _library_search_titles[entry.path]
+
+
+func _song_search_changed(_value: String) -> void:
+	_library_pending_open = ""
+	_song_list_return.clear()
+	var previous := str(_library_location().selected)
+	library_primary = null # A fresh query starts on the first matching song.
+	_filter_song_list()
+	(song_list.get_parent() as ScrollContainer).scroll_vertical = 0
+	_update_library_status()
+	if previous != str(_library_location().selected): _update_library_preview()
+	elif library_primary == null: _refresh_library_preview_text()
+
+
+func _filter_song_list() -> void:
+	if is_instance_valid(_library_window):
+		_filter_virtual_library(str(_library_location().selected))
+		_update_library_navigation_enabled()
+		return
+	var query := _song_search.text.strip_edges()
+	var first: Button
+	_library_count = 0
+	for row: Button in _library_rows.values():
+		row.visible = _matches_song_query(row, query)
+		if not row.visible: continue
+		if str(row.get_meta("library_search_query", "")) != query:
+			row.set_meta("library_search_query", query)
+			_style_action_button(row)
+		if first == null: first = row
+		_library_count += 1
+	if not is_instance_valid(library_primary) or not library_primary.visible: library_primary = first
+	_update_library_navigation_enabled()
+
+
+func _matches_song_query(row: Button, query: String) -> bool:
+	return query.is_empty() or (row.get_meta("entry").kind == "song" and row.text.get_slice("\n", 0).containsn(query))
+
+
+func _update_library_navigation_enabled() -> void:
+	for button: Button in [library_previous, library_next, library_confirm]:
+		button.disabled = not is_instance_valid(library_primary)
+
+
+func _reset_song_search() -> void:
+	_song_list_return.clear()
+	_song_search.text = ""
+	(song_list.get_parent() as ScrollContainer).scroll_vertical = 0
+
+
+func _remember_song_list() -> void:
+	_song_list_return = {
+		"path": _library_location().selected,
+		"scroll": (song_list.get_parent() as ScrollContainer).scroll_vertical,
+	}
+
+
+func _editor_search_changed(value: String) -> void:
+	if not _is_editor_library(): return
+	if not value.strip_edges().is_empty() and _editor_search_restore_path.is_empty() and is_instance_valid(library_primary):
+		_editor_search_restore_path = str(library_primary.get_meta("entry").path)
+	elif value.strip_edges().is_empty():
+		_library_restore_selection = _editor_search_restore_path
+		_editor_search_restore_path = ""
+	_library_pending_open = ""
+	_refresh_songs()
+
+
+func _editor_search_results(entries: Array[Dictionary], query: String) -> Array[Dictionary]:
+	_ensure_library_search_locale()
+	var matches: Array[Dictionary] = []
+	for entry: Dictionary in entries:
+		var songs: Array[Dictionary] = []
+		if entry.kind == "collection":
+			if _library_collections.has(entry.path): songs = _library_collections[entry.path]
+			else: songs = ChartLibrary.collection_entries(entry.path, entry.files)
+		else: songs.append(entry)
+		for song: Dictionary in songs:
+			var path: String = song.path
+			var text := str(song.title) + " " + path.get_file().get_basename()
+			if _library_cache.has(path) or _library_captions.has(path): text += " " + _library_search_title(song)
+			if text.to_lower().contains(query): matches.append(song)
+	return matches
+
+
 func _present_library_list() -> void:
+	if _is_editor_library() or is_instance_valid(_library_window):
+		_update_library_navigation_enabled()
+	else:
+		_filter_song_list()
 	_update_library_status()
 	_update_library_preview()
-	_configure_navigation()
+	if current_page != "songs" or not _song_search.has_focus(): _configure_navigation()
 	if current_page == "songs":
 		if _library_collection.is_empty(): _set_text(page_title, "选择曲谱")
-		else: _set_text(page_title, "%s", _library_collection.get_file())
-		_focus_visible_button.call_deferred(library_primary)
+		else: _set_text(page_title, "%s", _collection_display_name(_library_collection))
+		if not _is_editor_library(): _focus_song_list.call_deferred()
+
+
+func _focus_song_list() -> void:
+	if current_page != "songs" or _is_editor_library(): return
+	if _song_list_return.is_empty():
+		if is_instance_valid(_library_window) and is_instance_valid(library_primary) and not _song_search.has_focus():
+			_library_window.reveal(int(library_primary.get_meta("library_row_index")))
+		if not _song_search.has_focus(): _focus_visible_button(library_primary)
+		return
+	var row: Button = _library_rows.get(_song_list_return.path)
+	if not is_instance_valid(row) and is_instance_valid(_library_window) and _library_visible_indices.has(_song_list_return.path):
+		_library_window.reveal(_library_visible_indices[_song_list_return.path], false)
+		row = _library_rows.get(_song_list_return.path)
+	if is_instance_valid(row) and row.visible: library_primary = row
+	if not _song_search.has_focus(): _focus_visible_button(library_primary)
+	# Row focus ordinarily reveals the whole button. The player's viewport can
+	# deliberately cut through a row or be scrolled away from the selection.
+	(song_list.get_parent() as ScrollContainer).scroll_vertical = int(_song_list_return.scroll)
+	_song_list_return.clear()
 
 
 func _set_library_song(button: Button, song: Dictionary) -> void:
 	if not bool(song.get("ok", false)): return
 	button.set_meta("song", song)
+	if song.has("original_sha256"):
+		button.set_meta("song_id", str(song._record_song_id) if song.has("_record_song_id") else ChartLibrary.history_id(str(song["path"]), str(song["original_sha256"])))
+
+
+func _is_editor_library() -> bool:
+	return current_page == "songs" and not _editor_library_return.is_empty()
+
+
+func _library_location() -> Dictionary:
+	var entry: Dictionary = library_primary.get_meta("entry", {}) if is_instance_valid(library_primary) else {}
+	return {"collection": _library_collection, "root_selection": _library_root_selection,
+		"selected": entry.get("path", _library_restore_selection)}
+
+
+func _set_library_location(location: Dictionary) -> void:
+	_library_collection = str(location.get("collection", ""))
+	_library_root_selection = str(location.get("root_selection", ""))
+	_library_restore_selection = str(location.get("selected", ""))
+	_library_pending_open = ""
+	_library_rendered_collection = null
+	library_primary = null
+
+
+func _open_editor_library() -> void:
+	if current_page != "score_editor": return
+	_editor_library_return = _library_location()
+	_set_library_location(_editor_library_location)
+	_editor_library_search.clear()
+	_editor_search_restore_path = ""
+	_show_page("songs")
+	if current_page == "songs": _editor_library_search.grab_focus.call_deferred()
+	if current_page != "songs":
+		_set_library_location(_editor_library_return)
+		_editor_library_return = {}
+
+
+func _choose_library_song(song: Dictionary) -> void:
+	if not _is_editor_library():
+		_select_song(song)
+		return
+	var track_id := str(_score_editor.track.get("id", "")) if _score_editor.song.get("path", "") == song.get("path", "") else ""
+	_show_page("score_editor")
+	if current_page == "score_editor": _score_editor.accept_saved_document(song, track_id)
 
 
 func _open_library_entry(entry: Dictionary) -> void:
 	if entry.kind == "collection":
+		if not _is_editor_library(): _reset_song_search()
 		_library_pending_open = ""
 		_library_root_selection = str(entry.path)
 		_library_collection = str(entry.path)
 		library_primary = null
 		_refresh_songs()
+		if _is_editor_library(): _editor_library_search.grab_focus()
 		return
 	var path := str(entry.path)
+	if not _library_rows.has(path) and is_instance_valid(_library_window) and _library_visible_indices.has(path):
+		_library_window.reveal(_library_visible_indices[path], false)
+	if _library_rows.has(path): library_primary = _library_rows[path]
 	if _library_cache.has(path):
 		var song: Dictionary = _library_cache[path]
-		if bool(song.get("ok", false)): _select_song(song)
+		if bool(song.get("ok", false)): _choose_library_song(song)
 		return
 	_library_pending_open = path
-	_queue_library_import(path, true)
+	_start_library_open()
 	_update_library_preview()
+
+
+func _start_library_open() -> void:
+	var path := _library_pending_open
+	if path.is_empty() or path == _library_import_path or _library_open_thread != null: return
+	var worker := Thread.new()
+	if worker.start(ChartLibrary.load_song_for_playback.bind(path, library_import_cache_root)) == OK:
+		_library_open_thread = worker
+		_library_open_path = path
+	else:
+		_queue_library_import(path)
 
 
 func _bind_library_item(button: Button) -> void:
@@ -3039,35 +4036,48 @@ func _bind_library_item(button: Button) -> void:
 		if str(button.get_meta("entry", {}).get("path", "")) != _library_pending_open: _library_pending_open = ""
 		library_primary = button
 		var scroll := song_list.get_parent() as ScrollContainer
-		scroll.ensure_control_visible.call_deferred(button)
+		scroll.ensure_control_visible(button)
 		_update_library_preview())
 
 
-func _queue_library_import(path: String, priority := false) -> void:
-	if _library_cache.has(path) or path == _library_import_path: return
-	if _library_queue.has(path):
-		if not priority: return
-		_library_queue.erase(path)
-	if priority: _library_queue.push_front(path)
-	else: _library_queue.append(path)
+func _queue_library_import(path: String) -> void:
+	if _library_cache.has(path) or path == _library_import_path or path == _library_open_path: return
+	# A new preview displaces the previous one. The confirmed load owns its
+	# separate worker, so browsing cannot put another score in front of it.
+	_library_queue.assign([path])
 
 
 func _poll_library_import() -> void:
 	if interaction_state == InteractionState.PAUSED or current_page not in ["home", "songs", "song_detail", "settings"]: return
-	if _library_import_thread != null:
-		if _library_import_thread.is_alive(): return
-		var song: Dictionary = _library_import_thread.wait_to_finish()
+	var completed: Thread
+	var path := ""
+	if _library_open_thread != null and not _library_open_thread.is_alive():
+		completed = _library_open_thread
+		path = _library_open_path
+		_library_open_thread = null
+		_library_open_path = ""
+	elif _library_import_thread != null and not _library_import_thread.is_alive():
+		completed = _library_import_thread
+		path = _library_import_path
 		_library_import_thread = null
-		var path := _library_import_path
 		_library_import_path = ""
+	if completed != null:
+		var song: Dictionary = completed.wait_to_finish()
 		if path.is_empty() or not FileAccess.file_exists(path): return
 		_library_cache[path] = song
+		_library_search_titles.erase(path)
 		if bool(song.get("ok", false)):
-			_enqueue_backing(song)
 			if current_page == "song_detail" and selected_song.get("path") == path:
+				_backing_preparation.refresh_render_sources(song)
 				var backing: Dictionary = song.get("backing", {})
-				if selected_song.get("backing", {}).get("external_audio", {}) != backing.get("external_audio", {}):
-					# A companion file can arrive after the score while this page is open.
+				var previous_backing: Dictionary = selected_song.get("backing", {})
+				var key := _backing_preparation.key_for(song, _selected_bpm)
+				var loaded_key := _backing_ready_key if not _backing_ready_key.is_empty() else _backing_loading_key
+				if previous_backing.get("import_manifest", "") != backing.get("import_manifest", "") \
+						or previous_backing.get("external_audio", {}) != backing.get("external_audio", {}) \
+						or previous_backing.get("tracks", []) != backing.get("tracks", []) \
+						or (not loaded_key.is_empty() and key != loaded_key):
+					# The backing can change while the song details remain open.
 					_stop_track_preview()
 					backing_player.clear()
 					selected_song["backing"] = backing.duplicate(true)
@@ -3089,40 +4099,169 @@ func _poll_library_import() -> void:
 			if is_instance_valid(row):
 				_set_library_song(row, song)
 				_refresh_library_captions(row)
-		elif not _library_errors.has(path + ": " + str(song.get("error", ""))):
-			_library_errors.append(path + ": " + str(song.get("error", "")))
+				if not _is_editor_library() and not is_instance_valid(_library_window) and row.visible != _matches_song_query(row, _song_search.text.strip_edges()):
+					var previous := library_primary
+					_filter_song_list()
+					if previous != library_primary: _update_library_preview()
+			if song.get("metadata", {}).has("translations") or _is_bundled_song(song):
+				var history_id := str(row.get_meta("song_id", "")) if is_instance_valid(row) else ChartLibrary.history_id(path, str(song.get("original_sha256", "")))
+				if not history_id.is_empty():
+					_library_localized_songs[history_id] = {"path": path, "title": song.get("title", ""),
+						"metadata": song.get("metadata", {})}
+					if player_panel.visible: player_panel.refresh_song_titles()
+		else:
+			var entry_error := {"file": path, "issue": song.get("issue", {}), "fallback": str(song.get("error", ""))}
+			if not _library_errors.has(entry_error): _library_errors.append(entry_error)
 		_update_library_status()
 		var entry: Dictionary = library_primary.get_meta("entry", {}) if is_instance_valid(library_primary) else {}
 		if current_page == "songs" and entry.get("path", "") == path:
 			_update_library_preview()
-		elif current_page == "songs" and path in entry.get("files", []):
+		elif current_page == "songs" and _library_captions.is_empty() and path in entry.get("files", []):
 			_refresh_library_preview_text()
 		if _library_pending_open == path:
 			_library_pending_open = ""
-			if current_page == "songs" and bool(song.get("ok", false)): _select_song(song)
-	if not _library_queue.is_empty() and current_page in ["home", "songs", "song_detail", "settings"]:
+			if current_page == "songs" and bool(song.get("ok", false)): _choose_library_song(song)
+	if current_page == "songs": _start_library_open()
+	if _library_import_thread == null and _library_open_thread == null and not _library_queue.is_empty() \
+			and current_page in ["home", "songs", "song_detail", "settings"]:
 		_library_import_path = _library_queue.pop_front()
 		_library_import_thread = Thread.new()
-		_library_import_thread.start(ChartLibrary.load_song.bind(_library_import_path))
+		_library_import_thread.start(ChartLibrary.load_song_for_playback.bind(_library_import_path, library_import_cache_root), Thread.PRIORITY_LOW)
+
+
+func _poll_library_ratings() -> void:
+	if current_page != "songs" or interaction_state == InteractionState.PAUSED: return
+	if _library_rating_thread != null:
+		if _library_rating_thread.is_alive(): return
+		var badges: Dictionary = _library_rating_thread.wait_to_finish()
+		_library_rating_thread = null
+		if _library_rating_stamp == _library_stamp:
+			_library_rating_rows.merge(badges, true)
+			for path: String in badges:
+				var caption: Dictionary = _library_captions.get(path, {})
+				if caption.get("metadata", {}).has("translations") and _library_bests.has(badges[path].id):
+					_library_localized_songs[badges[path].id] = caption
+				if _library_rows.has(path): _refresh_library_captions(_library_rows[path])
+	if not _library_ratings_dirty or _library_captions.is_empty(): return
+	_library_ratings_dirty = false
+	var paths: Array[String] = []
+	for path: String in _library_rows:
+		var row: Button = _library_rows[path]
+		if row.visible and _library_captions.has(path) and not row.has_meta("song_id") and not _library_rating_rows.has(path):
+			paths.append(path)
+			if paths.size() == 16:
+				_library_ratings_dirty = true
+				break
+	if paths.is_empty(): return
+	_library_rating_stamp = _library_stamp
+	_library_rating_thread = Thread.new()
+	if _library_rating_thread.start(ChartLibrary.catalog_history.bind(paths, library_import_cache_root), Thread.PRIORITY_LOW) != OK:
+		_library_rating_thread = null
 
 
 func _import_dropped_scores(paths: PackedStringArray) -> void:
-	if current_page not in ["home", "songs", "song_detail"]: return
-	var target := ProjectSettings.globalize_path(library_folder if _library_collection.is_empty() else _library_collection)
-	var result := LibraryFileImport.import_paths(paths, target)
+	if paths.is_empty() or current_page not in ["home", "songs", "song_detail"]: return
+	_queue_library_files(paths, _current_library_folder())
 	_show_page("songs")
-	_check_library_changes(true)
-	_library_drop_errors.assign(result.errors)
+
+
+func _current_library_folder() -> String:
+	return library_folder if _library_collection.is_empty() else _library_collection
+
+
+func _open_score_picker(picker: FileDialog) -> void:
+	_score_picker_destination = _current_library_folder()
+	var patterns := PackedStringArray()
+	for extension: String in ChartLibrary.SCORE_EXTENSIONS: patterns.append("*." + extension)
+	picker.clear_filters()
+	picker.add_filter(",".join(patterns), tr("library.score_filter"))
+	picker.add_filter("*.zip", tr("editor.archive.zip_filter"))
+	picker.popup_centered_ratio(0.60)
+
+
+func _import_picked_scores(paths: PackedStringArray) -> void:
+	var destination := _score_picker_destination
+	_score_picker_destination = ""
+	if paths.is_empty() or destination.is_empty(): return
+	_queue_library_files(paths, destination, true)
+
+
+func _queue_library_files(paths: PackedStringArray, destination: String, package_each_score := false) -> void:
+	var scores := PackedStringArray()
+	var packages := PackedStringArray()
+	for path: String in paths:
+		if path.get_extension().to_lower() == "zip" and not DirAccess.dir_exists_absolute(path): packages.append(path)
+		else: scores.append(path)
+	if not packages.is_empty(): _collection_dialogs().import_paths(packages)
+	if scores.is_empty(): return
+	var target := ProjectSettings.globalize_path(destination)
+	_library_drop_queue.append(LibraryFileImport.import_paths.bind(scores, target, package_each_score, library_import_cache_root))
+
+
+func _poll_library_drop() -> void:
+	if current_page in ["game", "calibration"]: return
+	if _library_drop_thread != null:
+		if _library_drop_thread.is_alive(): return
+		var result: Dictionary = _library_drop_thread.wait_to_finish()
+		_library_drop_thread = null
+		_finish_library_drop(result)
+	if _library_drop_queue.is_empty(): return
+	var job: Callable = _library_drop_queue.pop_front()
+	_library_drop_thread = Thread.new()
+	if _library_drop_thread.start(job, Thread.PRIORITY_LOW) != OK:
+		_library_drop_thread = null
+		_finish_library_drop(job.call())
+
+
+func _finish_library_drop(result: Dictionary) -> void:
+	_library_drop_errors.assign(result.issues)
 	_update_library_status()
+	if current_page == "songs" and interaction_state == InteractionState.MENU and not _library_captions.is_empty() \
+			and not result.get("published", []).is_empty():
+		_publish_library_scores(result.published)
+	_check_library_changes(true)
+
+
+func _publish_library_scores(songs: Array) -> void:
+	var absolute_root := ProjectSettings.globalize_path(library_folder).trim_suffix("/") + "/"
+	var entries: Array[Dictionary] = _library_catalog
+	var changed := false
+	for source: Dictionary in songs:
+		if not str(source.path).begins_with(absolute_root): continue
+		var relative := str(source.path).trim_prefix(absolute_root)
+		var path := library_folder.path_join(relative)
+		if _library_captions.has(path): continue
+		var caption := source.duplicate()
+		caption.path = path
+		var entry := {"kind": "song", "path": path, "title": path.get_file().get_basename()}
+		if relative.get_slice_count("/") == 2:
+			entries.append(entry) # A published single-score bundle at the root.
+		else:
+			var collection_path := library_folder.path_join(relative.get_slice("/", 0))
+			var matching := entries.filter(func(item: Dictionary) -> bool: return item.kind == "collection" and item.path == collection_path)
+			if matching.is_empty(): continue
+			var files: Array[String] = matching[0].files
+			var index := files.bsearch_custom(path, func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+			files.insert(index, path)
+			if AppIdentity.project_path(collection_path) == CollectionCatalog.COLLECTION:
+				_library_collections[collection_path] = ChartLibrary.collection_entries(collection_path, files)
+			else:
+				var collection_rows: Array[Dictionary] = _library_collections[collection_path]
+				collection_rows.insert(index, entry)
+		_library_captions[path] = caption
+		changed = true
+	if not changed: return
+	ChartLibrary._sort_catalog_entries(entries, library_folder)
+	if _library_watch_request != null:
+		_library_watch_request.cancel()
+		_library_watch_stale = true
+	if current_page == "songs" and not _is_editor_library(): _remember_song_list()
+	_library_rendered_collection = null
+	_refresh_songs()
 
 
 func _open_song_folder(folder: String) -> void:
 	OS.shell_open(ProjectSettings.globalize_path(folder))
-
-
-func _force_refresh_song_library() -> void:
-	_library_drop_errors.clear()
-	_check_library_changes(true)
 
 
 func _check_library_changes(force_reload := false) -> void:
@@ -3130,17 +4269,28 @@ func _check_library_changes(force_reload := false) -> void:
 	if current_page not in ["home", "songs", "song_detail"] and not (current_page == "settings" and _library_force_refresh): return
 	if not is_instance_valid(song_list) or _library_watch_thread != null: return
 	_library_watch_thread = Thread.new()
-	if _library_watch_thread.start(_scan_library_catalog.bind(library_folder, _library_stamp, _library_force_refresh), Thread.PRIORITY_LOW) == OK:
+	_library_watch_request = ChartLibrary.CatalogScan.new()
+	var publish_entries := Callable()
+	if _library_catalog == null:
+		var scan := _library_watch_request
+		var folder := library_folder
+		publish_entries = func(entries: Array[Dictionary]) -> void:
+			_accept_initial_library_entries.call_deferred(scan, folder, entries)
+	if _library_watch_thread.start(ChartLibrary.catalog_snapshot.bind(library_folder, _library_stamp, _library_force_refresh,
+			_song_metadata_locale(), _library_watch_request, publish_entries), Thread.PRIORITY_LOW) == OK:
 		_library_force_refresh = false
 	else:
 		_library_watch_thread = null
+		_library_watch_request = null
 
 
-static func _scan_library_catalog(folder: String, previous_stamp: String, force_reload: bool) -> Dictionary:
-	var stamp := ChartLibrary.fingerprint(folder)
-	var result := {"folder": folder, "stamp": stamp, "force": force_reload}
-	if force_reload or stamp != previous_stamp: result["entries"] = ChartLibrary.list_entries(folder)
-	return result
+func _accept_initial_library_entries(scan: ChartLibrary.CatalogScan, folder: String, entries: Array[Dictionary]) -> void:
+	if scan != _library_watch_request or scan.canceled() or folder != library_folder or _library_catalog != null: return
+	if current_page not in ["home", "songs", "song_detail", "settings"] or interaction_state == InteractionState.PAUSED: return
+	_library_catalog = entries
+	if current_page == "songs" and _library_entries.is_empty():
+		_library_rendered_collection = null
+		_refresh_songs()
 
 
 func _poll_library_watch() -> void:
@@ -3148,8 +4298,21 @@ func _poll_library_watch() -> void:
 	if current_page not in ["home", "songs", "song_detail", "settings"] or interaction_state == InteractionState.PAUSED: return
 	var catalog: Dictionary = _library_watch_thread.wait_to_finish()
 	_library_watch_thread = null
+	_library_watch_request = null
+	_library_watch_age = 0.0
+	if _library_watch_stale:
+		_library_watch_stale = false
+		_check_library_changes(true)
+		return
+	if catalog.get("canceled", false):
+		_library_force_refresh = _library_force_refresh or bool(catalog.force)
+		return
 	if catalog.folder == library_folder and catalog.has("entries"):
 		_library_catalog = catalog.entries
+		_library_captions = catalog.get("captions", {})
+		_library_collections = catalog.get("collections", {})
+		_library_search_titles = catalog.get("titles", {})
+		_library_search_locale = str(catalog.get("locale", ""))
 		_refresh_songs(catalog.force, catalog.stamp)
 	if _library_force_refresh: _check_library_changes()
 
@@ -3159,35 +4322,49 @@ func _update_library_preview() -> void:
 	var path := str(entry.get("path", ""))
 	var song: Dictionary = _library_cache.get(path, {})
 	var loaded := bool(song.get("ok", false))
-	_preload_library_backing(song if loaded else {})
-	if loaded: _enqueue_backing(song, true)
-	elif entry.get("kind") == "song": _queue_library_import(path, true)
+	if not _is_editor_library():
+		# Promote existing stems on confirmation. Browsing must not put a new
+		# render ahead of the song the player actually opens.
+		_preload_library_backing(song if loaded else {})
+	if not loaded and entry.get("kind") == "song": _queue_library_import(path)
 	_refresh_library_preview_text()
 
 
 func _refresh_library_preview_text() -> void:
 	if not is_instance_valid(library_info_card): return
+	_library_collection_titles.hide()
 	if not is_instance_valid(library_primary):
-		library_info_card.show_status(tr("选择曲谱"), "", tr("放入曲谱后将自动显示。"))
+		library_info_card.show_status(tr("选择曲谱"), "", _empty_library_hint())
 		return
 	var entry: Dictionary = library_primary.get_meta("entry", {})
 	var title := str(entry.get("title", ""))
 	if entry.get("kind") == "collection":
+		var collection_title := _collection_display_name(entry.path, entry)
+		var count := Locale.count("library.collection_tracks", entry.files.size())
+		if entry.files.size() > ChartLibrary.LARGE_CATALOG_SIZE:
+			library_info_card.show_status(collection_title, count, "")
+			_library_collection_titles.show_paths(entry.files, library_preview_info.get_theme_font_size("font_size"),
+				library_preview_info.get_theme_constant("line_spacing"))
+			return
 		var names: Array[String] = []
-		for path: String in entry.files:
-			var collection_song: Dictionary = _library_cache.get(path, {})
-			names.append(_song_title(collection_song) if bool(collection_song.get("ok", false)) else path.get_file().get_basename())
-		library_info_card.show_status(title, tr("曲集 · %d 首曲目") % entry.files.size(), "\n".join(names))
+		for path: String in entry.files: names.append(_library_caption_for_path(path))
+		library_info_card.show_status(collection_title, count, "\n".join(names))
 		return
 	var path := str(entry.get("path", ""))
 	var song: Dictionary = _library_cache.get(path, {})
 	if song.is_empty():
-		library_info_card.show_status(title, path.get_extension().to_upper(), tr("读取曲谱…"))
+		var indexed: Dictionary = _library_captions.get(path, {})
+		library_info_card.show_status(_song_title(indexed) if not indexed.is_empty() else title, path.get_extension().to_upper(), tr("读取曲谱…"))
 	elif not bool(song.get("ok", false)):
-		library_info_card.show_status(title, tr("无法读取曲谱"), str(song.get("error", "")))
+		library_info_card.show_status(title, tr("无法读取曲谱"), ScoreIssue.describe(song.get("issue", {}), str(song.get("error", ""))))
 	else:
 		var track := _preview_track(song)
-		library_info_card.show_song(track, _song_title(song), _song_info_fields(song, track))
+		library_info_card.show_song(track, _song_title(song), _song_info_fields(song, track), _song_metadata_locale())
+
+
+func _library_caption_for_path(path: String) -> String:
+	var song: Dictionary = _library_cache.get(path, _library_captions.get(path, {}))
+	return _song_title(song) if song.get("ok", not song.is_empty()) else path.get_file().get_basename()
 
 
 func _preview_track(song: Dictionary) -> Dictionary:
@@ -3200,6 +4377,7 @@ func _preview_track(song: Dictionary) -> Dictionary:
 
 
 func _song_preferences_key(song: Dictionary) -> String:
+	if song.has("original_sha256"): return str(song["original_sha256"])
 	var path := str(song.get("path", ""))
 	return FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""
 
@@ -3213,15 +4391,31 @@ func _song_info_fields(song: Dictionary, track: Dictionary) -> Dictionary:
 	if track.has("note_count"): source["note_count"] = track.note_count
 	if not track.get("tuning", []).is_empty():
 		var names: Array[String] = []
-		for pitch: int in track.tuning: names.append(Feel.note_name(pitch))
+		for pitch: int in track.tuning: names.append(music_display.pitch(pitch))
 		source["tuning"] = names
-	return ChartLibrary.song_info(song, source)
+	var locale := _song_metadata_locale()
+	var info := ChartLibrary.song_info(song, source, locale)
+	var exercise: Array = APP_EXERCISES.get(AppIdentity.project_path(str(song.get("path", ""))), [])
+	if not exercise.is_empty() and info.get("description") == exercise[1] \
+			and not ChartLibrary.translated_fields(song, locale).has("description"):
+		info["description"] = tr(exercise[2])
+	if not source.has("tuning") and info.has("tuning"):
+		info["tuning"] = info.tuning.map(func(pitch_name: String) -> String: return music_display.spelling(pitch_name))
+	return info
 
 
 func _move_library_selection(direction: int) -> void:
+	if is_instance_valid(_library_window):
+		if _library_visible_entries.is_empty(): return
+		var selected := str(_library_location().selected)
+		var current := int(_library_visible_indices.get(selected, -1))
+		var index := 0 if current < 0 else posmod(current + direction, _library_visible_entries.size())
+		_library_window.reveal(index)
+		UISelection.focus(_library_rows[_library_visible_entries[index].path])
+		return
 	var items: Array[Button] = []
 	for child in song_list.get_children():
-		if child is Button and not child.disabled and not child.is_queued_for_deletion(): items.append(child)
+		if child is Button and child.visible and not child.disabled and not child.is_queued_for_deletion(): items.append(child)
 	if items.is_empty(): return
 	var index := items.find(library_primary)
 	var target := items[0] if index < 0 else items[posmod(index + direction, items.size())]
@@ -3229,32 +4423,54 @@ func _move_library_selection(direction: int) -> void:
 
 
 func _confirm_library_selection() -> void:
-	if is_instance_valid(library_primary) and not library_primary.is_queued_for_deletion() and not library_primary.disabled:
+	if is_instance_valid(library_primary) and library_primary.visible and not library_primary.is_queued_for_deletion() and not library_primary.disabled:
 		library_primary.pressed.emit()
+
+
+func _empty_library_hint() -> String:
+	var field := _editor_library_search if _is_editor_library() else _song_search
+	return tr("editor.library.no_match") if not field.text.strip_edges().is_empty() else tr("library.import_hint")
 
 
 func _update_library_status() -> void:
 	var errors := _library_errors + _library_drop_errors
-	var details := tr(" · %d 个文件无法读取") % errors.size() if not errors.is_empty() else ""
-	if _library_count == 0: details += " · " + tr("放入曲谱后将自动显示。")
-	_set_text(library_status, "%d 个项目%s" if _library_collection.is_empty() else "%d 首曲目%s", [_library_count, details])
-	library_status.tooltip_text = library_status.text + "\n" + "\n".join(errors) if not errors.is_empty() else ""
+	var caption := Locale.count("library.items" if _library_collection.is_empty() else "library.songs", _library_count)
+	if not errors.is_empty(): caption += " · " + Locale.count("library.unreadable", errors.size())
+	if _library_count == 0:
+		caption += " · " + (tr("读取曲谱…") if _library_catalog == null and _library_watch_thread != null else _empty_library_hint())
+	_set_text(library_status, "%s", caption)
+	var lines := PackedStringArray()
+	for entry: Dictionary in errors:
+		var detail := ScoreIssue.describe(entry.issue, entry.get("fallback", ""))
+		lines.append(Locale.message("library.issue_file", {"file": entry.file, "message": detail}))
+	library_status.tooltip_text = library_status.text + "\n" + "\n".join(lines) if not lines.is_empty() else ""
 
 
-func _select_song(song: Dictionary) -> void:
-	var preview_bpm := clampf(float(song.get("backing", {}).get("bpm", 60)), 30, 999)
-	var preview_key := _backing_key_for(song, preview_bpm)
-	var promoted := not preview_key.is_empty() and preview_key == _backing_preview_key \
-		and (backing_player.is_loading() or backing_player.is_prepared_for(preview_bpm))
-	var preview_alignment := _backing_preview_alignment.duplicate(true)
+func _select_song(song: Dictionary, from_editor_trial := false) -> void:
+	_editor_trial_preparing = from_editor_trial
+	_library_queue.clear()
+	var preview_bpm := ChartLibrary.default_bpm(song, _preview_track(song))
+	_backing_preparation.refresh_render_sources(song)
+	var preview_key := _backing_preparation.key_for(song, preview_bpm)
+	var library_preload := preview_key == _backing_preview_key
+	var promoted := _has_retained_backing(preview_key, preview_bpm)
+	if not promoted and not preview_key.is_empty():
+		# Start the confirmed song's render before laying out its detail page.
+		_backing_preparation.clear_queue()
+		_backing_preparation.allow_retry(preview_key)
+		_backing_preparation.enqueue(song, true, preview_bpm)
+		_start_backing_job()
+	var preview_alignment := (_backing_preview_alignment if library_preload else _backing_alignment).duplicate(true)
 	_backing_preview_key = ""
 	_backing_preview_alignment.clear()
 	# Keep the current paper when reopening the same catalog entry. A loaded
 	# replacement receives its own working copy and releases stale payloads.
 	if not is_same(song, _selected_catalog_song):
 		if not selected_song.is_empty(): _release_song_payloads(selected_song)
-		selected_song = song.duplicate(true)
+		selected_song = _copy_song_tracks(song)
 		_selected_catalog_song = song
+	if from_editor_trial: selected_song["editor_trial_notation"] = _score_workspace.notation_mode
+	else: selected_song.erase("editor_trial_notation")
 	_chart_load_pending_start = false
 	_chart_failed_key = []
 	_preview_note_source = []
@@ -3269,9 +4485,11 @@ func _select_song(song: Dictionary) -> void:
 	if is_instance_valid(backing_player) and not promoted: backing_player.clear()
 	var tracks: Array = song.get("backing", {}).get("tracks", [])
 	_mix_song_key = _song_preferences_key(song)
+	_selected_song_history_id = str(song.get("_record_song_id", ""))
+	if _selected_song_history_id.is_empty():
+		_selected_song_history_id = ChartLibrary.history_id(str(song.get("path", "")), _mix_song_key)
 	_mix_overrides = (_interface_settings.get_value("song_mix", _mix_song_key, {}) as Dictionary).duplicate(true) if not _mix_song_key.is_empty() else {}
 	song_track.clear()
-	song_track.set_meta("i18n_items", {})
 	var choices: Array = []
 	for track: Dictionary in selected_song.get("tracks", []):
 		var playable := bool(track.get("playable", false))
@@ -3284,6 +4502,8 @@ func _select_song(song: Dictionary) -> void:
 	if preferred >= 0:
 		song_track.select(preferred)
 	_mix_settings = BackingPlayer.selection_mix_for_tracks(tracks, _mix_overrides, str(_selected_song_track().get("id", "")))
+	var selected_track := _selected_song_track()
+	if _needs_chart_load(selected_track): _begin_chart_load(selected_track)
 	_apply_backing_mix()
 	song_track.disabled = song_track.item_count == 0
 	score_preview.close_mixer()
@@ -3291,9 +4511,8 @@ func _select_song(song: Dictionary) -> void:
 	_selected_bpm = _song_default_bpm()
 	song_bpm.set_value_no_signal(_selected_bpm)
 	song_bpm.get_line_edit().text = str(roundi(_selected_bpm))
-	_backing_background_failures.erase(_backing_key_for(song, _selected_bpm))
 	_show_page("song_detail")
-	_refresh_track_captions()
+	_refresh_score_preview()
 	if promoted:
 		_backing_alignment = preview_alignment
 		if backing_player.is_loading(): _backing_loading_key = preview_key
@@ -3309,6 +4528,63 @@ func _select_song(song: Dictionary) -> void:
 func _selected_song_track() -> Dictionary:
 	if song_track.selected < 0: return {}
 	return song_track.get_item_metadata(song_track.selected)
+
+
+func _legacy_track_names(track: Dictionary) -> PackedStringArray:
+	var track_name := str(track.get("name", ""))
+	var aliases := PackedStringArray()
+	if not track_name.is_empty(): aliases.append(track_name)
+	# Before generated MIDI labels were localized only in the UI, saves
+	# could contain the generated name and channel suffix in either language.
+	var unnamed := int(track.get("unnamed_track_number", 0))
+	var channel := int(track.get("name_channel_number", 0))
+	var name_en := _english_text("音轨 %d", unnamed) if unnamed > 0 else track_name
+	if channel > 0:
+		aliases.append(track_name + (" · 通道 %d" % channel))
+		name_en += _english_text(" · 通道 %d", channel)
+	if name_en != track_name: aliases.append(name_en)
+	return aliases
+
+
+func _refresh_practice_track_labels(show_records := false) -> void:
+	var popup := song_track.get_popup()
+	var has_history := career != null and not _selected_song_history_id.is_empty()
+	var mode := "wait" if _practice_options.get("wait_mode", false) else "normal"
+	var selected_caption := ""
+	var selected_rating := -1.0
+	for index in range(song_track.item_count):
+		var track: Dictionary = song_track.get_item_metadata(index)
+		var caption := _practice_track_caption(track)
+		var is_selected := index == song_track.selected
+		if is_selected: selected_caption = caption
+		if has_history and (is_selected or show_records):
+			var rating := career.best_track_rating(ChartLibrary.track_song_id(selected_song, track, _selected_song_history_id), ChartLibrary.record_track_id(selected_song, track),
+				_unique_legacy_track_names(track, index), mode)
+			if is_selected: selected_rating = rating
+			if show_records and rating >= 0.0: caption += " · " + Locale.percent(rating, 1)
+		popup.set_item_text(index, caption)
+	song_track.text = selected_caption
+	song_track.tooltip_text = selected_caption
+	song_track_best.visible = not selected_song.is_empty()
+	song_track_best.text = Locale.percent(selected_rating, 1) if selected_rating >= 0.0 else "—"
+	if selected_rating >= 0.0: _set_text(song_track_best, "最高成绩 %.1f%%", selected_rating, "tooltip_text")
+	else: _set_text(song_track_best, "最高成绩 —", null, "tooltip_text")
+
+
+func _unique_legacy_track_names(track: Dictionary, track_index: int) -> PackedStringArray:
+	var tracks := []
+	for index in range(song_track.item_count): tracks.append(song_track.get_item_metadata(index))
+	return _unique_track_names_in(tracks, track, track_index)
+
+
+func _unique_track_names_in(tracks: Array, track: Dictionary, track_index: int) -> PackedStringArray:
+	var aliases := _legacy_track_names(track)
+	for index in tracks.size():
+		if index == track_index: continue
+		for name in _legacy_track_names(tracks[index]):
+			var alias_index := aliases.find(name)
+			if alias_index >= 0: aliases.remove_at(alias_index)
+	return aliases
 
 
 func _on_practice_track_selected(_index: int) -> void:
@@ -3327,18 +4603,61 @@ func _on_practice_track_selected(_index: int) -> void:
 	_apply_backing_mix()
 	_sync_mixer_tracks()
 	_reset_practice_selection()
+	_refresh_practice_track_labels()
 	_refresh_score_preview()
 	_update_song_info()
 
 
+func _song_practice_key() -> String:
+	var song := active_song if current_page == "game" else selected_song
+	var path := str(song.get("path", ""))
+	if path.is_empty(): return ""
+	# Distinct library entries can contain identical score bytes. Keep the
+	# practice choice with the entry, even when its score or track changes.
+	path = AppIdentity.project_path(ProjectSettings.globalize_path(path).replace("\\", "/")).simplify_path()
+	if OS.get_name() == "Windows": path = path.to_lower()
+	return path.sha256_text()
+
+
+func _preferred_song_wait_mode() -> bool:
+	var key := _song_practice_key()
+	if key.is_empty(): return false
+	var saved: Variant = _interface_settings.get_value("song_wait_mode", key, false)
+	return saved is bool and saved
+
+
 func _reset_practice_selection() -> void:
-	_practice_bars = PracticeBars.ranges(_selected_song_track())
-	_practice_options = {"loop_enabled": false, "start_bar": 1, "end_bar": maxi(1, _practice_bars.size()), "count_in": true, "wait_mode": false}
-	detail_practice.set_options(_practice_bars.size(), _practice_options)
+	_practice_options = {"loop_enabled": false, "count_in": true, "wait_mode": _preferred_song_wait_mode()}
+	_refresh_practice_bars()
 
 
-func _edit_practice_options(options: Dictionary) -> void:
+func _refresh_practice_bars() -> void:
+	var track := _selected_song_track()
+	_practice_bars = PracticeBars.ranges(track)
+	var span := PracticeBars.solo_span(track, _practice_bars)
+	_practice_first_bar = span.x + 1 if span.x >= 0 else 1
+	if span.y >= 0: _practice_bars.resize(span.y + 1)
+	var last := maxi(1, _practice_bars.size())
+	var first := _practice_first_bar
+	if _practice_options.get("loop_enabled", false):
+		first = clampi(int(_practice_options.get("start_bar", first)), first, last)
+		last = clampi(int(_practice_options.get("end_bar", last)), first, last)
+	_practice_options.merge({"start_bar": first, "end_bar": last}, true)
+	detail_practice.set_options(_practice_bars.size(), _practice_options, _practice_first_bar)
+
+
+func _edit_practice_options(options: Dictionary, mode_selected: bool) -> void:
+	var wait_mode := bool(_practice_options.get("wait_mode", false))
+	if mode_selected and options.wait_mode != wait_mode:
+		wait_mode = options.wait_mode
+		var key := _song_practice_key()
+		if not key.is_empty():
+			_interface_settings.set_value("song_wait_mode", key, wait_mode)
+			if _interface_settings.save(settings_store_path) != OK:
+				push_warning("Could not save song practice mode preference.")
 	_practice_options = options.duplicate()
+	_practice_options["wait_mode"] = wait_mode
+	if current_page == "song_detail": _refresh_practice_track_labels(song_track.get_popup().visible)
 
 
 func _transport_options() -> Dictionary:
@@ -3351,11 +4670,12 @@ func _transport_options() -> Dictionary:
 
 
 func _update_song_info() -> void:
-	_set_text(song_info, "%s", _song_title(selected_song))
+	var title := _song_title(selected_song)
+	_set_text(song_info, "%s", title)
 	var original := _selected_song_track()
 	var info_track := original if not original.is_empty() else _preview_track(selected_song)
 	var info := _song_info_fields(selected_song, info_track)
-	song_info_card.show_song(info_track, _song_title(selected_song), info)
+	song_info_card.show_song(info_track, title, info, _song_metadata_locale())
 	var track := _scaled_track(original) if not original.is_empty() else {}
 	var chart_failed: bool = not _chart_failed_key.is_empty() and _chart_key(original) == _chart_failed_key \
 		and original.get("notes", []).is_empty()
@@ -3376,7 +4696,7 @@ func _update_song_info() -> void:
 	_set_text(song_track_info, "%d BPM · %s 拍 · %d 个音符\n时长 %s", [roundi(track["bpm"]), " → ".join(meters), track["note_count"], duration])
 	if not bool(track.get("playable", false)):
 		var code := str(track.get("reason_code", ""))
-		var reason := str(ChartLibrary.GuitarPro.REASONS.get(code, track.get("reason", "无法演奏此轨道")))
+		var reason := str(ChartLibrary.GuitarPro.REASONS.get(code, track.get("reason_key", track.get("reason", "无法演奏此轨道"))))
 		_set_text(song_track_info, "%s\n%s", [song_track_info.text, tr(reason)])
 	var import_notes: Array[String] = []
 	if bool(track.get("fingering_inferred", false)):
@@ -3389,18 +4709,19 @@ func _update_song_info() -> void:
 		import_notes.append(tr("%d 个音无法安排弦品，仅保留伴奏") % backing_only_notes)
 	if not import_notes.is_empty():
 		_set_text(song_track_info, "%s\n%s", [song_track_info.text, " · ".join(import_notes)])
-	song_start.disabled = song_start.disabled or not _backing_can_play()
+	song_start.disabled = song_start.disabled or not _backing_can_begin_count_in()
 	_update_backing_status()
 
 
 func _start_selected_song() -> void:
 	_stop_track_preview()
+	if _career_conflict_blocks_play(): return
 	if probe.state == "error":
-		_problem(probe.state_detail)
+		_probe_problem(probe.state_detail)
 		return
 	if song_bpm.get_line_edit().has_focus(): song_bpm.apply()
 	detail_practice.apply_pending_edit()
-	if not _backing_can_play(): return
+	if not _backing_can_begin_count_in(): return
 	var track := _selected_song_track()
 	if not bool(track.get("playable", false)): return
 	if _needs_chart_load(track) and _chart_key(track) != _chart_failed_key:
@@ -3411,14 +4732,18 @@ func _start_selected_song() -> void:
 	if not track.has("notes") or (track.get("notes", []) as Array).is_empty():
 		_problem("谱面数据未加载，请返回曲库重新选择这首曲目。")
 		return
-	active_song = selected_song.duplicate(true)
-	# The song snapshot already owns a copy of this track's notes and notation.
-	# Keep standalone/overridden track metadata independent of the catalog too.
+	active_song = _copy_song_tracks(selected_song)
 	var index := _track_index(selected_song, str(track.get("id", "")))
 	if index >= 0 and is_same(track, selected_song.tracks[index]):
 		active_track = active_song.tracks[index].duplicate()
 	else:
-		active_track = track.duplicate(true)
+		active_track = track.duplicate()
+	if not _practice_bars.is_empty() and (_practice_first_bar > 1
+			or float(_practice_bars.back().end_beat) < float(track.length_beats)):
+		# Use the original track's absolute beats so the full backing can seek
+		# to the same measure. Only the active practice copy gets these limits.
+		active_track["start_beat"] = _practice_bars[_practice_first_bar - 1].start_beat
+		active_track["length_beats"] = _practice_bars.back().end_beat
 	# The worker validated this exact source array, before the active session
 	# took its own snapshot. Feel takes the plan once and owns its mutable notes.
 	_active_note_plan = _preview_note_plan if is_same(track["notes"], _preview_note_source) else {}
@@ -3432,6 +4757,17 @@ func _track_index(song: Dictionary, track_id: String) -> int:
 	for index in range((song.get("tracks", []) as Array).size()):
 		if str(song.tracks[index].get("id", "")) == track_id: return index
 	return -1
+
+
+static func _copy_song_tracks(song: Dictionary) -> Dictionary:
+	# Selection replaces whole track dictionaries or their payload fields.
+	# The imported notation and note arrays stay read-only. Feel owns a
+	# separate mutable chart, and tempo edits copy the original tempo map.
+	var copy := song.duplicate()
+	var tracks: Array[Dictionary] = []
+	for track: Dictionary in song.get("tracks", []): tracks.append(track.duplicate())
+	copy["tracks"] = tracks
+	return copy
 
 
 func _release_song_payloads(song: Dictionary) -> void:
@@ -3451,22 +4787,23 @@ func _chart_key(track: Dictionary) -> Array:
 		track.get("id", ""), track.get("chart_file", ""), track.get("score_file", "")]
 
 
-static func _load_chart_payload(song: Dictionary, track: Dictionary, prepare_staff := false, staff_only := false) -> Dictionary:
-	var loaded := track if staff_only else ChartLibrary.load_track_score(song, ChartLibrary.load_track_chart(song, track))
-	return {"track": loaded, "staff_only": staff_only,
-		"note_plan": {} if staff_only else Feel.prepare_song_notes(loaded),
+static func _load_chart_payload(song: Dictionary, track: Dictionary, prepare_staff := false, already_loaded := false) -> Dictionary:
+	var loaded := track if already_loaded else ChartLibrary.load_track_score(song, ChartLibrary.load_track_chart(song, track))
+	return {"track": loaded, "already_loaded": already_loaded,
+		"note_plan": Feel.prepare_song_notes(loaded),
+		"staff_prepared": prepare_staff,
 		"staff_plan": PerformanceStaff.prepare_track(loaded) if prepare_staff and not loaded.get("notes", []).is_empty() else {}}
 
 
-func _begin_chart_load(track: Dictionary, staff_only := false) -> bool:
+func _begin_chart_load(track: Dictionary, already_loaded := false) -> bool:
 	if _chart_load_thread != null: return true
 	_chart_load_key = _chart_key(track)
 	var prepare_staff := _song_notation_mode(selected_song) != "tab"
 	_chart_load_thread = Thread.new()
-	if _chart_load_thread.start(_load_chart_payload.bind(selected_song.duplicate(), track.duplicate(), prepare_staff, staff_only)) == OK:
+	if _chart_load_thread.start(_load_chart_payload.bind(selected_song.duplicate(), track.duplicate(), prepare_staff, already_loaded)) == OK:
 		return true
 	_chart_load_thread = null
-	if staff_only: return false
+	if already_loaded: return false
 	_chart_failed_key = _chart_load_key
 	_problem("无法启动谱面加载。")
 	return false
@@ -3487,10 +4824,13 @@ func _poll_chart_load() -> void:
 	if _chart_load_key != _chart_key(track):
 		_refresh_score_preview()
 		return
-	if payload.staff_only:
+	if payload.already_loaded:
 		if is_same(track.get("notes"), payload.track.get("notes")) and is_same(track.get("score_bars"), payload.track.get("score_bars")):
-			_preview_staff_source = track
-			_preview_staff_plan = payload.staff_plan
+			_preview_note_source = track.notes
+			_preview_note_plan = payload.note_plan
+			if payload.staff_prepared:
+				_preview_staff_source = track
+				_preview_staff_plan = payload.staff_plan
 		else:
 			_refresh_score_preview()
 		return
@@ -3502,9 +4842,10 @@ func _poll_chart_load() -> void:
 		_release_song_payloads(selected_song)
 		selected_song["tracks"][index] = loaded
 		if song_track.selected >= 0: song_track.set_item_metadata(song_track.selected, loaded)
+		if PracticeBars.is_solo_track(loaded): _refresh_practice_bars()
 		_preview_note_source = loaded.get("notes", [])
 		_preview_note_plan = payload.note_plan
-		if not payload.staff_plan.is_empty():
+		if payload.staff_prepared:
 			_preview_staff_source = loaded
 			_preview_staff_plan = payload.staff_plan
 	_update_song_info()
@@ -3547,11 +4888,21 @@ func _build_monitor_bar(layout: Control) -> void:
 	monitor_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	monitor_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	monitor_bar.add_child(monitor_status_label)
+	_game_record_song = CheckBox.new()
+	_game_record_song.name = "GameRecordSong"
+	_game_record_song.theme_type_variation = &"MonitorCheckBox"
+	_game_record_song.set_meta("layout_owned_width", true)
+	_game_record_song.focus_entered.connect(func() -> void: _game_record_song.theme_type_variation = &"FocusedMonitorCheckBox")
+	_game_record_song.focus_exited.connect(func() -> void: _game_record_song.theme_type_variation = &"MonitorCheckBox")
+	_set_text(_game_record_song, "recording.once")
+	_game_record_song.toggled.connect(_on_song_recording_toggled)
+	monitor_bar.add_child(_game_record_song)
+	_game_record_song.hide()
 	monitor_switch = CheckBox.new()
 	monitor_switch.theme_type_variation = &"MonitorCheckBox"
 	monitor_switch.focus_entered.connect(func() -> void: monitor_switch.theme_type_variation = &"FocusedMonitorCheckBox")
 	monitor_switch.focus_exited.connect(func() -> void: monitor_switch.theme_type_variation = &"MonitorCheckBox")
-	_set_text(monitor_switch, "吉他监听")
+	_set_text(monitor_switch, "吉他声音")
 	monitor_switch.button_pressed = bool(_interface_settings.get_value("audio", "guitar_monitor", true))
 	monitor_switch.toggled.connect(_on_monitor_toggled)
 	monitor_bar.add_child(monitor_switch)
@@ -3580,7 +4931,8 @@ func _update_pause_monitor_clearance() -> void:
 
 
 func _place_monitor_bar(in_lab: bool) -> void:
-	var parent: Control = _lab_monitor_slot if in_lab else _game_monitor_layer
+	var parent: Control = _game_monitor_layer
+	if in_lab: parent = _lab_monitor_slot
 	if monitor_bar.get_parent() != parent:
 		monitor_bar.reparent(parent, false)
 
@@ -3588,23 +4940,23 @@ func _place_monitor_bar(in_lab: bool) -> void:
 func _sync_monitor_access() -> void:
 	if not is_instance_valid(probe) or not is_instance_valid(monitor_bar): return
 	var in_game := current_page == "game"
-	var in_lab := current_page == "latency"
+	var in_lab := current_page == "latency" and _audio_lab_tab() != AudioLabTab.CALIBRATION
 	var allowed := in_game or (in_lab and interaction_state == InteractionState.TESTING)
 	if is_instance_valid(_monitor_footer):
 		_monitor_footer.visible = in_game
 		_game_monitor_layer.visible = in_game
 	monitor_bar.visible = in_game or in_lab
-	var visibility_changed := monitor_switch.visible != allowed
+	var monitor_visibility_changed := monitor_switch.visible != allowed
 	monitor_switch.visible = allowed
 	probe.set_monitoring_enabled(allowed and monitor_switch.button_pressed)
 	_sync_denoise_capture_access()
-	if visibility_changed: _refresh_monitor_status()
+	if monitor_visibility_changed: _refresh_monitor_status()
 
 
 func _sync_denoise_capture_access() -> void:
 	if is_instance_valid(effects_editor):
 		effects_editor.set_denoise_capture_available(interaction_state == InteractionState.TESTING \
-				and current_page == "latency" and monitor_switch.button_pressed \
+				and current_page == "latency" and _audio_lab_tab() == AudioLabTab.EFFECTS and monitor_switch.button_pressed \
 				and probe.state == "running" and not probe.simulation \
 				and bool(probe.monitor_statistics().get("active", false)) and probe.effects_status.is_empty())
 
@@ -3621,7 +4973,7 @@ func _stored_monitor_volume() -> float:
 	return _stored_audio_level("guitar_monitor_volume")
 
 
-func _bind_monitor_volume(row: HBoxContainer, caption := "监听音量") -> void:
+func _bind_monitor_volume(row: HBoxContainer, caption := "吉他音量") -> void:
 	_monitor_volume_rows.append(row)
 	_bind_volume_row(row, caption, _stored_monitor_volume(), _on_monitor_volume_changed)
 
@@ -3743,7 +5095,7 @@ func _bind_volume_row(row: HBoxContainer, caption: String, volume: float, change
 func _set_volume_row_value(row: HBoxContainer, percent: float) -> void:
 	var slider: HSlider = row.get_node("Level")
 	slider.set_value_no_signal(percent)
-	row.get_node("Value").text = "%d%%" % roundi(slider.value)
+	_set_text(row.get_node("Value"), "%d%%", roundi(slider.value))
 
 
 func _on_monitor_volume_changed(percent: float, save := true) -> void:
@@ -3789,22 +5141,28 @@ func _restore_default_settings() -> void:
 	feel.timing_scale = feel_tolerance.value / 100.0
 	_update_tolerance_hint()
 	diagnostic_record_switch.set_pressed_no_signal(false)
-	_stop_diagnostic_recording("disabled")
+	_apply_developer_recording_preference(false)
 	_apply_interface_preferences()
+	_open_string_settings.set_enabled_pages(_open_string_pages)
+	navigation.force_release()
+	_configure_navigation()
 	ui_font_field.text = ui_font_family
 	ui_text_scale_select.select(0)
 	window_mode_select.select(0)
-	settings_view.get_node("%BackgroundVideo").select(BACKGROUND_VIDEOS.find(background_video))
-	jazz_background.set_background_choice(background_video)
+	_refresh_theme_pack_controls()
+	_apply_background_playback()
 	notation_mode_select.select(NOTATION_MODES.find(notation_mode))
 	notation_order_select.select(NOTATION_ORDERS.find(notation_order))
 	accept_song_notation_switch.set_pressed_no_signal(accept_song_notation)
 	settings_view.get_node("%HideStaffStringColors").set_pressed_no_signal(hide_staff_string_colors)
 	game_highway.staff_string_colors_enabled = not hide_staff_string_colors
+	settings_view.get_node("%ShowFretboard").set_pressed_no_signal(show_fretboard)
+	game_highway.show_fretboard = show_fretboard
 	_apply_game_notation()
 	score_scroll_select.select(SCORE_SCROLL_MODES.find(score_scroll_mode))
 	settings_view.get_node("%ScoreScrollPreview").set_selected_mode(score_scroll_mode)
 	game_highway.set_scroll_mode(score_scroll_mode)
+	_apply_judgment_style()
 	_restore_default_input_format()
 	_apply_window_mode()
 	_apply_ui_theme()
@@ -3843,7 +5201,7 @@ func _save_audio_preferences() -> void:
 func _refresh_monitor_status() -> void:
 	_sync_denoise_capture_access()
 	_set_text(monitor_status_label, probe.monitor_status)
-	monitor_status_label.tooltip_text = probe.monitor_status
+	_set_text(monitor_status_label, probe.monitor_status, null, "tooltip_text")
 	monitor_status_label.visible = monitor_switch.visible and monitor_switch.button_pressed and not probe.monitor_status.is_empty()
 
 
@@ -3905,7 +5263,12 @@ func _ensure_audio_lab() -> bool:
 	effects_library.bind_chain(effects_chain)
 	effects_library.pedal_added.connect(effects_editor.select_pedal)
 	_lab_monitor_slot = lab.get_node("%MonitorSlot")
-	lab_tabs = lab.get_node("%Tools")
+	lab_tabs = lab.get_node("%LabPages")
+	_bind_calibration_setup(lab.get_node("%CalibrationSetup"))
+	lab_tabs.tab_changed.connect(_on_audio_lab_tab_changed)
+	_chord_dictionary = lab.get_node("%ChordDictionary")
+	_chord_dictionary.music_display = music_display
+	_chord_dictionary.refresh_music_display()
 	_refresh_tab_titles()
 	_set_text(lab.get_node("%InputTitle"), "当前输入")
 	_set_text(lab.get_node("%LevelCaption"), "输入端音量")
@@ -3924,6 +5287,67 @@ func _ensure_audio_lab() -> bool:
 	return true
 
 
+func _is_audio_lab_page(page: String) -> bool:
+	return page in ["latency", "calibration_setup"]
+
+
+func _audio_lab_tab() -> int:
+	return lab_tabs.current_tab if is_instance_valid(lab_tabs) else AudioLabTab.CHORDS
+
+
+func _saved_audio_lab_tab() -> int:
+	var saved := str(_interface_settings.get_value("interface", "audio_lab_tab", "calibration"))
+	return maxi(AudioLabTab.CALIBRATION, AUDIO_LAB_TABS.find(saved))
+
+
+func _remember_audio_lab_tab() -> void:
+	if _onboarding_step >= 0 or not is_instance_valid(lab_tabs): return
+	var tab: String = AUDIO_LAB_TABS[_audio_lab_tab()]
+	if _interface_settings.get_value("interface", "audio_lab_tab", "") == tab: return
+	_interface_settings.set_value("interface", "audio_lab_tab", tab)
+	if _interface_settings.save(settings_store_path) != OK: push_warning("Could not remember the audio lab tab.")
+
+
+func _set_audio_lab_tab(index: int) -> void:
+	_routing_audio_lab = true
+	lab_tabs.current_tab = index
+	_routing_audio_lab = false
+
+
+func _sync_audio_lab_controls() -> void:
+	var suspended := not _lab_return_page.is_empty()
+	_lab_monitor_slot.visible = _audio_lab_tab() != AudioLabTab.CALIBRATION
+	calibration_start.disabled = suspended
+	calibration_setup_bpm.editable = not suspended
+	calibration_practice.set_mode_editable(not suspended)
+	for key: String in ["BpmMinus", "BpmPlus", "RestoreBpm"]:
+		calibration_setup_detail.get_node("%" + key).disabled = suspended
+	var hint := calibration_setup_detail.get_node("%BackingStatus") as Label
+	if suspended: _set_text(hint, "audio_lab.calibration_finish_session")
+	else: _set_text(hint, "calibration.wait_mode_hint" if calibration_practice.is_wait_mode() else "")
+
+
+func _on_audio_lab_tab_changed(index: int) -> void:
+	if _routing_audio_lab or not _is_audio_lab_page(current_page): return
+	var calibration := index == AudioLabTab.CALIBRATION
+	if _lab_return_page.is_empty():
+		current_page = "calibration_setup" if calibration else "latency"
+	var state := InteractionState.MENU if current_page == "calibration_setup" else InteractionState.TESTING
+	if interaction_state != state:
+		_set_interaction_state(state)
+	else:
+		_sync_onboarding_guide()
+		_sync_monitor_access()
+	if index == AudioLabTab.CHORDS: _clear_lab_reading()
+	_sync_audio_lab_controls()
+	if current_page == "calibration_setup": _set_selected_bpm(calibration_setup_bpm.value)
+	_remember_audio_lab_tab()
+	_sync_analysis_modes()
+	if not calibration and probe.state == "idle":
+		pending_start = true
+		_begin_capture()
+
+
 func _fit_lab_reading_rows() -> void:
 	if pitch_cards.is_empty(): return
 	var card := pitch_cards[0]
@@ -3931,7 +5355,8 @@ func _fit_lab_reading_rows() -> void:
 	var font := note.get_theme_font("font")
 	var font_size := note.get_theme_font_size("font_size")
 	var note_width := 0.0
-	for note_label in ["C#-1", "D♭8", "A#4"]:
+	for midi in range(12):
+		var note_label := music_display.pitch(midi)
 		note_width = maxf(note_width, font.get_string_size(note_label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 	# Allow the sharp/flat glyph to come from a slightly taller fallback font.
 	note.custom_minimum_size = Vector2(ceilf(note_width) + 8, ceilf(font.get_height(font_size)) + 2)
@@ -3946,16 +5371,18 @@ func _fit_lab_reading_rows() -> void:
 
 
 func _build_game(parent: Node) -> void:
-	wait_controls = PracticeControls.instantiate()
-	add_child(wait_controls)
-	wait_controls.hide()
-	previous_note = wait_controls.get_node("Previous")
-	skip_note = wait_controls.get_node("Skip")
-	for button in [previous_note, skip_note]:
+	song_transport_controls = SongTransportControls.instantiate()
+	add_child(song_transport_controls)
+	song_transport_controls.hide()
+	previous_note = song_transport_controls.get_node("Previous")
+	var song_pause: Button = song_transport_controls.get_node("Pause")
+	skip_note = song_transport_controls.get_node("Skip")
+	for button in [previous_note, song_pause, skip_note]:
 		var caption: String = button.tooltip_text
 		_set_text(button, caption, null, "tooltip_text")
 		_set_text(button, caption, null, "accessibility_name")
 	previous_note.pressed.connect(_on_previous_note_pressed)
+	song_pause.pressed.connect(_pause_test)
 	skip_note.pressed.connect(feel.skip_wait_target)
 	game_hud = CenterContainer.new()
 	parent.add_child(game_hud)
@@ -3984,7 +5411,9 @@ func _build_game(parent: Node) -> void:
 	parent.add_child(game_highway)
 	game_highway.set_notation_display(notation_mode, notation_order)
 	game_highway.staff_string_colors_enabled = not hide_staff_string_colors
+	game_highway.show_fretboard = show_fretboard
 	game_highway.set_scroll_mode(score_scroll_mode)
+	game_highway.judgment_style = judgment_style
 	calibration_readout_slot = Control.new()
 	calibration_readout_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(calibration_readout_slot)
@@ -4014,6 +5443,9 @@ func _build_settings(parent: Node) -> void:
 	about_view = settings_view.get_node("%AboutPage")
 	about_view.layout_updated.connect(_queue_typography)
 	settings_view.section_changed.connect(_on_settings_section_changed)
+	_open_string_settings = settings_view.get_node("%OpenStringControls")
+	_open_string_settings.set_enabled_pages(_open_string_pages)
+	_open_string_settings.pages_changed.connect(_set_open_string_pages)
 	settings_view.get_node("%StartOnboarding").pressed.connect(_start_onboarding)
 	settings_view.get_node("%RestoreDefaultSettings").pressed.connect(_restore_default_settings)
 	notation_mode_select = settings_view.get_node("%NotationMode")
@@ -4025,6 +5457,9 @@ func _build_settings(parent: Node) -> void:
 	var hide_staff_colors: CheckBox = settings_view.get_node("%HideStaffStringColors")
 	hide_staff_colors.set_pressed_no_signal(hide_staff_string_colors)
 	hide_staff_colors.toggled.connect(_set_hide_staff_string_colors)
+	var fretboard_switch: CheckBox = settings_view.get_node("%ShowFretboard")
+	fretboard_switch.set_pressed_no_signal(show_fretboard)
+	fretboard_switch.toggled.connect(_set_show_fretboard)
 	notation_mode_select.select(NOTATION_MODES.find(notation_mode))
 	notation_order_select.select(NOTATION_ORDERS.find(notation_order))
 	_update_notation_order_access()
@@ -4037,21 +5472,48 @@ func _build_settings(parent: Node) -> void:
 	settings_view.get_node("%ScoreScrollPreview").set_selected_mode(score_scroll_mode)
 	score_scroll_select.item_selected.connect(func(index: int) -> void:
 		set_score_scroll_mode(SCORE_SCROLL_MODES[index]))
+	var judgment_style_select: OptionButton = settings_view.get_node("%JudgmentStyle")
+	judgment_style_select.item_selected.connect(func(index: int) -> void:
+		judgment_style = JudgmentText.STYLE_IDS[index]
+		_apply_judgment_style()
+		_interface_settings.set_value("interface", "judgment_style", judgment_style)
+		if _interface_settings.save(settings_store_path) != OK:
+			push_warning("Could not save the judgment text style."))
+	_apply_judgment_style()
 
 	language_select = settings_view.get_node("%Language")
-	language_select.select(1 if current_language == "en" else 0)
-	language_select.item_selected.connect(func(index: int) -> void: set_language("en" if index == 1 else "zh_CN"))
+	for language: String in LANGUAGES:
+		language_select.add_item(LANGUAGES[language])
+	language_select.add_item("")
+	_set_item_text(language_select, LANGUAGES.size(), "locale.follow_system")
+	language_select.get_popup().auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	language_select.select(LANGUAGES.size() if language_preference == "system" else LANGUAGES.keys().find(language_preference))
+	language_select.item_selected.connect(func(index: int) -> void:
+		set_language("system" if index == LANGUAGES.size() else LANGUAGES.keys()[index]))
+	var note_system: OptionButton = settings_view.get_node("%NoteSystem")
+	_set_text(note_system, "notation.display_hint", null, "tooltip_text")
+	note_system.select(MusicDisplay.NOTE_SYSTEMS.find(music_display.note_system))
+	note_system.item_selected.connect(func(index: int) -> void:
+		_set_music_display(MusicDisplay.NOTE_SYSTEMS[index], music_display.accidentals))
+	var accidentals: OptionButton = settings_view.get_node("%Accidentals")
+	_set_text(accidentals, "notation.display_hint", null, "tooltip_text")
+	accidentals.select(MusicDisplay.ACCIDENTALS.find(music_display.accidentals))
+	accidentals.item_selected.connect(func(index: int) -> void:
+		_set_music_display(music_display.note_system, MusicDisplay.ACCIDENTALS[index]))
 	ui_style_select = settings_view.get_node("%UiStyle")
-	ui_style_select.select(UIThemeLibrary.STYLES.find(ui_style))
-	ui_style_select.item_selected.connect(func(index: int) -> void: set_ui_style(UIThemeLibrary.STYLES[index]))
-	var background_select: OptionButton = settings_view.get_node("%BackgroundVideo")
-	background_select.select(BACKGROUND_VIDEOS.find(background_video))
-	background_select.item_selected.connect(_on_background_video_selected)
+	ui_style_select.item_selected.connect(func(index: int) -> void: set_ui_style(str(ui_style_select.get_item_metadata(index))))
+	_theme_select = settings_view.get_node("%BackgroundVideo")
+	_theme_select.item_selected.connect(_on_background_video_selected)
+	_playback_select = settings_view.get_node("%BackgroundPlayback")
+	_playback_select.item_selected.connect(_on_background_playback_selected)
+	_refresh_theme_pack_controls()
+	var import_theme_button: Button = settings_view.get_node("%ImportThemePack")
+	_bind_action_button(import_theme_button, _open_theme_pack_picker, 0)
+	settings_view.get_node("%ThemePackFile").file_selected.connect(_import_theme_pack)
 	ui_text_scale_select = settings_view.get_node("%TextScale")
 	ui_text_scale_select.select(UITypography.USER_SCALES.find(ui_text_scale) if ui_text_scale in UITypography.USER_SCALES else 0)
 	ui_text_scale_select.item_selected.connect(func(index: int) -> void: set_ui_text_scale(float(UITypography.USER_SCALES[index])))
 	settings_view.get_node("%OpenSongFolder").pressed.connect(func() -> void: _open_song_folder(library_folder))
-	settings_view.get_node("%RefreshSongLibrary").pressed.connect(_force_refresh_song_library)
 	window_mode_select = settings_view.get_node("%DisplayMode")
 	window_mode_select.select(1 if window_mode == "fullscreen" else 0)
 	window_mode_select.item_selected.connect(func(index: int) -> void: set_window_mode("fullscreen" if index == 1 else "windowed"))
@@ -4070,11 +5532,14 @@ func _build_settings(parent: Node) -> void:
 	settings_clear_calibration = settings_view.get_node("%ClearCalibration")
 	settings_clear_calibration.pressed.connect(_clear_calibration)
 	settings_manual_offset = settings_view.get_node("%ManualOffset")
+	settings_manual_offset.value_changed.connect(func(_value: float) -> void: _refresh_manual_offset_display())
+	settings_manual_offset.get_line_edit().editing_toggled.connect(func(_editing: bool) -> void:
+		_refresh_manual_offset_display.call_deferred())
 	settings_apply_manual = settings_view.get_node("%ApplyManual")
 	settings_apply_manual.pressed.connect(_apply_manual_calibration)
 	_bind_audio_level([settings_view.get_node("%MasterVolume")], "总音量", "master_volume", _apply_master_volume)
 	_bind_audio_level([settings_view.get_node("%BackingVolume")], "伴奏", "backing_volume", backing_player.set_global_volume)
-	_bind_monitor_volume(settings_view.get_node("%MonitorVolume"), "吉他监听")
+	_bind_monitor_volume(settings_view.get_node("%MonitorVolume"), "吉他声音")
 	_bind_sound_volume([settings_view.get_node("%MetronomeVolume"), settings_view.get_node("%GameMetronomeVolume")],
 		"节拍器音量", "metronome_volume", metronome)
 	_bind_sound_volume([settings_view.get_node("%MenuVolume")], "菜单提示音量", "menu_cue_volume", menu_string_sound)
@@ -4122,7 +5587,12 @@ func _build_settings(parent: Node) -> void:
 		"meter": settings_view.get_node("%InputMeter"), "level": settings_view.get_node("%InputLevel")})
 	rate_select = settings_view.get_node("%Rate")
 	buffer_select = settings_view.get_node("%Buffer")
-	buffer_select.item_selected.connect(func(_index: int) -> void: _input_config_changed())
+	buffer_select.item_selected.connect(func(index: int) -> void:
+		var key := _input_buffer_preference_key()
+		if not key.is_empty():
+			_interface_settings.set_value("audio", key, CAPTURE_BUFFERS[index])
+			_save_audio_preferences()
+		_input_config_changed())
 	rate_select.item_selected.connect(func(_index: int) -> void:
 		_refresh_buffer_labels()
 		_input_config_changed())
@@ -4141,15 +5611,45 @@ func _build_settings(parent: Node) -> void:
 	settings_view.get_node("%RefreshInputs").pressed.connect(_refresh_inputs)
 
 	diagnostic_record_switch = settings_view.get_node("%RecordSwitch")
-	_set_text(diagnostic_record_switch, "每次开始按时间与曲名保存原始输入、曲谱、识别和判定。暂停后分段续录，结束后自动分析。", null, "tooltip_text")
+	_set_text(diagnostic_record_switch, "recording.developer.auto")
+	_set_text(diagnostic_record_switch, "recording.developer.hint", null, "tooltip_text")
 	diagnostic_record_switch.set_pressed_no_signal(bool(_interface_settings.get_value("diagnostics", "record_sessions", false)))
 	diagnostic_record_switch.toggled.connect(func(enabled: bool) -> void:
 		_interface_settings.set_value("diagnostics", "record_sessions", enabled)
 		_interface_settings.save(settings_store_path)
-		if not enabled: _stop_diagnostic_recording("disabled"))
+		_apply_developer_recording_preference(enabled))
 	diagnostic_settings_status = settings_view.get_node("%RecordStatus")
-	settings_view.get_node("%OpenRecordings").pressed.connect(_open_recordings_folder)
+	var open_recordings: Button = settings_view.get_node("%OpenRecordings")
+	_set_text(open_recordings, "recording.folder_hint", {"folder": _recordings_path()}, "tooltip_text")
+	open_recordings.pressed.connect(_open_recordings_folder)
+	var analyze_recording: Button = settings_view.get_node("%AnalyzeRecording")
+	_set_text(analyze_recording, "recording.analysis.action")
+	analyze_recording.pressed.connect(_select_recording_to_analyze)
 	_style_settings_controls(settings_view)
+
+
+func _set_music_display(note_system: String, accidentals: String) -> void:
+	music_display.note_system = note_system
+	music_display.accidentals = accidentals
+	_interface_settings.set_value("interface", "note_system", note_system)
+	_interface_settings.set_value("interface", "accidentals", accidentals)
+	if _interface_settings.save(settings_store_path) != OK:
+		push_warning("Could not save note display preferences.")
+	_refresh_music_display()
+	_refresh_library_preview_text()
+	if not selected_song.is_empty(): _update_song_info()
+	_update_calibration_info()
+	_sync_header_shortcuts()
+	if current_page == "latency" and not pitch_cards.is_empty(): _paint_lab_reading()
+
+
+func _refresh_music_display() -> void:
+	settings_view.get_node("%NoteSystem").select(MusicDisplay.NOTE_SYSTEMS.find(music_display.note_system))
+	settings_view.get_node("%Accidentals").select(MusicDisplay.ACCIDENTALS.find(music_display.accidentals))
+	tuner.queue_redraw()
+	if is_instance_valid(_chord_dictionary):
+		_chord_dictionary.refresh_music_display()
+		_fit_lab_reading_rows()
 
 
 func set_notation_display(mode: String, order: String) -> void:
@@ -4176,6 +5676,21 @@ func set_score_scroll_mode(mode: String) -> void:
 		push_warning("Could not save the score scrolling preference.")
 
 
+func _apply_judgment_style() -> void:
+	game_highway.judgment_style = judgment_style
+	settings_view.get_node("%JudgmentStyle").select(JudgmentText.STYLE_IDS.find(judgment_style))
+	settings_view.get_node("%JudgmentStylePreview").style_id = judgment_style
+
+
+func _apply_judgment_contrast() -> void:
+	if not is_instance_valid(settings_view): return
+	var colors := _ui_colors()
+	var backdrop: Color = colors.background
+	var panel: Color = colors.panel
+	game_highway.judgment_contrast = JudgmentText.contrast_color(backdrop)
+	settings_view.get_node("%JudgmentStylePreview").contrast_color = JudgmentText.contrast_color(backdrop.blend(panel))
+
+
 func _set_accept_song_notation(enabled: bool) -> void:
 	accept_song_notation = enabled
 	_interface_settings.set_value("interface", "accept_song_notation", enabled)
@@ -4184,12 +5699,20 @@ func _set_accept_song_notation(enabled: bool) -> void:
 	_apply_game_notation()
 
 
-func _set_hide_staff_string_colors(hidden: bool) -> void:
-	hide_staff_string_colors = hidden
-	game_highway.staff_string_colors_enabled = not hidden
-	_interface_settings.set_value("interface", "hide_staff_string_colors", hidden)
+func _set_hide_staff_string_colors(hide_colors: bool) -> void:
+	hide_staff_string_colors = hide_colors
+	game_highway.staff_string_colors_enabled = not hide_colors
+	_interface_settings.set_value("interface", "hide_staff_string_colors", hide_colors)
 	if _interface_settings.save(settings_store_path) != OK:
 		push_warning("Could not save the staff string color preference.")
+
+
+func _set_show_fretboard(enabled: bool) -> void:
+	show_fretboard = enabled
+	game_highway.show_fretboard = enabled
+	_interface_settings.set_value("interface", "show_fretboard", enabled)
+	if _interface_settings.save(settings_store_path) != OK:
+		push_warning("Could not save the fretboard display preference.")
 
 
 func _update_notation_order_access() -> void:
@@ -4203,6 +5726,7 @@ func _game_notation_mode() -> String:
 
 
 func _song_notation_mode(song: Dictionary) -> String:
+	if song.has("editor_trial_notation"): return str(song["editor_trial_notation"])
 	if accept_song_notation:
 		var song_mode := str(song.get("metadata", {}).get("default_notation", ""))
 		if song_mode in NOTATION_MODES: return song_mode
@@ -4238,7 +5762,7 @@ func _on_settings_section_changed(section: String) -> void:
 func _style_settings_controls(node: Node) -> void:
 	if node is PanelContainer and node.has_meta("ui_panel"):
 		node.set_meta("settings_panel", true)
-		node.add_theme_stylebox_override("panel", UIThemeLibrary.settings_panel_style(ui_style, ui_color_overrides))
+		node.add_theme_stylebox_override("panel", _ui_panel_style(node))
 	elif node is OptionButton:
 		node.theme_type_variation = "SettingsOption"
 	elif node is CheckBox:
@@ -4284,13 +5808,14 @@ func _open_onboarding_step(step: int) -> void:
 	match step:
 		OnboardingStep.DEVICE, OnboardingStep.STRING_CONTROLS: _show_page("home", true)
 		OnboardingStep.TUNER: _show_page("tuner")
+		OnboardingStep.TECHNIQUES: _show_page("home", true)
 		OnboardingStep.SONG:
 			if not _onboarding_profile_prompted and not career.store.has_profile(career.active_id):
 				_show_page("home", true)
 			else:
 				_show_page("songs")
 		OnboardingStep.CALIBRATION: _show_page("calibration_setup")
-		OnboardingStep.LAB: _show_page("latency")
+		OnboardingStep.LAB: _show_page("latency", false, AudioLabTab.EFFECTS)
 		OnboardingStep.SETTINGS:
 			_show_page("settings")
 			settings_view.select_section("general")
@@ -4350,7 +5875,7 @@ func _browse_onboarding_library(action: Button = null) -> void:
 	if _onboarding_step != OnboardingStep.SONG or current_page != "songs": return
 	_onboarding_library_explained = true
 	_sync_onboarding_guide()
-	_update_note_button_labels()
+	_sync_header_shortcuts()
 	_configure_navigation()
 	if action != null: _activate_guitar_menu_button(action)
 	else: _focus_visible_button(library_primary)
@@ -4387,7 +5912,9 @@ func _finish_onboarding() -> void:
 func _sync_onboarding_guide() -> void:
 	if not is_instance_valid(_onboarding_guide): return
 	settings_view.get_node("%StartOnboarding").disabled = _onboarding_step >= 0 or not _settings_return_page.is_empty()
-	if interaction_state in [InteractionState.PAUSED, InteractionState.EXIT_CONFIRM] or (is_instance_valid(player_panel) and player_panel.visible):
+	if (_fullscreen_score_preview != null
+			or interaction_state in [InteractionState.PAUSED, InteractionState.EXIT_CONFIRM]
+			or (is_instance_valid(player_panel) and player_panel.visible)):
 		_onboarding_guide.hide()
 		return
 	var heading := ""
@@ -4398,6 +5925,7 @@ func _sync_onboarding_guide() -> void:
 	var region := Callable()
 	var welcome := _onboarding_device_page() and current_page == "home"
 	var string_intro := _onboarding_step == OnboardingStep.STRING_CONTROLS and current_page == "home"
+	var technique_intro := _onboarding_step == OnboardingStep.TECHNIQUES and current_page == "home"
 	var library_intro := false
 	var string_hint := ""
 	match _onboarding_step:
@@ -4422,6 +5950,10 @@ func _sync_onboarding_guide() -> void:
 				heading = tr("调音器")
 				body = tr("弹一弦空弦，观察音高偏高还是偏低。")
 				if not _onboarding_device_name.is_empty(): status = tr("声卡已连接：%s") % _onboarding_device_name
+		OnboardingStep.TECHNIQUES:
+			if technique_intro:
+				heading = tr("读懂特殊音符")
+				body = tr("这些是六线谱上的技巧提示。选择下方的技巧，看它在游戏里怎样出现。")
 		OnboardingStep.SONG:
 			if _onboarding_profile_page():
 				heading = tr("创建玩家档案")
@@ -4448,7 +5980,7 @@ func _sync_onboarding_guide() -> void:
 		OnboardingStep.LAB:
 			if current_page == "latency":
 				heading = tr("音频实验室")
-				body = tr("查看音高、和弦和识别耗时。打开吉他监听，拖入效果器，就能试听音色。")
+				body = tr("查看音高、和弦和识别耗时。打开「吉他声音」，拖入效果器，就能试听音色。")
 				target = monitor_switch
 		OnboardingStep.SETTINGS:
 			if current_page == "settings" and _settings_return_page.is_empty():
@@ -4471,26 +6003,97 @@ func _sync_onboarding_guide() -> void:
 		var last := _onboarding_step == OnboardingStep.SETTINGS
 		var action := tr("完成引导") if last else tr("下一步")
 		if not next_label.is_empty(): action = next_label
-		_set_text(_onboarding_guide.previous_button, "4弦 · 第 4 弦 · 上一步")
+		_set_text(_onboarding_guide.previous_button, "第 4 弦 · 上一步")
 		_set_text(_onboarding_guide.previous_button, "4弦 · 上一步", null, "accessibility_name")
-		_set_text(_onboarding_guide.next_button, "6弦 · 第 6 弦 · %s", action)
+		_set_text(_onboarding_guide.next_button, "第 6 弦 · %s", action)
 		_set_text(_onboarding_guide.next_button, "6弦 · %s", action, "accessibility_name")
 		_onboarding_guide.present(_onboarding_step + 1, OnboardingStep.size(), heading, body, _onboarding_step > 0,
-			alignment, welcome or string_intro or library_intro, status, wide, string_hint, welcome, library_intro)
+			alignment, welcome or string_intro or library_intro or technique_intro, status, wide, string_hint,
+			welcome, library_intro, technique_intro)
 		_onboarding_guide.get_node("Spotlight").present(target, _ui_colors()["accent"], region)
 
 
-func _show_page(page_key: String, keep_onboarding := false) -> void:
-	if page_key == "latency" and not _ensure_audio_lab(): return
+func _is_score_editor_page(page_key: String) -> bool:
+	return page_key in ["score_editor", "score_editor_notes", "score_editor_metadata", "midi_fingering"]
+
+
+func _style_score_editor_shell(colors: Dictionary) -> void:
+	var surface: StyleBoxFlat = _score_shell.get_theme_stylebox("panel")
+	var toolbar: StyleBoxFlat = _score_shell.get_node("%Navigation").get_theme_stylebox("panel")
+	var inspector: StyleBoxFlat = _score_notes.get_node("%Inspector").get_theme_stylebox("panel")
+	var panel := Color(colors.panel, 1.0)
+	surface.bg_color = panel
+	toolbar.bg_color = panel.lerp(colors.ink, 0.06)
+	toolbar.border_color = Color(colors.ink, 0.22)
+	inspector.bg_color = Color(panel, 0.98)
+	inspector.border_color = Color(colors.ink, 0.26)
+	# A Window beneath the extraction controller (Node) starts a separate theme context.
+	for dialog: AcceptDialog in get_tree().get_nodes_in_group("score_editor_confirmation"):
+		dialog.theme = theme
+		dialog.get_ok_button().theme_type_variation = &"ScoreEditorButton"
+		if dialog is ConfirmationDialog: dialog.get_cancel_button().theme_type_variation = &"ScoreEditorButton"
+
+
+func _show_page_container() -> void:
+	var visible_page := current_page
+	if current_page == "calibration": visible_page = "game"
+	elif current_page == "calibration_setup": visible_page = "latency"
+	var editor_mode := _is_score_editor_page(current_page)
+	var show_game_shell := not editor_mode and _fullscreen_score_preview == null
+	_game_shell.visible = show_game_shell
+	jazz_background.visible = show_game_shell
+	if is_instance_valid(_score_shell):
+		_score_shell.visible = editor_mode
+		_score_shell.get_node("%Fingering").visible = editor_mode and visible_page == "midi_fingering"
+	for key in pages:
+		pages[key].visible = key == visible_page or (key == "score_editor" and visible_page == "score_editor_notes")
+	if is_instance_valid(_score_workspace):
+		_score_workspace.set_workbench_visible(visible_page in ["score_editor", "score_editor_notes"], visible_page == "score_editor_notes")
+
+
+func _show_page(page_key: String, keep_onboarding := false, preferred_lab_tab := -1) -> void:
+	if current_page == "midi_fingering":
+		_request_fingering_exit(page_key)
+		return
+	if current_page in ["score_editor_metadata", "score_editor_notes"]:
+		_request_editor_form_exit(page_key)
+		return
+	if page_key == "score_editor":
+		_ensure_score_editor()
+		_score_editor.library_root = library_folder
+		(func() -> void:
+			if current_page == "score_editor": _edit_loaded_score()).call_deferred()
+	var opening_lab := _is_audio_lab_page(page_key)
+	if opening_lab and not _ensure_audio_lab(): return
 	var previous_page := current_page
 	if not _finish_career_attempt("page_changed"): return
+	_close_score_fullscreen(false)
+	if _is_editor_library() and page_key != "songs":
+		_editor_library_location = _library_location()
+		_set_library_location(_editor_library_return)
+		_editor_library_return = {}
+	elif previous_page == "songs" and page_key not in ["songs", "home"]:
+		_remember_song_list()
+	if _is_audio_lab_page(previous_page) or _is_audio_lab_page(_settings_return_page): _remember_audio_lab_tab()
+	if opening_lab:
+		var tab := AudioLabTab.CALIBRATION if page_key == "calibration_setup" else preferred_lab_tab
+		if tab < 0: tab = _saved_audio_lab_tab()
+		_set_audio_lab_tab(tab)
+		page_key = "calibration_setup" if tab == AudioLabTab.CALIBRATION else "latency"
+	_new_track_record = false
 	_input_interrupted = false
 	if is_instance_valid(player_panel): player_panel.hide()
 	_restart_when_backing_ready = false
+	feel.awaiting_start_backing = false
 	if is_instance_valid(backing_player): backing_player.stop()
 	if is_instance_valid(exit_overlay): exit_overlay.hide()
 	_set_home_buttons_enabled(true)
 	_stop_diagnostic_recording("page_changed")
+	_recording_error_until_usec = 0
+	_record_this_song = page_key == "game" and previous_page == "song_detail" and _record_next_song
+	_record_next_song = false
+	_record_replay_song = false
+	_song_attempt_started = false
 	if is_instance_valid(tuner): tuner.reset()
 	_settings_return_page = ""
 	_lab_return_page = ""
@@ -4498,6 +6101,14 @@ func _show_page(page_key: String, keep_onboarding := false) -> void:
 	_lab_started_capture = false
 	_resume_needs_restart = false
 	current_page = page_key
+	if opening_lab:
+		if previous_page == "calibration":
+			calibration_setup_bpm.set_value_no_signal(_selected_bpm)
+		elif not _is_audio_lab_page(previous_page):
+			calibration_setup_bpm.set_value_no_signal(60.0)
+			calibration_practice.set_wait_mode(false)
+		_update_calibration_info()
+		_sync_audio_lab_controls()
 	# Clear the previous performance state before any page-specific refresh.
 	# A failed refresh must not leave the old completion overlay on screen.
 	feel.silence()
@@ -4510,11 +6121,14 @@ func _show_page(page_key: String, keep_onboarding := false) -> void:
 		_preview_staff_source = {}
 		_preview_staff_plan = {}
 	if page_key != "game": _active_note_plan = {}
-	_place_monitor_bar(page_key == "latency")
-	if page_key == "song_detail": _reset_practice_selection()
+	_place_monitor_bar(opening_lab)
+	if page_key == "song_detail":
+		_reset_practice_selection()
+		_refresh_practice_track_labels()
 	if page_key not in ["songs", "song_detail"]: _clear_library_backing()
-	if page_key == "calibration_setup": calibration_setup_bpm.set_value_no_signal(_selected_bpm)
-	if page_key == "home": _library_collection = ""
+	if page_key == "home":
+		_library_collection = ""
+		_reset_song_search()
 	if page_key == "home" and not keep_onboarding: _onboarding_step = -1
 	if page_key == "home" and keep_onboarding:
 		_set_home_buttons_enabled(false)
@@ -4527,35 +6141,36 @@ func _show_page(page_key: String, keep_onboarding := false) -> void:
 		_mix_settings.clear()
 		_sync_mixer_tracks()
 	_set_settings_header_style(page_key == "settings")
-	var visible_page := "game" if page_key == "calibration" else page_key
-	for key in pages:
-		pages[key].visible = key == visible_page
+	_show_page_container()
 	song_bpm.editable = page_key == "song_detail"
 	game_highway.single_string = false
-	header.visible = page_key not in ["home", "game", "calibration"]
+	header.visible = not _is_score_editor_page(page_key) and page_key not in ["home", "game", "calibration"]
 	_update_page_title()
 	_set_text(notice, "")
 	notice.hide()
 	pending_start = page_key in ["game", "calibration", "latency", "tuner"]
 	pending_game = page_key in ["game", "calibration"]
 	navigation.force_release()
+	_editor_library_search.visible = _is_editor_library()
+	_song_search.visible = not _is_editor_library()
 	if page_key == "songs": _refresh_songs()
 	_set_interaction_state(InteractionState.TESTING if page_key in ["game", "calibration", "latency", "tuner"] else InteractionState.MENU)
 	if page_key == "settings":
 		if _onboarding_device_page(): settings_view.select_section("audio")
 		_refresh_input_labels(probe.last_frame, false)
-	if page_key == "calibration_setup" and previous_page not in ["calibration", "calibration_setup"]:
-		_restore_default_bpm()
+	if page_key == "calibration_setup":
+		if previous_page != "calibration" and not _is_audio_lab_page(previous_page): _restore_default_bpm()
+		else: _set_selected_bpm(calibration_setup_bpm.value)
 	if page_key == "home": _focus_visible_button.call_deferred(home_start)
 	elif page_key == "song_detail" and not song_start.disabled: _focus_visible_button.call_deferred(song_start)
 	elif page_key == "calibration_setup": _focus_visible_button.call_deferred(calibration_start)
 	_sync_analysis_modes()
 	if probe.state == "error" and (pending_start or page_key in ["settings", "calibration_setup"]):
-		_problem(probe.state_detail)
-	elif page_key in ["home", "songs", "song_detail", "calibration_setup", "settings"]:
+		_probe_problem(probe.state_detail)
+	elif page_key in ["home", "songs", "song_detail", "calibration_setup", "settings"] and not _is_editor_library():
 		if note_control_enabled or _onboarding_visible():
 			if probe.state == "idle": _begin_capture()
-		elif probe.state in ["running", "starting"]: probe.stop_capture()
+		elif page_key != "calibration_setup" and probe.state in ["running", "starting"]: probe.stop_capture()
 	elif pending_start:
 		if probe.state == "running":
 			pending_start = false
@@ -4569,22 +6184,35 @@ func _update_page_title() -> void:
 	if current_page == "game" and not active_song.is_empty():
 		_set_text(page_title, "%s", _song_title(active_song))
 	else:
-		_set_text(page_title, str({"songs": "选择曲谱", "song_detail": "曲目信息", "calibration_setup": "校准准备", "game": "曲目信息", "calibration": "延迟校准 · 一弦空弦", "latency": "音频实验室", "settings": "设置", "tuner": "调音器"}.get(current_page, "")))
+		var titles := {"songs": "选择曲谱", "song_detail": "曲目信息",
+			"calibration_setup": "音频实验室", "game": "曲目信息", "calibration": "延迟校准 · 一弦空弦",
+			"latency": "音频实验室", "settings": "设置", "tuner": "调音器"}
+		_set_text(page_title, str(titles.get(current_page, "")))
 
 
 func _go_back() -> void:
-	if current_page == "settings" and not _settings_return_page.is_empty(): _return_from_pause_settings()
+	if current_page == "midi_fingering": _request_fingering_exit("score_editor")
+	elif current_page == "score_editor_metadata": _request_editor_form_exit("score_editor")
+	elif current_page == "score_editor_notes": _request_editor_form_exit("home")
+	elif current_page == "settings" and not _settings_return_page.is_empty(): _return_from_pause_settings()
 	elif current_page == "settings" and _onboarding_device_page(): _show_page("home", true)
 	elif current_page == "latency" and not _lab_return_page.is_empty(): _return_from_pause_lab()
 	elif current_page == "calibration": _show_page("calibration_setup")
-	elif current_page == "song_detail": _show_page("songs")
+	elif current_page == "song_detail": _show_page("score_editor" if _editor_trial_preparing else "songs")
 	elif current_page == "songs" and not _library_collection.is_empty():
 		_library_pending_open = ""
+		if not _is_editor_library(): _reset_song_search()
 		_library_collection = ""
 		library_primary = null
 		_set_interaction_state(InteractionState.MENU)
 		_refresh_songs()
+	elif _is_editor_library():
+		_show_page("score_editor")
+		_edit_loaded_score()
 	elif current_page == "game":
+		if active_song.has("editor_trial_notation"):
+			_show_page("score_editor")
+			return
 		_show_page("song_detail" if not active_song.is_empty() else "songs")
 		if current_page == "song_detail":
 			_refresh_score_preview()
@@ -4593,17 +6221,55 @@ func _go_back() -> void:
 	else: _show_page("home")
 
 
+func _set_open_string_pages(pages_enabled: Dictionary) -> void:
+	_open_string_pages = pages_enabled.duplicate()
+	_interface_settings.set_value("gameplay", "open_string_pages", _open_string_pages)
+	if _interface_settings.save(settings_store_path) != OK:
+		push_warning("Could not save open-string control preferences.")
+	navigation.force_release()
+	_configure_navigation()
+
+
+func _open_string_page() -> String:
+	if _is_score_editor_page(current_page) or _is_editor_library(): return ""
+	if interaction_state == InteractionState.EXIT_CONFIRM: return "exit_confirmation"
+	if interaction_state == InteractionState.PAUSED: return "pause"
+	if current_page in ["game", "calibration"] and feel.phase == "complete": return "results"
+	if _onboarding_visible(): return "onboarding"
+	if interaction_state == InteractionState.MENU and current_page in OpenStringControlSettings.PAGE_IDS: return current_page
+	return ""
+
+
 func _configure_navigation() -> void:
 	if navigation == null: return
+	if _is_editor_library():
+		navigation.configure(null, null, Callable(), {})
+		return
+	if _is_score_editor_page(current_page):
+		navigation.configure(_score_shell, null, Callable(), {})
+		return
+	var page := _open_string_page()
+	var page_enabled := bool(_open_string_pages.get(page, true))
+	for badge: Control in get_tree().get_nodes_in_group(StringBadge.SHORTCUT_GROUP):
+		if is_ancestor_of(badge): badge.set_disabled(not page_enabled)
+	if not page_enabled:
+		navigation.configure(null, null, Callable())
+		return
+	var practice_controls: Control
+	if interaction_state == InteractionState.MENU:
+		if current_page == "song_detail": practice_controls = detail_practice
+		elif current_page == "calibration_setup": practice_controls = calibration_practice
 	if _onboarding_visible():
-		var actions := {4: _move_onboarding.bind(-1), 6: _move_onboarding.bind(1)}
+		var actions := {}
+		actions[_onboarding_guide.previous_button.get_meta("menu_string")] = _move_onboarding.bind(-1)
+		actions[_onboarding_guide.next_button.get_meta("menu_string")] = _move_onboarding.bind(1)
 		match current_page:
 			"songs":
-				actions[1] = _browse_onboarding_library.bind(library_next)
-				actions[2] = _browse_onboarding_library.bind(library_previous)
-				actions[3] = _browse_onboarding_library.bind(library_confirm)
-			"song_detail": actions[3] = _activate_guitar_menu_button.bind(song_start)
-			"calibration_setup": actions[3] = _activate_guitar_menu_button.bind(calibration_start)
+				for button: Button in [library_next, library_previous, library_confirm]:
+					actions[button.get_meta("menu_string")] = _browse_onboarding_library.bind(button)
+			"song_detail": actions[song_start.get_meta("menu_string")] = _activate_guitar_menu_button.bind(song_start)
+			"calibration_setup": actions[calibration_start.get_meta("menu_string")] = _activate_guitar_menu_button.bind(calibration_start)
+		if practice_controls != null: actions[2] = practice_controls.cycle_mode
 		navigation.configure(self, null, Callable(), actions)
 		return
 	var navigation_root: Control = self
@@ -4623,16 +6289,21 @@ func _configure_navigation() -> void:
 	elif current_page == "settings": primary = settings_view.primary_control()
 	# Guitar input activates the same visible button, with its confirmation cue muted.
 	var direct_actions: Dictionary = {}
+	var extra_start_margin_db: Dictionary = {}
 	for button: Button in navigation_root.find_children("*", "Button", true, false):
 		var number := int(button.get_meta("string_shortcut", 0))
 		if number > 0 and button.is_visible_in_tree():
 			direct_actions[number] = _activate_guitar_menu_button.bind(button)
-	navigation.configure(navigation_root, primary, _go_back, direct_actions)
+			if number == 6:
+				if button.get_meta("navigation_action", "") == "home": extra_start_margin_db[6] = RETURN_HOME_EXTRA_START_DB
+				else: extra_start_margin_db.erase(6)
+	if practice_controls != null: direct_actions[2] = practice_controls.cycle_mode
+	navigation.configure(navigation_root, primary, _go_back, direct_actions, extra_start_margin_db)
 
 
 func _sync_analysis_modes() -> void:
 	if probe.state != "running": return
-	var chords := current_page == "latency"
+	var chords := _audio_lab_reads_chords()
 	var tuning := current_page == "tuner"
 	var extended_track := str(active_song.get("format", "")) in ["guitar_pro", "musicxml"]
 	if str(active_song.get("format", "")) == "midi":
@@ -4668,7 +6339,9 @@ func _handle_navigation_pitch(lane: int, pitch: Dictionary) -> void:
 
 
 func _note_navigation_ready() -> bool:
-	if not feel.capture_active or feel.calibrating: return false
+	if _fullscreen_score_preview != null or not feel.capture_active or feel.calibrating: return false
+	var page := _open_string_page()
+	if page.is_empty() or not bool(_open_string_pages.get(page, true)): return false
 	var onboarding_library := _onboarding_step == OnboardingStep.SONG and current_page == "songs"
 	return _onboarding_visible() or ((note_control_enabled or onboarding_library or interaction_state == InteractionState.PAUSED) and _allows_note_navigation())
 
@@ -4697,6 +6370,7 @@ func _build_player_ui() -> void:
 	add_child(player_corner)
 	player_corner.opened.connect(_open_player_career)
 	player_panel = PlayerCareerScene.instantiate()
+	player_panel.song_title_for_id = _career_song_title
 	add_child(player_panel)
 	player_panel.hide()
 	player_panel.closed.connect(_close_player_career)
@@ -4706,6 +6380,7 @@ func _build_player_ui() -> void:
 	player_panel.import_requested.connect(_import_player)
 	player_panel.export_requested.connect(_export_player)
 	player_panel.import_choice.connect(_resolve_profile_import)
+	player_panel.save_conflict_choice.connect(_resolve_player_save_conflict)
 	player_panel.avatar_requested.connect(_import_player_avatar)
 	player_panel.avatar_cropped.connect(_save_player_avatar)
 	player_panel.avatar_cleared.connect(func(id: String) -> void:
@@ -4715,12 +6390,20 @@ func _build_player_ui() -> void:
 	_refresh_player_ui()
 
 
+func _career_song_title(song_id: String, saved_title: String) -> String:
+	var current_id := str(CollectionCatalog.history_entry(song_id).get("id", song_id))
+	var song: Dictionary = _library_localized_songs.get(current_id, {})
+	return saved_title if song.is_empty() else _song_title(song)
+
+
 func _can_manage_players() -> bool:
 	return career != null and current_page == "home" and _settings_return_page.is_empty() and interaction_state == InteractionState.MENU
 
 
 func _refresh_player_ui(refresh_ratings := true) -> void:
-	if refresh_ratings: _refresh_library_captions()
+	if refresh_ratings:
+		_refresh_library_captions()
+		if current_page == "song_detail": _refresh_practice_track_labels(song_track.get_popup().visible)
 	if is_instance_valid(player_corner):
 		player_corner.visible = current_page == "home" and interaction_state == InteractionState.MENU \
 			and not _onboarding_device_page() and not (is_instance_valid(player_panel) and player_panel.visible)
@@ -4735,26 +6418,27 @@ func _refresh_player_ui(refresh_ratings := true) -> void:
 
 func _open_player_career() -> void:
 	if not _can_manage_players(): return
+	career.refresh_profiles()
 	if _onboarding_profile_page(): _onboarding_profile_prompted = true
 	_player_return_focus = get_viewport().gui_get_focus_owner()
 	navigation.force_release()
 	pages["home"].hide()
 	player_panel.show()
+	player_panel.show_notices(career.store)
 	_sync_onboarding_guide()
 	if not career.pending_record.is_empty(): _finish_career_attempt("retry_save")
 	_refresh_player_ui()
 	player_panel.get_node("%Close").grab_focus()
-	player_panel.get_node("%ContentScroll").scroll_vertical = 0
 	_apply_ui_colors(player_panel)
 	_refresh_button_widths(player_panel)
-	if not career.store.notices.is_empty(): player_panel.show_message("\n".join(career.store.notices))
-	if career.store.list_profiles().is_empty(): player_panel.begin_create()
+	if not _show_player_save_conflict() and career.store.list_profiles().is_empty(): player_panel.begin_create()
 
 
 func _close_player_career() -> void:
 	player_panel.hide()
 	if current_page == "home": pages["home"].show()
 	_pending_profile_import = ""
+	_pending_save_conflict_id = ""
 	_refresh_player_ui()
 	navigation.force_release()
 	if _onboarding_return_from_profile:
@@ -4777,7 +6461,7 @@ func _close_player_career() -> void:
 
 func _save_active_player() -> void:
 	_interface_settings.set_value("player", "active_id", career.active_id)
-	if _interface_settings.save(settings_store_path) != OK: _player_error(tr("无法保存当前玩家选择。"))
+	if _interface_settings.save(settings_store_path) != OK: _player_error("无法保存当前玩家选择。")
 	elif is_instance_valid(player_panel): player_panel.show_message("")
 	_refresh_player_ui()
 
@@ -4792,7 +6476,7 @@ func _switch_player(id: String) -> void:
 
 func _create_player(player_name: String) -> void:
 	if not _can_manage_players(): return
-	if not career.pending_record.is_empty():
+	if career.has_pending_save():
 		_player_error(tr("上一轮成绩尚未保存，请先处理存档错误。"))
 		return
 	var id: String = career.store.create_profile(player_name)
@@ -4802,7 +6486,7 @@ func _create_player(player_name: String) -> void:
 
 func _delete_player(id: String) -> void:
 	if not _can_manage_players(): return
-	if not career.pending_record.is_empty():
+	if career.has_pending_save():
 		_player_error(tr("上一轮成绩尚未保存，请先处理存档错误。"))
 		return
 	if not career.store.delete_profile(id):
@@ -4817,30 +6501,64 @@ func _delete_player(id: String) -> void:
 
 func _import_player(path: String, action := "") -> void:
 	if not _can_manage_players(): return
-	if not career.pending_record.is_empty():
+	if career.has_pending_save():
 		_player_error(tr("上一轮成绩尚未保存，请先处理存档错误。"))
 		return
 	var result: Dictionary = career.store.import_profile(path, action)
 	if result.has("conflict_id"):
 		_pending_profile_import = path
-		player_panel.show_import_conflict()
+		player_panel.show_import_conflict(bool(result.get("merge_conflict", false)))
 	elif bool(result.get("ok", false)):
 		_pending_profile_import = ""
 		_switch_player(str(result["id"]))
-		player_panel.show_message(tr("玩家存档已导入。"))
+		player_panel.show_message("玩家存档已导入。")
 	else:
 		_player_error(str(result.get("error", career.store.error)))
 
 
 func _resolve_profile_import(action: String) -> void:
-	if not _pending_profile_import.is_empty() and action in ["replace", "copy"]: _import_player(_pending_profile_import, action)
+	if not _pending_profile_import.is_empty() and action in ["replace", "copy", "merge"]: _import_player(_pending_profile_import, action)
 	else: _pending_profile_import = ""
+
+
+func _show_player_save_conflict() -> bool:
+	if not is_instance_valid(player_panel) or not player_panel.visible: return false
+	var ids := career.store.conflict_ids()
+	if ids.is_empty(): return false
+	_pending_profile_import = ""
+	_pending_save_conflict_id = career.active_id if career.active_id in ids else ids[0]
+	var times := career.store.conflict_save_times(_pending_save_conflict_id)
+	player_panel.show_save_conflict(_local_save_time(times.disk), _local_save_time(times.pending))
+	return true
+
+
+func _local_save_time(utc: String) -> String:
+	if utc.length() != 19 or utc[10] != "T": return ""
+	var seconds := Time.get_unix_time_from_datetime_string(utc)
+	if Time.get_datetime_string_from_unix_time(seconds) != utc: return ""
+	var offset := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	return Time.get_datetime_string_from_unix_time(seconds + offset)
+
+
+func _resolve_player_save_conflict(action: String) -> void:
+	if action == "cancel":
+		_pending_save_conflict_id = ""
+		return
+	if not _can_manage_players() or _pending_save_conflict_id.is_empty(): return
+	var result: Dictionary = career.resolve_save_conflict(_pending_save_conflict_id, action)
+	if not result.get("ok", false):
+		_player_error(career.error)
+		_show_player_save_conflict()
+		return
+	_pending_save_conflict_id = ""
+	_save_active_player()
+	_show_player_save_conflict()
 
 
 func _export_player(id: String, path: String) -> void:
 	if career == null: return
 	if not career.store.export_profile(id, path): _player_error(career.store.error)
-	else: player_panel.show_message(tr("玩家存档已导出，可复制到其他电脑导入。"))
+	else: player_panel.show_message("玩家存档已导出，可复制到其他电脑导入。")
 
 
 func _import_player_avatar(id: String, path: String) -> void:
@@ -4867,36 +6585,53 @@ func _import_player_avatar(id: String, path: String) -> void:
 func _save_player_avatar(id: String, png: PackedByteArray) -> void:
 	if not _can_manage_players(): return
 	if not career.store.set_avatar(id, png): _player_error(career.store.error)
-	else: player_panel.show_message(tr("玩家头像已更新。"))
+	else: player_panel.show_message("玩家头像已更新。")
 	_refresh_player_ui()
 
 
 func _player_error(message: String) -> void:
-	var text := tr("玩家存档：%s") % tr(message)
-	if is_instance_valid(player_panel) and player_panel.visible: player_panel.show_message(text)
+	var text := Locale.issue(Locale.message("玩家存档：%s", tr(message)), "PLAYER_SAVE")
+	if is_instance_valid(player_panel) and player_panel.visible: player_panel.show_save_error(message)
 	elif is_instance_valid(notice):
 		_set_text(notice, "%s", text)
 		notice.show()
 	else: push_warning(text)
+	_show_player_save_conflict()
 
 
 func _begin_career_attempt() -> void:
 	if career == null or probe.simulation: return
 	if active_track.is_empty(): return
 	var path := str(active_song.get("path", ""))
-	var song_id := ChartLibrary.history_id(path)
+	var song_id := str(active_song.get("_record_song_id", ""))
+	if song_id.is_empty():
+		song_id = ChartLibrary.history_id(path, str(active_song.get("original_sha256", "")))
 	if song_id.is_empty():
 		song_id = "chart:" + JSON.stringify({"title": active_song.get("title", ""), "notes": active_track.get("notes", [])}).sha256_text()
-	var context := {"kind": "song", "song_id": song_id, "title": _song_title(active_song),
-		"track_name": str(active_track.get("name", "")), "bpm_start": _selected_bpm, "mode": "normal",
+	var context := {"kind": "song", "song_id": song_id, "title": _song_title(active_song, false),
+		"track_id": ChartLibrary.record_track_id(active_song, active_track), "track_name": str(active_track.get("name", "")),
+		"bpm_start": _selected_bpm, "mode": "normal",
 		"simulation": false, "timing_scale": feel.active_timing_scale, "score_version": Feel.Score.SCORE_VERSION}
+	var track_song_id := ChartLibrary.track_song_id(active_song, active_track, song_id)
+	if track_song_id != song_id: context["track_song_id"] = track_song_id
 	if not career.begin_attempt(context) and not career.error.is_empty(): _player_error(career.error)
+
+
+func _career_conflict_blocks_play() -> bool:
+	if career == null or probe.simulation or career.active_id.is_empty(): return false
+	if not career.store.has_profile(career.active_id) and not career.store.has_conflict(career.active_id): return false
+	career.refresh_profiles()
+	if not career.store.has_conflict(career.active_id): return false
+	_show_page("home")
+	_open_player_career()
+	_player_error("存档存在未处理的差异，两方数据均已保留，请在玩家页面选择。")
+	return true
 
 
 func _practice_snapshot(result: Dictionary) -> Dictionary:
 	var snapshot := result.duplicate()
 	snapshot["bpm_end"] = _selected_bpm
-	snapshot["end_beat"] = result.get("position_beat", feel.beat_at_time(feel._now()))
+	snapshot["end_beat"] = result.get("position_beat", feel.current_beat())
 	snapshot["mode"] = "wait" if bool(result.get("wait_mode", false)) else ("loop" if bool(result.get("loop_enabled", false)) else "normal")
 	if bool(result.get("loop_enabled", false)):
 		snapshot["start_bar"] = _playing_options.get("start_bar", 1)
@@ -4924,9 +6659,13 @@ func _finish_career_attempt(reason: String) -> bool:
 		return true
 	var result := feel.summary if complete else feel.performance_result()
 	var snapshot := _practice_snapshot(result)
+	var player_id := str(career.attempt.get("player_id", ""))
+	var attempt_id := str(career.attempt.get("id", ""))
 	if not career.finish_attempt("complete" if complete else "unfinished", snapshot, reason):
 		_player_error(career.error)
 		return false
+	if complete:
+		_new_track_record = career.is_new_track_record(player_id, attempt_id, _unique_legacy_track_names(active_track, song_track.selected))
 	if is_instance_valid(player_panel) and player_panel.visible: player_panel.show_message("")
 	_refresh_player_ui()
 	return true
@@ -4965,7 +6704,7 @@ func _begin_capture() -> void:
 	var lanes: Array[Dictionary] = [{"uid": metadata["uid"], "channel": config["channel"].selected,
 		"gate_db": noise_learning.manual_db, "auto_gate": noise_learning.automatic, "gate_margin_db": noise_learning.margin_db}]
 	pending_start = false
-	_capture_chords = current_page == "latency"
+	_capture_chords = _audio_lab_reads_chords()
 	_capture_tuning = current_page == "tuner"
 	_capture_extended_guitar = false
 	_capture_rate_requested = _selected_rate()
@@ -4974,19 +6713,26 @@ func _begin_capture() -> void:
 
 func _restart_game() -> void:
 	_restart_when_backing_ready = false
-	if current_page == "game" and not _backing_can_play(): return
+	feel.awaiting_start_backing = false
+	if current_page == "game" and not _backing_can_begin_count_in(): return
 	if not _finish_career_attempt("restart"): return
+	if current_page == "game" and _career_conflict_blocks_play(): return
 	if current_page == "game" and career != null and not career.store.has_profile(career.active_id):
 		_onboarding_return_from_profile = _onboarding_step == OnboardingStep.SONG
 		_show_page("home")
 		_open_player_career()
-		player_panel.show_message(tr("请先创建或选择玩家。"))
+		player_panel.show_message("请先创建或选择玩家。")
 		return
 	if is_instance_valid(backing_player): backing_player.stop()
 	_stop_diagnostic_recording("restart")
+	_new_track_record = false
+	var replay := current_page == "game" and feel.phase == "complete"
+	if _song_attempt_started: _record_this_song = replay and _record_replay_song
+	_record_replay_song = false
+	_song_attempt_started = false
 	_input_interrupted = false
 	_resume_needs_restart = false
-	if feel.paused: feel.stop_follow()
+	if feel.paused or replay: feel.stop_follow()
 	if interaction_state != InteractionState.TESTING: _set_interaction_state(InteractionState.TESTING)
 	pending_game = true
 	if feel.capture_active and not feel.calibrating and not probe.last_frame.is_empty():
@@ -4997,16 +6743,19 @@ func _restart_game() -> void:
 			_applied_result_start = -1
 			# Calibration always samples the raw clock. Applying compensation
 			# only changes gameplay, never this calibration run.
-			feel.start_calibration(_selected_bpm, metronome.start_calibration_clicks)
+			feel.start_calibration(_selected_bpm, metronome.start_calibration_clicks, calibration_practice.is_wait_mode())
 		else:
+			feel.awaiting_start_backing = not _backing_can_play()
 			var started := feel.start_song(_scaled_track(active_track), _transport_options(), _active_note_plan)
 			_active_note_plan = {}
 			if not started:
+				feel.awaiting_start_backing = false
 				_problem("曲谱无法开始，请返回选曲检查旋律轨。")
 				pending_game = false
 				return
 		_refresh_game_score_track()
 		if current_page == "game" and feel.follow_active and feel.phase != "complete":
+			_song_attempt_started = true
 			_playing_options = _practice_options.duplicate()
 			_begin_career_attempt()
 		_begin_diagnostic_recording()
@@ -5064,8 +6813,20 @@ func _update_channels(index: int) -> void:
 		channel.add_item("")
 		_set_item_text(channel, i, "通道 %d", i + 1)
 	channel.disabled = count <= 1
+	var key := _input_buffer_preference_key()
+	if not key.is_empty():
+		var saved: Variant = _interface_settings.get_value("audio", key, CAPTURE_BUFFERS[_default_input_format.x])
+		var selection := CAPTURE_BUFFERS.find(saved)
+		buffer_select.select(selection if selection >= 0 else _default_input_format.x)
 	_update_sample_rates()
 	_update_game()
+
+
+func _input_buffer_preference_key() -> String:
+	var device: OptionButton = input_settings[0]["device"]
+	if device.selected < 0: return ""
+	var uid := str(device.get_item_metadata(device.selected).get("uid", ""))
+	return "input_buffer_" + uid.sha256_text() if not uid.is_empty() else ""
 
 
 func _update_sample_rates() -> void:
@@ -5167,11 +6928,11 @@ func _on_state(state: String, detail: String) -> void:
 	var input: OptionButton = input_settings[0]["device"]
 	var metadata: Dictionary = input.get_item_metadata(input.selected) if input.selected >= 0 else {}
 	rate_select.disabled = (locked and not note_control_enabled) or not InputDeviceConfig.rate_adjustable(metadata)
-	_set_button_caption(settings_capture, "停止采集" if state == "running" else ("重新连接" if probe.can_retry_capture() else "启动采集"))
+	_set_text(settings_capture, "停止采集" if state == "running" else ("重新连接" if probe.can_retry_capture() else "启动采集"))
 	settings_capture.disabled = state not in ["idle", "running"] and not probe.can_retry_capture()
 	if current_page != "home":
 		if state in ["starting", "error"]:
-			_set_text(notice, detail)
+			_show_probe_status(detail)
 		else:
 			_set_text(notice, "")
 		notice.visible = not notice.text.is_empty() and (current_page not in ["game", "calibration"] or state == "error")
@@ -5190,6 +6951,16 @@ func _problem(message: String) -> void:
 	pending_game = false
 
 
+func _probe_problem(message: String) -> void:
+	_problem(message)
+	if probe.state == "error": notice.set_meta("probe_status", true)
+
+
+func _show_probe_status(detail: String) -> void:
+	_set_text(notice, "%s", detail)
+	notice.set_meta("probe_status", true)
+
+
 func _input_reason(lane: Dictionary) -> String:
 	var gate: Dictionary = lane.get("noise_gate", {})
 	if bool(gate.get("calibrating", false)): return tr("正在校准底噪")
@@ -5200,6 +6971,7 @@ func _input_reason(lane: Dictionary) -> String:
 
 func _refresh_input_labels(frame: Dictionary, new_frame := true) -> void:
 	var lanes: Array = frame.get("lanes", [])
+	var reading_chords := _audio_lab_reads_chords()
 	for index in range(mini(1, lanes.size())):
 		var lane: Dictionary = lanes[index]
 		if current_page == "settings":
@@ -5207,10 +6979,14 @@ func _refresh_input_labels(frame: Dictionary, new_frame := true) -> void:
 			var db := float(lane.get("rms_db", -120))
 			config["meter"].value = db
 			_set_text(config["level"], "当前 %.1f dBFS · %s\n实际缓冲 %d 采样点 / %.2f ms", [db, _input_reason(lane), int(lane.get("buffer_frames", 0)), float(lane.get("buffer_ms", 0))])
-		if new_frame and current_page == "latency" and interaction_state == InteractionState.TESTING:
+		if new_frame and reading_chords and interaction_state == InteractionState.TESTING:
 			var now := float(frame.get("host_seconds", Time.get_ticks_msec() / 1000.0))
 			_lab_reading.update(lane, now)
-	if current_page == "latency": _paint_lab_reading()
+	if reading_chords: _paint_lab_reading()
+
+
+func _audio_lab_reads_chords() -> bool:
+	return current_page == "latency" and _audio_lab_tab() == AudioLabTab.CHORDS
 
 
 func _clear_lab_reading() -> void:
@@ -5219,6 +6995,7 @@ func _clear_lab_reading() -> void:
 
 
 func _paint_lab_reading() -> void:
+	if pitch_cards.is_empty(): return
 	var card := pitch_cards[0]
 	var device: OptionButton = input_settings[0].device
 	var device_name := device.get_item_text(device.selected) if device.selected >= 0 else "—"
@@ -5232,24 +7009,30 @@ func _paint_lab_reading() -> void:
 		_set_text(card["recognition"], "单音识别延迟 %.1f ms", ms)
 	else: _set_text(card["recognition"], "单音识别延迟 — ms")
 	var single := _lab_reading.single.value
-	_set_text(card["note"], "%s", single.get("note", "—"))
+	_set_text(card["note"], "%s", _detected_pitch_name(single))
 	if single.is_empty(): _set_text(card["frequency"], "— Hz")
 	else: _set_text(card["frequency"], "%.2f Hz · %+.0f 音分", [float(single.frequency), float(single.get("cents", 0))])
 	card["frequency"].tooltip_text = card["frequency"].text
 	card["recognition"].tooltip_text = card["recognition"].text
 	var harmony := _lab_reading.harmony.value
-	var notes := str(harmony.get("notes", ""))
+	var voices: Array = harmony.get("voices", [])
+	var notes := " · ".join(voices.map(_detected_pitch_name))
 	_set_text(card["poly"], "识别到的音 %s", notes if not notes.is_empty() else "—")
 	_set_text(card["poly"], "%s", notes, "tooltip_text")
 	var chord: Dictionary = harmony.get("chord", {})
 	var ambiguous := bool(chord.get("ambiguous", false))
-	_set_text(card["chord"], "和弦 %s", ChordFingerings.recognized_name(chord))
+	_set_text(card["chord"], "和弦 %s", ChordFingerings.recognized_name(chord, music_display.spelling))
 	var chord_window := float(chord.get("window_ms", 0))
 	if chord_window > 0:
 		var explanation := tr("候选不唯一 · 分析窗 %.0f ms" if ambiguous else "实验性识别 · 分析窗 %.0f ms") % chord_window
 		card["chord"].tooltip_text = card["chord"].text + "\n" + explanation
 	else:
 		_set_text(card["chord"], "和弦使用较长的分析窗；这是窗口时长，不是实测识别延迟。频谱匹配分数也不是准确率。", null, "tooltip_text")
+
+
+func _detected_pitch_name(pitch: Dictionary) -> String:
+	var midi := int(pitch.get("midi", -1))
+	return music_display.pitch(midi) if midi >= 0 else music_display.spelling(str(pitch.get("note", "—")))
 
 
 func _on_frame(frame: Dictionary) -> void:
@@ -5262,14 +7045,21 @@ func _on_frame(frame: Dictionary) -> void:
 	_refresh_input_labels(frame)
 	var learning_changed := learning != feel.calibrating
 	feel.set_calibrating(learning)
+	var recording_error_visible := current_page == "game" and Time.get_ticks_usec() < _recording_error_until_usec
 	if learning:
-		_set_text(notice, "请安静 2 秒，正在识别底噪…")
-		notice.visible = current_page not in ["game", "calibration"]
+		if not recording_error_visible:
+			_set_text(notice, "请安静 2 秒，正在识别底噪…")
+			notice.visible = current_page not in ["game", "calibration"]
 	else:
 		var input_clipping := _input_clip_until_usec > Time.get_ticks_usec() \
 			and current_page in ["settings", "latency", "tuner", "game", "calibration"]
-		if input_clipping:
+		if recording_error_visible:
+			notice.show()
+		elif input_clipping:
 			_set_text(notice, "吉他输入过大，容易破音。请调低吉他音量或声卡输入增益。")
+			notice.show()
+		elif feel.awaiting_start_backing and feel.paused and current_page == "game" and interaction_state == InteractionState.TESTING:
+			_set_text(notice, "导入音频…")
 			notice.show()
 		else:
 			_set_text(notice, "  ".join(frame.get("warnings", [])))
@@ -5286,23 +7076,32 @@ func _update_game_progress() -> void:
 	game_progress.value = feel.playback_progress()
 
 
-func _update_wait_controls() -> void:
-	wait_controls.visible = current_page == "game" and interaction_state == InteractionState.TESTING and feel.waiting_for_input
-	if not wait_controls.visible: return
-	var disabled := not feel.can_rewind_wait_target()
-	if previous_note.disabled == disabled: return
-	previous_note.disabled = disabled
-	previous_note.focus_mode = Control.FOCUS_NONE if disabled else Control.FOCUS_ALL
-	previous_note.mouse_default_cursor_shape = Control.CURSOR_ARROW if disabled else Control.CURSOR_POINTING_HAND
-	var glyph := previous_note.get_node("Glyph") as Node2D
-	glyph.modulate.a = 0.35 if disabled else 1.0
+func _update_song_transport_controls() -> void:
+	song_transport_controls.visible = current_page == "game" and interaction_state == InteractionState.TESTING and feel.phase != "complete"
+	if not song_transport_controls.visible: return
+	var wait_mode := feel.wait_mode if feel.follow_active else bool(_practice_options.get("wait_mode", false))
+	previous_note.visible = wait_mode
+	skip_note.visible = wait_mode
+	if not wait_mode: return
+	_set_note_navigation_enabled(previous_note, feel.can_rewind_wait_target())
+	_set_note_navigation_enabled(skip_note, feel.waiting_for_input)
+
+
+func _set_note_navigation_enabled(button: Button, enabled: bool) -> void:
+	var disabled := not enabled
+	if button.disabled == disabled: return
+	button.disabled = disabled
+	button.focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
+	var glyph := button.get_node("Glyph") as Node2D
+	glyph.modulate.a = 1.0 if enabled else 0.35
 
 
 func _on_previous_note_pressed() -> void:
-	if not wait_controls.is_visible_in_tree(): return
-	var from_beat := feel.beat_at_time(feel._now())
+	if not previous_note.is_visible_in_tree(): return
+	var from_beat: float = feel.current_beat()
 	if not feel.rewind_wait_target(): return
-	_write_game_event("practice_rewind", {"from_beat": from_beat, "to_beat": feel.beat_at_time(feel._now()),
+	_write_game_event("practice_rewind", {"from_beat": from_beat, "to_beat": feel.current_beat(),
 		"loop_round": feel.loop_round})
 	_write_recording_targets()
 
@@ -5317,7 +7116,11 @@ func _update_game() -> void:
 	calibration_readout_slot.visible = calibration
 	calibration_info.visible = calibration and feel.phase != "complete"
 	if calibration or current_page == "settings": _update_calibration_controls()
-	if calibration:
+	if calibration and feel.follow_active and feel.wait_mode:
+		_set_text(game_score_value, "逐音符")
+		_set_text(game_combo_value, "%d / %d", [feel.correct, 24])
+		_set_text(calibration_detail, "calibration.wait_mode_hint")
+	elif calibration:
 		var mapped_count := feel.mapped_hit_count if feel.follow_active else 0
 		if feel.follow_active and feel.has_timing_result and feel.last_grade not in ["WRONG", "MISS"] and feel.last_measurement.get("timing_mapped", false):
 			_set_text(game_score_value, "本音偏差 %+.1f ms", feel.last_mapped_timing_ms)
@@ -5325,11 +7128,11 @@ func _update_game() -> void:
 		if mapped_count > 0: _set_text(game_combo_value, "延迟补偿 %+.1f ms", feel.mapped_timing_mean_ms)
 		else: _set_text(game_combo_value, "延迟补偿 — ms")
 		var recognition := float(feel.last_measurement.get("input_ms", -1))
-		var latency := tr("识别 %.1f ms") % recognition if recognition >= 0 else tr("识别 — ms")
+		var latency := Locale.message("识别 %.1f ms", recognition) if recognition >= 0 else tr("识别 — ms")
 		_set_text(calibration_detail, "%s · 有效 %d / 24 · 漏弹 %d", [latency, mapped_count, feel.missed])
 		if not feel.follow_active: _set_text(calibration_detail, "正在准备输入…")
 		recalibrate_button.disabled = not feel.capture_active or feel.calibrating or _recording_busy
-		_set_button_caption(recalibrate_button, "重新校准 · 2弦" if feel.phase == "complete" else "重新校准")
+		_enable_menu_string(recalibrate_button, feel.phase == "complete")
 	else:
 		_set_text(game_score_value, "%d 分", feel.score)
 		_set_text(game_combo_value, "%d 连击", feel.combo)
@@ -5369,16 +7172,22 @@ func _update_calibration_controls() -> void:
 	else: _set_text(settings_calibration_status, "当前延迟补偿：未设置")
 	if is_instance_valid(settings_manual_offset) and not settings_manual_offset.get_line_edit().has_focus():
 		settings_manual_offset.set_value_no_signal(offset)
+		_refresh_manual_offset_display()
 	settings_clear_calibration.disabled = not applied
-	var valid := current_page == "calibration" and feel.phase == "complete" and int(feel.summary.get("mapped_count", 0)) > 0 and key == _calibration_result_key
+	var valid := current_page == "calibration" and not feel.wait_mode and feel.phase == "complete" and int(feel.summary.get("mapped_count", 0)) > 0 and key == _calibration_result_key
 	var result_applied := valid and _applied_result_start == feel.chart_start_usec and applied
 	apply_calibration_button.disabled = not valid or result_applied
-	_set_button_caption(apply_calibration_button, "已应用延迟补偿 · 3弦" if result_applied else "应用延迟补偿 · 3弦")
+	_set_text(apply_calibration_button, "已应用延迟补偿" if result_applied else "应用延迟补偿")
+
+
+func _refresh_manual_offset_display() -> void:
+	var edit := settings_manual_offset.get_line_edit()
+	if not edit.is_editing(): edit.text = Locale.decimal(settings_manual_offset.value) + " ms"
 
 
 func _apply_calibration() -> void:
 	var key := _current_profile_key()
-	if current_page != "calibration" or feel.phase != "complete" or key.is_empty() or key != _calibration_result_key or int(feel.summary.get("mapped_count", 0)) <= 0: return
+	if current_page != "calibration" or feel.wait_mode or feel.phase != "complete" or key.is_empty() or key != _calibration_result_key or int(feel.summary.get("mapped_count", 0)) <= 0: return
 	if _applied_result_start == feel.chart_start_usec and not _saved_calibration(key).is_empty(): return
 	var offset := float(feel.summary["mapped_timing_mean_ms"])
 	if not is_finite(offset): return

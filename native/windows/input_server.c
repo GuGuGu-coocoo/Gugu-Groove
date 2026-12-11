@@ -5,6 +5,7 @@
 #include <timeapi.h>
 #include <objbase.h>
 #include <audioclient.h>
+#include <avrt.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -19,6 +20,7 @@
 #include "../portable/monitor_pcm.h"
 #include "../portable/monitor_effects.h"
 #include "../portable/causal_pitch_model.h"
+#include "../portable/polyphonic_witness.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -26,6 +28,15 @@
 typedef struct Server Server;
 typedef struct { Server *server; int lane; } LaneContext;
 enum { DEMO_BLOCK_FRAMES = 256 };
+typedef struct {
+    double last_packet_started;
+    double max_packet_start_gap_ms;
+    double max_record_block_ms;
+    double max_analyze_packet_ms;
+    double max_analyze_packet_cpu_ms;
+    double max_control_ms;
+    double max_maintenance_ms;
+} CaptureTiming;
 struct Server {
     WinControl *control;
     SOCKET monitor_socket;
@@ -40,6 +51,8 @@ struct Server {
     double monitor_started;
     int monitor_timer_active;
     StreamingAnalyzer *lanes[2];
+    PolyphonicWitness *polyphonic_witness;
+    uint16_t polyphonic_witness_port;
     LaneContext contexts[2];
     double rate, start, last_frame;
     uint64_t frames, next_device_frame;
@@ -47,6 +60,8 @@ struct Server {
     char session[40];
     int score_point_revision;
     WinCaptureWorker *worker;
+    HANDLE capture_consumer_mmcss;
+    CaptureTiming capture_timing;
     WinCaptureFormat format;
     float *capture_samples;
     double *sample_times, *available_times;
@@ -61,7 +76,9 @@ struct Server {
     char *wav_path, *events_path;
     wchar_t *path_identity;
     double recording_start, recording_rate, recording_first, recording_last;
+    uint64_t recording_frames_accepted;
     int recording_discontinuities;
+    bool recording_failure_pending;
     int quit, send_error, simulation, lane_count, chords, tuning, extended;
     bool compact_pitch;
     // The alternate range profile needs seconds of scalar Gram preparation.
@@ -72,8 +89,12 @@ struct Server {
 };
 static const char *pitch_names[] = {"C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"};
 static double clock_now(void *unused) {
-    (void)unused; LARGE_INTEGER counter, frequency;
-    if (!QueryPerformanceCounter(&counter) || !QueryPerformanceFrequency(&frequency) || !frequency.QuadPart) return NAN;
+    (void)unused;
+    // This clock has multiple callers. Windows fixes the QPC frequency at boot.
+    static _Thread_local LARGE_INTEGER frequency;
+    LARGE_INTEGER counter;
+    if ((!frequency.QuadPart && !QueryPerformanceFrequency(&frequency)) ||
+        !frequency.QuadPart || !QueryPerformanceCounter(&counter)) return NAN;
     return (double)counter.QuadPart / frequency.QuadPart;
 }
 static void num(cJSON *obj, const char *key, double value) { cJSON_AddNumberToObject(obj, key, isfinite(value) ? value : 0); }
@@ -84,6 +105,36 @@ static void nullable_num(cJSON *obj, const char *key, double value) {
 }
 static cJSON *reply(const char *type) { cJSON *o = cJSON_CreateObject(); if (o) text(o, "type", type); return o; }
 static cJSON *fail(const char *message) { cJSON *o = reply("error"); if (o) text(o, "message", message); return o; }
+
+static double thread_cpu_ms(void) {
+    FILETIME created, exited, kernel, user;
+    if (!GetThreadTimes(GetCurrentThread(), &created, &exited, &kernel, &user)) return NAN;
+    uint64_t kernel_ticks = (uint64_t)kernel.dwHighDateTime << 32 | kernel.dwLowDateTime;
+    uint64_t user_ticks = (uint64_t)user.dwHighDateTime << 32 | user.dwLowDateTime;
+    return (kernel_ticks + user_ticks) / 10000.0;
+}
+
+static void capture_health_json(cJSON *object, Server *s) {
+    if (!s->worker) return;
+    cJSON *health = cJSON_AddObjectToObject(object, "capture_health");
+    if (!health) return;
+    WinCaptureQueueStats stats;
+    win_capture_worker_queue_stats(s->worker, &stats);
+    num(health, "capacity_packets", stats.capacity_packets);
+    num(health, "queued_packets", stats.queued_packets);
+    num(health, "queued_frames", (double)stats.queued_frames);
+    num(health, "high_water_packets", stats.high_water_packets);
+    num(health, "reserve_ms", 1000 * stats.reserve_seconds);
+    num(health, "overflow_frames", stats.overflow_frames);
+    json_bool(health, "consumer_mmcss_audio", s->capture_consumer_mmcss != NULL);
+    const CaptureTiming *timing = &s->capture_timing;
+    num(health, "max_packet_start_gap_ms", timing->max_packet_start_gap_ms);
+    num(health, "max_record_block_wall_ms", timing->max_record_block_ms);
+    num(health, "max_analyze_packet_wall_ms", timing->max_analyze_packet_ms);
+    nullable_num(health, "max_analyze_packet_thread_cpu_ms", timing->max_analyze_packet_cpu_ms);
+    num(health, "max_control_wall_ms", timing->max_control_ms);
+    num(health, "max_maintenance_wall_ms", timing->max_maintenance_ms);
+}
 
 static cJSON *capture_start_failure(int32_t error, bool opening) {
     const char *reason = opening ? "capture_open_failed" : "capture_start_failed";
@@ -214,6 +265,7 @@ static cJSON *native_monitor_reply(Server *s, uint32_t stream, const char *error
     text(o, "backend", "native"); num(o, "sample_rate", s->rate);
     num(o, "buffer_frames", s->format.engine_period_frames);
     num(o, "input_buffer_capacity_frames", s->format.buffer_frames);
+    json_bool(o, "input_exclusive", s->format.exclusive);
     json_bool(o, "input_low_period", s->format.low_period);
     num(o, "input_low_period_error", s->format.low_period_error);
     num(o, "input_stream_latency_ms", s->format.stream_latency_ms);
@@ -369,8 +421,14 @@ static void monitor_block(Server *s, const float *samples, const double *times,
 }
 static void finish_recording(Server *s, const char *reason, int32_t failure, int notify);
 static cJSON *lane_json(Server *s, int lane);
+static void defer_recording_failure(Server *s, int32_t failure) {
+    if (!s->recording || s->recording_failure_pending) return;
+    s->recording_failure_pending = true;
+    win_recording_request_finish(s->recording, failure);
+}
+
 static int32_t recording_event(Server *s, const cJSON *event) {
-    if (!s->recording) return 0;
+    if (!s->events_path || s->recording_failure_pending) return 0;
     char *json = cJSON_PrintUnformatted(event);
     if (!json) return E_OUTOFMEMORY;
     size_t length = strlen(json);
@@ -379,20 +437,22 @@ static int32_t recording_event(Server *s, const cJSON *event) {
 }
 static void send_lane_event(LaneContext *lane, const cJSON *event) {
     Server *s = lane->server;
-    bool save = lane->lane == 0 && s->recording;
+    bool save = lane->lane == 0 && s->events_path && !s->recording_failure_pending;
     WinEventBody body;
     if (win_control_send_with_body(s->control, event, save ? &body : NULL)) s->send_error = 1;
     if (save) {
-        // The writer consumes the borrowed JSON synchronously. Large or
-        // invalid transport payloads still follow the original sidecar path.
+        // Enqueue copies this borrowed transport body before it can be reused.
+        // Oversized transport payloads still follow the original sidecar path.
         int32_t error = body.json ? win_recording_event(s->recording, body.json, body.length) : recording_event(s, event);
-        if (error) finish_recording(s, "write_error", error, 1);
+        if (error) defer_recording_failure(s, error);
     }
 }
 static cJSON *recording_status(Server *s, int finalized) {
     cJSON *o = reply("recording"); if (!o) return NULL;
     json_bool(o, "active", !finalized); json_bool(o, "finalized", finalized);
-    text(o, "wav_path", s->wav_path); text(o, "events_path", s->events_path);
+    text(o, "wav_path", s->wav_path);
+    if (s->events_path) text(o, "events_path", s->events_path);
+    else json_bool(o, "audio_only", 1);
     num(o, "sample_rate", s->recording_rate); num(o, "channels", 1);
     uint64_t frames = win_recording_frames(s->recording);
     num(o, "frames", (double)frames); num(o, "duration_seconds", frames / s->recording_rate);
@@ -407,25 +467,29 @@ static void recording_paths_clear(Server *s) {
 static void finish_recording(Server *s, const char *reason, int32_t failure, int notify) {
     if (!s->recording) return;
     int32_t result = win_recording_finish_audio(s->recording); if (!failure) failure = result;
+    if (failure == HRESULT_FROM_WIN32(ERROR_BUFFER_OVERFLOW)) reason = "recording_queue_overflow";
+    else if (s->recording_failure_pending) reason = "write_error";
     cJSON *status = recording_status(s, 1);
     if (status) {
         json_bool(status, "ok", !failure);
         if (failure) { char error[96]; snprintf(error, sizeof(error), "Unable to complete recording (0x%08lx).", (unsigned long)(uint32_t)failure); text(status, "error", error); }
         text(status, "reason", reason); num(status, "ended_host_seconds", clock_now(NULL));
-        nullable_num(status, "first_sample_host_seconds", s->recording_first);
-        nullable_num(status, "last_sample_host_seconds", s->recording_last);
-        if (s->lanes[0]) cJSON_AddItemToObject(status, "diagnostics", lane_json(s, 0));
-        // Final transport acknowledgement below is sent only after headers,
-        // sidecar and file handles have been finalized successfully.
-        cJSON *end = cJSON_Duplicate(status, 1);
-        if (end) {
-            cJSON_ReplaceItemInObjectCaseSensitive(end, "type", cJSON_CreateString("recording_end"));
-            int32_t result = recording_event(s, end); if (!failure) failure = result;
-            cJSON_Delete(end);
-        } else if (!failure) failure = E_OUTOFMEMORY;
+        uint64_t frames = win_recording_frames(s->recording);
+        nullable_num(status, "first_sample_host_seconds", frames ? s->recording_first : NAN);
+        nullable_num(status, "last_sample_host_seconds", frames == s->recording_frames_accepted ? s->recording_last : NAN);
+        if (s->events_path && !s->recording_failure_pending) {
+            if (s->lanes[0]) cJSON_AddItemToObject(status, "diagnostics", lane_json(s, 0));
+            cJSON *end = cJSON_Duplicate(status, 1);
+            if (end) {
+                cJSON_ReplaceItemInObjectCaseSensitive(end, "type", cJSON_CreateString("recording_end"));
+                int32_t result = recording_event(s, end); if (!failure) failure = result;
+                cJSON_Delete(end);
+            } else if (!failure) failure = E_OUTOFMEMORY;
+        }
     } else if (!failure) failure = E_OUTOFMEMORY;
     result = win_recording_finish(s->recording); if (!failure) failure = result;
     win_recording_destroy(s->recording); s->recording = NULL;
+    s->recording_failure_pending = false;
     if (status) {
         cJSON_ReplaceItemInObjectCaseSensitive(status, "ok", cJSON_CreateBool(!failure));
         if (failure && !cJSON_GetObjectItemCaseSensitive(status, "error")) { char error[96]; snprintf(error, sizeof(error), "Unable to complete recording (0x%08lx).", (unsigned long)(uint32_t)failure); text(status, "error", error); }
@@ -434,17 +498,30 @@ static void finish_recording(Server *s, const char *reason, int32_t failure, int
     }
     recording_paths_clear(s);
 }
+static void poll_recording(Server *s) {
+    if (!s->recording) return;
+    if (!s->recording_failure_pending) {
+        int32_t failure = win_recording_error(s->recording);
+        if (failure) defer_recording_failure(s, failure);
+    }
+    if (s->recording_failure_pending && win_recording_is_finished(s->recording)) {
+        finish_recording(s, "write_error", 0, 1);
+    }
+}
+
 static void record_block(Server *s, const float *samples, const double *times, const double *available, uint32_t frames, const WinCapturePacket *packet) {
-    if (!s->recording || !frames) return;
+    if (!s->recording || s->recording_failure_pending || !frames) return;
     uint64_t offset = win_recording_frames(s->recording);
     int32_t error = win_recording_append(s->recording, samples, frames);
-    if (error) { finish_recording(s, "write_error", error, 1); return; }
+    if (error) { defer_recording_failure(s, error); return; }
+    s->recording_frames_accepted = offset + frames;
     double gap = isfinite(s->recording_last) ? times[0] - s->recording_last - 1 / s->recording_rate : 0;
     if (fabs(gap) > .001) ++s->recording_discontinuities;
     if (!isfinite(s->recording_first)) s->recording_first = times[0];
     s->recording_last = times[frames - 1];
+    if (!s->events_path) return;
     cJSON *event = reply("audio_block");
-    if (!event) { finish_recording(s, "write_error", E_OUTOFMEMORY, 1); return; }
+    if (!event) { defer_recording_failure(s, E_OUTOFMEMORY); return; }
     num(event, "frame_offset", (double)offset); num(event, "frame_count", frames);
     nullable_num(event, "sample_host_start", times[0]); nullable_num(event, "sample_host_end", times[frames - 1]);
     nullable_num(event, "available_host_start", available[0]); nullable_num(event, "available_host_end", available[frames - 1]);
@@ -453,7 +530,8 @@ static void record_block(Server *s, const float *samples, const double *times, c
         num(event, "device_frame", (double)packet->device_frame); num(event, "capture_flags", packet->flags);
         num(event, "raw_device_frame", (double)packet->raw_device_frame);
         json_bool(event, "timestamp_recovered", packet->timestamp_recovered);
-        nullable_num(event, "raw_qpc_sample_host_seconds", packet->raw_sample_seconds);
+        nullable_num(event, "raw_qpc_sample_host_seconds", packet->driver_qpc_seconds);
+        if (s->format.exclusive) nullable_num(event, "capture_first_frame_qpc_seconds", packet->raw_sample_seconds);
         nullable_num(event, "raw_qpc_residual_seconds", packet->clock_residual_seconds);
         json_bool(event, "clock_discontinuity", packet->clock_discontinuity);
         num(event, "sample_period_seconds", packet->sample_period_seconds);
@@ -462,7 +540,7 @@ static void record_block(Server *s, const float *samples, const double *times, c
         text(event, "sample_time_method", "device_frame_qpc_continuous_estimate");
     }
     error = recording_event(s, event); cJSON_Delete(event);
-    if (error) finish_recording(s, "write_error", error, 1);
+    if (error) defer_recording_failure(s, error);
 }
 static void note_name(int midi, char out[20]) {
     if (midi < 0 || midi > 127) { strcpy(out, "—"); return; }
@@ -665,13 +743,13 @@ static void emit_onset(void *ctx, int onset_id, const PortableOnset *onset) {
     text(e, "reason", portable_onset_reason_name(onset->reason));
     cJSON_AddItemToObject(msg, "onset", e);
     if (win_control_send_event(s->control, msg)) s->send_error = 1;
-    if (lane->lane == 0 && s->recording) {
+    if (lane->lane == 0 && s->events_path && !s->recording_failure_pending) {
         // Keep the established sidecar schema used by offline analysis: onset
         // evidence is flat, while transport wraps it in an onset object.
         cJSON *recorded = cJSON_Duplicate(e, 1);
         int32_t error = E_OUTOFMEMORY;
         if (recorded) { text(recorded, "type", "onset"); json_bool(recorded, "simulation", s->simulation); error = recording_event(s, recorded); cJSON_Delete(recorded); }
-        if (error) finish_recording(s, "write_error", error, 1);
+        if (error) defer_recording_failure(s, error);
     }
     cJSON_Delete(msg);
 }
@@ -744,13 +822,141 @@ static void emit_public_onset(void *ctx, int discontinuities, int midi, float on
     send_lane_event(lane, msg);
     cJSON_Delete(msg);
 }
+
+static int query_integer(const cJSON *value) {
+    return cJSON_IsNumber(value) && value->valuedouble == value->valueint;
+}
+
+static cJSON *set_group_queries(Server *s, const cJSON *message) {
+    const cJSON *session = cJSON_GetObjectItemCaseSensitive(message, "session_id");
+    const cJSON *revision = cJSON_GetObjectItemCaseSensitive(message, "revision");
+    const cJSON *targets = cJSON_GetObjectItemCaseSensitive(message, "targets");
+    cJSON *ack = reply("group_queries_updated");
+    if (!ack) return NULL;
+    int applied = 0;
+    if (s->polyphonic_witness && s->session[0] && cJSON_IsString(session) && !strcmp(session->valuestring, s->session) &&
+        query_integer(revision) && revision->valueint > 0 && cJSON_IsArray(targets) &&
+        cJSON_GetArraySize(targets) <= POLYPHONIC_GROUP_QUERY_LIMIT) {
+        PolyphonicGroupQuery rows[POLYPHONIC_GROUP_QUERY_LIMIT];
+        int count = 0;
+        const cJSON *target = NULL;
+        cJSON_ArrayForEach(target, targets) {
+            const cJSON *group = cJSON_GetObjectItemCaseSensitive(target, "group");
+            const cJSON *due = cJSON_GetObjectItemCaseSensitive(target, "due_host_seconds");
+            const cJSON *previous = cJSON_GetObjectItemCaseSensitive(target, "previous_due_host_seconds");
+            const cJSON *midis = cJSON_GetObjectItemCaseSensitive(target, "midis");
+            int n = cJSON_GetArraySize(midis);
+            const cJSON *m0 = cJSON_GetArrayItem(midis, 0), *m1 = cJSON_GetArrayItem(midis, 1);
+            if (!query_integer(group) || !cJSON_IsNumber(due) || !cJSON_IsNumber(previous) ||
+                !cJSON_IsArray(midis) || n < 1 || n > 2 || !query_integer(m0) || (n == 2 && !query_integer(m1))) break;
+            rows[count++] = (PolyphonicGroupQuery){group->valueint, n, m0->valueint, n == 2 ? m1->valueint : 0,
+                                                  previous->valuedouble, due->valuedouble};
+        }
+        if (count == cJSON_GetArraySize(targets))
+            applied = polyphonic_witness_set_queries(s->polyphonic_witness, revision->valueint, rows, (size_t)count);
+        num(ack, "revision", revision->valueint);
+    }
+    json_bool(ack, "applied", applied);
+    return ack;
+}
+
+static void poll_polyphonic_witness(Server *s) {
+    if (!s->polyphonic_witness) return;
+    PolyphonicWitnessEvent event;
+    for (int i = 0; i < 16 && polyphonic_witness_poll(s->polyphonic_witness, clock_now(NULL), &event); ++i) {
+        const char *kind = "polyphonic_witness";
+        if (event.joint_pitch_mask) kind = "joint_pitch_set";
+        else if (event.roll_count > 0) kind = "slow_roll_witness";
+        else if (event.is_group) kind = "group_query_witness";
+        cJSON *msg = reply(kind);
+        if (!msg) return;
+        text(msg, "session_id", s->session); num(msg, "lane", 0);
+        num(msg, "discontinuities", event.epoch); json_bool(msg, "gate_open", 1);
+        num(msg, "source_host_seconds", event.sample_host_seconds);
+        num(msg, "available_host_seconds", event.available_host_seconds); num(msg, "decision_host_seconds", event.available_host_seconds);
+        if (event.joint_pitch_mask) {
+            int midis[6], count = 0;
+            for (int i = 0; i < 54; ++i)
+                if (event.joint_pitch_mask & (UINT64_C(1) << i)) midis[count++] = 35+i;
+            cJSON_AddItemToObject(msg, "onset_notes", cJSON_CreateIntArray(midis, count));
+            num(msg, "onset_host_seconds", event.estimated_host_seconds);
+            num(msg, "sample_host_seconds", event.sample_host_seconds);
+            num(msg, "pcm_available_host_seconds", event.pcm_available_host_seconds);
+        } else if (event.roll_count > 0) {
+            int midis[POLYPHONIC_ROLL_VOICE_LIMIT];
+            double sample_times[POLYPHONIC_ROLL_VOICE_LIMIT];
+            for (int voice = 0; voice < event.roll_count; ++voice) {
+                midis[voice] = event.roll_voices[voice].midi;
+                sample_times[voice] = event.roll_voices[voice].source_host_seconds;
+            }
+            cJSON_AddItemToObject(msg, "midis", cJSON_CreateIntArray(midis, event.roll_count));
+            cJSON_AddItemToObject(msg, "voice_sample_host_seconds", cJSON_CreateDoubleArray(sample_times, event.roll_count));
+            num(msg, "sample_host_seconds", event.sample_host_seconds);
+            num(msg, "pcm_available_host_seconds", event.pcm_available_host_seconds);
+        } else if (event.is_group) {
+            int midis[2] = {event.midi0, event.midi1};
+            double origins[2] = {event.origin0, event.origin1};
+            cJSON_AddItemToObject(msg, "midis", cJSON_CreateIntArray(midis, event.count));
+            cJSON_AddItemToObject(msg, "origin_host_seconds", cJSON_CreateDoubleArray(origins, event.count));
+            num(msg, "group", event.group); num(msg, "revision", event.revision);
+            num(msg, "sample_host_seconds", event.sample_host_seconds);
+            num(msg, "pcm_available_host_seconds", event.pcm_available_host_seconds);
+            num(msg, "deadline_host_seconds", event.deadline_host_seconds);
+            num(msg, "probability", event.probability); num(msg, "horizon_ms", event.horizon_ms);
+        } else {
+            num(msg, "midi", event.midi);
+            num(msg, "start_probability", event.start_probability); num(msg, "sounding_probability", event.sounding_probability);
+            num(msg, "estimated_host_seconds", event.estimated_host_seconds);
+            if (event.is_voice_attack) text(msg, "detector", "voice_attack");
+        }
+        send_lane_event(&s->contexts[0], msg);
+        cJSON_Delete(msg);
+    }
+}
+
 static void emit_pitch(void *ctx, const StreamingPitch *pitch) {
     LaneContext *lane = ctx; Server *s = lane->server;
     // The recording writer borrows the serialized UDP body. Preserve that
     // single serialization and the full vector when it is also being saved.
-    bool include_logits = !s->compact_pitch || (lane->lane == 0 && s->recording);
+    bool include_logits = !s->compact_pitch || (lane->lane == 0 && s->events_path);
     cJSON *msg = cJSON_CreateObject(), *p = pitch_json(pitch, s->session, include_logits);
     if (!msg || !p) { cJSON_Delete(msg); cJSON_Delete(p); s->send_error = 1; return; }
+    if (!pitch->attack_revision_only && pitch->phase_legato_available) {
+        cJSON *phase = cJSON_AddObjectToObject(p, "phase_legato");
+        if (!phase) { cJSON_Delete(msg); cJSON_Delete(p); s->send_error = 1; return; }
+        const PhaseHarmonicObservation *row = &pitch->phase_legato;
+        num(phase, "midi", row->fit.midi);
+        num(phase, "fine_midi", row->fit.fine_midi);
+        num(phase, "votes", row->fit.votes);
+        num(phase, "margin", row->fit.margin);
+        num(phase, "onset", pitch->onset_id);
+        num(phase, "epoch", pitch->discontinuities);
+        num(phase, "origin", pitch->onset_notes[0]);
+        num(phase, "frame", (double)row->end_frame);
+        num(phase, "start_host", pitch->phase_legato_start_host);
+        num(phase, "end_host", pitch->phase_legato_end_host);
+        num(phase, "span_ms", row->span_ms);
+        json_bool(phase, "joint", true);
+    }
+    if (!pitch->attack_revision_only && pitch->low_legato_epoch)
+        num(p, "low_legato_epoch", (double)pitch->low_legato_epoch);
+    if (!pitch->attack_revision_only && pitch->low_legato_observation_count > 0) {
+        cJSON *observations = cJSON_AddArrayToObject(p, "low_legato_observations");
+        if (!observations) { cJSON_Delete(msg); cJSON_Delete(p); s->send_error = 1; return; }
+        for (int i = 0; i < pitch->low_legato_observation_count; ++i) {
+            const StreamingLowLegatoObservation *row = &pitch->low_legato_observations[i];
+            cJSON *observation = cJSON_CreateObject();
+            if (!observation) { cJSON_Delete(msg); cJSON_Delete(p); s->send_error = 1; return; }
+            num(observation, "midi", row->midi);
+            num(observation, "source_begin_host_seconds", row->source_begin_host_seconds);
+            num(observation, "source_end_host_seconds", row->source_end_host_seconds);
+            num(observation, "support", row->support);
+            num(observation, "margin", row->margin);
+            num(observation, "periodicity", row->periodicity);
+            num(observation, "odd_partials", row->odd_partials);
+            cJSON_AddItemToArray(observations, observation);
+        }
+    }
     text(msg, "type", "pitch"); num(msg, "lane", lane->lane); text(msg, "session_id", s->session); json_bool(msg, "simulation", s->simulation);
     json_bool(p, "simulation", s->simulation);
     cJSON_AddItemToObject(msg, "pitch", p);
@@ -759,8 +965,15 @@ static void emit_pitch(void *ctx, const StreamingPitch *pitch) {
 }
 static void stop_demo(Server *s) {
     stop_monitor(s);
+    polyphonic_witness_destroy(s->polyphonic_witness);
+    s->polyphonic_witness = NULL;
+    s->polyphonic_witness_port = 0;
     finish_recording(s, "capture_stopped", 0, 1);
     if (s->worker) { win_capture_worker_close(s->worker); s->worker = NULL; }
+    if (s->capture_consumer_mmcss) {
+        AvRevertMmThreadCharacteristics(s->capture_consumer_mmcss);
+        s->capture_consumer_mmcss = NULL;
+    }
     gg_monitor_destroy(s->native_monitor); s->native_monitor = NULL;
     join_mode_prepare(s);
     for (int i = 0; i < 2; ++i) { streaming_analyzer_destroy(s->lanes[i]); s->lanes[i] = NULL; }
@@ -823,6 +1036,8 @@ static cJSON *lane_json(Server *s, int i) {
     cJSON *lane = pitch_json(p, s->session, true); if (!lane) return NULL;
     StreamingFrame frame;
     json_bool(lane, "simulation", s->simulation); num(lane, "channel", s->channel + 1);
+    if (streaming_analyzer_low_legato_witness_enabled(s->lanes[i])) json_bool(lane, "low_legato_witness", 1);
+    if (streaming_analyzer_phase_legato_witness_enabled(s->lanes[i])) json_bool(lane, "phase_legato_witness", 1);
     if (!s->simulation) text(lane, "uid", s->device_uid);
     text(lane, "device", s->simulation ? (i ? "Synthetic B (+25ms)" : "Synthetic A") : s->device_name);
     num(lane, "rate", s->rate); num(lane, "requested_rate", s->requested_rate);
@@ -836,6 +1051,7 @@ static cJSON *lane_json(Server *s, int i) {
         num(lane, "minimum_period_frames", s->format.minimum_period_frames);
         num(lane, "maximum_period_frames", s->format.maximum_period_frames);
         num(lane, "fundamental_period_frames", s->format.fundamental_period_frames);
+        json_bool(lane, "capture_exclusive", s->format.exclusive);
         json_bool(lane, "low_period", s->format.low_period); num(lane, "low_period_error", s->format.low_period_error);
         num(lane, "stream_latency_ms", s->format.stream_latency_ms);
     }
@@ -848,6 +1064,7 @@ static cJSON *lane_json(Server *s, int i) {
         json_bool(lane, "sample_time_estimated", 1); json_bool(lane, "clock_rate_estimated", s->clock_rate_estimated);
         nullable_num(lane, "sample_period_seconds", s->sample_period);
         nullable_num(lane, "raw_qpc_residual_seconds", s->clock_residual);
+        capture_health_json(lane, s);
     }
     cJSON_ReplaceItemInObjectCaseSensitive(lane, "noise_gate", gate_json(streaming_analyzer_gate(s->lanes[i])));
     cJSON *stats = cJSON_AddObjectToObject(lane, "recognition_stats");
@@ -899,35 +1116,40 @@ static cJSON *recording_failure(Server *s, const char *path, const char *error) 
     if (s->recording) text(o, "active_wav_path", s->wav_path);
     return o;
 }
-static cJSON *record_start(Server *s, const cJSON *message) {
+static cJSON *record_start(Server *s, const cJSON *message, bool force_audio_only) {
     const cJSON *path = cJSON_GetObjectItemCaseSensitive(message, "path");
     const char *value = cJSON_IsString(path) ? path->valuestring : "";
+    bool audio_only = force_audio_only || cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "audio_only"));
     if (s->recording) return recording_failure(s, value, "A recording is already active.");
     if (!s->lanes[0] || !value[0]) return recording_failure(s, value, "Start input before recording and provide an absolute WAV path.");
     wchar_t *identity = canonical_path(value);
     if (!identity) return recording_failure(s, value, "The recording path must be an absolute Windows WAV path.");
     size_t length = strlen(value);
-    char *wav = malloc(length + 1), *events = length >= 4 ? malloc(length + 10) : NULL;
-    if (!wav || !events) { free(identity); free(wav); free(events); return recording_failure(s, value, "Unable to allocate recording metadata."); }
-    memcpy(wav, value, length + 1); memcpy(events, value, length - 4); strcpy(events + length - 4, ".events.jsonl");
+    char *wav = malloc(length + 1), *events = !audio_only && length >= 4 ? malloc(length + 10) : NULL;
+    if (!wav || (!audio_only && !events)) { free(identity); free(wav); free(events); return recording_failure(s, value, "Unable to allocate recording metadata."); }
+    memcpy(wav, value, length + 1);
+    if (events) { memcpy(events, value, length - 4); strcpy(events + length - 4, ".events.jsonl"); }
     int32_t error = 0;
-    s->recording = win_recording_open(identity, (uint32_t)s->rate, &error);
+    s->recording = win_recording_open(identity, (uint32_t)s->rate, audio_only, &error);
     if (!s->recording) { free(identity); free(wav); free(events); return recording_failure(s, value, "Unable to create recording files, or a file with that name already exists."); }
     s->wav_path = wav; s->events_path = events; s->path_identity = identity;
     s->recording_start = clock_now(NULL); s->recording_rate = s->rate;
     s->recording_first = s->recording_last = NAN; s->recording_discontinuities = 0;
-    cJSON *event = reply("recording_start"), *metadata = cJSON_GetObjectItemCaseSensitive(message, "metadata");
-    metadata = cJSON_IsObject(metadata) ? cJSON_Duplicate(metadata, 1) : cJSON_CreateObject();
-    if (!event || !metadata) { cJSON_Delete(event); cJSON_Delete(metadata); finish_recording(s, "write_error", E_OUTOFMEMORY, 0); return cJSON_Duplicate(s->last_recording, 1); }
-    num(event, "host_seconds", s->recording_start); num(event, "sample_rate", s->rate); num(event, "channels", 1);
-    text(event, "sample_format", "float32_le"); text(event, "audio_processing", "raw_before_gate_and_dsp");
-    cJSON_DeleteItemFromObjectCaseSensitive(metadata, "session_id"); text(metadata, "session_id", s->session);
-    cJSON_DeleteItemFromObjectCaseSensitive(metadata, "simulation"); json_bool(metadata, "simulation", s->simulation);
-    cJSON_DeleteItemFromObjectCaseSensitive(metadata, "input"); cJSON_AddItemToObject(metadata, "input", lane_json(s, 0));
-    if (s->active_config) { cJSON_DeleteItemFromObjectCaseSensitive(metadata, "config"); cJSON_AddItemToObject(metadata, "config", cJSON_Duplicate(s->active_config, 1)); }
-    cJSON_AddItemToObject(event, "metadata", metadata);
-    error = recording_event(s, event); cJSON_Delete(event);
-    if (error) { finish_recording(s, "write_error", error, 0); return cJSON_Duplicate(s->last_recording, 1); }
+    s->recording_frames_accepted = 0;
+    if (!audio_only) {
+        cJSON *event = reply("recording_start"), *metadata = cJSON_GetObjectItemCaseSensitive(message, "metadata");
+        metadata = cJSON_IsObject(metadata) ? cJSON_Duplicate(metadata, 1) : cJSON_CreateObject();
+        if (!event || !metadata) { cJSON_Delete(event); cJSON_Delete(metadata); finish_recording(s, "write_error", E_OUTOFMEMORY, 0); return cJSON_Duplicate(s->last_recording, 1); }
+        num(event, "host_seconds", s->recording_start); num(event, "sample_rate", s->rate); num(event, "channels", 1);
+        text(event, "sample_format", "float32_le"); text(event, "audio_processing", "raw_before_gate_and_dsp");
+        cJSON_DeleteItemFromObjectCaseSensitive(metadata, "session_id"); text(metadata, "session_id", s->session);
+        cJSON_DeleteItemFromObjectCaseSensitive(metadata, "simulation"); json_bool(metadata, "simulation", s->simulation);
+        cJSON_DeleteItemFromObjectCaseSensitive(metadata, "input"); cJSON_AddItemToObject(metadata, "input", lane_json(s, 0));
+        if (s->active_config) { cJSON_DeleteItemFromObjectCaseSensitive(metadata, "config"); cJSON_AddItemToObject(metadata, "config", cJSON_Duplicate(s->active_config, 1)); }
+        cJSON_AddItemToObject(event, "metadata", metadata);
+        error = recording_event(s, event); cJSON_Delete(event);
+        if (error) { finish_recording(s, "write_error", error, 0); return cJSON_Duplicate(s->last_recording, 1); }
+    }
     cJSON *status = recording_status(s, 0); if (status) json_bool(status, "ok", 1);
     return status;
 }
@@ -999,12 +1221,33 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         s->capture_samples = calloc(s->format.buffer_frames, sizeof(float));
         s->sample_times = calloc(s->format.buffer_frames, sizeof(double)); s->available_times = calloc(s->format.buffer_frames, sizeof(double));
         if (!s->lanes[0] || !s->capture_samples || !s->sample_times || !s->available_times) { stop_demo(s); return fail("Unable to prepare input analysis."); }
+        bool wants_low_legato = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "low_legato_witness"));
+        bool wants_phase_legato = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "phase_legato_witness"));
+        bool low_legato_unavailable = wants_low_legato && !streaming_analyzer_set_low_legato_witness(s->lanes[0], true);
+        bool phase_legato_unavailable = wants_phase_legato && !streaming_analyzer_set_phase_legato_witness(s->lanes[0], true);
         // Do not pre-build the alternate range profile synchronously here. Its
         // scalar Gram preparation can exceed the client's 8s startup watchdog;
         // build it off-thread once capture is running instead.
         make_session(s->session); s->last_sample = s->sample_period = s->clock_residual = NAN; s->clock_rate_estimated = 0;
         s->active_config = cJSON_Duplicate(message, 1);
-        if (s->active_config) { cJSON_DeleteItemFromObjectCaseSensitive(s->active_config, "token"); cJSON_DeleteItemFromObjectCaseSensitive(s->active_config, "request_id"); }
+        if (s->active_config) {
+            cJSON_DeleteItemFromObjectCaseSensitive(s->active_config, "token"); cJSON_DeleteItemFromObjectCaseSensitive(s->active_config, "request_id");
+            if (wants_low_legato) {
+                cJSON_DeleteItemFromObjectCaseSensitive(s->active_config, "low_legato_witness");
+                json_bool(s->active_config, "low_legato_witness", !low_legato_unavailable);
+            }
+            if (wants_phase_legato) {
+                cJSON_DeleteItemFromObjectCaseSensitive(s->active_config, "phase_legato_witness");
+                json_bool(s->active_config, "phase_legato_witness", !phase_legato_unavailable);
+            }
+        }
+        s->capture_timing = (CaptureTiming){.max_analyze_packet_cpu_ms = NAN};
+        // The producer already uses Audio MMCSS. Give its time-sensitive
+        // consumer the corresponding priority while real capture is active.
+        DWORD task = 0;
+        s->capture_consumer_mmcss = AvSetMmThreadCharacteristicsW(L"Audio", &task);
+        if (s->capture_consumer_mmcss)
+            AvSetMmThreadPriority(s->capture_consumer_mmcss, AVRT_PRIORITY_LOW);
         error = s->session[0] ? win_capture_worker_start(s->worker) : E_FAIL;
         if (error < 0) { stop_demo(s); return capture_start_failure(error, false); }
         begin_mode_prepare(s);
@@ -1013,12 +1256,15 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         cJSON *actual_lanes = cJSON_AddArrayToObject(o, "lanes"); if (actual_lanes) cJSON_AddItemToArray(actual_lanes, lane_json(s, 0));
         cJSON *warnings = cJSON_AddArrayToObject(o, "warnings");
         if (warnings) {
-            if (cJSON_IsNumber(requested_rate) && requested_rate->valuedouble != s->rate) cJSON_AddItemToArray(warnings, cJSON_CreateString("Using the actual Windows shared-mode sample rate."));
-            if (cJSON_IsNumber(buffer) && buffer->valueint != (int)s->format.engine_period_frames) cJSON_AddItemToArray(warnings, cJSON_CreateString("Using the negotiated Windows shared-mode engine period."));
+            if (low_legato_unavailable) cJSON_AddItemToArray(warnings, cJSON_CreateString("Unable to prepare the optional low-register legato witness."));
+            if (phase_legato_unavailable) cJSON_AddItemToArray(warnings, cJSON_CreateString("Unable to prepare the optional phase legato witness."));
+            if (cJSON_IsNumber(requested_rate) && requested_rate->valuedouble != s->rate) cJSON_AddItemToArray(warnings, cJSON_CreateString("Using the actual Windows capture sample rate."));
+            if (cJSON_IsNumber(buffer) && buffer->valueint != (int)s->format.engine_period_frames) cJSON_AddItemToArray(warnings, cJSON_CreateString("Using the negotiated Windows capture period."));
         }
         return o;
     }
-    if (!strcmp(command, "record_start")) return record_start(s, message);
+    if (!strcmp(command, "record_start")) return record_start(s, message, false);
+    if (!strcmp(command, "record_audio_only")) return record_start(s, message, true);
     if (!strcmp(command, "record_stop")) return record_stop(s, message);
     if (!strcmp(command, "stop")) { stop_demo(s); return reply("stopped"); }
     if (!strcmp(command, "reset")) return reply("reset");
@@ -1026,12 +1272,17 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         stop_demo(s);
         s->compact_pitch = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "compact_pitch"));
         const cJSON *rate = cJSON_GetObjectItemCaseSensitive(message, "rate"), *tuning = cJSON_GetObjectItemCaseSensitive(message, "tuning");
+        bool wants_low_legato = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "low_legato_witness"));
+        bool wants_phase_legato = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "phase_legato_witness"));
+        bool low_legato_unavailable = false, phase_legato_unavailable = false;
         s->rate = cJSON_IsNumber(rate) && rate->valuedouble == 48000 ? 48000 : 44100;
         for (int i = 0; i < 2; ++i) {
             s->contexts[i].server = s; s->contexts[i].lane = i;
             s->lanes[i] = streaming_analyzer_create(s->rate, 2048, -48, false, 10, false,
                                                     cJSON_IsTrue(tuning), false, clock_now, NULL);
             if (!s->lanes[i]) { stop_demo(s); return fail("Synthetic analyzer initialization failed."); }
+            if (wants_low_legato && !streaming_analyzer_set_low_legato_witness(s->lanes[i], true)) low_legato_unavailable = true;
+            if (wants_phase_legato && !streaming_analyzer_set_phase_legato_witness(s->lanes[i], true)) phase_legato_unavailable = true;
         }
         s->lane_count = 2; s->simulation = 1; s->chords = 0; s->tuning = cJSON_IsTrue(tuning); s->extended = 0;
         s->analysis_window = 2048; s->requested_rate = s->rate; s->requested_buffer = 128;
@@ -1041,9 +1292,12 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         begin_mode_prepare(s);
         cJSON *o = reply("started"); if (!o) { stop_demo(s); return NULL; }
         json_bool(o, "simulation", 1); text(o, "session_id", s->session);
-        cJSON_AddArrayToObject(o, "warnings");
+        cJSON *warnings = cJSON_AddArrayToObject(o, "warnings");
+        if (warnings && low_legato_unavailable) cJSON_AddItemToArray(warnings, cJSON_CreateString("Unable to prepare the optional low-register legato witness."));
+        if (warnings && phase_legato_unavailable) cJSON_AddItemToArray(warnings, cJSON_CreateString("Unable to prepare the optional phase legato witness."));
         return o;
     }
+    if (!strcmp(command, "set_group_queries")) return set_group_queries(s, message);
     if (!strcmp(command, "set_score_points")) {
         cJSON *session = cJSON_GetObjectItemCaseSensitive(message, "session_id");
         if (!s->lanes[0] || !s->session[0] || !cJSON_IsString(session) || strcmp(s->session, session->valuestring))
@@ -1086,6 +1340,17 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         for (int i = 0; i < s->lane_count; ++i) {
             if (!streaming_analyzer_observe_public_onsets(s->lanes[i], cJSON_IsTrue(enabled) ? emit_public_onset : NULL, &s->contexts[i]))
                 return fail("Public onset model is unavailable.");
+        }
+        const cJSON *port_value = cJSON_GetObjectItemCaseSensitive(message, "polyphonic_witness_port");
+        uint16_t port = 0;
+        if (!s->simulation && s->lane_count == 1 && cJSON_IsTrue(enabled) && cJSON_IsNumber(port_value) &&
+            port_value->valueint > 0 && port_value->valueint <= UINT16_MAX && port_value->valuedouble == port_value->valueint) {
+            port = (uint16_t)port_value->valueint;
+        }
+        if (port != s->polyphonic_witness_port) {
+            polyphonic_witness_destroy(s->polyphonic_witness);
+            s->polyphonic_witness = port ? polyphonic_witness_create(s->rate, port) : NULL;
+            s->polyphonic_witness_port = s->polyphonic_witness ? port : 0;
         }
         return reply("public_onsets_updated");
     }
@@ -1203,6 +1468,7 @@ static void stop_with_input_error(Server *s, const char *reason, const char *mes
     if (event && details) {
         text(details, "reason", reason); num(details, "hresult", (double)(uint32_t)error);
         num(details, "queued_packets", queued);
+        capture_health_json(details, s);
         text(details, "session_id", s->session); num(details, "received_frames", (double)s->frames);
         num(details, "expected_device_frame", (double)s->next_device_frame);
         nullable_num(details, "previous_last_sample_seconds", s->last_sample);
@@ -1213,7 +1479,8 @@ static void stop_with_input_error(Server *s, const char *reason, const char *mes
             num(details, "frames", packet->frames); num(details, "capture_flags", packet->flags);
             json_bool(details, "timestamp_recovered", packet->timestamp_recovered);
             text(details, "clock_failure_reason", packet->clock_failure_reason);
-            nullable_num(details, "raw_qpc_seconds", packet->raw_sample_seconds);
+            nullable_num(details, "raw_qpc_seconds", packet->driver_qpc_seconds);
+            if (s->format.exclusive) nullable_num(details, "capture_first_frame_qpc_seconds", packet->raw_sample_seconds);
             nullable_num(details, "available_seconds", packet->available_seconds);
             nullable_num(details, "mapped_sample_seconds", packet->sample_seconds);
             nullable_num(details, "mapped_period_seconds", packet->sample_period_seconds);
@@ -1222,11 +1489,13 @@ static void stop_with_input_error(Server *s, const char *reason, const char *mes
                 packet->sample_seconds - s->last_sample - s->sample_period : NAN);
         }
         cJSON_AddItemToObject(event, "diagnostics", details); details = NULL;
-        cJSON *record = cJSON_Duplicate(event, 1);
-        if (record) {
-            cJSON_ReplaceItemInObjectCaseSensitive(record, "type", cJSON_CreateString("input_error"));
-            int32_t saved = recording_event(s, record); cJSON_Delete(record);
-            if (saved) finish_recording(s, "write_error", saved, 1);
+        if (s->events_path && !s->recording_failure_pending) {
+            cJSON *record = cJSON_Duplicate(event, 1);
+            if (record) {
+                cJSON_ReplaceItemInObjectCaseSensitive(record, "type", cJSON_CreateString("input_error"));
+                int32_t saved = recording_event(s, record); cJSON_Delete(record);
+                if (saved) defer_recording_failure(s, saved);
+            }
         }
     }
     cJSON_Delete(details);
@@ -1257,6 +1526,12 @@ static int feed_real(Server *s) {
         if (reason) {
             stop_with_input_error(s, reason, "吉他输入的样本或时间信息无法确认连续，采集已停止。请在设置中刷新设备并重试采集。", 0, &packet); return 0;
         }
+        CaptureTiming *timing = &s->capture_timing;
+        double now = clock_now(NULL);
+        if (timing->last_packet_started > 0)
+            timing->max_packet_start_gap_ms = fmax(timing->max_packet_start_gap_ms,
+                (now - timing->last_packet_started) * 1000);
+        timing->last_packet_started = now;
         for (uint32_t i = 0; i < packet.frames; ++i) {
             s->sample_times[i] = packet.sample_seconds + i * packet.sample_period_seconds;
             s->available_times[i] = packet.available_seconds;
@@ -1267,10 +1542,38 @@ static int feed_real(Server *s) {
         s->clock_rate_estimated = packet.clock_rate_estimated;
         s->last_packet_frames = packet.frames;
         monitor_block(s, s->capture_samples, s->sample_times, packet.frames, packet.device_frame, packet.available_seconds);
-        record_block(s, s->capture_samples, s->sample_times, s->available_times, packet.frames, &packet);
-        if (!streaming_analyzer_feed(s->lanes[0], s->capture_samples, s->sample_times, s->available_times,
-                                     packet.frames, emit_onset, emit_pitch, &s->contexts[0])) {
-            stop_with_error(s, "Windows input analysis failed."); return 0;
+        if (s->recording) {
+            double start = clock_now(NULL);
+            record_block(s, s->capture_samples, s->sample_times, s->available_times, packet.frames, &packet);
+            timing->max_record_block_ms = fmax(timing->max_record_block_ms, (clock_now(NULL) - start) * 1000);
+        }
+        double analysis_cpu_start = thread_cpu_ms();
+        double analysis_start = clock_now(NULL);
+        // Bound gate observations to less than one analysis hop while a score query is pending.
+        uint32_t stride = polyphonic_witness_has_queries(s->polyphonic_witness) ? 128 : packet.frames;
+        for (uint32_t offset = 0; offset < packet.frames; offset += stride) {
+            uint32_t n = packet.frames - offset < stride ? packet.frames - offset : stride;
+            if (!streaming_analyzer_feed(s->lanes[0], s->capture_samples + offset, s->sample_times + offset,
+                                         s->available_times + offset, n, emit_onset, emit_pitch, &s->contexts[0])) {
+                stop_with_error(s, "Windows input analysis failed."); return 0;
+            }
+            if (s->polyphonic_witness) {
+                const StreamingPitch *pitch = streaming_analyzer_latest(s->lanes[0]);
+                const PortableNoiseGate *gate = streaming_analyzer_gate(s->lanes[0]);
+                if (pitch && gate) {
+                    polyphonic_witness_feed(s->polyphonic_witness, s->capture_samples + offset,
+                        s->sample_times + offset, s->available_times + offset, n, pitch->discontinuities,
+                        gate->is_open && !gate->calibrating);
+                    polyphonic_witness_send_onset(s->polyphonic_witness, pitch->onset_id, pitch->onset_host_seconds);
+                }
+            }
+        }
+        double analysis_elapsed = (clock_now(NULL) - analysis_start) * 1000;
+        if (analysis_elapsed > timing->max_analyze_packet_ms) {
+            timing->max_analyze_packet_ms = analysis_elapsed;
+            // Sample CPU only for the same packet as the wall-clock maximum.
+            // Windows thread accounting is coarse for short packets.
+            timing->max_analyze_packet_cpu_ms = analysis_elapsed >= 20 ? thread_cpu_ms() - analysis_cpu_start : NAN;
         }
         s->frames += packet.frames;
     }
@@ -1294,6 +1597,7 @@ int main(int argc, char **argv) {
     if (win_control_send_event(s.control, hello)) { cJSON_Delete(hello); win_control_close(s.control); CoUninitialize(); return 1; }
     cJSON_Delete(hello);
     while (!s.quit && !s.send_error && win_control_state(s.control) == WIN_CONTROL_RUNNING) {
+        double control_start = clock_now(NULL);
         for (int i = 0; i < 32; ++i) {
             int32_t result = win_control_poll(s.control);
             if (result < 0) { s.send_error = 1; break; }
@@ -1302,9 +1606,17 @@ int main(int argc, char **argv) {
             if (!result || win_capture_worker_pending_packet(s.worker, NULL)) break;
         }
         double now = clock_now(NULL); feed_demo(&s, now);
+        if (s.worker && s.capture_timing.last_packet_started > 0)
+            s.capture_timing.max_control_ms = fmax(s.capture_timing.max_control_ms, (now - control_start) * 1000);
         int drain_again = feed_real(&s);
+        double maintenance_start = clock_now(NULL);
+        poll_recording(&s);
+        poll_polyphonic_witness(&s);
         apply_pending_modes(&s);
         if (now - s.last_frame >= 1.0 / 30) { s.last_frame = now; publish_frame(&s, now); }
+        if (s.worker)
+            s.capture_timing.max_maintenance_ms = fmax(s.capture_timing.max_maintenance_ms,
+                (clock_now(NULL) - maintenance_start) * 1000);
         if (drain_again) continue;
         if (!s.worker) { Sleep(1); continue; }
         int32_t waited = win_capture_worker_wait(s.worker, 1);

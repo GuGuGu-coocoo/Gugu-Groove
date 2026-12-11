@@ -1,0 +1,287 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/score_editor_metadata.gd" id="1"]
+
+[ext_resource type="PackedScene" path="res://scenes/score_preview.tscn" id="preview"]
+[ext_resource type="PackedScene" path="res://scenes/song_info_card.tscn" id="info"]
+
+[node name="ScoreEditorMetadata" type="VBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("1")
+
+[node name="FormScroll" type="ScrollContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Inset" type="MarginContainer" parent="FormScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="Center" type="HBoxContainer" parent="FormScroll/Inset"]
+layout_mode = 2
+alignment = 1
+
+[node name="Form" type="VBoxContainer" parent="FormScroll/Inset/Center"]
+custom_minimum_size = Vector2(656, 0)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Heading" type="Label" parent="FormScroll/Inset/Center/Form"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "曲目信息"
+metadata/font_role = "section"
+metadata/ui_color_role = "ink"
+
+[node name="Fields" type="GridContainer" parent="FormScroll/Inset/Center/Form"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 8
+
+[node name="LanguageLabel" type="Label" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+text = "editor.metadata.language"
+metadata/font_role = "caption"
+
+[node name="Language" type="OptionButton" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+metadata/font_role = "caption"
+theme_type_variation = &"SettingsOption"
+custom_minimum_size = Vector2(220, 36)
+fit_to_longest_item = false
+clip_text = true
+metadata/layout_owned_width = true
+auto_translate_mode = 2
+
+[node name="SongTitleLabel" type="Label" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+text = "editor.metadata.title"
+metadata/font_role = "caption"
+
+[node name="SongTitle" type="LineEdit" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+metadata/font_role = "caption"
+custom_minimum_size = Vector2(0, 36)
+
+[node name="SubtitleLabel" type="Label" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "editor.metadata.subtitle"
+metadata/font_role = "caption"
+
+[node name="Subtitle" type="LineEdit" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 36)
+metadata/font_role = "caption"
+
+[node name="AuthorLabel" type="Label" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+text = "作者"
+metadata/font_role = "caption"
+
+[node name="Author" type="LineEdit" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+metadata/font_role = "caption"
+custom_minimum_size = Vector2(0, 36)
+
+[node name="ArtistLabel" type="Label" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+text = "editor.metadata.artist"
+metadata/font_role = "caption"
+
+[node name="Artist" type="LineEdit" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+metadata/font_role = "caption"
+custom_minimum_size = Vector2(0, 36)
+
+[node name="AlbumLabel" type="Label" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+text = "editor.metadata.album"
+metadata/font_role = "caption"
+
+[node name="Album" type="LineEdit" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+metadata/font_role = "caption"
+custom_minimum_size = Vector2(0, 36)
+
+[node name="GenreLabel" type="Label" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+text = "editor.metadata.genre"
+metadata/font_role = "caption"
+
+[node name="Genre" type="LineEdit" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+metadata/font_role = "caption"
+custom_minimum_size = Vector2(0, 36)
+
+[node name="DescriptionLabel" type="Label" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 0
+text = "简介"
+metadata/font_role = "caption"
+
+[node name="Description" type="TextEdit" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+metadata/font_role = "caption"
+custom_minimum_size = Vector2(0, 128)
+wrap_mode = 1
+
+[node name="TargetLabel" type="Label" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "editor.metadata.score_text"
+metadata/font_role = "caption"
+
+[node name="TextTarget" type="OptionButton" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+clip_text = true
+custom_minimum_size = Vector2(0, 36)
+metadata/font_role = "caption"
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+
+[node name="TranslationLabel" type="Label" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "editor.metadata.translation"
+metadata/font_role = "caption"
+
+[node name="TargetText" type="TextEdit" parent="FormScroll/Inset/Center/Form/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 60)
+metadata/font_role = "caption"
+wrap_mode = 1
+
+[node name="Actions" type="HBoxContainer" parent="FormScroll/Inset/Center/Form"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PreviewInfo" type="Button" parent="FormScroll/Inset/Center/Form/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "歌曲信息"
+metadata/font_role = "compact_button"
+metadata/layout_owned_style = true
+
+[node name="PreviewPaper" type="Button" parent="FormScroll/Inset/Center/Form/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "乐谱预览"
+metadata/font_role = "compact_button"
+metadata/layout_owned_style = true
+
+[node name="Status" type="Label" parent="FormScroll/Inset/Center/Form/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+text_overrun_behavior = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+
+[node name="Save" type="Button" parent="FormScroll/Inset/Center/Form/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "保存"
+disabled = true
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="Discard" type="ConfirmationDialog" parent="." groups=["score_editor_confirmation"]]
+theme_type_variation = &"ScoreEditorConfirmation"
+unique_name_in_owner = true
+title = "曲目信息"
+dialog_text = "editor.metadata.unsaved"
+ok_button_text = "midi.fingering.discard"
+cancel_button_text = "取消"
+
+
+[node name="Proof" type="AcceptDialog" parent="." groups=["score_editor_confirmation"]]
+unique_name_in_owner = true
+theme_type_variation = &"ScoreEditorConfirmation"
+visible = false
+exclusive = true
+initial_position = 1
+
+[node name="Pages" type="VBoxContainer" parent="Proof"]
+
+[node name="Controls" type="HBoxContainer" parent="Proof/Pages"]
+layout_mode = 2
+
+[node name="ProofLanguage" type="OptionButton" parent="Proof/Pages/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+auto_translate_mode = 2
+theme_type_variation = &"SettingsOption"
+
+[node name="ProofView" type="OptionButton" parent="Proof/Pages/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SettingsOption"
+
+[node name="ProofScore" parent="Proof/Pages" instance=ExtResource("preview")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="InfoScroll" type="ScrollContainer" parent="Proof/Pages"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ProofInfo" parent="Proof/Pages/InfoScroll" instance=ExtResource("info")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3

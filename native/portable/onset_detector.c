@@ -1,5 +1,6 @@
 #include "onset_detector.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifndef M_PI
@@ -16,6 +17,8 @@ void portable_onset_init(PortableOnsetDetector *d) {
     d->last_onset = d->damping_at = d->notch_since = d->notch_at = d->quiet_since = d->settled_since = -INFINITY;
     d->damping_low = INFINITY; d->quiet_armed = d->rise_armed = true;
     d->selected_band = -1; d->minimum_interval = 0.060; d->last_reason = "warming_up";
+    const char *rapid_switch = getenv("GUGU_GROOVE_RAPID_ONSET");
+    d->rapid_attack_enabled = !rapid_switch || strcmp(rapid_switch, "0") != 0;
 }
 static void configure_band(PortableOnsetBand *b, double frequency, double rate) {
     double omega = 2 * M_PI * frequency / rate, alpha = sin(omega) / 4, denom = 1 + alpha;
@@ -25,6 +28,34 @@ static void configure_band(PortableOnsetBand *b, double frequency, double rate) 
 static double feed_band(PortableOnsetBand *b, double x) {
     double y = b->b0 * x + b->b2 * b->x2 - b->a1 * b->y1 - b->a2 * b->y2;
     b->x2 = b->x1; b->x1 = x; b->y2 = b->y1; b->y1 = y; return y;
+}
+
+static double recent_fall_peak(const PortableOnsetDetector *d, int channel, int writing_block) {
+    const double *bins = d->recent_falls + channel * PORTABLE_ONSET_FALL_BINS;
+    const double *peaks = d->fall_block_peaks + channel * PORTABLE_ONSET_FALL_BLOCKS;
+    const double *writing = bins + writing_block * PORTABLE_ONSET_FALL_BLOCK;
+    double peak = 0;
+    // The block being overwritten includes both old and new bins until its
+    // last bin is written. Every other block already has its exact maximum.
+    for (int i = 0; i < PORTABLE_ONSET_FALL_BLOCK; ++i) peak = fmax(peak, writing[i]);
+    for (int i = 0; i < PORTABLE_ONSET_FALL_BLOCKS; ++i) {
+        if (i != writing_block) peak = fmax(peak, peaks[i]);
+    }
+    return peak;
+}
+// Compare upper-band energy share over two causal 5 ms windows. A rise of
+// the same spectral blend (e.g. beating) cannot on its own end the hold.
+static bool rapid_attack_brightness(const PortableOnsetDetector *d, double recent_energy, double prior_energy) {
+    double recent_bands = 0, prior_bands = 0;
+    for (int channel = 5; channel < PORTABLE_ONSET_CHANNELS; ++channel) {
+        for (int back = 1; back <= 5; ++back) {
+            int recent = (d->cursor - back + PORTABLE_ONSET_BINS) % PORTABLE_ONSET_BINS;
+            int prior = (d->cursor - back - 10 + PORTABLE_ONSET_BINS) % PORTABLE_ONSET_BINS;
+            recent_bands += d->energies[channel * PORTABLE_ONSET_BINS + recent];
+            prior_bands += d->energies[channel * PORTABLE_ONSET_BINS + prior];
+        }
+    }
+    return recent_bands * prior_energy > 1.6 * prior_bands * recent_energy && recent_bands > 0.015 * recent_energy;
 }
 bool portable_onset_feed(PortableOnsetDetector *d, float sample, double sample_time,
                          double available_time, double rate, double gate_db, PortableOnset *out) {
@@ -101,13 +132,17 @@ bool portable_onset_feed(PortableOnsetDetector *d, float sample, double sample_t
     }
     bool changed_shape = dot * dot < current_sq * baseline_sq * 0.9801;
     double fast_rise = energy - d->delayed[d->delay_cursor];
+    int writing_block = d->fall_cursor / PORTABLE_ONSET_FALL_BLOCK;
+    bool starts_block = d->fall_cursor % PORTABLE_ONSET_FALL_BLOCK == 0;
     for (int ch = 0; ch < PORTABLE_ONSET_CHANNELS; ++ch) {
         double delta = d->current[ch] - d->delayed[ch * 6 + d->delay_cursor];
-        d->recent_falls[ch * PORTABLE_ONSET_FALL_BINS + d->fall_cursor] = fmax(0, -delta);
+        double fall = fmax(0, -delta);
+        int block_index = ch * PORTABLE_ONSET_FALL_BLOCKS + writing_block;
+        d->recent_falls[ch * PORTABLE_ONSET_FALL_BINS + d->fall_cursor] = fall;
+        d->fall_block_peaks[block_index] = starts_block ? fall : fmax(d->fall_block_peaks[block_index], fall);
     }
     d->fall_cursor = (d->fall_cursor + 1) % PORTABLE_ONSET_FALL_BINS;
-    double recent_fall = 0;
-    for (int i = 0; i < PORTABLE_ONSET_FALL_BINS; ++i) recent_fall = fmax(recent_fall, d->recent_falls[i]);
+    double recent_fall = recent_fall_peak(d, 0, writing_block);
     // Harmonic beating can rise ~30% faster than its last local fall.
     // Require a distinct new attack, rather than that smooth recovery.
     bool abrupt_rise = fast_rise > recent_fall * 1.5;
@@ -141,8 +176,8 @@ bool portable_onset_feed(PortableOnsetDetector *d, float sample, double sample_t
         d->bin_time - d->damping_at >= 0.004 && energy > d->damping_low * 3 && fast_rise > damping_rise && d->zero_crossing_rate < 0.30;
     bool abrupt_band = false;
     if (band_winner >= 0) {
-        int ch = band_winner + 1; double fall = 0;
-        for (int i = 0; i < PORTABLE_ONSET_FALL_BINS; ++i) fall = fmax(fall, d->recent_falls[ch * PORTABLE_ONSET_FALL_BINS + i]);
+        int ch = band_winner + 1;
+        double fall = recent_fall_peak(d, ch, writing_block);
         double asymmetry = band_novelty > 2.2 ? 1.25 : 1.5;
         abrupt_band = d->current[ch] - d->delayed[ch * 6 + d->delay_cursor] > fall * asymmetry;
     }
@@ -151,7 +186,14 @@ bool portable_onset_feed(PortableOnsetDetector *d, float sample, double sample_t
     bool spectral = band_winner >= 0 && d->zero_crossing_rate < 0.30 && abrupt_band;
     d->selected_band = spectral ? band_winner : -1; d->last_rise = spectral ? band_novelty : rise;
     bool valid = isfinite(d->bin_time) && isfinite(available_time), above = energy > d->gate_energy;
-    bool ready = d->bin_time - d->last_onset >= d->minimum_interval;
+    double age = d->bin_time - d->last_onset;
+    // Earlier separation needs a trough in the preceding window. A bright
+    // swell in the previous pick can otherwise steal the next attack's ID.
+    bool separated = age >= 0.049 || prior_short < d->peaks[0] * 0.10;
+    bool ready = age >= d->minimum_interval ||
+        (d->rapid_attack_enabled && d->minimum_interval == 0.060 && age >= 0.042 && separated && above && spectral &&
+         rise > 2.0 && short_energy > prior_short * 1.9 && abrupt_rise && fast_rise > d->peaks[0] * 0.18 &&
+         rapid_attack_brightness(d, short_energy, prior_short));
     bool emitted = valid && above && ready && (full_attack || spectral || damped);
     if (emitted) {
         d->last_onset = d->bin_time; d->quiet_armed = d->rise_armed = false;

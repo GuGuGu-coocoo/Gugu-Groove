@@ -22,6 +22,10 @@ except (OSError, AttributeError):
     _dot = None
 
 
+def backend_name() -> str:
+    return 'Accelerate cblas_sdot' if _dot is not None else 'Python dot product'
+
+
 def _db(value: float) -> float:
     return 20 * math.log10(max(value, 1e-12))
 
@@ -244,7 +248,7 @@ def analyze(samples, rate: int, events: list[dict], session: dict) -> dict:
                   'onset_delta_ms': (selected['host_seconds'] - due) * 1000 if selected else None}
         reviews.append(review)
     return {'method': 'Independent offline block-envelope + YIN difference review; evidence, not ground truth',
-            'backend': 'Accelerate cblas_sdot' if _dot is not None else 'Python dot product',
+            'backend': backend_name(),
             'sample_rate': rate, 'analysis_rate': analysis_rate, 'noise_floor_dbfs': noise_db,
             'attack_threshold_dbfs': _db(threshold), 'onsets': attacks, 'targets': reviews,
             'limitations': ['单音离线复查不能作为演奏真值；谐波、噪声、失真和叠音可能导致音高或起音不确定。',

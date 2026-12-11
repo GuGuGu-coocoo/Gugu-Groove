@@ -36,6 +36,23 @@ func runOnsetDetectorTests() -> (checks: Int, failures: Int) {
         return count
     }
     for rate in [44100.0, 48000.0] {
+        let rapidPicks = run(rate, seconds: 0.65, gate: -55) { time in
+            let lowAge = max(0, time - 0.250), highAge = max(0, time - 0.293)
+            let low = (1...6).reduce(0.0) { sum, index in
+                let harmonic = Double(index)
+                return sum + pow(harmonic, -1.5) * sin(2 * .pi * 82.407 * harmonic * lowAge + 0.14 * harmonic)
+            }
+            let high = (1...7).reduce(0.0) { sum, index in
+                let harmonic = Double(index)
+                return sum + pow(harmonic, -1.2) * sin(2 * .pi * 220 * harmonic * highAge)
+            }
+            return 0.1 * min(1, lowAge / 0.004) * exp(-lowAge / 0.25) * low +
+                0.12 * min(1, highAge / 0.003) * exp(-highAge / 0.28) * high
+        }
+        let rapidEnabled = ProcessInfo.processInfo.environment["GUGU_GROOVE_RAPID_ONSET"] != "0"
+        let second = rapidPicks.last?.availableTime ?? -1
+        check(rapidPicks.count == 2 && second >= 0.293 && (rapidEnabled ? second < 0.307 : second >= 0.310),
+              "new bright attack observes the second pick without borrowing the ringing low E at\(Int(rate))")
         for (midi, phaseStep) in [(40, 0.31), (45, 0.73)] {
             let starts = (0..<6).map { 0.25 + Double($0) * 0.125 }
             let events = run(rate, seconds: 1.3, gate: -55) { time in

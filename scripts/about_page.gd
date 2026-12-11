@@ -3,6 +3,7 @@ extends VBoxContainer
 ## Authored in about_page.tscn; only content, disclosure and link behavior live here.
 signal layout_updated
 
+const UIMessages = preload("res://scripts/ui_messages.gd")
 const SOURCE_URLS := {
 	"godot": "https://godotengine.org/",
 	"alphatab": "https://github.com/CoderLine/alphaTab",
@@ -67,27 +68,17 @@ func _notification(what: int) -> void:
 
 func refresh_translation() -> void:
 	if not is_node_ready(): return
-	_translate_content(self)
+	UIMessages.refresh_tree(self)
 	var version := str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
 	if version.is_empty():
-		_set_text(%Version, "开发版")
+		UIMessages.apply(%Version, "开发版")
 	else:
-		_set_text(%Version, "开发版 · %s", version)
+		UIMessages.apply(%Version, "开发版 · %s", version)
+	var recognition_version := str(ProjectSettings.get_setting("audio/recognition/engine_version", ""))
+	%RecognitionVersion.visible = not recognition_version.is_empty()
+	if %RecognitionVersion.visible:
+		UIMessages.apply(%RecognitionVersion, "识别引擎 %s", recognition_version)
 	layout_updated.emit()
-
-
-func _translate_content(node: Node) -> void:
-	for property: String in ["text", "title"]:
-		if node.has_meta("i18n_" + property):
-			var entry: Dictionary = node.get_meta("i18n_" + property)
-			var translated := tr(str(entry.source))
-			node.set(property, translated % entry.values if entry.get("values") != null else translated)
-	for child in node.get_children(): _translate_content(child)
-
-
-func _set_text(node: Control, source: String, values: Variant = null) -> void:
-	node.set_meta("i18n_text", {"source": source, "values": values})
-	node.set("text", tr(source) % values if values != null else tr(source))
 
 
 func _on_section_toggled(expanded: bool, section: String) -> void:

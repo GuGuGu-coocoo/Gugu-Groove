@@ -1,9 +1,9 @@
 class_name GuitarPerformanceScore
 extends RefCounted
-## Scoring v3: speed-weighted attacks, correct sustain and chart-technique bonuses.
+## Score by gameplay judgment, with timed sustain and written-technique bonuses.
 ## Judgment multipliers and speed weights are project policy.
 
-const SCORE_VERSION: String = "3"
+const SCORE_VERSION: String = "5"
 const ATTACK_BASE := 100.0
 const SUSTAIN_PER_SECOND := 75.0
 const TECHNIQUE_POINTS := 50.0

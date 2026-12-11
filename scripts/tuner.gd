@@ -1,6 +1,7 @@
 extends Control
 ## Chromatic A440 display; the green tolerance is a UI rule, not an accuracy claim.
-const NAMES := ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
+const Locale = preload("res://scripts/ui_locale.gd")
+const MusicDisplay = preload("res://scripts/music_display.gd")
 const IN_TUNE_CENTS := 3.0
 const EXIT_TUNE_CENTS := 5.0
 const STALE_USEC := 250000
@@ -17,6 +18,7 @@ const INK := Color("dedfdc")
 const MUTED := Color("a9aeb5")
 
 var clock_usec: Callable = Time.get_ticks_usec
+var music_display := MusicDisplay.new()
 var display_midi := -1
 var display_cents := 0.0
 var display_frequency := 0.0
@@ -213,7 +215,7 @@ func _draw() -> void:
 	if display_midi < 0:
 		_center_text("—", top + 140, 128, MUTED)
 	else:
-		var note := str(NAMES[posmod(display_midi, 12)])
+		var note := music_display.pitch(display_midi, false)
 		# Octaves use the whole-number MIDI group, not a fractional octave.
 		@warning_ignore("integer_division")
 		var octave := str(display_midi / 12 - 1)
@@ -224,7 +226,7 @@ func _draw() -> void:
 		draw_string(_note_font, Vector2(note_left + note_width + 8, top + 140), octave, HORIZONTAL_ALIGNMENT_LEFT, -1, 56, MUTED)
 	_center_text(tr(status_key), top + 202, 34, _status_color())
 	if display_midi >= 0:
-		_center_text(tr("%.2f Hz · %+.1f 音分") % [display_frequency, display_cents], top + 240, 20, MUTED)
+		_center_text(Locale.message("%.2f Hz · %+.1f 音分", [display_frequency, display_cents]), top + 240, 20, MUTED)
 
 	var width := minf(900, size.x * 0.72)
 	var left := center_x - width / 2
@@ -258,4 +260,4 @@ func _draw() -> void:
 	var sharp := tr("偏高")
 	var sharp_width := font.get_string_size(sharp, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	draw_string(font, Vector2(left + width - sharp_width, meter_y - 53), sharp, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, MUTED)
-	_center_text(tr("参考音 A4 = 440 Hz"), top + 410, 18, MUTED)
+	_center_text(Locale.message("tuner.reference_pitch", {"pitch": music_display.pitch(69)}), top + 410, 18, MUTED)

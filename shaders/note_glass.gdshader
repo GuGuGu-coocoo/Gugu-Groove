@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded;
+#include "res://shaders/passed_note.gdshaderinc"
 
 // Samples the live board once copied before all bricks; no baked glass image.
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear;
@@ -9,6 +10,8 @@ uniform vec2 brick_size = vec2(120.0, 36.0);
 uniform float corner_radius = -1.0;
 uniform float halo_size = 0.0;
 uniform float line_contact = 0.0;
+// Shared canvas-space line, including the halos around the glass geometry.
+uniform float passed_before_x = -1e20;
 uniform float sounding = 0.0;
 uniform float missed = 0.0;
 uniform float edge_flash = 0.0;
@@ -44,6 +47,7 @@ uniform vec4 slide_fade = vec4(0.0);
 uniform bool retained_bricks = false;
 uniform vec2 retained_window = vec2(0.0);
 varying vec2 glass_uv;
+varying float canvas_x;
 varying flat vec2 retained_extent;
 varying flat vec3 retained_tint;
 
@@ -94,6 +98,7 @@ void vertex() {
 	// An edge/contact brick is drawn by the live layer until it has fully
 	// entered. Collapse the retained quad before rasterization in that interval.
 	VERTEX = outside_window ? vec2(0.0) : VERTEX + padding;
+	canvas_x = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).x;
 	glass_uv = UV + padding / max(vec2(1.0), extent);
 }
 
@@ -337,4 +342,8 @@ void fragment() {
 	vec3 outside_color = outside_light / max(light_alpha, 0.001);
 	float alpha = mask + outside_alpha;
 	COLOR = vec4((glass * mask + outside_color * outside_alpha) / max(alpha, 0.001), alpha * fade * intact);
+	if (canvas_x < passed_before_x) {
+		// The written note remains legible behind the impact of a hammer-on.
+		COLOR = passed_note(vec4(COLOR.rgb, alpha * fade));
+	}
 }

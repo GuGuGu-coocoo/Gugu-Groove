@@ -1,5 +1,8 @@
 class_name PlayerCareerView
 extends Control
+
+const Locale = preload("res://scripts/ui_locale.gd")
+const UIMessages = preload("res://scripts/ui_messages.gd")
 ## Profile selection and career view. Data and persistence belong to the caller.
 
 signal create_requested(player_name: String)
@@ -8,6 +11,7 @@ signal switch_requested(id: String)
 signal import_requested(path: String)
 signal export_requested(id: String, path: String)
 signal import_choice(action: String)
+signal save_conflict_choice(action: String)
 signal avatar_requested(id: String, path: String)
 signal avatar_cropped(id: String, png: PackedByteArray)
 signal avatar_cleared(id: String)
@@ -18,9 +22,11 @@ const RehearsalStyle = preload("res://scripts/ui_rehearsal_style.gd")
 const Career = preload("res://scripts/player_career.gd")
 const SongRow = preload("res://scenes/player_song_row.tscn")
 const RecordRow = preload("res://scenes/player_record_row.tscn")
+const SAVE_CONFLICT_SIZE := Vector2i(620, 240)
 
 enum Action { NEW, AVATAR, CLEAR_AVATAR, IMPORT, EXPORT, DELETE }
 var selected_id := ""
+var song_title_for_id: Callable
 var _profiles: Array[Dictionary] = []
 var _active_id := ""
 var _stats: Dictionary = {}
@@ -32,6 +38,13 @@ var _delete_id := ""
 var _export_id := ""
 var _avatar_id := ""
 var _copy_button: Button
+var _merge_button: Button
+var _conflict_mode := "import"
+var _import_merge_conflict := false
+var _save_conflict_disk_time := ""
+var _save_conflict_pending_time := ""
+var _notice_store: PlayerProfileStore
+var _save_error := ""
 
 @onready var player_list: OptionButton = %Players
 @onready var name_edit: LineEdit = %PlayerName
@@ -80,11 +93,13 @@ func _ready() -> void:
 		if not _export_id.is_empty(): export_requested.emit(_export_id, path)
 		_export_id = "")
 	%ConflictDialog.confirmed.connect(func() -> void:
-		if _can_switch: import_choice.emit("replace"))
+		if _can_switch and _conflict_mode == "import": _choose_conflict("replace"))
 	%ConflictDialog.custom_action.connect(func(action: StringName) -> void:
 		%ConflictDialog.hide()
-		if _can_switch: import_choice.emit(str(action)))
+		if _can_switch: _choose_conflict(str(action)))
+	%ConflictDialog.canceled.connect(func() -> void: _choose_conflict("cancel"))
 	_copy_button = %ConflictDialog.add_button(tr("另存新玩家"), false, "copy")
+	_merge_button = %ConflictDialog.add_button(tr("合并演奏记录"), false, "merge")
 	visibility_changed.connect(func() -> void:
 		if not visible:
 			if %AvatarCrop.visible: %AvatarCrop.cancel()
@@ -127,6 +142,7 @@ func refresh(profiles: Array[Dictionary], active_id: String, stats_by_id: Dictio
 
 func apply_colors(colors: Dictionary) -> void:
 	_colors = colors
+	_style_conflict_dialog(colors)
 	for row in %HistoryRows.get_children(): _color_record(row)
 	for row in %SongRows.get_children():
 		if row is Button: _color_song(row)
@@ -143,14 +159,106 @@ func apply_colors(colors: Dictionary) -> void:
 	%PortraitRim.color = colors.accent
 
 
+func _style_conflict_dialog(colors: Dictionary) -> void:
+	var dialog: ConfirmationDialog = %ConflictDialog
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color(colors.panel, 1.0)
+	frame.border_color = colors.line
+	frame.set_border_width_all(1)
+	frame.set_expand_margin(SIDE_TOP, dialog.get_theme_constant("title_height"))
+	dialog.add_theme_stylebox_override("embedded_border", frame)
+	dialog.add_theme_stylebox_override("embedded_unfocused_border", frame)
+	dialog.add_theme_color_override("title_color", colors.ink)
+	dialog.add_theme_stylebox_override("panel", get_theme_stylebox("panel", "PanelContainer"))
+	%SaveConflictArchive.add_theme_color_override("font_color", colors.accent)
+	%SaveConflictTime.add_theme_color_override("font_color", colors.accent)
+
+
 func show_message(message: String) -> void:
-	%Message.text = message
+	_notice_store = null
+	_save_error = ""
+	UIMessages.apply(%Message, message)
+	%Message.visible = not %Message.text.is_empty()
 
 
-func show_import_conflict() -> void:
+func show_notices(store: PlayerProfileStore) -> void:
+	show_message("")
+	_notice_store = store
+	_refresh_message()
+
+
+func show_save_error(source: String) -> void:
+	show_message("")
+	_save_error = source
+	_refresh_message()
+
+
+func _refresh_message() -> void:
+	if _notice_store != null:
+		%Message.text = "\n".join(_notice_store.notices)
+	elif not _save_error.is_empty():
+		%Message.text = Locale.issue(Locale.message("玩家存档：%s", tr(_save_error)), "PLAYER_SAVE")
+	else:
+		UIMessages.refresh(%Message)
+	%Message.visible = not %Message.text.is_empty()
+
+
+func show_import_conflict(merge_conflict := false) -> void:
 	if not _can_switch: return
-	%ConflictDialog.dialog_text = tr("已存在同一玩家的存档。覆盖会替换该玩家当前数据；另存会建立独立玩家。")
+	_conflict_mode = "import"
+	_import_merge_conflict = merge_conflict
+	_refresh_conflict_labels()
 	%ConflictDialog.popup_centered(Vector2i(620, 220))
+
+
+func show_save_conflict(disk_time := "", pending_time := "") -> void:
+	if not _can_switch: return
+	_conflict_mode = "save"
+	_save_conflict_disk_time = disk_time
+	_save_conflict_pending_time = pending_time
+	_refresh_conflict_labels()
+	%ConflictDialog.popup_centered(SAVE_CONFLICT_SIZE)
+	%ConflictDialog.get_cancel_button().grab_focus()
+
+
+func _choose_conflict(action: String) -> void:
+	if _conflict_mode == "save": save_conflict_choice.emit("replace" if action == "merge" else action)
+	else: import_choice.emit(action)
+
+
+func _refresh_conflict_labels() -> void:
+	var dialog: ConfirmationDialog = %ConflictDialog
+	var saving := _conflict_mode == "save"
+	dialog.get_ok_button().visible = not saving
+	dialog.get_label().visible = not saving
+	dialog.ok_button_text = tr("覆盖当前存档")
+	dialog.cancel_button_text = tr("player.save_conflict.later" if saving else "取消")
+	%SaveConflictDetails.visible = saving
+	if _copy_button != null:
+		_copy_button.text = tr("player.save_conflict.copy" if saving else "另存新玩家")
+	if _merge_button != null:
+		_merge_button.disabled = not saving and _import_merge_conflict
+		_merge_button.text = tr("player.save_conflict.merge" if saving else "合并演奏记录")
+	if saving:
+		dialog.title = tr("player.save_conflict.title")
+		dialog.dialog_text = ""
+		%SaveConflictArchive.text = tr("player.save_conflict.archive")
+		%SaveConflictTime.text = tr("player.save_conflict.time")
+		%SaveConflictExisting.text = tr("player.save_conflict.existing")
+		%SaveConflictDiskTime.text = _conflict_time_text(_save_conflict_disk_time)
+		%SaveConflictPending.text = tr("player.save_conflict.pending")
+		%SaveConflictPendingTime.text = _conflict_time_text(_save_conflict_pending_time)
+		# Measure wrapped text at the popup width before its initial layout.
+		var margins := dialog.get_theme_stylebox("panel").get_minimum_size().x
+		%SaveConflictBody.size.x = SAVE_CONFLICT_SIZE.x - margins
+		%SaveConflictBody.text = tr("player.save_conflict.body")
+		return
+	dialog.title = tr("玩家存档已存在")
+	dialog.dialog_text = tr("同一演奏记录或玩家信息存在差异，无法直接合并。请选择覆盖或另存。") if _import_merge_conflict else tr("已存在同一玩家的存档。可合并互不冲突的演奏记录；覆盖将采用导入版本，另存将建立独立玩家。")
+
+
+func _conflict_time_text(iso: String) -> String:
+	return tr("player.save_conflict.unknown_time") if iso.is_empty() else Locale.date_time(iso, true)
 
 
 func _notification(what: int) -> void:
@@ -171,6 +279,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _refresh_labels() -> void:
+	_refresh_message()
 	%Title.text = tr("玩家生涯")
 	%Manage.text = tr("管理玩家")
 	%CreatePlayer.text = tr("创建玩家")
@@ -181,18 +290,23 @@ func _refresh_labels() -> void:
 	%Switch.text = tr("切换到此玩家")
 	%Portrait.tooltip_text = tr("更换头像")
 	%Close.text = tr("关闭")
+	%NameDialog.title = tr("新增玩家")
+	%NameDialog.ok_button_text = tr("创建")
 	name_edit.placeholder_text = tr("输入玩家名称")
 	%NameDialog.cancel_button_text = tr("取消")
 	%AvatarDialog.title = tr("选择玩家头像")
+	%AvatarDialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; " + tr("图片")])
 	%ImportDialog.title = tr("导入玩家存档")
 	%ExportDialog.title = tr("导出玩家存档")
+	var save_filter := PackedStringArray(["*.ggsave ; " + tr("Gugu Groove 玩家存档")])
+	%ImportDialog.filters = save_filter
+	%ExportDialog.filters = save_filter
 	%DeleteDialog.title = tr("删除玩家")
+	if not _delete_id.is_empty():
+		%DeleteDialog.dialog_text = tr("删除玩家“%s”及其本地生涯记录？此操作不能撤销。") % _player_name(_delete_id)
 	%DeleteDialog.ok_button_text = tr("删除")
 	%DeleteDialog.cancel_button_text = tr("取消")
-	%ConflictDialog.title = tr("玩家存档已存在")
-	%ConflictDialog.ok_button_text = tr("覆盖当前存档")
-	%ConflictDialog.cancel_button_text = tr("取消")
-	if _copy_button != null: _copy_button.text = tr("另存新玩家")
+	_refresh_conflict_labels()
 	var menu: PopupMenu = %Manage.get_popup()
 	menu.clear()
 	for item in [["新增玩家", Action.NEW], ["更换头像", Action.AVATAR], ["恢复默认头像", Action.CLEAR_AVATAR]]:
@@ -236,7 +350,7 @@ func _refresh_selected() -> void:
 	%ComboValue.text = tr("%d 次") % int(values.get("best_combo", 0))
 	%HighScoreLabel.text = tr("生涯最高评分")
 	var rating := float(values.get("best_performance_percent", -1.0))
-	%HighScoreValue.text = "%.1f%%" % rating if rating >= 0.0 else "—"
+	%HighScoreValue.text = Locale.percent(rating, 1) if rating >= 0.0 else "—"
 	_refresh_records()
 	_update_actions()
 
@@ -263,20 +377,34 @@ func _refresh_records() -> void:
 		var group: Dictionary = _song_groups[id]
 		var row := SongRow.instantiate()
 		row.set_meta("song_id", id)
-		var title: Label = row.get_node("%SongTitle")
-		title.text = group.title
-		title.set_meta("i18n_text", {"source": "%s", "values": title.text})
-		row.tooltip_text = group.title
+		_set_song_title(row.get_node("%SongTitle"), id)
+		row.tooltip_text = row.get_node("%SongTitle").text
 		var rating: Label = row.get_node("%BestResult")
-		rating.text = tr("最高成绩 %.1f%%") % float(group.best_rating) if float(group.best_rating) >= 0.0 else tr("最高成绩 —")
+		rating.text = Locale.message("最高成绩 %.1f%%", float(group.best_rating)) if float(group.best_rating) >= 0.0 else tr("最高成绩 —")
 		row.pressed.connect(_show_song.bind(id))
 		%SongRows.add_child(row)
-		var sample := tr("最高成绩 %.1f%%") % 888.8
+		var sample := Locale.message("最高成绩 %.1f%%", 888.8)
 		var width := rating.get_theme_font("font").get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, rating.get_theme_font_size("font_size")).x
 		rating.custom_minimum_size.x = ceilf(width)
 		_color_song(row)
 	%SongsEmpty.visible = _song_groups.is_empty()
+	%SongScroll.visible = not _song_groups.is_empty()
 	_show_song(_song_id)
+
+
+func refresh_song_titles() -> void:
+	for row in %SongRows.get_children():
+		if not row.has_meta("song_id"): continue
+		var title: Label = row.get_node("%SongTitle")
+		_set_song_title(title, row.get_meta("song_id"))
+		row.tooltip_text = title.text
+	if not _song_id.is_empty(): _set_song_title(%DetailTitle, _song_id)
+
+
+func _set_song_title(label: Label, id: String) -> void:
+	var saved_title: String = _song_groups[id].title
+	var title := str(song_title_for_id.call(id, saved_title)) if song_title_for_id.is_valid() else saved_title
+	UIMessages.apply(label, "%s", title)
 
 
 func _color_song(row: Button) -> void:
@@ -309,12 +437,11 @@ func _show_song(id: String) -> void:
 				if row is Button and str(row.get_meta("song_id", "")) == previous: row.grab_focus()
 		return
 	if previous != _song_id and is_visible_in_tree():
-		%ContentScroll.scroll_vertical = 0
+		history_list.scroll_vertical = 0
 		%BackToCareer.grab_focus()
 	var group: Dictionary = _song_groups[_song_id]
-	%DetailTitle.text = group.title
-	%DetailTitle.set_meta("i18n_text", {"source": "%s", "values": group.title})
-	var best := tr("最高成绩 %.1f%%") % float(group.best_rating) if float(group.best_rating) >= 0.0 else tr("最高成绩 —")
+	_set_song_title(%DetailTitle, _song_id)
+	var best := Locale.message("最高成绩 %.1f%%", float(group.best_rating)) if float(group.best_rating) >= 0.0 else tr("最高成绩 —")
 	%DetailSummary.text = best + " · " + tr("完整演奏 %d 次 · 最长连击 %d 次") % [group.sessions.size(), int(group.best_combo)]
 	for record: Dictionary in group.records:
 		var row := RecordRow.instantiate()
@@ -325,10 +452,10 @@ func _show_song(id: String) -> void:
 			title += " · " + tr("第 %d 轮 · 第 %d–%d 小节") % [int(record["loop_round"]), int(record["start_bar"]), int(record["end_bar"])]
 		row.get_node("%RecordTitle").text = title
 		if record.get("mode", "") == "wait" and record.has("fluency_percent"):
-			row.get_node("%Result").text = tr("流畅度 %.1f%% · 正确率 %.1f%%") % [float(record["fluency_percent"]), float(record.get("accuracy_percent", 0.0))]
+			row.get_node("%Result").text = Locale.message("流畅度 %.1f%% · 正确率 %.1f%%", [float(record["fluency_percent"]), float(record.get("accuracy_percent", 0.0))])
 		else:
-			row.get_node("%Result").text = tr("得分 %d · 最长连击 %d · 演奏评分 %.1f%%") % [int(record.get("score", 0)), int(record.get("best_combo", 0)), float(record.get("performance_percent", 0.0))]
-		row.get_node("%Conditions").text = "%s · %s" % [str(record.get("ended_at", "")).replace("T", " "), _conditions(record)]
+			row.get_node("%Result").text = Locale.message("得分 %d · 最长连击 %d · 演奏评分 %.1f%%", [int(record.get("score", 0)), int(record.get("best_combo", 0)), float(record.get("performance_percent", 0.0))])
+		row.get_node("%Conditions").text = "%s · %s" % [Locale.date_time(str(record.get("ended_at", ""))), _conditions(record)]
 		%HistoryRows.add_child(row)
 		_color_record(row)
 	%HistoryEmpty.hide()
@@ -366,7 +493,7 @@ func _conditions(record: Dictionary) -> String:
 	var start := float(record.get("bpm_start", 60))
 	var end := float(record.get("bpm_end", start))
 	var changes: Array = record.get("tempo_changes", [])
-	var speed := tr("变速 %.1f → %.1f BPM") % [start, end] if not changes.is_empty() or not is_equal_approx(start, end) else "%.1f BPM" % start
+	var speed := Locale.message("变速 %.1f → %.1f BPM", [start, end]) if not changes.is_empty() or not is_equal_approx(start, end) else Locale.render("%.1f BPM", start)
 	var mode := tr("普通演奏")
 	match str(record.get("mode", "normal")):
 		"loop": mode = tr("循环练习")

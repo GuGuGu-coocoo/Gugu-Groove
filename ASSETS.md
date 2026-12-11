@@ -4,6 +4,8 @@
 
 ## 中文
 
+复音识别伴随程序及其 AGPL 标注的源码采用 [AGPL-3.0-only](tools/polyphonic_witness/LICENSE)，相关模型使用 [GuitarSet（CC BY 4.0）](https://zenodo.org/records/3371780) 的训练数据。构建下载固定版本的 [SoundShed Guitar](https://github.com/webprofusion/soundshed-guitar/tree/7b39014decb59c57dcfa0a0cfa724b87c6fddebb)，相关源码和模型沿用上游许可与声明。曲库图标的上游许可与修改见 [Lucide](assets/ui/library-icons-LICENSE.txt) 和 [Software Mansion 搜索图标](assets/ui/search-magnifier-LICENSE.txt)。
+
 本项目拥有授权权利的原创软件代码和配套软件文档采用 [MIT](LICENSE)。本页列出素材、运行数据和第三方内容的适用条款。
 
 ### 原创素材和运行数据
@@ -32,6 +34,8 @@
 随源码提供的第三方组件及其原始许可包括 [cJSON](native/third_party/cjson/LICENSE)、[Airwindows Cabs](native/third_party/airwindows_cabs/LICENSE)、[Freeverb 调音参数](native/third_party/freeverb/LICENSE.txt)、[libspecbleach](native/third_party/libspecbleach/LICENSE)、[PFFFT](native/third_party/libspecbleach/thirdparty/pffft/LICENSE.txt)、[TinySoundFont](tools/vendor/tiny_soundfont/LICENSE) 和 [TinyMidiLoader](tools/vendor/tiny_soundfont/LICENSE-ZLIB.txt)。另见随本项目提供的 [libspecbleach 修改说明](native/third_party/libspecbleach/GUGU-GROOVE-NOTICE.md)和安装时取得的 [alphaTab 许可](tools/guitar_pro/ALPHATAB-LICENSE.txt)。
 
 ## English
+
+The polyphonic companion and its AGPL-marked sources use [AGPL-3.0-only](tools/polyphonic_witness/LICENSE). Its companion model data uses training data from [GuitarSet (CC BY 4.0)](https://zenodo.org/records/3371780). The build fetches a pinned revision of [SoundShed Guitar](https://github.com/webprofusion/soundshed-guitar/tree/7b39014decb59c57dcfa0a0cfa724b87c6fddebb) and retains upstream licenses and notices for its source and weights. See [Lucide](assets/ui/library-icons-LICENSE.txt) and the [Software Mansion search icon](assets/ui/search-magnifier-LICENSE.txt) for library icon license and modification notices.
 
 The original software and accompanying software documentation that the Gugu Groove project has the rights to license are available under [MIT](LICENSE). This page identifies the terms for assets, runtime data, and third-party content.
 

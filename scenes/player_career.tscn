@@ -92,45 +92,38 @@ layout_mode = 2
 text = "关闭"
 metadata/layout_owned_width = true
 
-[node name="ContentScroll" type="ScrollContainer" parent="Margin/Center/Panel/Body"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-follow_focus = true
-
-[node name="Content" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll"]
+[node name="Content" type="VBoxContainer" parent="Margin/Center/Panel/Body"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 16
 
-[node name="EmptyPlayer" type="CenterContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content"]
+[node name="EmptyPlayer" type="CenterContainer" parent="Margin/Center/Panel/Body/Content"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="CreatePlayer" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/EmptyPlayer"]
+[node name="CreatePlayer" type="Button" parent="Margin/Center/Panel/Body/Content/EmptyPlayer"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(180, 48)
 layout_mode = 2
 text = "创建玩家"
 metadata/layout_owned_width = true
 
-[node name="Profile" type="HBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content"]
+[node name="Profile" type="HBoxContainer" parent="Margin/Center/Panel/Body/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 18
 
-[node name="Portrait" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile"]
+[node name="Portrait" type="Button" parent="Margin/Center/Panel/Body/Content/Profile"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 metadata/layout_owned_width = true
 metadata/layout_owned_style = true
 
-[node name="PortraitRim" type="ColorRect" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/Portrait"]
+[node name="PortraitRim" type="ColorRect" parent="Margin/Center/Panel/Body/Content/Profile/Portrait"]
 unique_name_in_owner = true
 material = SubResource("Material_rim")
 layout_mode = 1
@@ -141,7 +134,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="PortraitImage" type="TextureRect" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/Portrait"]
+[node name="PortraitImage" type="TextureRect" parent="Margin/Center/Panel/Body/Content/Profile/Portrait"]
 unique_name_in_owner = true
 visible = false
 material = SubResource("Material_circle")
@@ -159,7 +152,7 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 6
 
-[node name="Initial" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/Portrait"]
+[node name="Initial" type="Label" parent="Margin/Center/Panel/Body/Content/Profile/Portrait"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -174,13 +167,13 @@ horizontal_alignment = 1
 vertical_alignment = 1
 metadata/ui_color_role = "accent"
 
-[node name="Identity" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile"]
+[node name="Identity" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content/Profile"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_override_constants/separation = 4
 
-[node name="Players" type="OptionButton" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/Identity"]
+[node name="Players" type="OptionButton" parent="Margin/Center/Panel/Body/Content/Profile/Identity"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(230, 40)
 clip_text = true
@@ -196,7 +189,7 @@ auto_translate_mode = 2
 metadata/layout_owned_width = true
 metadata/layout_owned_style = true
 
-[node name="CurrentPlayer" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/Identity"]
+[node name="CurrentPlayer" type="Label" parent="Margin/Center/Panel/Body/Content/Profile/Identity"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
@@ -204,13 +197,13 @@ text = "当前玩家"
 script = ExtResource("5_readout")
 metadata/ui_color_role = "muted"
 
-[node name="SwitchSlot" type="CenterContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile"]
+[node name="SwitchSlot" type="CenterContainer" parent="Margin/Center/Panel/Body/Content/Profile"]
 custom_minimum_size = Vector2(184, 42)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 
-[node name="Switch" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/Profile/SwitchSlot"]
+[node name="Switch" type="Button" parent="Margin/Center/Panel/Body/Content/Profile/SwitchSlot"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(160, 42)
@@ -219,24 +212,24 @@ size_flags_vertical = 4
 text = "切换到此玩家"
 metadata/layout_owned_width = true
 
-[node name="Overview" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content"]
+[node name="Overview" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 16
 
-[node name="Stats" type="GridContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview"]
+[node name="Stats" type="GridContainer" parent="Margin/Center/Panel/Body/Content/Overview"]
 layout_mode = 2
 theme_override_constants/h_separation = 24
 theme_override_constants/v_separation = 14
 columns = 2
 
-[node name="Songs" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats"]
+[node name="Songs" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content/Overview/Stats"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="SongsValue" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Songs"]
+[node name="SongsValue" type="Label" parent="Margin/Center/Panel/Body/Content/Overview/Stats/Songs"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
@@ -245,7 +238,7 @@ horizontal_alignment = 1
 script = ExtResource("5_readout")
 metadata/ui_color_role = "ink"
 
-[node name="SongsLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Songs"]
+[node name="SongsLabel" type="Label" parent="Margin/Center/Panel/Body/Content/Overview/Stats/Songs"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
@@ -253,12 +246,12 @@ text = "生涯歌曲"
 horizontal_alignment = 1
 metadata/ui_color_role = "muted"
 
-[node name="Plays" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats"]
+[node name="Plays" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content/Overview/Stats"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="PlaysValue" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Plays"]
+[node name="PlaysValue" type="Label" parent="Margin/Center/Panel/Body/Content/Overview/Stats/Plays"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
@@ -267,7 +260,7 @@ horizontal_alignment = 1
 script = ExtResource("5_readout")
 metadata/ui_color_role = "ink"
 
-[node name="PlaysLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Plays"]
+[node name="PlaysLabel" type="Label" parent="Margin/Center/Panel/Body/Content/Overview/Stats/Plays"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
@@ -275,12 +268,12 @@ text = "生涯演奏"
 horizontal_alignment = 1
 metadata/ui_color_role = "muted"
 
-[node name="Combo" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats"]
+[node name="Combo" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content/Overview/Stats"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="ComboValue" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Combo"]
+[node name="ComboValue" type="Label" parent="Margin/Center/Panel/Body/Content/Overview/Stats/Combo"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
@@ -289,7 +282,7 @@ horizontal_alignment = 1
 script = ExtResource("5_readout")
 metadata/ui_color_role = "ink"
 
-[node name="ComboLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/Combo"]
+[node name="ComboLabel" type="Label" parent="Margin/Center/Panel/Body/Content/Overview/Stats/Combo"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
@@ -297,12 +290,12 @@ text = "最长连击"
 horizontal_alignment = 1
 metadata/ui_color_role = "muted"
 
-[node name="HighScore" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats"]
+[node name="HighScore" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content/Overview/Stats"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="HighScoreValue" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/HighScore"]
+[node name="HighScoreValue" type="Label" parent="Margin/Center/Panel/Body/Content/Overview/Stats/HighScore"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
@@ -311,7 +304,7 @@ horizontal_alignment = 1
 script = ExtResource("5_readout")
 metadata/ui_color_role = "ink"
 
-[node name="HighScoreLabel" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/Stats/HighScore"]
+[node name="HighScoreLabel" type="Label" parent="Margin/Center/Panel/Body/Content/Overview/Stats/HighScore"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
@@ -319,51 +312,53 @@ text = "生涯最高评分"
 horizontal_alignment = 1
 metadata/ui_color_role = "muted"
 
-[node name="SongsCaption" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview"]
+[node name="SongsCaption" type="Label" parent="Margin/Center/Panel/Body/Content/Overview"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "我的歌曲"
 metadata/ui_color_role = "accent"
 
-[node name="SongScroll" type="ScrollContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview"]
+[node name="SongScroll" type="ScrollContainer" parent="Margin/Center/Panel/Body/Content/Overview"]
+unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 260)
+custom_minimum_size = Vector2(0, 96)
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+follow_focus = true
 
-[node name="SongRows" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/SongScroll"]
+[node name="SongRows" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content/Overview/SongScroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 16
 
-[node name="Example" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/SongScroll/SongRows" instance=ExtResource("3_song")]
+[node name="Example" parent="Margin/Center/Panel/Body/Content/Overview/SongScroll/SongRows" instance=ExtResource("3_song")]
 layout_mode = 2
 
-[node name="SongsEmpty" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/Overview/SongScroll/SongRows"]
+[node name="SongsEmpty" type="Label" parent="Margin/Center/Panel/Body/Content/Overview"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(0, 190)
 layout_mode = 2
+size_flags_vertical = 3
 theme_override_font_sizes/font_size = 18
 text = "暂无演奏记录"
 horizontal_alignment = 1
 vertical_alignment = 1
 metadata/ui_color_role = "muted"
 
-[node name="SongDetail" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content"]
+[node name="SongDetail" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 20
 
-[node name="DetailHeader" type="HBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
+[node name="DetailHeader" type="HBoxContainer" parent="Margin/Center/Panel/Body/Content/SongDetail"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="DetailTitle" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/DetailHeader"]
+[node name="DetailTitle" type="Label" parent="Margin/Center/Panel/Body/Content/SongDetail/DetailHeader"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -373,14 +368,14 @@ mouse_filter = 1
 script = ExtResource("5_readout")
 metadata/ui_color_role = "accent"
 
-[node name="BackToCareer" type="Button" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/DetailHeader"]
+[node name="BackToCareer" type="Button" parent="Margin/Center/Panel/Body/Content/SongDetail/DetailHeader"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(130, 42)
 text = "返回生涯"
 metadata/layout_owned_width = true
 
-[node name="DetailSummary" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
+[node name="DetailSummary" type="Label" parent="Margin/Center/Panel/Body/Content/SongDetail"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
@@ -390,10 +385,10 @@ script = ExtResource("5_readout")
 reserved_lines = 2
 metadata/ui_color_role = "ink"
 
-[node name="HistoryHeader" type="HBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
+[node name="HistoryHeader" type="HBoxContainer" parent="Margin/Center/Panel/Body/Content/SongDetail"]
 layout_mode = 2
 
-[node name="HistoryCaption" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/HistoryHeader"]
+[node name="HistoryCaption" type="Label" parent="Margin/Center/Panel/Body/Content/SongDetail/HistoryHeader"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -401,24 +396,25 @@ theme_override_font_sizes/font_size = 20
 text = "成绩记录"
 metadata/ui_color_role = "accent"
 
-[node name="History" type="ScrollContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
+[node name="History" type="ScrollContainer" parent="Margin/Center/Panel/Body/Content/SongDetail"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 190)
+custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+follow_focus = true
 
-[node name="HistoryRows" type="VBoxContainer" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/History"]
+[node name="HistoryRows" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content/SongDetail/History"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 20
 
-[node name="Example" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail/History/HistoryRows" instance=ExtResource("2_record")]
+[node name="Example" parent="Margin/Center/Panel/Body/Content/SongDetail/History/HistoryRows" instance=ExtResource("2_record")]
 layout_mode = 2
 
-[node name="HistoryEmpty" type="Label" parent="Margin/Center/Panel/Body/ContentScroll/Content/SongDetail"]
+[node name="HistoryEmpty" type="Label" parent="Margin/Center/Panel/Body/Content/SongDetail"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 190)
@@ -432,6 +428,7 @@ metadata/ui_color_role = "muted"
 
 [node name="Message" type="Label" parent="Margin/Center/Panel/Body"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 mouse_filter = 1
 theme_override_font_sizes/font_size = 16
@@ -499,8 +496,57 @@ unique_name_in_owner = true
 title = "玩家存档已存在"
 initial_position = 2
 size = Vector2i(620, 220)
+transparent_bg = true
+dialog_autowrap = true
 dialog_text = "已存在同一玩家的存档。覆盖会替换该玩家当前数据；另存会建立独立玩家。"
 ok_button_text = "覆盖当前存档"
+
+[node name="SaveConflictDetails" type="VBoxContainer" parent="ConflictDialog"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 12
+
+[node name="SaveConflictTable" type="GridContainer" parent="ConflictDialog/SaveConflictDetails"]
+layout_mode = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="SaveConflictArchive" type="Label" parent="ConflictDialog/SaveConflictDetails/SaveConflictTable"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SaveConflictTime" type="Label" parent="ConflictDialog/SaveConflictDetails/SaveConflictTable"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="SaveConflictExisting" type="Label" parent="ConflictDialog/SaveConflictDetails/SaveConflictTable"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SaveConflictDiskTime" type="Label" parent="ConflictDialog/SaveConflictDetails/SaveConflictTable"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="SaveConflictPending" type="Label" parent="ConflictDialog/SaveConflictDetails/SaveConflictTable"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SaveConflictPendingTime" type="Label" parent="ConflictDialog/SaveConflictDetails/SaveConflictTable"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="SaveConflictSeparator" type="HSeparator" parent="ConflictDialog/SaveConflictDetails"]
+layout_mode = 2
+
+[node name="SaveConflictBody" type="Label" parent="ConflictDialog/SaveConflictDetails"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
 
 [node name="AvatarCrop" parent="." instance=ExtResource("4_crop")]
 unique_name_in_owner = true

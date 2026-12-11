@@ -1,0 +1,5017 @@
+# Simplified Chinese interface catalog, used as the exact match for zh_CN.
+# Keep printf placeholders and their order when adding a translation.
+msgid ""
+msgstr ""
+"Project-Id-Version: Gugu Groove\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "editor.setup.pickup"
+msgstr "弱起"
+
+msgid "editor.setup.pickup_hint"
+msgstr "首小节的长度，以四分音符为一拍。填 0 表示完整小节。"
+
+msgid "editor.setup.pickup_midi"
+msgstr "请选 Guitar Pro 或 MusicXML 保存弱起小节。"
+
+msgid "editor.parts.action"
+msgstr "提取分谱…"
+
+msgid "editor.parts.save"
+msgstr "另存分谱…"
+
+msgid "editor.parts.suffix"
+msgstr "分谱"
+
+msgid "editor.parts.saved"
+msgstr "分谱已保存"
+
+msgid "editor.parts.invalid"
+msgstr "无法匹配这份 MusicXML 的声部或声部分组。"
+
+msgid "editor.fingering.change_string"
+msgstr "换弦位"
+
+msgid "editor.fingering.change_string_hint"
+msgstr "在六线谱上点选灰色品号，为这个音换一根弦，音高不变。"
+
+msgid "editor.track.timeline_unsupported"
+msgstr "无法沿用此音轨的调号或小节时间。请选择具有常规调号和拍号的吉他声部后重试。"
+
+msgid "乐谱预览"
+msgstr "乐谱预览"
+
+msgid "谱面显示"
+msgstr "谱面显示"
+
+msgid "显示方式"
+msgstr "显示方式"
+
+msgid "仅六线谱"
+msgstr "仅六线谱"
+
+msgid "仅五线谱"
+msgstr "仅五线谱"
+
+msgid "同时显示"
+msgstr "同时显示"
+
+msgid "接受曲谱默认设置"
+msgstr "接受曲谱默认设置"
+
+#. Gameplay display checkbox for the guitar fretboard to the left of the judgment line.
+msgid "notation.show_fretboard"
+msgstr "显示左侧指板"
+
+msgid "隐藏五线谱弦色"
+msgstr "隐藏五线谱弦色"
+
+msgid "曲谱未指定谱式时，使用这里选择的显示方式。"
+msgstr "曲谱未指定谱式时，使用这里选择的显示方式。"
+
+msgid "上下顺序"
+msgstr "上下顺序"
+
+msgid "五线谱在上"
+msgstr "五线谱在上"
+
+msgid "六线谱在上"
+msgstr "六线谱在上"
+
+msgid "音轨混音"
+msgstr "音轨混音"
+
+msgid "播放预览"
+msgstr "播放预览"
+
+msgid "停止预览"
+msgstr "停止预览"
+
+msgid "此处开始"
+msgstr "此处开始"
+
+msgid "试听当前混音"
+msgstr "试听当前混音"
+
+msgid "停止试听当前混音"
+msgstr "停止试听当前混音"
+
+msgid "全部恢复"
+msgstr "全部恢复"
+
+msgid "全部选中"
+msgstr "全部选中"
+
+msgid "恢复默认"
+msgstr "恢复默认"
+
+msgid "全选联动"
+msgstr "全选联动"
+
+msgid "恢复全部音轨默认音量 50%，保留音轨开关"
+msgstr "恢复全部音轨默认音量 50%，保留音轨开关"
+
+msgid "勾选全部音轨的联动，不改音量和开关"
+msgstr "勾选全部音轨的联动，不改音量和开关"
+
+msgid "取消全选"
+msgstr "取消全选"
+
+msgid "取消全部音轨的联动，不改音量和开关"
+msgstr "取消全部音轨的联动，不改音量和开关"
+
+msgid "选中全部音轨，音量保持不变"
+msgstr "选中全部音轨，音量保持不变"
+
+msgid "恢复音量为 50%，保留音轨开关"
+msgstr "恢复音量为 50%，保留音轨开关"
+
+msgid "试听此音轨"
+msgstr "试听此音轨"
+
+msgid "停止试听"
+msgstr "停止试听"
+
+msgid "联动"
+msgstr "联动"
+
+msgid "选中的音轨按相同比例调节；0% 音轨保持为 0%"
+msgstr "选中的音轨按相同比例调节；0% 音轨保持为 0%"
+
+#. Short vertical tab in the Audio Lab for looking up guitar chord fingerings alongside live input recognition.
+msgid "audio_lab.chords"
+msgstr "和弦表"
+
+#. Startup hint on the calibration tab when the Audio Lab was opened from a paused or completed session.
+msgid "audio_lab.calibration_finish_session"
+msgstr "请先返回并结束当前会话，再开始校准。"
+
+msgid "和弦指法表"
+msgstr "和弦指法表"
+
+msgid "上一页"
+msgstr "上一页"
+
+msgid "下一页"
+msgstr "下一页"
+
+msgid "缩小乐谱"
+msgstr "缩小乐谱"
+
+msgid "放大乐谱"
+msgstr "放大乐谱"
+
+msgid "区分大小写，如 CM7 或 Cm7"
+msgstr "区分大小写，如 CM7 或 Cm7"
+
+msgid "查找"
+msgstr "查找"
+
+msgid "选择和弦"
+msgstr "选择和弦"
+
+msgid "根音"
+msgstr "根音"
+
+msgid "没有找到这个和弦"
+msgstr "没有找到这个和弦"
+
+msgid "根音在"
+msgstr "根音在"
+
+msgid "第 %s 弦"
+msgid_plural "第 %s 弦"
+msgstr[0] "第 %s 弦"
+
+msgctxt "chord strings"
+msgid "、"
+msgstr "、"
+
+msgid "标准调弦 · O 空弦 · X 不弹"
+msgstr "标准调弦 · O 空弦 · X 不弹"
+
+msgid "双指捏合缩放，双指滑动浏览"
+msgstr "双指捏合缩放，双指滑动浏览"
+
+msgid "此轨道没有可预览的乐谱"
+msgstr "此轨道没有可预览的乐谱"
+
+msgid "score_preview.expand"
+msgstr "全屏预览"
+
+msgid "score_preview.exit_fullscreen"
+msgstr "退出全屏预览"
+
+#. Full-screen score layout: one printed page across.
+msgid "score_preview.single_page"
+msgstr "单页"
+
+#. Full-screen score layout: two printed pages side by side.
+msgid "score_preview.two_pages"
+msgstr "双栏"
+
+msgid "界面风格"
+msgstr "界面风格"
+
+msgid "界面语言"
+msgstr "界面语言"
+
+msgid "通用"
+msgstr "通用"
+
+msgid "曲库"
+msgstr "曲库"
+
+msgid "音乐戏票"
+msgstr "音乐戏票"
+
+msgid "黑胶弧幕"
+msgstr "黑胶弧幕"
+
+msgid "开放谱线"
+msgstr "开放谱线"
+
+msgid "踏板铭牌"
+msgstr "踏板铭牌"
+
+msgid "排练谱夹"
+msgstr "排练谱夹"
+
+msgid "玻璃夹层"
+msgstr "玻璃夹层"
+
+msgid "室内导视"
+msgstr "室内导视"
+
+msgid "字体名称"
+msgstr "字体名称"
+
+msgid "留空使用默认字体"
+msgstr "留空使用默认字体"
+
+msgid "应用字体"
+msgstr "应用字体"
+
+msgid "文字颜色"
+msgstr "文字颜色"
+
+msgid "强调颜色"
+msgstr "强调颜色"
+
+msgid "面板颜色"
+msgstr "面板颜色"
+
+msgid "恢复默认颜色"
+msgstr "恢复默认颜色"
+
+msgid " · %d 个文件无法读取"
+msgstr " · %d 个文件无法读取"
+
+msgid " · 通道 %d"
+msgstr " · 通道 %d"
+
+msgid "%.1f BPM%s · %d/4 拍 · %d 个音符\n约 %d 秒 · %.1f 小节"
+msgstr "%.1f BPM%s · %d/4 拍 · %d 个音符\n约 %d 秒 · %.1f 小节"
+
+msgid "%d 分"
+msgstr "%d 分"
+
+msgid "%d 小节"
+msgstr "%d 小节"
+
+msgid "%d 连击"
+msgstr "%d 连击"
+
+msgid "%d 采样点 · %.2f ms"
+msgstr "%d 采样点 · %.2f ms"
+
+msgid "%d 首 MIDI 曲目"
+msgstr "%d 首 MIDI 曲目"
+
+msgid "%d 首 MIDI 曲目%s"
+msgstr "%d 首 MIDI 曲目%s"
+
+msgid "%d弦"
+msgstr "%d弦"
+
+msgid "%d弦 · "
+msgstr "%d弦 · "
+
+msgid "%d弦 · %s"
+msgstr "%d弦 · %s"
+
+msgid "%s    命中 %d / 漏弹 %d / 音高不符 %d"
+msgstr "%s    命中 %d / 漏弹 %d / 音高不符 %d"
+
+msgid "%s    得分 %d · 连击 %d · 命中 %d / 漏弹 %d"
+msgstr "%s    得分 %d · 连击 %d · 命中 %d / 漏弹 %d"
+
+msgid "%s 不支持请求的 %s Hz，将按设备实际采样率分析。"
+msgstr "%s 不支持请求的 %s Hz，将按设备实际采样率分析。"
+
+msgid "%s 实际使用 %s 帧缓冲。"
+msgstr "%s 实际使用 %s 帧缓冲。"
+
+msgid "%s 实际采样率 %s Hz。"
+msgstr "%s 实际采样率 %s Hz。"
+
+msgid "%s 已断开、采样率或缓冲被更改，或未提供输入。采集已停止，请刷新设备后重试。"
+msgstr "%s 已断开、采样率或缓冲被更改，或未提供输入。采集已停止，请刷新设备后重试。"
+
+msgid "%s 拒绝更改采样率（%s），将读取实际值。"
+msgstr "%s 拒绝更改采样率（%s），将读取实际值。"
+
+msgid "%s 采样率切换未确认，将读取实际值。"
+msgstr "%s 采样率切换未确认，将读取实际值。"
+
+msgid "%s%s\n%d 条可用旋律轨"
+msgstr "%s%s\n%d 条可用旋律轨"
+
+msgid "%s：%s"
+msgstr "%s：%s"
+
+msgid "0 分"
+msgstr "0 分"
+
+msgid "0 连击"
+msgstr "0 连击"
+
+msgid "1 弦 E4"
+msgstr "1 弦 E4"
+
+msgid "1024 · 高音"
+msgstr "1024 · 高音"
+
+msgid "2 弦 B3"
+msgstr "2 弦 B3"
+
+msgid "2048 · 均衡"
+msgstr "2048 · 均衡"
+
+msgid "3 弦 G3"
+msgstr "3 弦 G3"
+
+msgid "4 弦 D3"
+msgstr "4 弦 D3"
+
+msgid "4096 · 稳定"
+msgstr "4096 · 稳定"
+
+msgid "4弦 · 设置"
+msgstr "4弦 · 设置"
+
+msgid "5 弦 A2"
+msgstr "5 弦 A2"
+
+msgid "6 弦 E2"
+msgstr "6 弦 E2"
+
+msgid "60 BPM · 4/4 · 每小节固定一根空弦 · 一弦 → 六弦"
+msgstr "60 BPM · 4/4 · 每小节固定一根空弦 · 一弦 → 六弦"
+
+msgid "A · 吉他声卡（默认）"
+msgstr "A · 吉他声卡（默认）"
+
+msgid "A 和 B 不能选择同一设备的同一通道；单设备测试请关闭 B。"
+msgstr "A 和 B 不能选择同一设备的同一通道；单设备测试请关闭 B。"
+
+msgid "B · 电脑麦克风"
+msgstr "B · 电脑麦克风"
+
+msgid "B 比 A %s %.1f ms · %d 次拨弦"
+msgstr "B 比 A %s %.1f ms · %d 次拨弦"
+
+msgid "End of Track 事件长度无效。"
+msgstr "End of Track 事件长度无效。"
+
+msgid "Gugu Groove"
+msgstr "Gugu Groove"
+
+msgid "MIDI 可变长度数值超过四字节。"
+msgstr "MIDI 可变长度数值超过四字节。"
+
+msgid "MIDI 文件头长度无效。"
+msgstr "MIDI 文件头长度无效。"
+
+msgid "MIDI 每四分音符的 tick 数不能为零。"
+msgstr "MIDI 每四分音符的 tick 数不能为零。"
+
+msgid "MIDI 通道事件的数据字节无效。"
+msgstr "MIDI 通道事件的数据字节无效。"
+
+msgid "MIDI 速度不能为零。"
+msgstr "MIDI 速度不能为零。"
+
+msgid "MIDI 音轨数量与文件类型不符。"
+msgstr "MIDI 音轨数量与文件类型不符。"
+
+msgid "PERFECT · GOOD · EARLY 偏早 · LATE 偏晚 · MISS"
+msgstr "PERFECT · GOOD · EARLY 偏早 · LATE 偏晚 · MISS"
+
+msgid "Set Tempo 事件长度必须为三字节。"
+msgstr "Set Tempo 事件长度必须为三字节。"
+
+msgid "Time Signature 事件长度必须为四字节。"
+msgstr "Time Signature 事件长度必须为四字节。"
+
+msgid "‹ 返回上一页"
+msgstr "‹ 返回上一页"
+
+msgid "‹ 返回上一页 · 4弦"
+msgstr "‹ 返回上一页 · 4弦"
+
+msgid "一弦空弦 E4 · %s · 第 %d / 2 小节"
+msgstr "一弦空弦 E4 · %s · 第 %d / 2 小节"
+
+msgid "不是标准 MIDI 文件（缺少 MThd 文件头）。"
+msgstr "不是标准 MIDI 文件（缺少 MThd 文件头）。"
+
+msgid "中文"
+msgstr "中文"
+
+msgid "事件数量过多，请拆分曲谱。"
+msgstr "事件数量过多，请拆分曲谱。"
+
+msgid "事件无效"
+msgstr "事件无效"
+
+msgid "仅一弦空弦 E4"
+msgstr "仅一弦空弦 E4"
+
+msgid "仅支持同步的 MIDI Type 0 / Type 1，暂不支持 Type 2。"
+msgstr "仅支持同步的 MIDI Type 0 / Type 1，暂不支持 Type 2。"
+
+msgid "仪表数据发送失败，采集已停止。请检查本机通信或重启游戏。"
+msgstr "仪表数据发送失败，采集已停止。请检查本机通信或重启游戏。"
+
+msgid "低于开启线"
+msgstr "低于开启线"
+
+msgid "余量 +"
+msgstr "余量 +"
+
+msgid "停止采集"
+msgstr "停止采集"
+
+msgid "八分音符"
+msgstr "八分音符"
+
+msgid "准备中…"
+msgstr "准备中…"
+
+msgid "准备开始"
+msgstr "准备开始"
+
+msgid "判定宽容度（近似）"
+msgstr "判定宽容度（近似）"
+
+msgid "判定宽容度"
+msgstr "判定宽容度"
+
+msgid "严格"
+msgstr "严格"
+
+msgid "标准"
+msgstr "标准"
+
+msgid "宽松"
+msgstr "宽松"
+
+msgid "自定义"
+msgstr "自定义"
+
+msgid "谱面滚动"
+msgstr "谱面滚动"
+
+msgid "固定速度"
+msgstr "固定速度"
+
+msgid "自适应缩放"
+msgstr "自适应缩放"
+
+msgid "数值越大越宽松，下一局生效。\nPERFECT ±%.0f ms，GOOD ±%.0f ms，最外层 ±%.0f ms。"
+msgstr "数值越大越宽松，下一局生效。\nPERFECT ±%.0f ms，GOOD ±%.0f ms，最外层 ±%.0f ms。"
+
+msgid "刷新设备"
+msgstr "刷新设备"
+
+msgid "包含不支持的系统状态 0x%02X。"
+msgstr "包含不支持的系统状态 0x%02X。"
+
+msgid "包含标准调弦 0–12 品以外的音高（MIDI %d）；不会自动移调。"
+msgstr "包含标准调弦 0–12 品以外的音高（MIDI %d）；不会自动移调。"
+
+msgid "单音识别延迟 %.1f ms"
+msgstr "单音识别延迟 %.1f ms"
+
+msgid "单音识别延迟 — ms"
+msgstr "单音识别延迟 — ms"
+
+msgid "可重新开始，或返回上一页选择曲目。"
+msgstr "可重新开始，或返回上一页选择曲目。"
+
+msgid "合成演示正在运行 · 未测量硬件"
+msgstr "合成演示正在运行 · 未测量硬件"
+
+msgid "合成演示：B 比 A 晚 25 ms，所有结果来自生成的测试信号，未测量硬件。"
+msgstr "合成演示：B 比 A 晚 25 ms，所有结果来自生成的测试信号，未测量硬件。"
+
+msgid "同步跟拍平均偏差 %+.1f ms · %d 次有效拨弦"
+msgstr "同步跟拍平均偏差 %+.1f ms · %d 次有效拨弦"
+
+msgid "周期性不足"
+msgstr "周期性不足"
+
+msgid "和弦 %s"
+msgstr "和弦 %s"
+
+msgid "和弦候选 %s"
+msgstr "和弦候选 %s"
+
+msgid "候选不唯一 · 分析窗 %.0f ms"
+msgstr "候选不唯一 · 分析窗 %.0f ms"
+
+msgid "和弦 —"
+msgstr "和弦 —"
+
+msgid "和弦使用较长的分析窗；这是窗口时长，不是实测识别延迟。频谱匹配分数也不是准确率。"
+msgstr "和弦使用较长的分析窗；这是窗口时长，不是实测识别延迟。频谱匹配分数也不是准确率。"
+
+msgid "和弦识别默认开启"
+msgstr "和弦识别默认开启"
+
+msgid "和弦识别默认开启 · 等待输入"
+msgstr "和弦识别默认开启 · 等待输入"
+
+msgid "噪声门设置与当前输入数量不一致。"
+msgstr "噪声门设置与当前输入数量不一致。"
+
+msgid "噪声门限或自动余量无效。"
+msgstr "噪声门限或自动余量无效。"
+
+msgid "四分音符"
+msgstr "四分音符"
+
+msgid "四拍预备使用设定的节拍器音量。关闭此开关后，演奏中只显示节拍灯。"
+msgstr "四拍预备使用设定的节拍器音量。关闭此开关后，演奏中只显示节拍灯。"
+
+msgid "存在没有 Note Off 的音符，请重新导出完整 MIDI。"
+msgstr "存在没有 Note Off 的音符，请重新导出完整 MIDI。"
+
+msgid "存在零时长音符，请在 MIDI 中设置音符结束时间。"
+msgstr "存在零时长音符，请在 MIDI 中设置音符结束时间。"
+
+msgid "实验性识别 · 分析窗 %.0f ms"
+msgstr "实验性识别 · 分析窗 %.0f ms"
+
+msgid "小星星"
+msgstr "小星星"
+
+msgid "尚未采集"
+msgstr "尚未采集"
+
+msgid "尾音识别中"
+msgstr "尾音识别中"
+
+msgid "已应用游戏校准：%+.1f ms"
+msgstr "已应用游戏校准：%+.1f ms"
+
+msgid "已应用延迟补偿"
+msgstr "已应用延迟补偿"
+
+msgid "已应用（%+.1f ms）"
+msgstr "已应用（%+.1f ms）"
+
+msgid "已暂停"
+msgstr "已暂停"
+
+msgid "应用校准"
+msgstr "应用校准"
+
+msgid "应用延迟补偿"
+msgstr "应用延迟补偿"
+
+msgid "应用校准（%+.1f ms）· 3弦"
+msgstr "应用校准（%+.1f ms）· 3弦"
+
+msgid "应用校准（等待有效结果）"
+msgstr "应用校准（等待有效结果）"
+
+msgid "底噪 %.1f · 开启 %.1f · 尾音关闭 %.1f dBFS"
+msgstr "底噪 %.1f · 开启 %.1f · 尾音关闭 %.1f dBFS"
+
+msgid "延迟校准 · 一弦空弦"
+msgstr "延迟校准 · 一弦空弦"
+
+msgid "延迟补偿"
+msgstr "延迟补偿"
+
+msgid "延迟补偿 %+.1f ms"
+msgstr "延迟补偿 %+.1f ms"
+
+msgid "延迟补偿 — ms"
+msgstr "延迟补偿 — ms"
+
+msgid "开启"
+msgstr "开启"
+
+msgid "开启 %.1f · 尾音关闭 %.1f dBFS · 底噪尚未校准"
+msgstr "开启 %.1f · 尾音关闭 %.1f dBFS · 底噪尚未校准"
+
+msgid "当前 %.1f dBFS · %s\n实际缓冲 %d 采样点 / %.2f ms"
+msgstr "当前 %.1f dBFS · %s\n实际缓冲 %d 采样点 / %.2f ms"
+
+msgid "当前原生采集模块支持 macOS 和 Windows。Godot 界面和组件源码可以复用到其他平台。"
+msgstr "当前原生采集模块支持 macOS 和 Windows。Godot 界面和组件源码可以复用到其他平台。"
+
+msgid "当前输入尚未应用游戏校准"
+msgstr "当前输入尚未应用游戏校准"
+
+msgid "当前延迟补偿：%+.1f ms"
+msgstr "当前延迟补偿：%+.1f ms"
+
+msgid "当前延迟补偿：未设置"
+msgstr "当前延迟补偿：未设置"
+
+msgid "得分 %d / %d · 最高连击 %d"
+msgstr "得分 %d / %d · 最高连击 %d"
+
+msgid "得分 %d / %d · 最高连击 %d\n输入设置已更改，本轮将重新开始。"
+msgstr "得分 %d / %d · 最高连击 %d\n输入设置已更改，本轮将重新开始。"
+
+msgid "得分 %d · 连击 %d"
+msgstr "得分 %d · 连击 %d"
+
+msgid "所选输入设备已断开或通道无效，请刷新设备。"
+msgstr "所选输入设备已断开或通道无效，请刷新设备。"
+
+msgid "打开曲谱文件夹"
+msgstr "打开曲谱文件夹"
+
+msgid "把 .mid / .midi 放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
+msgstr "把 .mid / .midi 放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
+
+msgid "按音符上的品位跟弹，音符头到线时拨弦"
+msgstr "按音符上的品位跟弹，音符头到线时拨弦"
+
+msgid "操作等待超时。请完成系统麦克风权限提示后重试。"
+msgstr "操作等待超时。请完成系统麦克风权限提示后重试。"
+
+msgid "文件截断，事件或区块长度超出文件。"
+msgstr "文件截断，事件或区块长度超出文件。"
+
+msgid "文件无法打开。"
+msgstr "文件无法打开。"
+
+msgid "新音低于开启线"
+msgstr "新音低于开启线"
+
+msgid "旋律"
+msgstr "旋律"
+
+msgid "无法创建本机通信端口。"
+msgstr "无法创建本机通信端口。"
+
+msgid "无法打开 %s 的通道 %s（Core Audio %s）。请检查权限、连接和设备占用。"
+msgstr "无法打开 %s 的通道 %s（Core Audio %s）。请检查权限、连接和设备占用。"
+
+msgid "无法演奏此轨道"
+msgstr "无法演奏此轨道"
+
+msgid "无法绑定本机通信端口。"
+msgstr "无法绑定本机通信端口。"
+
+msgid "无法解析"
+msgstr "无法解析"
+
+msgid "无法读取曲谱文件夹："
+msgstr "无法读取曲谱文件夹："
+
+msgid "早"
+msgstr "早"
+
+msgid "晚"
+msgstr "晚"
+
+msgid "暂不支持 SMPTE 时间码，请导出为 PPQN 拍点格式。"
+msgstr "暂不支持 SMPTE 时间码，请导出为 PPQN 拍点格式。"
+
+msgid "暂不支持中途变拍号，请导出固定的 3/4 或 4/4 拍曲谱。"
+msgstr "暂不支持中途变拍号，请导出固定的 3/4 或 4/4 拍曲谱。"
+
+msgid "暂停 · 空格"
+msgstr "暂停 · 空格"
+
+msgid "暂只支持固定的 3/4 或 4/4 拍曲谱。"
+msgstr "暂只支持固定的 3/4 或 4/4 拍曲谱。"
+
+msgid "曲目信息"
+msgstr "曲目信息"
+
+msgid "曲谱无法开始，请返回选曲检查旋律轨。"
+msgstr "曲谱无法开始，请返回选曲检查旋律轨。"
+
+msgid "未知命令。"
+msgstr "未知命令。"
+
+msgid "未知设备"
+msgstr "未知设备"
+
+msgid "本机通信端口无法打开（%s）。"
+msgstr "本机通信端口无法打开（%s）。"
+
+msgid "本次运行已清除校准，但保存失败。"
+msgstr "本次运行已清除校准，但保存失败。"
+
+msgid "本轮时钟未同步，请重新校准后应用。"
+msgstr "本轮时钟未同步，请重新校准后应用。"
+
+msgid "本轮没有有效命中，请点击“重新校准”再试。"
+msgstr "本轮没有有效命中，请点击“重新校准”再试。"
+
+msgid "标准调弦 E A D G B E · 自动分配 0–12 品\n四拍视觉预备后跟弹；已应用的输入校准继续生效。当前只读谱和判定，保持静音。"
+msgstr "标准调弦 E A D G B E · 自动分配 0–12 品\n四拍视觉预备后跟弹；已应用的输入校准继续生效。当前只读谱和判定，保持静音。"
+
+msgid "校准完成 · 四小节"
+msgstr "校准完成 · 四小节"
+
+msgid "校准已在本次运行中应用，但保存失败；重启后需重新应用。"
+msgstr "校准已在本次运行中应用，但保存失败；重启后需重新应用。"
+
+msgid "校准顺序：两小节四分音符 → 两小节八分音符"
+msgstr "校准顺序：两小节四分音符 → 两小节八分音符"
+
+msgid "欢乐颂 · 慢速换把练习（0–12品）"
+msgstr "欢乐颂 · 慢速换把练习（0–12品）"
+
+msgid "正在停止采集…"
+msgstr "正在停止采集…"
+
+msgid "正在准备输入…"
+msgstr "正在准备输入…"
+
+msgid "正在同时分析输入"
+msgstr "正在同时分析输入"
+
+msgid "正在打开设备 · 首次使用请允许麦克风权限…"
+msgstr "正在打开设备 · 首次使用请允许麦克风权限…"
+
+msgid "正在校准底噪"
+msgstr "正在校准底噪"
+
+msgid "正在生成测试信号…"
+msgstr "正在生成测试信号…"
+
+msgid "正在等待麦克风权限，请先完成系统提示。"
+msgstr "正在等待麦克风权限，请先完成系统提示。"
+
+msgid "正在识别"
+msgstr "正在识别"
+
+msgid "正在连接本机音频引擎…"
+msgstr "正在连接本机音频引擎…"
+
+msgid "此音轨含同时起奏的不同音高（和弦）；当前测试只判定单音，请选择旋律音轨。"
+msgstr "此音轨含同时起奏的不同音高（和弦）；当前测试只判定单音，请选择旋律音轨。"
+
+msgid "每弦 4 个四分音符，一小节换弦"
+msgstr "每弦 4 个四分音符，一小节换弦"
+
+msgid "每弦弹四拍，一小节换下一根弦"
+msgstr "每弦弹四拍，一小节换下一根弦"
+
+msgid "每通道采样点数（Samples）。设备实际采用值见采集时的输入提示。"
+msgstr "每通道采样点数（Samples）。设备实际采用值见采集时的输入提示。"
+
+msgid "没有旋律音轨（空文件或只有打击乐通道）。"
+msgstr "没有旋律音轨（空文件或只有打击乐通道）。"
+
+msgid "音频实验室"
+msgstr "工具"
+
+msgid "无法打开音频实验室。"
+msgstr "无法打开工具。"
+
+msgid "清除当前输入的游戏校准"
+msgstr "清除当前输入的游戏校准"
+
+msgid "清除当前延迟补偿"
+msgstr "清除当前延迟补偿"
+
+msgid "清除校准"
+msgstr "清除校准"
+
+msgid "游戏 / 校准使用"
+msgstr "游戏 / 校准使用"
+
+msgid "游戏校准：已应用当前输入"
+msgstr "游戏校准：已应用当前输入"
+
+msgid "游戏校准：未应用"
+msgstr "游戏校准：未应用"
+
+msgid "演奏完成"
+msgstr "演奏完成"
+
+msgid "演奏完成 · %d 分 · 最高连击 %d"
+msgstr "演奏完成 · %d 分 · 最高连击 %d"
+
+msgid "演奏手感"
+msgstr "演奏手感"
+
+msgid "演奏轨道"
+msgstr "演奏轨道"
+
+msgid "用本轮同步输入的平均偏差修正游戏判定。正数抵消偏晚，负数抵消偏早。"
+msgstr "用本轮同步输入的平均偏差修正游戏判定。正数抵消偏晚，负数抵消偏早。"
+
+msgid "界面语言 / Language"
+msgstr "界面语言 / Language"
+
+msgid "启动采集并校准"
+msgstr "启动采集并校准"
+
+msgid "空弦练习\n60 BPM · 每弦一小节 · 一弦 → 六弦"
+msgstr "空弦练习\n60 BPM · 每弦一小节 · 一弦 → 六弦"
+
+msgid "空弦跟弹"
+msgstr "空弦跟弹"
+
+msgid "第 %d / %d 小节 · %s"
+msgstr "第 %d / %d 小节 · %s"
+
+msgid "第 %d 弦空弦 · %s · 每小节四拍"
+msgstr "第 %d 弦空弦 · %s · 每小节四拍"
+
+msgid "等待两个输入收到同一次拨弦。"
+msgstr "等待两个输入收到同一次拨弦。"
+
+msgid "等待设备"
+msgstr "等待设备"
+
+msgid "等待输入"
+msgstr "等待输入"
+
+msgid "— dBFS"
+msgstr "— dBFS"
+
+msgid "%.1f dBFS"
+msgstr "%.1f dBFS"
+
+msgid "结束"
+msgstr "结束"
+
+msgid "绝对门限，越接近 0 越严格。−3 dBFS 会挡住大多数麦克风琴声；这不是音量。"
+msgstr "绝对门限，越接近 0 越严格。−3 dBFS 会挡住大多数麦克风琴声；这不是音量。"
+
+msgid "缺少音频引擎。请先运行 scripts/build_native.sh，再重新打开项目。"
+msgstr "缺少音频引擎。请先运行 scripts/build_native.sh，再重新打开项目。"
+
+msgid "自动开启线 = 底噪 + 余量；尾音使用较低关闭线。"
+msgstr "自动开启线 = 底噪 + 余量；尾音使用较低关闭线。"
+
+msgid "自动识别底噪（安静 2 秒）"
+msgstr "自动识别底噪（安静 2 秒）"
+
+msgid "节拍器音量"
+msgstr "节拍器音量"
+
+msgid "菜单提示音量"
+msgstr "菜单提示音量"
+
+msgid "节拍器声音"
+msgstr "节拍器声音"
+
+msgid "本音偏差 %+.1f ms"
+msgstr "本音偏差 %+.1f ms"
+
+msgid "本音偏差 — ms"
+msgstr "本音偏差 — ms"
+
+msgid "补偿 %+.1f ms；按设备、通道、采样率、缓冲和识别窗口分别保存。"
+msgstr "补偿 %+.1f ms；按设备、通道、采样率、缓冲和识别窗口分别保存。"
+
+msgid "让两个输入同时收到同一次拨弦。"
+msgstr "让两个输入同时收到同一次拨弦。"
+
+msgid "设备在初始化时断开，请重新连接。"
+msgstr "设备在初始化时断开，请重新连接。"
+
+msgid "延迟补偿已应用，但保存失败；重启后需重新填写。"
+msgstr "延迟补偿已应用，但保存失败；重启后需重新填写。"
+
+msgid "设置"
+msgstr "设置"
+
+msgid "识别中位数 %.1f ms"
+msgstr "识别中位数 %.1f ms"
+
+msgid "识别延迟 %.1f ms"
+msgstr "识别延迟 %.1f ms"
+
+msgid "识别延迟 — ms"
+msgstr "识别延迟 — ms"
+
+msgid "识别延迟：起音块可用到首个稳定音高判定；节奏偏差另按该起音块的时间和谱面拍点比较。两者都不是物理端到端声卡延迟。"
+msgstr "识别延迟：起音块可用到首个稳定音高判定；节奏偏差另按该起音块的时间和谱面拍点比较。两者都不是物理端到端声卡延迟。"
+
+msgid "识别窗口"
+msgstr "识别窗口"
+
+msgid "请先完成系统麦克风权限提示，再停止或重新开始。"
+msgstr "请先完成系统麦克风权限提示，再停止或重新开始。"
+
+msgid "请先选择有效的输入设备。"
+msgstr "请先选择有效的输入设备。"
+
+msgid "请在设置中选择输入 A 和输入 B。"
+msgstr "请在设置中选择输入 A 和输入 B。"
+
+msgid "请安静 2 秒，正在识别两路底噪…"
+msgstr "请安静 2 秒，正在识别两路底噪…"
+
+msgid "越大越宽松，重新开始后生效。此数值是试手感用的近似窗口。"
+msgstr "越大越宽松，重新开始后生效。此数值是试手感用的近似窗口。"
+
+msgid "跟拍偏差包含人的演奏误差，单独显示识别耗时；点击“应用校准”后用于当前输入的游戏判定。"
+msgstr "跟拍偏差包含人的演奏误差，单独显示识别耗时；点击“应用校准”后用于当前输入的游戏判定。"
+
+msgid "输入 %s · %s"
+msgstr "输入 %s · %s"
+
+msgid "输入 A"
+msgstr "输入 A"
+
+msgid "输入 A · 吉他声卡"
+msgstr "输入 A · 吉他声卡"
+
+msgid "输入 A/B 当前是同一设备通道。请连接 Spark MINI USB，或在设置中选择两路不同输入。"
+msgstr "输入 A/B 当前是同一设备通道。请连接 Spark MINI USB，或在设置中选择两路不同输入。"
+
+msgid "输入 B"
+msgstr "输入 B"
+
+msgid "输入 B · 麦克风"
+msgstr "输入 B · 麦克风"
+
+msgid "输入 —"
+msgstr "输入 —"
+
+msgid "输入参数无效。"
+msgstr "输入参数无效。"
+
+msgid "输入噪声门参数无效。"
+msgstr "输入噪声门参数无效。"
+
+msgid "输入时间差  B − A"
+msgstr "输入时间差  B − A"
+
+msgid "输入设置"
+msgstr "输入设置"
+
+msgid "输入设置已更改，本轮将重新开始。"
+msgstr "输入设置已更改，本轮将重新开始。"
+
+msgid "近似窗口：PERFECT ±%.0f ms，GOOD ±%.0f ms，最外层接受 ±%.0f ms。不是 Rocksmith 官方判定数据。"
+msgstr "近似窗口：PERFECT ±%.0f ms，GOOD ±%.0f ms，最外层接受 ±%.0f ms。不是 Rocksmith 官方判定数据。"
+
+msgid "返回上一页"
+msgstr "返回上一页"
+
+msgid "%s\n%d 条可用旋律轨"
+msgstr "%s\n%d 条可用旋律轨"
+
+msgid "%.2f Hz · %+.0f 音分"
+msgstr "%.2f Hz · %+.0f 音分"
+
+msgid "%.2f Hz · %+.1f 音分"
+msgstr "%.2f Hz · %+.1f 音分"
+
+msgid "返回主菜单"
+msgstr "返回主菜单"
+
+msgid "这个文件没有可用旋律轨。"
+msgstr "这个文件没有可用旋律轨。"
+
+msgid "选择曲谱"
+msgstr "选择曲谱"
+
+msgid "通道 %d"
+msgstr "通道 %d"
+
+msgid "通道 1"
+msgstr "通道 1"
+
+msgid "遇到没有前置状态的 running status 数据。"
+msgstr "遇到没有前置状态的 running status 数据。"
+
+msgid "采样率"
+msgstr "采样率"
+
+msgid "采集已停止 · 保留本次结果供导出"
+msgstr "采集已停止 · 保留本次结果供导出"
+
+msgid "重新开始"
+msgstr "重新开始"
+
+msgid "重新开始 · 空格 / 3弦"
+msgstr "重新开始 · 空格 / 3弦"
+
+msgid "重新校准"
+msgstr "重新校准"
+
+msgid "重新校准此输入"
+msgstr "重新校准此输入"
+
+msgid "重新计数"
+msgstr "重新计数"
+
+msgid "音轨 %d"
+msgstr "音轨 %d"
+
+msgid "音轨 %d 缺少 MTrk 区块。"
+msgstr "音轨 %d 缺少 MTrk 区块。"
+
+msgid "音轨 %d：%s"
+msgstr "音轨 %d：%s"
+
+msgid "音频引擎尚未连接。"
+msgstr "音频引擎尚未连接。"
+
+msgid "音频引擎已就绪 · 尚未开启输入"
+msgstr "音频引擎已就绪 · 尚未开启输入"
+
+msgid "音频引擎无响应。请检查是否已构建，或重新打开游戏。"
+msgstr "音频引擎无响应。请检查是否已构建，或重新打开游戏。"
+
+msgid "音频引擎未能启动，请重新构建原生模块。"
+msgstr "音频引擎未能启动，请重新构建原生模块。"
+
+msgid "音频引擎连接中断。请重新打开游戏。"
+msgstr "音频引擎连接中断。请重新打开游戏。"
+
+msgid "音频引擎错误。"
+msgstr "音频引擎错误。"
+
+msgid "吉他输入设备读取失败，采集已停止。请重新打开游戏。"
+msgstr "吉他输入设备读取失败，采集已停止。请重新打开游戏。"
+
+msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
+msgstr "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
+
+msgid "音频缓冲"
+msgstr "缓冲区大小"
+
+msgid "预备  %d / 4"
+msgstr "预备  %d / 4"
+
+msgid "麦克风访问未获允许。请到 系统设置 → 隐私与安全性 → 麦克风，允许 Gugu Groove（开发运行时可能显示 Godot 或终端），然后重新打开游戏。"
+msgstr "麦克风访问未获允许。请到 系统设置 → 隐私与安全性 → 麦克风，允许 Gugu Groove（开发运行时可能显示 Godot 或终端），然后重新打开游戏。"
+
+msgid "（含变速）"
+msgstr "（含变速）"
+
+msgid "（暂不支持）"
+msgstr "（暂不支持）"
+
+msgid "%s · 有效 %d / 24 · 漏弹 %d"
+msgstr "%s · 有效 %d / 24 · 漏弹 %d"
+
+msgid "5弦 · 调音器"
+msgstr "5弦 · 调音器"
+
+msgid "仅在延迟校准时保存声卡原始输入、识别与判定事件。暂停或离开时结束录音。"
+msgstr "仅在延迟校准时保存声卡原始输入、识别与判定事件。暂停或离开时结束录音。"
+
+msgid "偏低"
+msgstr "偏低"
+
+msgid "偏高"
+msgstr "偏高"
+
+msgid "允许保存校准录音"
+msgstr "允许保存校准录音"
+
+msgid "开发录音"
+msgstr "开发录音"
+
+msgid "退出游戏？"
+msgstr "退出游戏？"
+
+msgid "录音命令未收到确认，请重新开始。"
+msgstr "录音命令未收到确认，请重新开始。"
+
+msgid "录音命令发送失败（%s）。"
+msgstr "录音命令发送失败（%s）。"
+
+msgid "本机命令发送失败（%s）。"
+msgstr "本机命令发送失败（%s）。"
+
+msgid "指定录音尚未启动或已不存在。"
+msgstr "指定录音尚未启动或已不存在。"
+
+msgid "recording.developer.auto"
+msgstr "自动录制歌曲与校准"
+
+msgid "recording.developer.hint"
+msgstr "演奏歌曲和进行延迟校准时，保存原始输入、曲谱和识别记录。可按需分析。"
+
+msgid "默认关闭。开启后，录音文件保留供复查。"
+msgstr "默认关闭。开启后，录音文件保留供复查。"
+
+msgid "recording.analysis.action"
+msgstr "分析录音"
+
+msgid "recording.analysis.choose"
+msgstr "选择诊断录音文件夹"
+
+msgid "recording.analysis.requested"
+msgstr "已请求分析，空闲时开始。"
+
+msgid "recording.analysis.unavailable"
+msgstr "请选择已结束的诊断录音。"
+
+msgid "recording.archive.ready"
+msgstr "诊断录音已归档。"
+
+msgid "recording.archive.incomplete"
+msgstr "录音数据不完整，已保留现有文件。"
+
+msgid "recording.archive.codec_unavailable"
+msgstr "找不到 Zstandard，未归档。原始录音仍保存在本机。"
+
+msgid "recording.archive.pending"
+msgstr "暂未归档，原始录音仍保存在本机。"
+
+msgid "分析未完成，请检查录音文件夹"
+msgstr "分析未完成，请检查录音文件夹"
+
+msgid "参考音 A4 = 440 Hz"
+msgstr "参考音 A4 = 440 Hz"
+
+msgid "合成吉他 · A"
+msgstr "合成吉他 · A"
+
+msgid "合成麦克风 · B（+25 ms）"
+msgstr "合成麦克风 · B（+25 ms）"
+
+msgid "吉他指法与 MIDI 音高不一致，无法按指定弦位演奏。"
+msgstr "吉他指法与 MIDI 音高不一致，无法按指定弦位演奏。"
+
+msgid "吉他指法标记必须紧接同拍点、同通道的 Note On。"
+msgstr "吉他指法标记必须紧接同拍点、同通道的 Note On。"
+
+msgid "吉他指法标记无效：需要 GIL1、通道、弦号和 0–12 品。"
+msgstr "吉他指法标记无效：需要 GIL1、通道、弦号和 0–12 品。"
+
+msgid "同一通道的吉他指法标记重复，缺少对应的 Note On。"
+msgstr "同一通道的吉他指法标记重复，缺少对应的 Note On。"
+
+msgid "均值 %+.1f ms"
+msgstr "均值 %+.1f ms"
+
+msgid "均值 — ms"
+msgstr "均值 — ms"
+
+msgid "已应用校准"
+msgstr "已应用校准"
+
+msgid "已忽略旧录音的停止请求。"
+msgstr "已忽略旧录音的停止请求。"
+
+msgid "已有诊断录音正在进行。"
+msgstr "已有诊断录音正在进行。"
+
+msgid "应用校准 · 3弦"
+msgstr "应用校准 · 3弦"
+
+msgid "当前输入"
+msgstr "当前输入"
+
+msgid "录音已保存，正在分析…"
+msgstr "录音已保存，正在分析…"
+
+msgid "录音已保存：%s"
+msgstr "录音已保存：%s"
+
+msgid "录音未保存：%s"
+msgstr "录音未保存：%s"
+
+msgid "录音路径或实际采样率无效。"
+msgstr "录音路径或实际采样率无效。"
+
+msgid "录音默认关闭"
+msgstr "录音默认关闭"
+
+msgid "打开录音文件夹"
+msgstr "打开录音文件夹"
+
+msgid "无法创建判定诊断文件"
+msgstr "无法创建判定诊断文件"
+
+msgid "无法创建录音文件夹"
+msgstr "无法创建录音文件夹"
+
+msgid "无法创建录音文件，或同名文件已存在。"
+msgstr "无法创建录音文件，或同名文件已存在。"
+
+msgid "无法创建录音诊断文件，或同名文件已存在。"
+msgstr "无法创建录音诊断文件，或同名文件已存在。"
+
+msgid "本次 %+.1f ms"
+msgstr "本次 %+.1f ms"
+
+msgid "本次 — ms"
+msgstr "本次 — ms"
+
+msgid "校准诊断"
+msgstr "校准诊断"
+
+msgid "正在保存诊断录音…"
+msgstr "正在保存诊断录音…"
+
+msgid "正在准备诊断录音…"
+msgstr "正在准备诊断录音…"
+
+msgid "爬格子 · 全指板（1–12品）"
+msgstr "爬格子 · 全指板（1–12品）"
+
+msgid "爬格子 · 1–12把位往返"
+msgstr "爬格子 · 1–12把位往返"
+
+msgid "爬格子 · 1234组合（1–12把位）"
+msgstr "爬格子 · 1234组合（1–12把位）"
+
+msgid "吉他指法标记无效：需要 GIL1、通道、弦号和 0–15 品。"
+msgstr "吉他指法标记无效：需要 GIL1、通道、弦号和 0–15 品。"
+
+msgid "空弦练习"
+msgstr "空弦练习"
+
+msgid "空弦练习\n24 个音符 · 6 小节 · 一弦 → 六弦"
+msgstr "空弦练习\n24 个音符 · 6 小节 · 一弦 → 六弦"
+
+msgid "标准调弦 E A D G B E · 四拍预备"
+msgstr "标准调弦 E A D G B E · 四拍预备"
+
+msgid "等待拨弦"
+msgstr "等待拨弦"
+
+msgid "识别 %.1f ms"
+msgstr "识别 %.1f ms"
+
+msgid "识别 — ms"
+msgstr "识别 — ms"
+
+msgid "诊断已生成：%s"
+msgstr "诊断已生成：%s"
+
+msgid "诊断录音中"
+msgstr "诊断录音中"
+
+msgid "诊断录音超过 WAV 文件大小限制。"
+msgstr "诊断录音超过 WAV 文件大小限制。"
+
+msgid "请先开启输入，再开始诊断录音。"
+msgstr "请先开启输入，再开始诊断录音。"
+
+msgid "请在设置中选择输入设备。"
+msgstr "请在设置中选择输入设备。"
+
+msgid "请安静 2 秒，正在识别底噪…"
+msgstr "请安静 2 秒，正在识别底噪…"
+
+msgid "吉他输入过大，容易破音。请调低吉他音量或声卡输入增益。"
+msgstr "吉他输入过大，容易破音。请调低吉他音量或声卡输入增益。"
+
+msgid "调音器"
+msgstr "调音器"
+
+msgid "打开新手引导"
+msgstr "打开新手引导"
+
+msgid "新手引导 · %d/%d"
+msgstr "新手引导 · %d/%d"
+
+msgid "跳过引导"
+msgstr "跳过引导"
+
+msgid "4弦 · 上一步"
+msgstr "4弦 · 上一步"
+
+msgid "6弦 · %s"
+msgstr "6弦 · %s"
+
+msgid "一弦最细，六弦最粗。弹第 6 弦空弦，或点击下一步。"
+msgstr "一弦最细，六弦最粗。弹第 6 弦空弦，或点击下一步。"
+
+msgid "用琴弦操作"
+msgstr "用琴弦操作"
+
+msgid "吉他接好并启动采集后，带圈数字的按钮都能用琴弦操作。圈里的数字就是弦号，弹对应的空弦就等于点这个按钮。"
+msgstr "吉他接好并启动采集后，带圈数字的按钮都能用琴弦操作。圈里的数字就是弦号，弹对应的空弦就等于点这个按钮。"
+
+msgid "试一试：不按琴品，拨最粗的第 6 弦，就能进入调音器。"
+msgstr "试一试：不按琴品，拨最粗的第 6 弦，就能进入调音器。"
+
+msgid "自行选歌"
+msgstr "自行选歌"
+
+msgid "下一步"
+msgstr "下一步"
+
+msgid "完成引导"
+msgstr "完成引导"
+
+msgid "接入设备"
+msgstr "接入设备"
+
+msgid "音频设备设置"
+msgstr "音频设备设置"
+
+msgid "正在等待声卡连接…"
+msgstr "正在等待声卡连接…"
+
+msgid "选择声卡。列表里还没有时，点「刷新设备」。"
+msgstr "选择声卡。列表里还没有时，点「刷新设备」。"
+
+msgid "请把声卡接到电脑，并把吉他接到声卡。连接成功后会自动进入下一步。"
+msgstr "请把声卡接到电脑，并把吉他接到声卡。连接成功后会自动进入下一步。"
+
+msgid "声卡已连接：%s"
+msgstr "声卡已连接：%s"
+
+msgid "弹一弦空弦，观察音高偏高还是偏低。"
+msgstr "弹一弦空弦，观察音高偏高还是偏低。"
+
+msgid "创建玩家档案"
+msgstr "创建玩家档案"
+
+msgid "点首页左上角的加号，建立自己的玩家档案。档案会记录你的练习和成绩。"
+msgstr "点首页左上角的加号，建立自己的玩家档案。档案会记录你的练习和成绩。"
+
+msgid "创建档案"
+msgstr "创建档案"
+
+msgid "可以点选一首曲谱，或用一弦选下一首、二弦选上一首、三弦确认。"
+msgstr "可以点选一首曲谱，或用一弦选下一首、二弦选上一首、三弦确认。"
+
+msgid "准备跟弹"
+msgstr "准备跟弹"
+
+msgid "普通演奏：跟着节拍走。"
+msgstr "普通演奏：跟着节拍走。"
+
+msgid "等待模式：弹对才继续。"
+msgstr "等待模式：弹对才继续。"
+
+msgid "小节循环：反复练习指定小节。"
+msgstr "小节循环：反复练习指定小节。"
+
+msgid "点「开始跟弹」或弹三弦试弹。"
+msgstr "点「开始跟弹」或弹三弦试弹。"
+
+msgid "点开始校准或弹三弦。跟着节拍弹一弦空弦，结束后可应用建议补偿值。"
+msgstr "点开始校准或弹三弦。跟着节拍弹一弦空弦，结束后可应用建议补偿值。"
+
+msgid "查看音高、和弦和识别耗时。打开「吉他声音」，拖入效果器，就能试听音色。"
+msgstr "查看音高、和弦和识别耗时。打开「吉他声音」，拖入效果器，就能试听音色。"
+
+msgid "通用：音量、语言、主题和曲库。"
+msgstr "通用：音量、语言、主题和曲库。"
+
+msgid "音频设备：输入、输出和采样率。"
+msgstr "音频设备：输入、输出和采样率。"
+
+msgid "游戏：谱面、节拍器、判定和新手引导。"
+msgstr "游戏：谱面、节拍器、判定和新手引导。"
+
+msgid "高级：延迟补偿、识别参数和开发录音。"
+msgstr "高级：延迟补偿、识别参数和开发录音。"
+
+msgid "关于：评分系统、制作人员和素材来源。"
+msgstr "关于：评分系统、制作人员和素材来源。"
+
+msgid "输入设备"
+msgstr "输入设备"
+
+msgid "重新校准 · 5弦"
+msgstr "重新校准 · 5弦"
+
+msgid "音准正确"
+msgstr "音准正确"
+
+msgid "识别到的音 —"
+msgstr "识别到的音 —"
+
+msgid "识别到的音 %s"
+msgstr "识别到的音 %s"
+
+msgid "判定评分"
+msgstr "判定评分"
+
+msgid "全 Good = 100%；Perfect 可超过 100%。"
+msgstr "全 Good = 100%；Perfect 可超过 100%。"
+
+msgid "%.1f%%"
+msgstr "%.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 %.1f%%"
+msgstr "命中率 %.1f%% · 延音完成率 %.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 —"
+msgstr "命中率 %.1f%% · 延音完成率 —"
+
+msgid "命中率 %.1f%% · 延音完成率 —\n技巧 %d / %d · 奖励 %d 分"
+msgstr "命中率 %.1f%% · 延音完成率 —\n技巧 %d / %d · 奖励 %d 分"
+
+msgid "命中率 — · 延音完成率 —"
+msgstr "命中率 — · 延音完成率 —"
+
+msgid "曲目进度"
+msgstr "曲目进度"
+
+msgid "演奏评分"
+msgstr "演奏评分"
+
+msgid "当前演奏评分"
+msgstr "当前演奏评分"
+
+msgid "截至暂停位置，按已到达的音符和延音计算。"
+msgstr "截至暂停位置，按已到达的音符和延音计算。"
+
+msgid "全 Good、延音完整且技巧全部完成 = 100%；Perfect 可超过 100%。"
+msgstr "全 Good、延音完整且技巧全部完成 = 100%；Perfect 可超过 100%。"
+
+msgid "错音"
+msgstr "错音"
+
+msgid "音高不符"
+msgstr "音高不符"
+
+msgid "尚未读取设备采样率，请刷新设备。"
+msgstr "尚未读取设备采样率，请刷新设备。"
+
+msgid "%d 采样点"
+msgstr "%d 采样点"
+
+msgid "声音输出设备"
+msgstr "声音输出设备"
+
+msgid "刷新输出设备"
+msgstr "刷新输出设备"
+
+msgid "系统默认输出"
+msgstr "系统默认输出"
+
+msgid "输出设备已切换，但设置保存失败。"
+msgstr "输出设备已切换，但设置保存失败。"
+
+msgid "无法读取输出设备设置，暂用系统默认。"
+msgstr "无法读取输出设备设置，暂用系统默认。"
+
+msgid "所选输出设备不可用，暂用系统默认：%s"
+msgstr "所选输出设备不可用，暂用系统默认：%s"
+
+msgid "无法使用所选输出设备，暂用系统默认：%s"
+msgstr "无法使用所选输出设备，暂用系统默认：%s"
+
+msgid "校准完成"
+msgstr "校准完成"
+
+msgid "建议总补偿"
+msgstr "建议总补偿"
+
+msgid "原补偿 %+.1f ms · 剩余偏差 %+.1f ms"
+msgstr "原补偿 %+.1f ms · 剩余偏差 %+.1f ms"
+
+msgid "原补偿 %+.1f ms · 剩余偏差 — ms"
+msgstr "原补偿 %+.1f ms · 剩余偏差 — ms"
+
+msgid "最近未补偿偏差 %+.1f ms"
+msgstr "最近未补偿偏差 %+.1f ms"
+
+msgid "最近未补偿偏差 — ms"
+msgstr "最近未补偿偏差 — ms"
+
+msgid "本音剩余 %+.1f ms"
+msgstr "本音剩余 %+.1f ms"
+
+msgid "本音剩余 — ms"
+msgstr "本音剩余 — ms"
+
+msgid "总补偿 %+.1f ms"
+msgstr "总补偿 %+.1f ms"
+
+msgid "总补偿 — ms"
+msgstr "总补偿 — ms"
+
+msgid "平均跟拍偏差 %+.1f ms"
+msgstr "平均跟拍偏差 %+.1f ms"
+
+msgid "平均跟拍偏差 — ms"
+msgstr "平均跟拍偏差 — ms"
+
+msgid "最近有效偏差 %+.1f ms"
+msgstr "最近有效偏差 %+.1f ms"
+
+msgid "最近有效偏差 — ms"
+msgstr "最近有效偏差 — ms"
+
+msgid "识别耗时中位数 %.1f ms"
+msgstr "识别耗时中位数 %.1f ms"
+
+msgid "识别耗时中位数 — ms"
+msgstr "识别耗时中位数 — ms"
+
+msgid "有效样本 %d / %d"
+msgstr "有效样本 %d / %d"
+
+msgid "平均跟拍偏差"
+msgstr "平均跟拍偏差"
+
+msgid "当前输入或分析模式参数无效。"
+msgstr "当前输入或分析模式参数无效。"
+
+msgid "伴奏音轨"
+msgstr "伴奏音轨"
+
+msgid "小星星 · 多轨示例"
+msgstr "小星星 · 多轨示例"
+
+msgid "吉他旋律"
+msgstr "吉他旋律"
+
+msgid "和弦伴奏"
+msgstr "和弦伴奏"
+
+msgid "贝斯伴奏"
+msgstr "贝斯伴奏"
+
+msgid "音轨音量"
+msgstr "音轨音量"
+
+msgid "音频伴奏"
+msgstr "音频伴奏"
+
+msgid "音频文件"
+msgstr "音频文件"
+
+msgid "无法保存伴奏关联。"
+msgstr "无法保存伴奏关联。"
+
+msgid "伴奏已就绪"
+msgstr "伴奏已就绪"
+
+msgid "正在准备伴奏，首次可能需要一点时间…"
+msgstr "正在准备伴奏，首次可能需要一点时间…"
+
+msgid "无法启动伴奏准备程序，请检查 Python 和 C 编译器配置。"
+msgstr "无法启动伴奏准备程序，请检查 Python 和 C 编译器配置。"
+
+msgid "伴奏准备失败，请检查本地组件和曲谱文件。"
+msgstr "伴奏准备失败，请检查本地组件和曲谱文件。"
+
+msgid "把 MIDI 或 Guitar Pro 曲谱放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
+msgstr "把 MIDI 或 Guitar Pro 曲谱放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
+
+msgid "%d 首曲目%s"
+msgstr "%d 首曲目%s"
+
+msgid "目录层级过深："
+msgstr "目录层级过深："
+
+msgid "此音轨有多个谱表，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "此音轨有多个谱表，暂不支持游戏判定；伴奏仍可播放。"
+
+msgid "打击乐音轨仅用于伴奏。"
+msgstr "打击乐音轨仅用于伴奏。"
+
+msgid "此音轨使用非标准六弦调弦、变调夹或移调，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "此音轨使用非标准六弦调弦、变调夹或移调，暂不支持游戏判定；伴奏仍可播放。"
+
+msgid "此音轨含重复小节记号，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "此音轨含重复小节记号，暂不支持游戏判定；伴奏仍可播放。"
+
+msgid "此音轨没有可用的吉他弦品信息，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "此音轨没有可用的吉他弦品信息，暂不支持游戏判定；伴奏仍可播放。"
+
+msgid "此音轨超出当前六弦、0–15 品范围，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "此音轨超出当前六弦、0–15 品范围，暂不支持游戏判定；伴奏仍可播放。"
+
+msgid "此音轨含尚未支持判定的吉他技巧；伴奏仍可播放。"
+msgstr "此音轨含尚未支持判定的吉他技巧；伴奏仍可播放。"
+
+msgid "此音轨使用变拍或非 3/4、4/4 拍，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "此音轨使用变拍或非 3/4、4/4 拍，暂不支持游戏判定；伴奏仍可播放。"
+
+msgid "此音轨包含和弦或重叠多音，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "此音轨包含和弦或重叠多音，暂不支持游戏判定；伴奏仍可播放。"
+
+msgid "此音轨没有可演奏的音符。"
+msgstr "此音轨没有可演奏的音符。"
+
+msgid "不支持此 Guitar Pro 文件扩展名。"
+msgstr "不支持这个 Guitar Pro 文件扩展名。请检查文件类型后重新导入。"
+
+msgid "文件超过 16 MB，请拆分曲谱。"
+msgstr "文件超过 16 MB，请拆分曲谱。"
+
+msgid "尚未安装 Guitar Pro 导入组件，请按项目说明安装本地依赖。"
+msgstr "尚未安装 Guitar Pro 导入组件，请按项目说明安装本地依赖。"
+
+msgid "未找到 Node.js，请安装 Node.js 或设置 GUGU_GROOVE_NODE。"
+msgstr "未找到 Node.js，请安装 Node.js 或设置 GUGU_GROOVE_NODE。"
+
+msgid "Guitar Pro 曲谱无法解析，文件可能损坏或版本不受支持。"
+msgstr "Guitar Pro 曲谱无法解析，文件可能损坏或版本不受支持。"
+
+msgid "Guitar Pro 导入未生成有效曲谱。"
+msgstr "Guitar Pro 导入未生成有效曲谱。"
+
+msgid "原声大钢琴"
+msgstr "原声大钢琴"
+
+msgid "明亮钢琴"
+msgstr "明亮钢琴"
+
+msgid "电声大钢琴"
+msgstr "电声大钢琴"
+
+msgid "酒吧钢琴"
+msgstr "酒吧钢琴"
+
+msgid "电钢琴一"
+msgstr "电钢琴一"
+
+msgid "电钢琴二"
+msgstr "电钢琴二"
+
+msgid "羽管键琴"
+msgstr "羽管键琴"
+
+msgid "击弦古钢琴"
+msgstr "击弦古钢琴"
+
+msgid "钢片琴"
+msgstr "钢片琴"
+
+msgid "钟琴"
+msgstr "钟琴"
+
+msgid "八音盒"
+msgstr "八音盒"
+
+msgid "颤音琴"
+msgstr "颤音琴"
+
+msgid "马林巴"
+msgstr "马林巴"
+
+msgid "木琴"
+msgstr "木琴"
+
+msgid "管钟"
+msgstr "管钟"
+
+msgid "扬琴"
+msgstr "扬琴"
+
+msgid "拉杆风琴"
+msgstr "拉杆风琴"
+
+msgid "打击式风琴"
+msgstr "打击式风琴"
+
+msgid "摇滚风琴"
+msgstr "摇滚风琴"
+
+msgid "管风琴"
+msgstr "管风琴"
+
+msgid "簧风琴"
+msgstr "簧风琴"
+
+msgid "手风琴"
+msgstr "手风琴"
+
+msgid "口琴"
+msgstr "口琴"
+
+msgid "探戈手风琴"
+msgstr "探戈手风琴"
+
+msgid "吉他"
+msgstr "吉他"
+
+msgid "原声吉他"
+msgstr "原声吉他"
+
+msgid "电吉他"
+msgstr "电吉他"
+
+msgid "主奏吉他"
+msgstr "主奏吉他"
+
+msgid "节奏吉他"
+msgstr "节奏吉他"
+
+msgid "钢琴"
+msgstr "钢琴"
+
+msgid "贝斯"
+msgstr "贝斯"
+
+msgid "尼龙弦原声吉他"
+msgstr "尼龙弦原声吉他"
+
+msgid "钢弦原声吉他"
+msgstr "钢弦原声吉他"
+
+msgid "爵士电吉他"
+msgstr "爵士电吉他"
+
+msgid "清音电吉他"
+msgstr "清音电吉他"
+
+msgid "闷音电吉他"
+msgstr "闷音电吉他"
+
+msgid "过载电吉他"
+msgstr "过载电吉他"
+
+msgid "失真电吉他"
+msgstr "失真电吉他"
+
+msgid "吉他泛音"
+msgstr "吉他泛音"
+
+msgid "原声贝斯"
+msgstr "原声贝斯"
+
+msgid "指弹电贝斯"
+msgstr "指弹电贝斯"
+
+msgid "拨片电贝斯"
+msgstr "拨片电贝斯"
+
+msgid "无品贝斯"
+msgstr "无品贝斯"
+
+msgid "击弦贝斯一"
+msgstr "击弦贝斯一"
+
+msgid "击弦贝斯二"
+msgstr "击弦贝斯二"
+
+msgid "合成贝斯一"
+msgstr "合成贝斯一"
+
+msgid "合成贝斯二"
+msgstr "合成贝斯二"
+
+msgid "小提琴"
+msgstr "小提琴"
+
+msgid "中提琴"
+msgstr "中提琴"
+
+msgid "大提琴"
+msgstr "大提琴"
+
+msgid "低音提琴"
+msgstr "低音提琴"
+
+msgid "颤音弦乐"
+msgstr "颤音弦乐"
+
+msgid "拨奏弦乐"
+msgstr "拨奏弦乐"
+
+msgid "竖琴"
+msgstr "竖琴"
+
+msgid "定音鼓"
+msgstr "定音鼓"
+
+msgid "弦乐合奏一"
+msgstr "弦乐合奏一"
+
+msgid "弦乐合奏二"
+msgstr "弦乐合奏二"
+
+msgid "合成弦乐一"
+msgstr "合成弦乐一"
+
+msgid "合成弦乐二"
+msgstr "合成弦乐二"
+
+msgid "合唱人声"
+msgstr "合唱人声"
+
+msgid "柔声人声"
+msgstr "柔声人声"
+
+msgid "合成人声"
+msgstr "合成人声"
+
+msgid "管弦乐打击"
+msgstr "管弦乐打击"
+
+msgid "小号"
+msgstr "小号"
+
+msgid "长号"
+msgstr "长号"
+
+msgid "大号"
+msgstr "大号"
+
+msgid "弱音小号"
+msgstr "弱音小号"
+
+msgid "圆号"
+msgstr "圆号"
+
+msgid "铜管合奏"
+msgstr "铜管合奏"
+
+msgid "合成铜管一"
+msgstr "合成铜管一"
+
+msgid "合成铜管二"
+msgstr "合成铜管二"
+
+msgid "高音萨克斯"
+msgstr "高音萨克斯"
+
+msgid "中音萨克斯"
+msgstr "中音萨克斯"
+
+msgid "次中音萨克斯"
+msgstr "次中音萨克斯"
+
+msgid "上低音萨克斯"
+msgstr "上低音萨克斯"
+
+msgid "双簧管"
+msgstr "双簧管"
+
+msgid "英国管"
+msgstr "英国管"
+
+msgid "巴松管"
+msgstr "巴松管"
+
+msgid "单簧管"
+msgstr "单簧管"
+
+msgid "短笛"
+msgstr "短笛"
+
+msgid "长笛"
+msgstr "长笛"
+
+msgid "竖笛"
+msgstr "竖笛"
+
+msgid "排箫"
+msgstr "排箫"
+
+msgid "吹瓶音"
+msgstr "吹瓶音"
+
+msgid "尺八"
+msgstr "尺八"
+
+msgid "哨笛"
+msgstr "哨笛"
+
+msgid "陶笛"
+msgstr "陶笛"
+
+msgid "方波主奏合成器"
+msgstr "方波主奏合成器"
+
+msgid "锯齿波主奏合成器"
+msgstr "锯齿波主奏合成器"
+
+msgid "汽笛主奏合成器"
+msgstr "汽笛主奏合成器"
+
+msgid "吹管主奏合成器"
+msgstr "吹管主奏合成器"
+
+msgid "弦乐主奏合成器"
+msgstr "弦乐主奏合成器"
+
+msgid "人声主奏合成器"
+msgstr "人声主奏合成器"
+
+msgid "五度主奏合成器"
+msgstr "五度主奏合成器"
+
+msgid "低音与主奏合成器"
+msgstr "低音与主奏合成器"
+
+msgid "新时代铺底合成器"
+msgstr "新时代铺底合成器"
+
+msgid "温暖铺底合成器"
+msgstr "温暖铺底合成器"
+
+msgid "复音铺底合成器"
+msgstr "复音铺底合成器"
+
+msgid "合唱铺底合成器"
+msgstr "合唱铺底合成器"
+
+msgid "弓弦铺底合成器"
+msgstr "弓弦铺底合成器"
+
+msgid "金属铺底合成器"
+msgstr "金属铺底合成器"
+
+msgid "光环铺底合成器"
+msgstr "光环铺底合成器"
+
+msgid "扫频铺底合成器"
+msgstr "扫频铺底合成器"
+
+msgid "雨滴音效"
+msgstr "雨滴音效"
+
+msgid "原声音效"
+msgstr "原声音效"
+
+msgid "水晶音效"
+msgstr "水晶音效"
+
+msgid "氛围音效"
+msgstr "氛围音效"
+
+msgid "明亮音效"
+msgstr "明亮音效"
+
+msgid "精灵音效"
+msgstr "精灵音效"
+
+msgid "回声音效"
+msgstr "回声音效"
+
+msgid "科幻音效"
+msgstr "科幻音效"
+
+msgid "西塔琴"
+msgstr "西塔琴"
+
+msgid "班卓琴"
+msgstr "班卓琴"
+
+msgid "三味线"
+msgstr "三味线"
+
+msgid "日本筝"
+msgstr "日本筝"
+
+msgid "卡林巴"
+msgstr "卡林巴"
+
+msgid "风笛"
+msgstr "风笛"
+
+msgid "民乐小提琴"
+msgstr "民乐小提琴"
+
+msgid "唢呐"
+msgstr "唢呐"
+
+msgid "叮当铃"
+msgstr "叮当铃"
+
+msgid "阿果果钟"
+msgstr "阿果果钟"
+
+msgid "钢鼓"
+msgstr "钢鼓"
+
+msgid "木鱼"
+msgstr "木鱼"
+
+msgid "太鼓"
+msgstr "太鼓"
+
+msgid "旋律通鼓"
+msgstr "旋律通鼓"
+
+msgid "合成鼓"
+msgstr "合成鼓"
+
+msgid "反向镲"
+msgstr "反向镲"
+
+msgid "吉他品丝噪声"
+msgstr "吉他品丝噪声"
+
+msgid "呼吸音"
+msgstr "呼吸音"
+
+msgid "海浪声"
+msgstr "海浪声"
+
+msgid "鸟鸣声"
+msgstr "鸟鸣声"
+
+msgid "电话铃声"
+msgstr "电话铃声"
+
+msgid "直升机声"
+msgstr "直升机声"
+
+msgid "掌声"
+msgstr "掌声"
+
+msgid "枪声"
+msgstr "枪声"
+
+msgid "打击乐"
+msgstr "打击乐"
+
+msgid "未指定乐器"
+msgstr "未指定乐器"
+
+msgid "打击乐伴奏音轨。"
+msgstr "打击乐伴奏音轨。"
+
+msgid "此音轨没有吉他弦品信息，作为伴奏保留。"
+msgstr "此音轨没有吉他弦品信息，作为伴奏保留。"
+
+msgid "此音轨没有可练习的弦品音符，完整伴奏仍保留。"
+msgstr "此音轨没有可练习的弦品音符，完整伴奏仍保留。"
+
+msgid "%s\n%d 条演奏轨"
+msgstr "%s\n%d 条演奏轨"
+
+msgid "%s · %s"
+msgstr "%s · %s"
+
+msgid "这首曲目只有伴奏音轨。"
+msgstr "这首曲目只有伴奏音轨。"
+
+msgid "%.1f BPM%s · %s 拍 · %d 个音符\n练习约 %d 秒"
+msgstr "%.1f BPM%s · %s 拍 · %d 个音符\n练习约 %d 秒"
+
+msgid "调弦（低 → 高）：%s · 变调夹 %d 品 · 四拍预备"
+msgstr "调弦（低 → 高）：%s · 变调夹 %d 品 · 四拍预备"
+
+msgid "伴奏时间配置无效。"
+msgstr "伴奏时间配置无效。"
+
+msgid "%s\n曲集 · %d 首曲目"
+msgstr "%s\n曲集 · %d 首曲目"
+
+msgid "曲集 · %d 首曲目"
+msgstr "曲集 · %d 首曲目"
+
+msgid "曲集"
+msgstr "曲集"
+
+msgid "放入曲谱后将自动显示。"
+msgstr "放入曲谱后将自动显示。"
+
+msgid "读取曲谱…"
+msgstr "读取曲谱…"
+
+msgid "无法读取曲谱"
+msgstr "无法读取曲谱"
+
+msgid "%d 条音轨 · %d 个音符\n\n%s"
+msgstr "%d 条音轨 · %d 个音符\n\n%s"
+
+msgid "导入音频…"
+msgstr "导入音频…"
+
+msgid "%d 个项目%s"
+msgstr "%d 个项目%s"
+
+msgid "1 条音轨"
+msgstr "1 条音轨"
+
+msgid "%d 条音轨"
+msgstr "%d 条音轨"
+
+msgid "乐谱"
+msgstr "乐谱"
+
+msgid "混音"
+msgstr "混音"
+
+msgid "歌曲信息"
+msgstr "歌曲信息"
+
+msgid "原谱"
+msgstr "原谱"
+
+msgid "原谱 · %s"
+msgstr "原谱 · %s"
+
+msgid "时长"
+msgstr "时长"
+
+msgid "音符数"
+msgstr "音符数"
+
+msgid "简介"
+msgstr "简介"
+
+msgid "艺人 · %s"
+msgstr "艺人 · %s"
+
+msgid "专辑 · %s"
+msgstr "专辑 · %s"
+
+msgid "风格 · %s"
+msgstr "风格 · %s"
+
+msgid "调弦（低 → 高） · %s"
+msgstr "调弦（低 → 高） · %s"
+
+msgid "%s · %.0f BPM"
+msgstr "%s · %.0f BPM"
+
+msgid "文件已存在："
+msgstr "文件已存在："
+
+msgid "无法复制文件："
+msgstr "无法复制文件："
+
+msgid "伴奏已就绪 · 无法确认录音起点"
+msgstr "伴奏已就绪 · 无法确认录音起点"
+
+msgid "文字大小"
+msgstr "文字大小"
+
+msgid "标准 · 100%"
+msgstr "标准 · 100%"
+
+msgid "大号 · 125%"
+msgstr "大号 · 125%"
+
+msgid "远距 · 150%"
+msgstr "远距 · 150%"
+
+msgid "用于曲库与曲目详情；电视或较远观看时可调大。"
+msgstr "用于曲库与曲目详情；电视或较远观看时可调大。"
+
+msgid "此 Windows 版本尚未接通吉他输入，暂时无法开始演奏。"
+msgstr "此 Windows 版本尚未接通吉他输入，暂时无法开始演奏。"
+
+msgid "缺少 Windows 音频引擎。请先运行 scripts/build_native_windows.ps1，再重新打开项目。"
+msgstr "缺少 Windows 音频引擎。请先运行 scripts/build_native_windows.ps1，再重新打开项目。"
+
+msgid "校准准备"
+msgstr "校准准备"
+
+msgid "延迟校准"
+msgstr "延迟校准"
+
+msgid "一弦空弦 E4 · 24 个音符"
+msgstr "一弦空弦 E4 · 24 个音符"
+
+msgid "先 8 个四分音符，再 16 个八分音符 · 四拍预备"
+msgstr "先 8 个四分音符，再 16 个八分音符 · 四拍预备"
+
+msgid "玩家 1"
+msgstr "玩家 1"
+
+msgid "选择玩家"
+msgstr "选择玩家"
+
+msgid "尚未创建玩家"
+msgstr "尚未创建玩家"
+
+msgid "成绩记录"
+msgstr "成绩记录"
+
+msgid "玩家名称"
+msgstr "玩家名称"
+
+msgid "输入玩家名称"
+msgstr "输入玩家名称"
+
+msgid "新增玩家"
+msgstr "新增玩家"
+
+msgid "改名"
+msgstr "改名"
+
+msgid "删除玩家"
+msgstr "删除玩家"
+
+msgid "导入存档"
+msgstr "导入存档"
+
+msgid "导出存档"
+msgstr "导出存档"
+
+msgid "更换头像"
+msgstr "更换头像"
+
+msgid "恢复默认头像"
+msgstr "恢复默认头像"
+
+msgid "选择玩家头像"
+msgstr "选择玩家头像"
+
+msgid "导入玩家存档"
+msgstr "导入玩家存档"
+
+msgid "导出玩家存档"
+msgstr "导出玩家存档"
+
+msgid "玩家存档已存在"
+msgstr "玩家存档已存在"
+
+msgid "覆盖当前存档"
+msgstr "覆盖当前存档"
+
+msgid "另存新玩家"
+msgstr "另存新玩家"
+
+msgid "已存在同一玩家的存档。覆盖会替换该玩家当前数据；另存会建立独立玩家。"
+msgstr "已存在同一玩家的存档。覆盖会替换该玩家当前数据；另存会建立独立玩家。"
+
+msgid "得分 %d · 最长连击 %d · 演奏评分 %.1f%%"
+msgstr "得分 %d · 最长连击 %d · 演奏评分 %.1f%%"
+
+msgid "变速 %.1f → %.1f BPM"
+msgstr "变速 %.1f → %.1f BPM"
+
+msgid "普通演奏"
+msgstr "普通演奏"
+
+msgid "循环练习"
+msgstr "循环练习"
+
+msgid "等待模式"
+msgstr "等待模式"
+
+msgid "评分系统"
+msgstr "评分系统"
+
+msgid "模拟一局 · %d 个单音 · %d 处技巧机会"
+msgstr "模拟一局 · %d 个单音 · %d 处技巧机会"
+
+msgid "四种判定合计 100%。调整一项时，其余判定自动补足。"
+msgstr "四种判定合计 100%。调整一项时，其余判定自动补足。"
+
+msgid "跳过的音符"
+msgstr "跳过的音符"
+
+msgid "%.0f / %d"
+msgstr "%.0f / %d"
+
+msgid "流畅度 %.1f%% · %d 分"
+msgstr "流畅度 %.1f%% · %d 分"
+
+msgid "起音 %d 分 · 延音 %d 分 · 技巧奖励 %d 分"
+msgstr "起音 %d 分 · 延音 %d 分 · 技巧奖励 %d 分"
+
+msgid "命中率 %.1f%% · 错音 %d 次"
+msgstr "命中率 %.1f%% · 错音 %d 次"
+
+msgid "正确率 %.1f%% · 错音 %d 次"
+msgstr "正确率 %.1f%% · 错音 %d 次"
+
+msgid "错音影响"
+msgstr "错音影响"
+
+msgid "错音会打断连击。等待模式下，错音也会降低流畅度。"
+msgstr "错音会打断连击。等待模式下，错音也会降低流畅度。"
+
+msgid "技巧奖励"
+msgstr "技巧奖励"
+
+msgid "十六分音符"
+msgstr "十六分音符"
+
+msgid "速度"
+msgstr "速度"
+
+msgid "正确延音"
+msgstr "正确延音"
+
+msgid "额外等待时间"
+msgstr "额外等待时间"
+
+msgid "错音次数"
+msgstr "错音次数"
+
+msgid "完成的技巧"
+msgstr "完成的技巧"
+
+msgid "%.1f 秒"
+msgstr "%.1f 秒"
+
+msgid "示例的起音判定"
+msgstr "示例的起音判定"
+
+msgid "示例的音符时值"
+msgstr "示例的音符时值"
+
+msgid "示例：连续四个相同时值的单音。起音间隔等于音符时值。"
+msgstr "示例：连续四个相同时值的单音。起音间隔等于音符时值。"
+
+msgid "%.1f%% · %d 分"
+msgstr "%.1f%% · %d 分"
+
+msgid "当前得分"
+msgstr "当前得分"
+
+msgid "全 Good 基准"
+msgstr "全 Good 基准"
+
+msgid "理论最高分"
+msgstr "理论最高分"
+
+msgid "起音 %d 分 · 延音 %d 分 · 速度权重 ×%.2f"
+msgstr "起音 %d 分 · 延音 %d 分 · 速度权重 ×%.2f"
+
+msgid "示例：原速 %.0f 秒、共 %d 个起音组的一段谱。"
+msgstr "示例：原速 %.0f 秒、共 %d 个起音组的一段谱。"
+
+msgid "流畅度 %.1f%%"
+msgstr "流畅度 %.1f%%"
+
+msgid "等待时间"
+msgstr "等待时间"
+
+msgid "延音"
+msgstr "延音"
+
+msgid "分项按比例相乘。每一项满分都是 100%。"
+msgstr "分项按比例相乘。每一项满分都是 100%。"
+
+msgid "示例：%d 个独立的谱面标记，包含推弦、泛音、闷音和揉弦。"
+msgstr "示例：%d 个独立的谱面标记，包含推弦、泛音、闷音和揉弦。"
+
+msgid "技巧奖励 +%d 分"
+msgstr "技巧奖励 +%d 分"
+
+msgid "已获得"
+msgstr "已获得"
+
+msgid "技巧分上限"
+msgstr "技巧分上限"
+
+msgid "已完成 %d / %d 个技巧。"
+msgstr "已完成 %d / %d 个技巧。"
+
+msgid "相邻起音越密集，起音分的权重越高。总分由起音、延音和技巧奖励组成。"
+msgstr "相邻起音越密集，起音分的权重越高。总分由起音、延音和技巧奖励组成。"
+
+msgid "起音倍率：Perfect ×%.1f · Good ×%.1f · Early / Late ×%.1f · Miss / Wrong ×%.0f"
+msgstr "起音倍率：Perfect ×%.1f · Good ×%.1f · Early / Late ×%.1f · Miss / Wrong ×%.0f"
+
+msgid "正确延音每秒 %d 分，按谱面时值封顶。漏掉起音后，正确保持的部分仍可得分。"
+msgstr "正确延音每秒 %d 分，按谱面时值封顶。漏掉起音后，正确保持的部分仍可得分。"
+
+msgid "全 Good、延音完整、技巧全部完成时为 100%。Perfect 可以超过 100%。连击单独显示。"
+msgstr "全 Good、延音完整、技巧全部完成时为 100%。Perfect 可以超过 100%。连击单独显示。"
+
+msgid "等弹对当前音符组再继续。流畅度最高 100%，会随额外等待、错音或延音不足降低。没有延音要求时只看等待和错音。主动暂停和四拍预备不计入等待时间。"
+msgstr "等弹对当前音符组再继续。流畅度最高 100%，会随额外等待、错音或延音不足降低。没有延音要求时只看等待和错音。主动暂停和四拍预备不计入等待时间。"
+
+msgid "完成谱面标记的技巧时，每种奖励 %d 分。"
+msgstr "完成谱面标记的技巧时，每种奖励 %d 分。"
+
+msgid "例如谱面标记了推弦、泛音或滑弦，命中对应目标就能得分。连起来的滑弦两端都命中后只奖一次。等待模式把技巧分加到总分，主百分比仍是流畅度。"
+msgstr "例如谱面标记了推弦、泛音或滑弦，命中对应目标就能得分。连起来的滑弦两端都命中后只奖一次。等待模式把技巧分加到总分，主百分比仍是流畅度。"
+
+msgid "删除玩家“%s”及其本地生涯记录？此操作不能撤销。"
+msgstr "删除玩家“%s”及其本地生涯记录？此操作不能撤销。"
+
+msgid "最长连击 %d"
+msgstr "最长连击 %d"
+
+msgid "请先创建或选择玩家。"
+msgstr "请先创建或选择玩家。"
+
+msgid "上一轮成绩尚未保存，请先处理存档错误。"
+msgstr "上一轮成绩尚未保存，请先处理存档错误。"
+
+msgid "无法保存当前玩家选择。"
+msgstr "无法保存当前玩家选择。"
+
+msgid "玩家存档已导入。"
+msgstr "玩家存档已导入。"
+
+msgid "玩家存档已导出，可复制到其他电脑导入。"
+msgstr "玩家存档已导出，可复制到其他电脑导入。"
+
+msgid "头像请选择 PNG、JPEG 或 WebP 图片。"
+msgstr "头像请选择 PNG、JPEG 或 WebP 图片。"
+
+msgid "头像图片无法读取或超过 16 MB。"
+msgstr "头像图片无法读取或超过 16 MB。"
+
+msgid "头像图片无效或尺寸过大。"
+msgstr "头像图片无效或尺寸过大。"
+
+msgid "玩家头像已更新。"
+msgstr "玩家头像已更新。"
+
+msgid "玩家存档：%s"
+msgstr "玩家存档：%s"
+
+msgid "无法读取玩家存档文件夹。"
+msgstr "无法读取玩家存档文件夹。"
+
+msgid "部分玩家存档无法读取，请查看存档提示。"
+msgstr "部分玩家存档无法读取，请查看存档提示。"
+
+msgid "玩家名称须为 1–40 个字符，不能包含换行或控制字符。"
+msgstr "玩家名称须为 1–40 个字符，不能包含换行或控制字符。"
+
+msgid "头像须为有效 PNG，最大 512×512 像素、1 MiB。"
+msgstr "头像须为有效 PNG，最大 512×512 像素、1 MiB。"
+
+msgid "无法删除玩家存档，原有记录仍保留。"
+msgstr "无法删除玩家存档，原有记录仍保留。"
+
+msgid "演奏记录格式无效，未写入玩家存档。"
+msgstr "演奏记录格式无效，未写入玩家存档。"
+
+msgid "请选择完整的存档导出路径。"
+msgstr "请选择完整的存档导出路径。"
+
+msgid "请导出到玩家存档文件夹以外的位置。"
+msgstr "请导出到玩家存档文件夹以外的位置。"
+
+msgid "未知的存档导入方式。"
+msgstr "未知的存档导入方式。"
+
+msgid "无法读取存档文件。"
+msgstr "无法读取存档文件。"
+
+msgid "玩家存档文件夹路径无效。"
+msgstr "玩家存档文件夹路径无效。"
+
+msgid "无法创建玩家存档文件夹。"
+msgstr "无法创建玩家存档文件夹。"
+
+msgid "无法创建玩家身份，请重试。"
+msgstr "无法创建玩家身份，请重试。"
+
+msgid "玩家身份重复，请重试。"
+msgstr "玩家身份重复，请重试。"
+
+msgid "玩家档案不存在，请重新选择。"
+msgstr "玩家档案不存在，请重新选择。"
+
+msgid "现有存档无法读取，未覆盖原文件。"
+msgstr "现有存档无法读取，未覆盖原文件。"
+
+msgid "无法写入存档，请检查目标位置是否可写。"
+msgstr "无法写入存档，请检查目标位置是否可写。"
+
+msgid "存档保存失败，现有记录未被替换。"
+msgstr "存档保存失败，现有记录未被替换。"
+
+msgid "无法保留损坏存档，未替换原文件。"
+msgstr "无法保留损坏存档，未替换原文件。"
+
+msgid "玩家存档格式无效，未保存。"
+msgstr "玩家存档格式无效，未保存。"
+
+msgid "玩家存档超过当前版本支持的大小，未保存。"
+msgstr "玩家存档超过当前版本支持的大小，未保存。"
+
+msgid "无法加密玩家存档。"
+msgstr "无法加密玩家存档。"
+
+msgid "存档大小无效或超过当前版本限制。"
+msgstr "存档大小无效或超过当前版本限制。"
+
+msgid "存档读取不完整。"
+msgstr "存档读取不完整。"
+
+msgid "存档版本不受当前游戏支持。"
+msgstr "存档版本不受当前游戏支持。"
+
+msgid "这不是当前版本支持的玩家存档。"
+msgstr "这不是当前版本支持的玩家存档。"
+
+msgid "存档完整性检查失败，文件可能已损坏或被修改。"
+msgstr "存档完整性检查失败，文件可能已损坏或被修改。"
+
+msgid "存档加密数据无效。"
+msgstr "存档加密数据无效。"
+
+msgid "无法解密玩家存档。"
+msgstr "无法解密玩家存档。"
+
+msgid "存档内容为空。"
+msgstr "存档内容为空。"
+
+msgid "存档内容无法解析。"
+msgstr "存档内容无法解析。"
+
+msgid "玩家存档数据格式无效。"
+msgstr "玩家存档数据格式无效。"
+
+msgid "存档头像无效，原文件未修改。"
+msgstr "存档头像无效，原文件未修改。"
+
+msgid "已保留无法识别的存档文件：%s"
+msgstr "已保留无法识别的存档文件：%s"
+
+msgid "存档版本较新，已保留原文件：%s"
+msgstr "存档版本较新，已保留原文件：%s"
+
+msgid "存档无法读取且没有有效备份，已保留原文件：%s"
+msgstr "存档无法读取且没有有效备份，已保留原文件：%s"
+
+msgid "无法恢复存档备份，原文件仍保留：%s"
+msgstr "无法恢复存档备份，原文件仍保留：%s"
+
+msgid "已恢复上一份有效备份；损坏原件已另存：%s"
+msgstr "已恢复上一份有效备份；损坏原件已另存：%s"
+
+msgid "存档名称与玩家身份不一致，已保留原文件：%s"
+msgstr "存档名称与玩家身份不一致，已保留原文件：%s"
+
+msgid "关闭"
+msgstr "关闭"
+
+msgid "玩家生涯"
+msgstr "玩家生涯"
+
+msgid "管理玩家"
+msgstr "管理玩家"
+
+msgid "当前玩家"
+msgstr "当前玩家"
+
+msgid "切换到此玩家"
+msgstr "切换到此玩家"
+
+msgid "创建"
+msgstr "创建"
+
+msgid "保存"
+msgstr "保存"
+
+msgid "歌曲"
+msgstr "歌曲"
+
+msgid "最长连击"
+msgstr "最长连击"
+
+msgid "%d 首"
+msgstr "%d 首"
+
+msgid "%d 次"
+msgstr "%d 次"
+
+msgid "生涯歌曲 %d 首"
+msgstr "生涯歌曲 %d 首"
+
+msgid "生涯演奏 %d 次"
+msgstr "生涯演奏 %d 次"
+
+msgid "最长连击 %d 次"
+msgstr "最长连击 %d 次"
+
+msgid "暂无演奏记录"
+msgstr "暂无演奏记录"
+
+msgid "生涯歌曲"
+msgstr "生涯歌曲"
+
+msgid "生涯演奏"
+msgstr "生涯演奏"
+
+msgid "完成"
+msgstr "完成"
+
+msgid "未完成"
+msgstr "未完成"
+
+msgid "生涯最高评分"
+msgstr "生涯最高评分"
+
+msgid "生涯最高评分 %.1f%%"
+msgstr "生涯最高评分 %.1f%%"
+
+msgid "生涯最高评分 —"
+msgstr "生涯最高评分 —"
+
+msgid "我的歌曲"
+msgstr "我的歌曲"
+
+msgid "返回生涯"
+msgstr "返回生涯"
+
+msgid "最高成绩 %.1f%%"
+msgstr "最高成绩 %.1f%%"
+
+msgid "最高成绩 —"
+msgstr "最高成绩 —"
+
+msgid "完整演奏 %d 次 · 最长连击 %d 次"
+msgstr "完整演奏 %d 次 · 最长连击 %d 次"
+
+msgid "创建玩家"
+msgstr "创建玩家"
+
+msgid "调整头像"
+msgstr "调整头像"
+
+msgid "缩放"
+msgstr "缩放"
+
+msgid "重置"
+msgstr "重置"
+
+msgid "保存头像"
+msgstr "保存头像"
+
+msgid "拖动图片调整位置，滚轮缩放"
+msgstr "拖动图片调整位置，滚轮缩放"
+
+msgid "取消"
+msgstr "取消"
+
+msgid "吉他声音"
+msgstr "吉他声音"
+
+msgid "吉他音量"
+msgstr "吉他音量"
+
+msgid "正在等待吉他声音…"
+msgstr "正在等待吉他声音…"
+
+msgid "没有收到吉他声音，请检查设备或重新构建音频引擎。"
+msgstr "没有收到吉他声音，请检查设备或重新构建音频引擎。"
+
+msgid "吉他声音暂不可用，请检查声音输出设备。"
+msgstr "吉他声音暂不可用，请检查声音输出设备。"
+
+msgid "无法播放吉他声音，请重新构建音频引擎后再试。"
+msgstr "无法播放吉他声音，请重新构建音频引擎后再试。"
+
+msgid "当前 Windows 音频引擎版本过旧，无法播放吉他声音。请运行 scripts/build_native_windows.ps1 后重新打开游戏。"
+msgstr "当前 Windows 音频引擎版本过旧，无法播放吉他声音。请运行 scripts/build_native_windows.ps1 后重新打开游戏。"
+
+msgid "吉他声音已断开，请检查声音输出设备。"
+msgstr "吉他声音已断开，请检查声音输出设备。"
+
+msgid "没有收到吉他声音，请检查输入设备。"
+msgstr "没有收到吉他声音，请检查输入设备。"
+
+msgid "正在恢复吉他声音…"
+msgstr "正在恢复吉他声音…"
+
+msgid "吉他声音断断续续"
+msgstr "吉他声音断断续续"
+
+msgid "练习方式"
+msgstr "练习方式"
+
+msgid "共 %d 小节"
+msgstr "共 %d 小节"
+
+msgid "逐音符"
+msgstr "逐音符"
+
+msgid "逐音符模式会在当前音符停下，弹对后继续。"
+msgstr "逐音符模式会在当前音符停下，弹对后继续。"
+
+msgid "practice.play_second_string"
+msgstr "弹二弦空弦切换演奏模式。"
+
+msgid "calibration.wait_mode_hint"
+msgstr "切回普通演奏可测延迟。"
+
+msgid "小节循环"
+msgstr "小节循环"
+
+msgid "起始"
+msgstr "起始"
+
+msgid "起始小节"
+msgstr "起始小节"
+
+msgid "结束小节"
+msgstr "结束小节"
+
+msgid "轮间预备四拍"
+msgstr "轮间预备四拍"
+
+msgid "跳过当前音符"
+msgstr "跳过当前音符"
+
+msgid "上一个音符"
+msgstr "上一个音符"
+
+msgid "第 %d 轮 · 演奏评分"
+msgstr "第 %d 轮 · 演奏评分"
+
+msgid "第 %d 轮 · 流畅度"
+msgstr "第 %d 轮 · 流畅度"
+
+msgid "流畅度"
+msgstr "流畅度"
+
+msgid "根据额外等待、错音与延音计算。"
+msgstr "根据额外等待、错音与延音计算。"
+
+msgid "得分 %d · 最高连击 %d"
+msgstr "得分 %d · 最高连击 %d"
+
+msgid "得分 %d · 最高连击 %d\n额外等待 %.1f 秒 · 错音 %d · 跳过 %d"
+msgstr "得分 %d · 最高连击 %d\n额外等待 %.1f 秒 · 错音 %d · 跳过 %d"
+
+msgid "正确率 %.1f%% · 延音不适用"
+msgstr "正确率 %.1f%% · 延音不适用"
+
+msgid "正确率 %.1f%% · 延音正确率 %.1f%%"
+msgstr "正确率 %.1f%% · 延音正确率 %.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 %.1f%%\n技巧 %d / %d · 奖励 %d 分"
+msgstr "命中率 %.1f%% · 延音完成率 %.1f%%\n技巧 %d / %d · 奖励 %d 分"
+
+msgid "正确率 %.1f%% · 延音不适用\n技巧 %d / %d · 奖励 %d 分"
+msgstr "正确率 %.1f%% · 延音不适用\n技巧 %d / %d · 奖励 %d 分"
+
+msgid "正确率 %.1f%% · 延音正确率 %.1f%%\n技巧 %d / %d · 奖励 %d 分"
+msgstr "正确率 %.1f%% · 延音正确率 %.1f%%\n技巧 %d / %d · 奖励 %d 分"
+
+msgid "本轮练习结果"
+msgstr "本轮练习结果"
+
+msgid "第 %d 轮 · 第 %d–%d 小节"
+msgstr "第 %d 轮 · 第 %d–%d 小节"
+
+msgid "流畅度 %.1f%% · 正确率 %.1f%%"
+msgstr "流畅度 %.1f%% · 正确率 %.1f%%"
+
+msgid "%.1f BPM%s · %d/4 拍 · %d 个音符\n约 %d 秒 · %d 小节"
+msgstr "%.1f BPM%s · %d/4 拍 · %d 个音符\n约 %d 秒 · %d 小节"
+
+msgid "至"
+msgstr "至"
+
+msgid "片段完成"
+msgstr "片段完成"
+
+msgid "%d BPM · %s 拍 · %d 个音符\n时长 %s"
+msgstr "%d BPM · %s 拍 · %d 个音符\n时长 %s"
+
+msgid "%d BPM · %s 拍\n%d 个音符 · 时长 %s"
+msgstr "%d BPM · %s 拍\n%d 个音符 · 时长 %s"
+
+msgid "变调夹 · %d 品"
+msgstr "变调夹 · %d 品"
+
+msgid "一弦空弦 E4"
+msgstr "一弦空弦 E4"
+
+msgid "指法由游戏分配"
+msgstr "指法由游戏分配"
+
+msgid "%d 个音无法安排弦品，仅保留伴奏"
+msgstr "%d 个音无法安排弦品，仅保留伴奏"
+
+msgid "此文件不是 MusicXML 曲谱。"
+msgstr "此文件不是 MusicXML 曲谱。"
+
+msgid "伴奏已静音"
+msgstr "伴奏已静音"
+
+msgid "MIDI 拍号超出支持范围。"
+msgstr "MIDI 拍号超出支持范围。"
+
+msgid "此音轨包含无法在标准六弦吉他上同时演奏的音符，作为伴奏保留。"
+msgstr "此音轨包含无法在标准六弦吉他上同时演奏的音符，作为伴奏保留。"
+
+msgid "噪声门"
+msgstr "噪声门"
+
+msgid "踏板板"
+msgstr "踏板板"
+
+msgid "音箱设计"
+msgstr "音箱设计"
+
+msgid "通道均衡"
+msgstr "通道均衡"
+
+msgid "效果器"
+msgstr "效果器"
+
+msgid "音量"
+msgstr "音量"
+
+msgid "压缩"
+msgstr "压缩"
+
+msgid "过载"
+msgstr "过载"
+
+msgid "失真"
+msgstr "失真"
+
+msgid "法兹"
+msgstr "法兹"
+
+msgid "延迟"
+msgstr "延迟"
+
+msgid "混响"
+msgstr "混响"
+
+msgid "合唱"
+msgstr "合唱"
+
+msgid "门限"
+msgstr "门限"
+
+msgid "开启时间"
+msgstr "开启时间"
+
+msgid "释放时间"
+msgstr "释放时间"
+
+msgid "增益"
+msgstr "增益"
+
+msgid "阈值"
+msgstr "阈值"
+
+msgid "压缩比"
+msgstr "压缩比"
+
+msgid "启动时间"
+msgstr "启动时间"
+
+msgid "补偿增益"
+msgstr "补偿增益"
+
+msgid "时间"
+msgstr "时间"
+
+msgid "反馈"
+msgstr "反馈"
+
+msgid "混合"
+msgstr "混合"
+
+msgid "空间"
+msgstr "空间"
+
+msgid "阻尼"
+msgstr "阻尼"
+
+msgid "速率"
+msgstr "速率"
+
+msgid "深度"
+msgstr "深度"
+
+msgid "前级增益"
+msgstr "前级增益"
+
+msgid "低音"
+msgstr "低音"
+
+msgid "中音"
+msgstr "中音"
+
+msgid "高音"
+msgstr "高音"
+
+msgid "主音量"
+msgstr "主音量"
+
+msgid "箱体"
+msgstr "箱体"
+
+msgid "开放式"
+msgstr "开放式"
+
+msgid "封闭式"
+msgstr "封闭式"
+
+msgid "低频"
+msgstr "低频"
+
+msgid "中频"
+msgstr "中频"
+
+msgid "高频"
+msgstr "高频"
+
+msgid "中频频率"
+msgstr "中频频率"
+
+msgid "低切"
+msgstr "低切"
+
+msgid "高切"
+msgstr "高切"
+
+msgid "驱动"
+msgstr "驱动"
+
+msgid "音色"
+msgstr "音色"
+
+msgid "输出"
+msgstr "输出"
+
+msgid "清音"
+msgstr "清音"
+
+msgid "爵士清音"
+msgstr "爵士清音"
+
+msgid "轻过载"
+msgstr "轻过载"
+
+msgid "另存为"
+msgstr "另存为"
+
+msgid "导入"
+msgstr "导入"
+
+msgid "导出"
+msgstr "导出"
+
+msgid "启用"
+msgstr "启用"
+
+msgid "删除"
+msgstr "删除"
+
+msgid "覆盖"
+msgstr "覆盖"
+
+msgid "不保存"
+msgstr "不保存"
+
+msgid "旁通"
+msgstr "旁通"
+
+msgid "audio_lab.drop_effect"
+msgstr "将效果器拖到这里"
+
+msgid "拖入踏板板，或双击添加"
+msgstr "拖入踏板板，或双击添加"
+
+msgid "效果器预设"
+msgstr "效果器预设"
+
+msgid "预设名称"
+msgstr "预设名称"
+
+msgid "另存为预设"
+msgstr "另存为预设"
+
+msgid "未保存的修改"
+msgstr "未保存的修改"
+
+msgid "要先保存当前效果器链吗？"
+msgstr "要先保存当前效果器链吗？"
+
+msgid "覆盖预设？"
+msgstr "覆盖预设？"
+
+msgid "保存会覆盖这个预设。"
+msgstr "保存会覆盖这个预设。"
+
+msgid "选择预设"
+msgstr "选择预设"
+
+msgid "未保存预设"
+msgstr "未保存预设"
+
+msgid "导入效果器预设"
+msgstr "导入效果器预设"
+
+msgid "导出效果器预设"
+msgstr "导出效果器预设"
+
+msgid "前移效果器"
+msgstr "前移效果器"
+
+msgid "后移效果器"
+msgstr "后移效果器"
+
+msgid "最多添加 %d 个踏板"
+msgstr "最多添加 %d 个踏板"
+
+msgid "跳过整条效果器链"
+msgstr "跳过整条效果器链"
+
+msgid "开关效果器"
+msgstr "开关效果器"
+
+msgid "正在应用效果器…"
+msgstr "正在应用效果器…"
+
+msgid "当前音频引擎不支持效果器，请重新构建音频引擎后重新打开游戏。"
+msgstr "当前音频引擎不支持效果器，请重新构建音频引擎后重新打开游戏。"
+
+msgid "效果器未能应用，请检查参数。"
+msgstr "效果器未能应用，请检查参数。"
+
+msgid "效果器设置未收到确认，请重试。"
+msgstr "效果器设置未收到确认，请重试。"
+
+msgid "已保存的效果器预设文件无效，未覆盖原文件。"
+msgstr "已保存的效果器预设文件无效，未覆盖原文件。"
+
+msgid "已有同名预设，请确认是否覆盖。"
+msgstr "已有同名预设，请确认是否覆盖。"
+
+msgid "找不到这个效果器预设。"
+msgstr "找不到这个效果器预设。"
+
+msgid "效果器参数超出允许范围。"
+msgstr "效果器参数超出允许范围。"
+
+msgid "效果器预设中有重复模块。"
+msgstr "效果器预设中有重复模块。"
+
+msgid "效果器预设中的模块无效。"
+msgstr "效果器预设中的模块无效。"
+
+msgid "效果器预设中的模块标识无效。"
+msgstr "效果器预设中的模块标识无效。"
+
+msgid "效果器预设包含不支持的参数。"
+msgstr "效果器预设包含不支持的参数。"
+
+msgid "效果器预设包含不支持的效果类型。"
+msgstr "效果器预设包含不支持的效果类型。"
+
+msgid "效果器预设文件不是有效的 JSON。"
+msgstr "效果器预设文件不是有效的 JSON。"
+
+msgid "效果器预设文件超过 1 MB。"
+msgstr "效果器预设文件超过 1 MB。"
+
+msgid "效果器预设最多允许 13 个踏板。"
+msgstr "效果器预设最多允许 13 个踏板。"
+
+msgid "效果器预设版本或结构无效。"
+msgstr "效果器预设版本或结构无效。"
+
+msgid "无法保存效果器预设。"
+msgstr "无法保存效果器预设。"
+
+msgid "无法读取效果器预设文件。"
+msgstr "无法读取效果器预设文件。"
+
+msgid "自带预设不可覆盖，请另存为。"
+msgstr "自带预设不可覆盖，请另存为。"
+
+msgid "这个文件不是受支持的效果器预设。"
+msgstr "这个文件不是受支持的效果器预设。"
+
+msgid "预设名称需为 1–80 个字符。"
+msgstr "预设名称需为 1–80 个字符。"
+
+msgid "Gugu Groove 效果器预设"
+msgstr "Gugu Groove 效果器预设"
+
+msgid "长指针旋钮"
+msgstr "长指针旋钮"
+
+msgid "横脊旋钮"
+msgstr "横脊旋钮"
+
+msgid "指示灯"
+msgstr "指示灯"
+
+msgid "拨杆开关"
+msgstr "拨杆开关"
+
+msgid "滑动开关"
+msgstr "滑动开关"
+
+msgid "脚踏开关"
+msgstr "脚踏开关"
+
+msgid "决定多响的声音能通过。\n调高（靠近 0 dB）能挡住更多底噪，轻拨也可能被挡住。\n调低能保留更轻的音，底噪也更容易通过。"
+msgstr "决定多响的声音能通过。\n调高（靠近 0 dB）能挡住更多底噪，轻拨也可能被挡住。\n调低能保留更轻的音，底噪也更容易通过。"
+
+msgid "琴声超过门限后，决定开门有多快。\n时间短，拨弦开头更清楚。\n时间长，起音更柔和，也可能削弱快速拨弦的开头。"
+msgstr "琴声超过门限后，决定开门有多快。\n时间短，拨弦开头更清楚。\n时间长，起音更柔和，也可能削弱快速拨弦的开头。"
+
+msgid "琴声降到门限以下后，决定关门有多快。\n时间短，停音干净，但尾音可能被截短。\n时间长，尾音更自然，底噪也会多留一会儿。"
+msgstr "琴声降到门限以下后，决定关门有多快。\n时间短，停音干净，但尾音可能被截短。\n时间长，尾音更自然，底噪也会多留一会儿。"
+
+msgid "正在准备谱面…"
+msgstr "正在准备谱面…"
+
+msgid "无法启动谱面加载。"
+msgstr "无法启动谱面加载。"
+
+msgid "无法加载谱面数据，请重新导入这首曲目。"
+msgstr "无法加载谱面数据，请重新导入这首曲目。"
+
+msgid "8-bit 合成"
+msgstr "8-bit 合成"
+
+msgid "波形"
+msgstr "波形"
+
+msgid "八度"
+msgstr "八度"
+
+msgid "方波 50%"
+msgstr "方波 50%"
+
+msgid "方波 25%"
+msgstr "方波 25%"
+
+msgid "三角波"
+msgstr "三角波"
+
+msgid "将吉他输入转换为芯片合成音色，可同时保留最多六个不同音高。\n选择 50% 方波、较细亮的 25% 方波或柔和的三角波。\n每个音独立合成；清晰琴声更利于分离和弦，较弱音和强泛音仍可能有歧义。"
+msgstr "将吉他输入转换为芯片合成音色，可同时保留最多六个不同音高。\n选择 50% 方波、较细亮的 25% 方波或柔和的三角波。\n每个音独立合成；清晰琴声更利于分离和弦，较弱音和强泛音仍可能有歧义。"
+
+msgid "改变合成音的音区。\n−1 比输入低一个八度，0 保持原音高，+1 高一个八度。"
+msgstr "改变合成音的音区。\n−1 比输入低一个八度，0 保持原音高，+1 高一个八度。"
+
+msgid "调整原始琴声与芯片音的比例。\n0 只有原始琴声，1 只有芯片合成音。"
+msgstr "调整原始琴声与芯片音的比例。\n0 只有原始琴声，1 只有芯片合成音。"
+
+msgid "设备已打开，正在等待输入音频…"
+msgstr "设备已打开，正在等待输入音频…"
+
+msgid "吉他输入设备已断开或不可用。请重新连接，在设置中刷新设备并重试采集。"
+msgstr "吉他输入设备已断开或不可用。请重新连接，在设置中刷新设备并重试采集。"
+
+msgid "吉他输入缓冲区溢出，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "吉他输入缓冲区溢出，采集已停止。请在设置中刷新设备并重试采集。"
+
+msgid "吉他输入设备配置已改变。请在设置中刷新设备并重试采集。"
+msgstr "吉他输入设备配置已改变。请在设置中刷新设备并重试采集。"
+
+msgid "吉他输入读取失败，采集已停止。请检查设备连接或占用，在设置中刷新并重试。"
+msgstr "吉他输入读取失败，采集已停止。请检查设备连接或占用，在设置中刷新并重试。"
+
+msgid "吉他输入的样本或时间信息不连续，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "吉他输入的样本或时间信息不连续，采集已停止。请在设置中刷新设备并重试采集。"
+
+msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "吉他输入的样本或时间信息无法确认连续，采集已停止。请在设置中刷新设备并重试采集。"
+
+msgid "吉他输入设备读取失败，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "吉他输入设备读取失败，采集已停止。请在设置中刷新设备并重试采集。"
+
+msgid "原吉他输入设备尚未找到。请重新连接后刷新；若设备标识已改变，请手动选择。"
+msgstr "原吉他输入设备尚未找到。请重新连接后刷新；若设备标识已改变，请手动选择。"
+
+msgid "重新连接"
+msgstr "重新连接"
+
+msgid "伴奏文件配置无效，请将 backing_audio 设为曲包内的相对文件名。"
+msgstr "伴奏文件配置无效，请将 backing_audio 设为曲包内的相对文件名。"
+
+msgid "伴奏文件必须位于当前曲包内，请使用相对路径。"
+msgstr "伴奏文件必须位于当前曲包内，请使用相对路径。"
+
+msgid "伴奏文件格式不受支持，请使用 WAV、OGG、MP3、FLAC 或 M4A。"
+msgstr "伴奏文件格式不受支持，请使用 WAV、OGG、MP3、FLAC 或 M4A。"
+
+msgid "指定的伴奏文件不存在：%s"
+msgstr "指定的伴奏文件不存在：%s"
+
+msgid "当前输入配置无法播放吉他声音。"
+msgstr "当前输入配置无法播放吉他声音。"
+
+msgid "请先开启输入，再打开吉他声音。"
+msgstr "请先开启输入，再打开吉他声音。"
+
+msgid "吉他声音的输出配置无效。"
+msgstr "吉他声音的输出配置无效。"
+
+msgid "吉他声音已中断，请检查声音输出设备。"
+msgstr "吉他声音已中断，请检查声音输出设备。"
+
+msgid "无法播放吉他声音（%s），请检查声音输出设备。"
+msgstr "无法播放吉他声音（%s），请检查声音输出设备。"
+
+msgid "无法打开声音输出设备（Core Audio %s）。"
+msgstr "无法打开声音输出设备（Core Audio %s）。"
+
+msgid "声音输出设备不可用。"
+msgstr "声音输出设备不可用。"
+
+msgid "所选声音输出设备不可用。"
+msgstr "所选声音输出设备不可用。"
+
+msgid "无法准备吉他声音输出。"
+msgstr "无法准备吉他声音输出。"
+
+msgid "请先开启输入，再检查输出设备和吉他音量。"
+msgstr "请先开启输入，再检查输出设备和吉他音量。"
+
+msgid "恢复全部音轨的原谱音量，保留音轨开关"
+msgstr "恢复全部音轨的原谱音量，保留音轨开关"
+
+msgid "恢复原谱音量，保留音轨开关"
+msgstr "恢复原谱音量，保留音轨开关"
+
+msgid "启动采集"
+msgstr "启动采集"
+
+msgid "采集底噪"
+msgstr "采集底噪"
+
+msgid "安静 2 秒，采集一次当前底噪并更新门限。"
+msgstr "安静 2 秒，采集一次当前底噪并更新门限。"
+
+msgid "自动跟踪底噪"
+msgstr "自动跟踪底噪"
+
+msgid "勾选后先安静采集 2 秒，随后持续跟踪底噪变化。"
+msgstr "勾选后先安静采集 2 秒，随后持续跟踪底噪变化。"
+
+msgid "自动门限在底噪上增加的余量。调高会更严格，调低会保留轻拨和尾音。"
+msgstr "自动门限在底噪上增加的余量。调高会更严格，调低会保留轻拨和尾音。"
+
+msgid "底噪 — dBFS"
+msgstr "底噪 — dBFS"
+
+msgid "实际门限 — dBFS"
+msgstr "实际门限 — dBFS"
+
+msgid "请安静 · 剩余 %.1f 秒"
+msgstr "请安静 · 剩余 %.1f 秒"
+
+msgid "底噪 %.1f dBFS"
+msgstr "底噪 %.1f dBFS"
+
+msgid "实际门限 %.1f dBFS"
+msgstr "实际门限 %.1f dBFS"
+
+msgid "输入端音量"
+msgstr "输入电平"
+
+msgid "降噪"
+msgstr "降噪"
+
+msgid "降噪量"
+msgstr "降噪量"
+
+msgid "灵敏度"
+msgstr "灵敏度"
+
+msgid "音色保护"
+msgstr "音色保护"
+
+msgid "降低噪声样本中识别出的频率成分，弹奏期间也会处理。\n数值越大，底噪越低，但过高可能损失细节。\n此踏板增加约 11 毫秒算法延迟；旁通可跳过。"
+msgstr "降低噪声样本中识别出的频率成分，弹奏期间也会处理。\n数值越大，底噪越低，但过高可能损失细节。\n此踏板增加约 11 毫秒算法延迟；旁通可跳过。"
+
+msgid "调整采集噪声谱的判断门槛。\n调高会更积极降噪，也更容易影响轻音。\n调低更保守，保留较多原声细节。"
+msgstr "调整采集噪声谱的判断门槛。\n调高会更积极降噪，也更容易影响轻音。\n调低更保守，保留较多原声细节。"
+
+msgid "保护拨弦开头和能够掩盖底噪的音乐成分。\n调高更偏向保留音色，可能留下较多噪声。\n调低会加强处理，但可能让声音不够自然。"
+msgstr "保护拨弦开头和能够掩盖底噪的音乐成分。\n调高更偏向保留音色，可能留下较多噪声。\n调低会加强处理，但可能让声音不够自然。"
+
+msgid "采集底噪（2秒）"
+msgstr "采集底噪（2秒）"
+
+msgid "保持安静 2 秒，采集噪声特征；采集时不要弹奏。"
+msgstr "保持安静 2 秒，采集噪声特征；采集时不要弹奏。"
+
+msgid "只在接近已采底噪的安静片段更新。需要先采集底噪；突增的噪声请重新采集。"
+msgstr "只在接近已采底噪的安静片段更新。需要先采集底噪；突增的噪声请重新采集。"
+
+msgid "先采集底噪，再开始弹奏。"
+msgstr "先采集底噪，再开始弹奏。"
+
+msgid "拍号"
+msgstr "拍号"
+
+msgid "细分"
+msgstr "细分"
+
+msgid "重音"
+msgstr "重音"
+
+msgid "轻点测速"
+msgstr "轻点测速"
+
+msgid "每拍"
+msgstr "每拍"
+
+msgid "二等分"
+msgstr "二等分"
+
+msgid "三连音"
+msgstr "三连音"
+
+msgid "四等分"
+msgstr "四等分"
+
+msgid "摇摆 2:1"
+msgstr "摇摆 2:1"
+
+msgid "静音"
+msgstr "静音"
+
+msgid "弱"
+msgstr "弱"
+
+msgid "次强"
+msgstr "次强"
+
+msgid "强"
+msgstr "强"
+
+msgid "重置重音"
+msgstr "重置重音"
+
+msgid "速度按四分音符计"
+msgstr "速度按四分音符计"
+
+msgid "试听"
+msgstr "试听"
+
+msgid "停止"
+msgstr "停止"
+
+msgid "按四分音符连续轻点至少五次，测得速度。"
+msgstr "按四分音符连续轻点至少五次，测得速度。"
+
+msgid "恢复当前拍号的默认重音"
+msgstr "恢复当前拍号的默认重音"
+
+msgid "第 %d 拍：%s。点击切换重音。"
+msgstr "第 %d 拍：%s。点击切换重音。"
+
+msgid "开发版 · %s"
+msgstr "开发版 · %s"
+
+msgid "识别引擎 %s"
+msgstr "识别引擎 %s"
+
+msgid "开发版"
+msgstr "开发版"
+
+msgid "谁在做这个游戏"
+msgstr "谁在做这个游戏"
+
+msgid "需求、架构和功能设计、测试反馈，还有反复打磨细节，主要由我来做。代码和素材主要通过 AI 辅助开发完成，使用最多的是 ChatGPT，DeepSeek 也参与了极少量的轻量开发。现成素材和开源组件的来源列在下面。"
+msgstr "需求、架构和功能设计、测试反馈，还有反复打磨细节，主要由我来做。代码和素材主要通过 AI 辅助开发完成，使用最多的是 ChatGPT，DeepSeek 也参与了极少量的轻量开发。现成素材和开源组件的来源列在下面。"
+
+msgid "以后怎么发布"
+msgstr "以后怎么发布"
+
+msgid "我计划把整理好的、有权授权的项目代码以 MIT 许可证公开，并提供免费版本。目前游戏尚未开源；之后会从现在的私有开发仓库里分离出一个单独的公开仓库。"
+msgstr "我计划把整理好的、有权授权的项目代码以 MIT 许可证公开，并提供免费版本。目前游戏尚未开源；之后会从现在的私有开发仓库里分离出一个单独的公开仓库。"
+
+msgid "我也计划在 Steam 上销售这个游戏，支持我继续开发，也尽量分担一些开发成本。同一个版本在免费渠道和 Steam 上的游戏功能会完全相同。GitHub 会跟着平时的开发更新，可能更早，但不一定稳定；Steam 则会在我觉得适合发布时更新一个小版本，进度可能稍晚一些。"
+msgstr "我也计划在 Steam 上销售这个游戏，支持我继续开发，也尽量分担一些开发成本。同一个版本在免费渠道和 Steam 上的游戏功能会完全相同。GitHub 会跟着平时的开发更新，可能更早，但不一定稳定；Steam 则会在我觉得适合发布时更新一个小版本，进度可能稍晚一些。"
+
+msgid "如果你用这个项目做出了商业产品，也欢迎自愿回馈，帮我分担一些开发成本。支持完全自愿，不影响你按许可证使用代码。第三方素材和组件仍按各自的许可使用。"
+msgstr "如果你用这个项目做出了商业产品，也欢迎自愿回馈，帮我分担一些开发成本。支持完全自愿，不影响你按许可证使用代码。第三方素材和组件仍按各自的许可使用。"
+
+msgid "问题反馈 · GitHub Issues"
+msgstr "问题反馈 · GitHub Issues"
+
+msgid "公开仓库准备中"
+msgstr "公开仓库准备中"
+
+msgid "素材与开源致谢"
+msgstr "素材与开源致谢"
+
+msgid "感谢这些作者与项目。第三方内容保留各自许可；来源与发行范围仍在逐步整理。"
+msgstr "感谢这些作者与项目。第三方内容保留各自许可；来源与发行范围仍在逐步整理。"
+
+msgid "引擎与组件"
+msgstr "引擎与组件"
+
+msgid "声音与效果"
+msgstr "声音与效果"
+
+msgid "舞台与美术"
+msgstr "舞台与美术"
+
+msgid "声音与设备"
+msgstr "声音与设备"
+
+msgid "音频设备"
+msgstr "音频设备"
+
+msgid "总音量"
+msgstr "总音量"
+
+msgid "恢复默认音量"
+msgstr "恢复默认音量"
+
+msgid "恢复默认设置"
+msgstr "恢复默认设置"
+
+msgid "无法保存默认设置。"
+msgstr "无法保存默认设置。"
+
+msgid "已恢复默认设置。"
+msgstr "已恢复默认设置。"
+
+msgid "伴奏"
+msgstr "伴奏"
+
+msgid "游戏"
+msgstr "游戏"
+
+msgid "界面"
+msgstr "界面"
+
+msgid "高级"
+msgstr "高级"
+
+msgid "关于"
+msgstr "关于"
+
+msgid "输入通道"
+msgstr "输入通道"
+
+msgid "输入格式"
+msgstr "输入格式"
+
+msgid "输入校准"
+msgstr "输入校准"
+
+msgid "声音输出"
+msgstr "声音输出"
+
+msgid "界面颜色"
+msgstr "界面颜色"
+
+msgid "输入分析"
+msgstr "输入分析"
+
+msgid "节拍器"
+msgstr "节拍器"
+
+msgid "越大越宽松，重新开始后生效。\n近似窗口：PERFECT ±%.0f ms，GOOD ±%.0f ms，最外层接受 ±%.0f ms。不是 Rocksmith 官方判定数据。"
+msgstr "越大越宽松，重新开始后生效。\n近似窗口：PERFECT ±%.0f ms，GOOD ±%.0f ms，最外层接受 ±%.0f ms。不是 Rocksmith 官方判定数据。"
+
+msgid "作者 · %s"
+msgstr "作者 · %s"
+
+msgid "制作人员"
+msgstr "制作人员"
+
+msgid "游戏设计"
+msgstr "游戏设计"
+
+msgid "程序"
+msgstr "程序"
+
+msgid "美术"
+msgstr "美术"
+
+msgid "音频引擎"
+msgstr "音频引擎"
+
+msgid "测试"
+msgstr "测试"
+
+msgid "%s（少量辅助）"
+msgstr "%s（少量辅助）"
+
+msgid "素材来源"
+msgstr "素材来源"
+
+msgid "显示模式"
+msgstr "显示模式"
+
+msgid "窗口模式"
+msgstr "窗口模式"
+
+msgid "全屏模式"
+msgstr "全屏模式"
+
+msgid "背景视频"
+msgstr "背景视频"
+
+msgid "爵士酒吧"
+msgstr "爵士酒吧"
+
+msgid "排练棚"
+msgstr "排练棚"
+
+msgid "吉他1"
+msgstr "吉他1"
+
+msgid "吉他2"
+msgstr "吉他2"
+
+msgid "Windows 拒绝访问吉他输入。请在系统的麦克风隐私设置中允许桌面应用访问，再刷新设备并重试采集。"
+msgstr "Windows 拒绝访问吉他输入。请在系统的麦克风隐私设置中允许桌面应用访问，再刷新设备并重试采集。"
+
+msgid "吉他输入设备正被其他应用独占。请关闭占用设备的应用，再刷新设备并重试采集。"
+msgstr "吉他输入设备正被其他应用独占。请关闭占用设备的应用，再刷新设备并重试采集。"
+
+msgid "Windows 不支持该输入设备的当前格式。请检查系统声音设置中的设备默认格式，再刷新设备并重试采集。"
+msgstr "Windows 不支持该输入设备的当前格式。请检查系统声音设置中的设备默认格式，再刷新设备并重试采集。"
+
+msgid "无法打开吉他输入。请检查设备连接、权限和占用，再刷新设备并重试采集。"
+msgstr "无法打开吉他输入。请检查设备连接、权限和占用，再刷新设备并重试采集。"
+
+msgid "界面设计"
+msgstr "界面设计"
+
+msgid "不支持此 MusicXML 文件扩展名。"
+msgstr "不支持此 MusicXML 文件扩展名。"
+
+msgid "MusicXML 曲谱无法解析，文件可能损坏或包含暂不支持的记谱。"
+msgstr "MusicXML 曲谱无法解析，文件可能损坏或包含暂不支持的记谱。"
+
+msgid "MusicXML 导入未生成有效曲谱。"
+msgstr "MusicXML 导入未生成有效曲谱。"
+
+msgid "谱面数据未加载，请返回曲库重新选择这首曲目。"
+msgstr "谱面数据未加载，请返回曲库重新选择这首曲目。"
+
+msgid "作者"
+msgstr "作者"
+
+msgid "Gugu Groove 玩家存档"
+msgstr "Gugu Groove 玩家存档"
+
+msgid "删除玩家及其本地生涯记录？"
+msgstr "删除玩家及其本地生涯记录？"
+
+msgid "热身"
+msgstr "热身"
+
+msgid "图片"
+msgstr "图片"
+
+msgctxt "home menu"
+msgid "开始游戏"
+msgstr "开始游戏"
+
+msgid "确定退出"
+msgstr "确定退出"
+
+msgctxt "home menu"
+msgid "音频实验室"
+msgstr "工具"
+
+msgctxt "home menu"
+msgid "延迟校准"
+msgstr "延迟校准"
+
+msgid "第 4 弦 · 上一步"
+msgstr "第 4 弦 · 上一步"
+
+msgctxt "home menu"
+msgid "调音器"
+msgstr "调音器"
+
+msgctxt "home menu"
+msgid "设置"
+msgstr "设置"
+
+msgid "第 6 弦 · %s"
+msgstr "第 6 弦 · %s"
+
+msgctxt "home menu"
+msgid "退出游戏"
+msgstr "退出游戏"
+
+msgid "上一个"
+msgstr "上一个"
+
+msgid "下一个"
+msgstr "下一个"
+
+msgid "再来一次"
+msgstr "再来一次"
+
+msgid "开始校准"
+msgstr "开始校准"
+
+msgid "开始跟弹"
+msgstr "开始跟弹"
+
+msgid "恢复默认 BPM"
+msgstr "恢复默认 BPM"
+
+msgid "确定"
+msgstr "确定"
+
+msgid "继续"
+msgstr "继续"
+
+msgid "返回校准"
+msgstr "返回校准"
+
+# Player archive conflict handling
+
+msgid "存档存在未处理的差异，两方数据均已保留，请在玩家页面选择。"
+msgstr "存档存在未处理的差异，两方数据均已保留，请在玩家页面选择。"
+
+msgid "未保存版本无法读取，已保留原文件：%s"
+msgstr "未保存版本无法读取，已保留原文件：%s"
+
+msgid "没有可处理的存档差异。"
+msgstr "没有可处理的存档差异。"
+
+msgid "磁盘存档再次变化，两方均已保留，请重新确认。"
+msgstr "磁盘存档再次变化，两方均已保留，请重新确认。"
+
+msgid "已保存处理结果，待处理副本仍保留：%s"
+msgstr "已保存处理结果，待处理副本仍保留：%s"
+
+msgid "无法保留另一份存档，未替换原文件。"
+msgstr "无法保留另一份存档，未替换原文件。"
+
+msgid "另一游戏正在保存该玩家，请稍后重试。"
+msgstr "另一游戏正在保存该玩家，请稍后重试。"
+
+msgid "player.save_conflict.title"
+msgstr "存档需要确认"
+
+msgid "player.save_conflict.archive"
+msgstr "存档"
+
+msgid "player.save_conflict.time"
+msgstr "保存时间"
+
+msgid "player.save_conflict.existing"
+msgstr "电脑上已有的存档"
+
+msgid "player.save_conflict.pending"
+msgstr "游戏这次要保存的版本"
+
+msgid "player.save_conflict.body"
+msgstr "新成绩通常会自动加入存档。这次，两份存档里的已有成绩或玩家资料对不上，游戏需要你确认怎么处理。两份都已保留。"
+
+msgid "player.save_conflict.merge"
+msgstr "合并到当前玩家"
+
+msgid "player.save_conflict.copy"
+msgstr "另存为新玩家"
+
+msgid "player.save_conflict.later"
+msgstr "稍后处理"
+
+msgid "player.save_conflict.unknown_time"
+msgstr "时间未知"
+
+msgid "玩家存档发生变化"
+msgstr "玩家存档发生变化"
+
+msgid "磁盘存档与待保存版本存在差异，两方均已保留。覆盖将采用待保存版本，并另存磁盘原件；另存新玩家将保留现有玩家，并保存待保存版本。取消后可稍后处理。"
+msgstr "磁盘存档与待保存版本存在差异，两方均已保留。覆盖将采用待保存版本，并另存磁盘原件；另存新玩家将保留现有玩家，并保存待保存版本。取消后可稍后处理。"
+
+msgid "同一演奏记录或玩家信息存在差异，无法直接合并。请选择覆盖或另存。"
+msgstr "同一演奏记录或玩家信息存在差异，无法直接合并。请选择覆盖或另存。"
+
+msgid "合并演奏记录"
+msgstr "合并演奏记录"
+
+msgid "已存在同一玩家的存档。可合并互不冲突的演奏记录；覆盖将采用导入版本，另存将建立独立玩家。"
+msgstr "已存在同一玩家的存档。可合并互不冲突的演奏记录；覆盖将采用导入版本，另存将建立独立玩家。"
+
+# Onboarding guitar techniques
+
+msgid "读懂特殊音符"
+msgstr "读懂特殊音符"
+
+msgid "这些是六线谱上的技巧提示。选择下方的技巧，看它在游戏里怎样出现。"
+msgstr "这些是六线谱上的技巧提示。选择下方的技巧，看它在游戏里怎样出现。"
+
+msgid "滑弦"
+msgstr "滑弦"
+
+msgid "击弦"
+msgstr "击弦"
+
+msgid "勾弦"
+msgstr "勾弦"
+
+msgid "推弦"
+msgstr "推弦"
+
+msgid "揉弦"
+msgstr "揉弦"
+
+msgid "闷音"
+msgstr "闷音"
+
+msgid "泛音"
+msgstr "泛音"
+
+msgid "死音"
+msgstr "哑音"
+
+msgid "让音延续"
+msgstr "让音延续"
+
+msgid "沿同一根弦滑到目标品，途中保持按弦。"
+msgstr "沿同一根弦滑到目标品，途中保持按弦。"
+
+msgid "拨响第一个音，再用按弦手敲到较高品。"
+msgstr "拨响第一个音，再用按弦手敲到较高品。"
+
+msgid "先按住两个品，拨响后用按弦手勾离高品，让低品发声。"
+msgstr "先按住同一弦上的两个品位。拨响高音后，用手指勾离高品，带出低音。"
+
+msgid "拨响后把琴弦推向一侧，让音高升高。"
+msgstr "拨响后把琴弦推向一侧，让音高升高。"
+
+msgid "按住音符，轻轻来回摆动琴弦，让音高起伏。"
+msgstr "按住音符，轻轻来回摆动琴弦，让音高起伏。"
+
+msgid "拨弦时用拨弦手掌根轻贴琴桥，让声音短而闷。"
+msgstr "将拨弦手的掌根轻搭在靠近琴桥的琴弦上，再拨弦，让声音短而闷。"
+
+msgid "以自然泛音为例：轻触品丝正上方，拨弦后放开。"
+msgstr "以自然泛音为例：轻触品丝正上方，拨弦后放开。"
+
+msgid "用按弦手轻搭琴弦再拨，弹出没有固定音高的短音。"
+msgstr "用按弦手轻搭琴弦，别压到品丝上，再拨出没有明确音高的短音。"
+
+msgid "拨响后保持按弦，继续让琴弦振动。"
+msgstr "拨响后保持按弦，继续让琴弦振动。"
+
+#. An explicit setting. Resolve the OS language at startup and fall back to English.
+msgid "locale.follow_system"
+msgstr "跟随系统"
+
+msgid "notation.note_names"
+msgstr "音名"
+
+msgid "notation.letter_names"
+msgstr "字母音名（C D E）"
+
+msgid "notation.fixed_do"
+msgstr "固定唱名（Do Re Mi）"
+
+msgid "notation.finnish_names"
+msgstr "芬兰式（H／B）"
+
+msgid "notation.accidentals"
+msgstr "升降号"
+
+msgid "notation.accidentals_music"
+msgstr "音乐符号（♯ ♭）"
+
+msgid "notation.accidentals_ascii"
+msgstr "纯文本（# b）"
+
+#. Display only. Written score and saved MIDI values are unaffected.
+msgid "notation.display_hint"
+msgstr "用于调音器、工具和调弦读数。谱内原有记号照常显示。"
+
+#. {pitch} is the localized name of MIDI 69, never the text of an imported score.
+msgid "tuner.reference_pitch"
+msgstr "基准音 {pitch} = 440 Hz"
+
+#. Open first (thinnest) string. {pitch} is the localized name of MIDI 64.
+msgid "calibration.open_first"
+msgstr "第 1 弦空弦（{pitch}）"
+
+#. Chord search. {major} and {minor} use the selected note-name system; case distinguishes the qualities.
+msgid "chords.search_syntax"
+msgstr "区分大小写，例如 {major} 或 {minor}。"
+
+msgid "library.items"
+msgid_plural "library.items.other"
+msgstr[0] "{count} 个项目"
+
+msgid "library.songs"
+msgid_plural "library.songs.other"
+msgstr[0] "{count} 首曲目"
+
+msgid "library.collection_tracks"
+msgid_plural "library.collection_tracks.other"
+msgstr[0] "曲集 · {count} 首曲目"
+
+msgid "library.unreadable"
+msgid_plural "library.unreadable.other"
+msgstr[0] "有 {count} 个文件无法读取"
+
+#. {code} is an invariant English issue identifier, for example MIDI_HEADER.
+msgid "issue.with_code"
+msgstr "{message}（{code}）"
+
+#. {file} is an original path or filename. Never alter its punctuation.
+msgid "library.issue_file"
+msgstr "{file}：{message}"
+
+msgid "audio.capture.retry"
+msgstr "吉他输入已停止。检查连接后，在设置中刷新设备并重试。"
+
+msgid "audio.engine.retry"
+msgstr "音频引擎出错。请重新打开游戏。"
+
+msgid "score.unsupported_format"
+msgstr "不支持这个谱面文件。请导出为 MIDI、Guitar Pro 或 MusicXML。"
+
+msgid "library.folder_unreadable"
+msgstr "无法读取曲谱文件夹。请检查访问权限。"
+
+msgid "library.file_exists"
+msgstr "已有同名文件。请重命名要导入的文件后再试。"
+
+msgid "library.copy_failed"
+msgstr "无法复制文件。请检查目标文件夹是否可写。"
+
+msgid "library.add_scores"
+msgstr "添加曲谱"
+
+msgid "library.score_filter"
+msgstr "支持的曲谱"
+
+msgid "library.import_hint"
+msgstr "点击「添加曲谱」，或将 MIDI、Guitar Pro、MusicXML 文件拖到这里。"
+
+msgid "exercise.open_strings.description"
+msgstr "从一弦到六弦，每根空弦弹四拍。练习听辨音高和换弦。"
+
+msgid "exercise.chromatic.description"
+msgstr "每根弦连弹四个品位，逐把上移，每把反向换弦。到第 12–15 品后，按原路返回。"
+
+msgid "exercise.finger_patterns.description"
+msgstr "每根弦依次弹 1234、4321、1434、2434。逐把上移，每把反向换弦，弹完第 12–15 品结束。"
+
+msgid "exercise.twinkle.description"
+msgstr "用《小星星》的旋律练习单音。注意反复的乐句和句末较长的音。"
+
+msgid "exercise.ode.description"
+msgstr "用《欢乐颂》主题练习单音换把，依次弹 C、F、A 大调。利用段落间的空拍移手。"
+
+msgid "上一步"
+msgstr "上一步"
+
+msgid "主题"
+msgstr "主题"
+
+msgid "导入主题包"
+msgstr "导入主题包"
+
+msgid "背景播放"
+msgstr "背景播放"
+
+msgid "随机播放"
+msgstr "随机播放"
+
+msgid "按顺序播放"
+msgstr "按顺序播放"
+
+#, c-format
+msgid "视频 %d"
+msgstr "视频 %d"
+
+msgid "正在导入主题包…"
+msgstr "正在导入主题包…"
+
+#, c-format
+msgid "已导入：%s"
+msgstr "已导入：%s"
+
+msgid "无法读取主题包。"
+msgstr "无法读取主题包。"
+
+msgid "主题包包含不支持的文件或路径。"
+msgstr "主题包包含不支持的文件或路径。"
+
+msgid "主题包清单无效。"
+msgstr "主题包清单无效。"
+
+msgid "主题包的界面风格无效。"
+msgstr "主题包的界面风格无效。"
+
+msgid "主题包背景视频无效或包含音轨。"
+msgstr "主题包背景视频无效或包含音轨。"
+
+msgid "无法安装主题包。"
+msgstr "无法安装主题包。"
+
+msgid "主题包的界面配置无效。"
+msgstr "主题包的界面配置无效。"
+
+msgid "主题包的界面图片无法读取。"
+msgstr "主题包的界面图片无法读取。"
+
+msgid "主题包的界面布局无效。"
+msgstr "主题包的界面布局无效。"
+
+#. Hover hint for the Import theme pack button in Settings.
+msgid "theme_pack.import_hint"
+msgstr "选择 ZIP 格式的主题包。\n包内至少需要一套界面风格和一个无声 OGV 背景视频。\n导入成功后会自动应用该主题。"
+
+msgid "recording.once"
+msgstr "录制本次音频"
+
+msgid "recording.once.prep_hint"
+msgstr "只保存 WAV 音频\n勾选后只录制本次演奏，开始前可以取消。\n录音保存到 {folder}"
+
+msgid "recording.once.game_hint"
+msgstr "只保存 WAV 音频\n取消勾选会停止录音并保存已录部分。暂停时勾选，继续后开始录音。\n录音保存到 {folder}"
+
+msgid "recording.once.replay_hint"
+msgstr "只保存 WAV 音频\n勾选后，点击「再来一次」会录制下一局。\n录音保存到 {folder}"
+
+msgid "recording.folder_hint"
+msgstr "录音文件夹\n{folder}"
+
+msgid "judgment.style.label"
+msgstr "判定文字样式"
+
+msgid "judgment.style.a"
+msgstr "细描边"
+
+msgid "judgment.style.b"
+msgstr "粗描边"
+
+msgid "judgment.style.c"
+msgstr "柔和光晕"
+
+msgid "recording.developer.locked_hint"
+msgstr "开发录音已开启。请到「设置 → 高级 → 开发录音」关闭。\n录音保存到 {folder}"
+
+msgid "recording.engine_update"
+msgstr "当前音频引擎不支持纯音频录制。请更新音频引擎后重新打开游戏。"
+
+msgid "midi.fingering.edit"
+msgstr "编辑弦品"
+
+msgid "midi.fingering.help"
+msgstr "点选谱上的音符，再点击灰色品数更换弦位。"
+
+msgid "midi.fingering.position"
+msgstr "{current} / {total}"
+
+msgid "midi.fingering.current"
+msgstr "{note} · 第 {string} 弦 {fret} 品"
+
+msgid "midi.fingering.saved"
+msgstr "弦品已保存"
+
+msgid "midi.fingering.unsaved"
+msgstr "弦品改动尚未保存。"
+
+msgid "midi.fingering.discard"
+msgstr "放弃改动"
+
+msgid "midi.fingering.next"
+msgstr "下一个音符"
+
+msgid "midi.fingering.reload_failed"
+msgstr "弦品已保存。请返回曲库重新打开曲谱。"
+
+msgid "曲谱文件已更改，请重新打开后再保存。"
+msgstr "曲谱文件已更改，请重新打开后再保存。"
+
+msgid "此弦品无法用于所选音符。"
+msgstr "此弦品无法用于所选音符。"
+
+msgid "无法保存弦品，请确认曲谱文件可写。"
+msgstr "无法保存弦品，请确认曲谱文件可写。"
+
+msgid "editor.title"
+msgstr "曲谱编辑器"
+
+msgid "editor.open_error"
+msgstr "无法打开曲谱。"
+
+msgid "score_editor_open"
+msgstr "打开曲谱"
+
+msgid "score_editor_trial"
+msgstr "试弹"
+
+msgid "score_editor_empty"
+msgstr "打开或新建曲谱。"
+
+msgid "score_editor_export"
+msgstr "导出单曲"
+
+msgid "score_editor.export_collection"
+msgstr "导出曲集"
+
+msgid "score_editor.collection_import"
+msgstr "导入曲集"
+
+msgid "score_editor.collection_invalid"
+msgstr "曲集压缩包无效或不受支持。"
+
+msgid "score_editor.collection_conflict"
+msgstr "曲库里已有「{name}」。"
+
+msgid "score_editor.collection_overwrite"
+msgstr "覆盖曲集"
+
+msgid "score_editor.collection_save_as"
+msgstr "另存为新曲集"
+
+msgid "score_editor.collection_name"
+msgstr "新曲集名称"
+
+msgid "editor.archive.zip_filter"
+msgstr "曲集压缩包（ZIP）"
+
+msgid "editor.archive.exported"
+msgstr "曲集压缩包已导出。"
+
+msgid "editor.metadata.default"
+msgstr "默认资料"
+
+msgid "editor.metadata.language"
+msgstr "资料语言"
+
+msgid "editor.metadata.title"
+msgstr "曲名"
+
+msgid "editor.metadata.artist"
+msgstr "艺人"
+
+msgid "editor.metadata.album"
+msgstr "专辑"
+
+msgid "editor.metadata.genre"
+msgstr "曲风"
+
+msgid "editor.metadata.saved"
+msgstr "曲目信息已保存。"
+
+msgid "editor.metadata.unsaved"
+msgstr "放弃未保存的曲目信息？"
+
+msgid "editor.metadata.read_error"
+msgstr "无法读取曲目信息文件。请检查文件内容后重试。"
+
+msgid "editor.metadata.write_error"
+msgstr "无法保存更改。请检查文件夹是否可写。"
+
+msgid "editor.metadata.changed"
+msgstr "文件已被修改。请重新打开后再保存。"
+
+msgid "editor.notes.title"
+msgstr "编辑音符"
+
+msgid "editor.notes.new"
+msgstr "新建曲谱"
+
+msgid "editor.notes.insert"
+msgstr "插入音符"
+
+msgid "editor.notes.remove"
+msgstr "删除音符"
+
+msgid "editor.notes.rest"
+msgstr "休止符"
+
+msgid "editor.notes.quarter"
+msgstr "四分音符"
+
+msgid "editor.notes.eighth"
+msgstr "八分音符"
+
+msgid "editor.notes.sixteenth"
+msgstr "十六分音符"
+
+msgid "editor.notes.half"
+msgstr "二分音符"
+
+msgid "editor.notes.whole"
+msgstr "全音符"
+
+msgid "editor.notes.pitch"
+msgstr "音高"
+
+msgid "editor.notes.length"
+msgstr "时值"
+
+msgid "editor.notes.format"
+msgstr "保存格式"
+
+msgid "editor.notes.discard"
+msgstr "放弃未保存的曲谱改动？"
+
+msgid "editor.notes.saved"
+msgstr "曲谱已保存。"
+
+msgid "editor.notes.new_record_warning"
+msgstr "原谱共 {total} 个音符，已改动 {changed} 个。保存后将建立新的成绩版本。能确认未改动的音轨保留原成绩。"
+
+msgid "editor.musicxml.unsupported"
+msgstr "此乐谱无法安全地直接编辑。"
+
+msgid "editor.musicxml.read_error"
+msgstr "无法读取 MusicXML 文件。"
+
+msgid "editor.musicxml.pitch_error"
+msgstr "无法将这个音符改成所选音高。"
+
+msgid "editor.musicxml.record_confirmation"
+msgstr "保存为新纪录版本"
+
+msgid "editor.gp.unsupported"
+msgstr "此 Guitar Pro 曲谱无法直接编辑。"
+
+msgid "editor.gp.read_error"
+msgstr "无法读取 Guitar Pro 曲谱。"
+
+msgid "editor.gp.pitch_error"
+msgstr "无法在当前琴弦上安全地使用所选音高。"
+
+msgid "score_editor.draft_invalid"
+msgstr "请输入有效的曲名、速度和音符。"
+
+msgid "score_editor.draft_write_failed"
+msgstr "无法保存新曲谱。"
+
+msgid "score_editor.midi_pitch_overlap"
+msgstr "所选音高与同一 MIDI 通道中正在发声的音符重叠。"
+
+msgid "score_editor.midi_pitch_readonly"
+msgstr "此 MIDI 音符不能安全修改音高。"
+
+msgid "editor.notes.bass"
+msgstr "贝斯"
+
+msgid "editor.notes.keyboard"
+msgstr "键盘"
+
+msgid "editor.notes.drums"
+msgstr "鼓"
+
+msgid "editor.notes.add_track"
+msgstr "添加音轨"
+
+msgid "editor.notes.remove_track"
+msgstr "删除音轨"
+
+msgid "editor.legacy.convert"
+msgstr "另存为 Guitar Pro 7"
+
+msgid "editor.legacy.warning"
+msgstr "会创建一份可编辑的 Guitar Pro 7 副本。转换可能改变部分排版、记号或音色设置。原曲谱会保留。"
+
+msgid "score_editor.draft_fingering_unsupported"
+msgstr "所选格式无法保留这套调弦或弦品。"
+
+msgid "editor.legacy.loss_title"
+msgstr "转换会改变以下内容"
+
+msgid "editor.legacy.loss_layout"
+msgstr "排版以及各轨的调弦标签或和弦图显示"
+
+msgid "editor.legacy.loss_credits"
+msgstr "标题、署名或版权信息"
+
+msgid "editor.legacy.loss_tracks"
+msgstr "音轨名称"
+
+msgid "editor.legacy.loss_written_marks"
+msgstr "谱面文字或歌词"
+
+msgid "editor.legacy.loss_techniques"
+msgstr "演奏技巧标记"
+
+msgid "editor.legacy.loss_mix"
+msgstr "音色、音量或声像等混音设置"
+
+msgid "editor.legacy.loss_embedded_audio"
+msgstr "内嵌音频或其同步点"
+
+msgid "editor.legacy.saved"
+msgstr "Guitar Pro 7 副本已保存。"
+
+msgid "editor.notes.add_tone"
+msgstr "叠加同拍音"
+
+msgid "editor.notes.remove_tone"
+msgstr "删去选中的音"
+
+msgid "editor.notes.select_tone"
+msgstr "选择同拍音"
+
+msgid "editor.notes.chord_unplayable"
+msgstr "当前乐器无法同时弹奏这些音。"
+
+msgid "editor.notes.duration_warning"
+msgstr "这次编辑改变了曲目时长。保存后，新版本无法继承旧成绩。"
+
+msgid "score_editor.midi_tempo_error"
+msgstr "这个速度无法保留原有的变速关系。"
+
+msgid "editor.notes.tuning"
+msgstr "调弦"
+
+msgid "editor.notes.tuning_hint"
+msgstr "从低音弦到高音弦输入音名和八度，以空格分隔。例如 D2 A2 D3 G3 A3 D4。"
+
+msgid "editor.notes.tuning_invalid"
+msgstr "请为每根弦输入一个有效音名和八度。"
+
+msgid "score_editor.draft_tuning_unsupported"
+msgstr "自定义调弦请保存为 Guitar Pro 或 MusicXML。"
+
+msgid "editor.technique.help"
+msgstr "勾选技巧可添加，再点一次可移除。选择「普通音」清除当前音上的技巧。"
+
+msgid "editor.technique.none"
+msgstr "普通音"
+
+msgid "editor.technique.palm_mute"
+msgstr "掌根闷音"
+
+msgid "editor.technique.let_ring"
+msgstr "延音（L.R.）"
+
+msgid "editor.technique.vibrato"
+msgstr "揉弦"
+
+msgid "editor.technique.bend_half"
+msgstr "推弦半音"
+
+msgid "editor.technique.bend_full"
+msgstr "推弦全音"
+
+msgid "editor.technique.natural_harmonic"
+msgstr "自然泛音"
+
+msgid "editor.technique.harmonic_frets"
+msgstr "请先在六线谱上把这个音放在第 5、7 或 12 品。"
+
+msgid "editor.technique.midi_unsupported"
+msgstr "请选择 Guitar Pro 或 MusicXML 保存吉他技巧。"
+
+msgid "editor.notes.meter"
+msgstr "拍号"
+
+msgid "editor.archive.destination"
+msgstr "选择导出方式"
+
+msgid "editor.archive.export_zip"
+msgstr "导出 ZIP"
+
+msgid "editor.archive.copy_to_library"
+msgstr "复制到曲库"
+
+msgid "editor.archive.replace_folder"
+msgstr "覆盖文件夹"
+
+msgid "editor.archive.save_folder_as"
+msgstr "另存为新文件夹"
+
+msgid "editor.archive.folder_name"
+msgstr "新文件夹名称"
+
+msgid "editor.archive.copied_to_library"
+msgstr "已复制到曲库。"
+
+msgid "editor.notes.tempo_recorded_backing"
+msgstr "这首曲谱有录制的伴奏。可在演奏准备页调整速度，保持伴奏和谱面同步。"
+
+msgid "editor.notes.dotted_quarter"
+msgstr "附点四分音符"
+
+msgid "editor.notes.dotted_eighth"
+msgstr "附点八分音符"
+
+msgid "editor.notes.dotted_sixteenth"
+msgstr "附点十六分音符"
+
+msgid "editor.notes.dotted_half"
+msgstr "附点二分音符"
+
+msgid "editor.notes.dotted_whole"
+msgstr "附点全音符"
+
+msgid "editor.technique.hammer_on"
+msgstr "击弦"
+
+msgid "editor.technique.pull_off"
+msgstr "勾弦"
+
+msgid "editor.technique.shift_slide"
+msgstr "换把滑弦（到音再拨）"
+
+msgid "editor.technique.connection_invalid"
+msgstr "要连接的下一个音须在同一根弦上。击弦向高品、勾弦向低品，换把滑弦须换品。"
+
+msgid "editor.track.rename"
+msgstr "重命名音轨"
+
+msgid "editor.track.delete"
+msgstr "删除音轨"
+
+msgid "editor.track.confirm_delete"
+msgstr "删除「{name}」及其中的音符？"
+
+msgid "editor.notes.track_name"
+msgstr "音轨名称"
+
+msgid "editor.layout.tools"
+msgstr "编辑工具"
+
+msgid "editor.layout.undo"
+msgstr "撤销"
+
+msgid "editor.layout.redo"
+msgstr "重做"
+
+msgid "editor.layout.track"
+msgstr "音轨"
+
+msgid "editor.layout.technique"
+msgstr "技巧"
+
+msgid "editor.layout.note_list"
+msgstr "音符列表"
+
+msgid "editor.layout.insert_rest"
+msgstr "在选中的音符后插入休止符"
+
+msgid "editor.layout.tab"
+msgstr "六线谱"
+
+msgid "editor.layout.staff"
+msgstr "五线谱"
+
+msgid "editor.layout.both"
+msgstr "双谱"
+
+msgid "editor.layout.chord_tones"
+msgstr "同拍音"
+
+msgid "editor.layout.add_note"
+msgstr "插入音符"
+
+msgid "editor.open_external"
+msgstr "打开外部曲谱"
+
+msgid "editor.audition.play"
+msgstr "试听"
+
+msgid "editor.audition.stop"
+msgstr "停止试听"
+
+msgid "editor.audition.preparing"
+msgstr "正在准备试听…"
+
+msgid "editor.audition.none"
+msgstr "请先打开曲谱或添加音符。"
+
+msgid "editor.audition.retry"
+msgstr "请稍等片刻再试。"
+
+msgid "editor.audition.error"
+msgstr "无法试听这份曲谱，可再试一次。"
+
+msgid "editor.audition.original"
+msgstr "试听已保存的谱面"
+
+msgid "editor.audition.space"
+msgstr "空格"
+
+msgid "editor.audition.from_start"
+msgstr "从头试听"
+
+msgid "editor.audition.pause"
+msgstr "暂停"
+
+msgid "editor.audition.pause_resume"
+msgstr "暂停或继续试听"
+
+msgid "editor.audition.paused"
+msgstr "试听已暂停"
+
+msgid "editor.shortcuts.adjacent_notes"
+msgstr "选择上一个或下一个起音"
+
+msgid "editor.shortcuts.chord_tones"
+msgstr "在同拍的音符之间切换"
+
+msgid "editor.shortcuts.adjacent_measures"
+msgstr "跳到上一或下一小节"
+
+msgid "editor.goto_measure"
+msgstr "跳到指定小节"
+
+msgid "editor.notes.note_entry"
+msgstr "插入音符"
+
+msgid "editor.notes.note_entry_help"
+msgstr "五线谱上按 A–G 依调号输入。选时值会用于下一个音。按 N 或 Esc 结束输入。也可以点弦输入品位。"
+
+msgid "editor.notes.fret"
+msgstr "品位"
+
+msgid "editor.notes.place_pitch"
+msgstr "↑ / ↓ 移动一个谱位，或点击五线谱放下。Enter 或 Esc 结束移动。"
+
+msgid "editor.notes.occupied"
+msgstr "这里没有足够的空拍。如果需要，可以先释放这个位置。"
+
+msgid "editor.notes.structure_unavailable"
+msgstr "这个位置的记谱结构暂不支持该编辑。"
+
+msgid "editor.notes.preview_unavailable"
+msgstr "暂时无法刷新谱面。可以撤销修改或保存后重新打开。"
+
+msgid "editor.audition.all_tracks"
+msgstr "全部音轨"
+
+msgid "editor.musicxml.rhythm_error"
+msgstr "此处的记谱暂不支持该编辑，或可用休止时值不足。"
+
+msgid "editor.notes.save_before_export"
+msgstr "请先保存曲谱，再导出。"
+
+msgid "editor.notes.dotted"
+msgstr "附点时值"
+
+msgid "editor.workbench.file"
+msgstr "文件"
+
+msgid "editor.workbench.score"
+msgstr "曲谱"
+
+msgid "editor.workbench.track"
+msgstr "音轨"
+
+msgid "editor.workbench.enter_title"
+msgstr "填写曲名后即可保存。"
+
+msgid "editor.repeat.title"
+msgstr "反复记号"
+
+msgid "editor.repeat.measure"
+msgstr "小节范围"
+
+msgid "editor.repeat.start"
+msgstr "起始小节左侧加反复开始线"
+
+msgid "editor.repeat.end"
+msgstr "末尾小节右侧加反复结束线"
+
+msgid "editor.repeat.ending"
+msgstr "跳房子"
+
+msgid "editor.repeat.keep"
+msgstr "保留现有结尾"
+
+msgid "editor.repeat.none"
+msgstr "无"
+
+msgid "editor.repeat.midi"
+msgstr "请用 Guitar Pro 或 MusicXML 保存反复线和跳房子。"
+
+msgid "editor.workbench.open_library"
+msgstr "从曲库打开"
+
+msgid "editor.workbench.untitled"
+msgstr "未命名曲谱"
+
+msgid "editor.workbench.trial_save_first"
+msgstr "请先保存曲谱，再试弹。"
+
+msgid "editor.notes.key"
+msgstr "调性"
+
+msgid "editor.notes.key_major"
+msgstr "{note} 大调"
+
+msgid "editor.notes.key_minor"
+msgstr "{note} 小调"
+
+msgid "editor.notes.standard_tuning"
+msgstr "标准调弦"
+
+msgid "editor.notes.thirty_second"
+msgstr "三十二分音符"
+
+msgid "editor.notes.dotted_thirty_second"
+msgstr "附点三十二分音符"
+
+msgid "editor.notes.strum_midi_unsupported"
+msgstr "要保留扫弦方向，请在格式栏选择 Guitar Pro 或 MusicXML。"
+
+msgid "editor.chord.entry"
+msgstr "和弦"
+
+msgid "editor.chord.frets"
+msgstr "和弦品位 · 低弦至高弦"
+
+msgid "editor.chord.apply"
+msgstr "应用和弦"
+
+msgid "editor.chord.strum"
+msgstr "扫弦方向"
+
+msgid "editor.chord.simultaneous"
+msgstr "同时发声"
+
+msgid "editor.chord.down"
+msgstr "下扫"
+
+msgid "editor.chord.up"
+msgstr "上扫"
+
+msgid "editor.chord.string"
+msgstr "第 {string} 弦"
+
+msgid "editor.chord.invalid"
+msgstr "请为至少两根弦输入有效品位。"
+
+msgid "editor.chord.symbol"
+msgstr "和弦标记"
+
+msgid "editor.chord.select_beat"
+msgstr "选中一个音符或休止符，再给这一拍写和弦名。"
+
+msgid "editor.chord.symbol_invalid"
+msgstr "请输入和弦名，例如 E♭maj7、B♭-7 或 C/G。"
+
+msgid "editor.chord.symbol_midi"
+msgstr "请选择 Guitar Pro 或 MusicXML 格式保存和弦标记。"
+
+msgid "editor.chord.symbol_example"
+msgstr "例如 E♭maj7"
+
+msgid "editor.notes.triplet"
+msgstr "三连音"
+
+msgid "editor.notes.eighth_triplet"
+msgstr "八分三连音 · 每四分音符三等分"
+
+msgid "editor.notes.triplet_incomplete"
+msgstr "每组八分三连音需要在同一小节内填满三个音符或休止符。"
+
+msgid "editor.notes.entry_active"
+msgstr "● 输入中"
+
+msgid "editor.shortcuts.shift_octave"
+msgstr "选中音升／降一个八度"
+
+msgid "editor.notes.octave_range"
+msgstr "此八度超出当前乐器的音域。"
+
+msgid "editor.notes.first_note_hint %s"
+msgstr "先选时值，点「%s」后在五线谱上落音。六线谱可以直接点弦、输入品号。"
+
+msgid "editor.lines.tie"
+msgstr "延音线"
+
+msgid "editor.lines.slur"
+msgstr "圆滑线"
+
+msgid "editor.lines.tie_hint"
+msgstr "连接下一拍的同音；在草稿末尾接写一个同音"
+
+msgid "editor.lines.slur_hint"
+msgstr "选起音，再点末音画乐句弧线；重复操作可移除"
+
+msgid "editor.lines.same_pitch"
+msgstr "延音线需要下一拍有相同音高。"
+
+msgid "editor.lines.choose_first"
+msgstr "点选圆滑线的起音。"
+
+msgid "editor.lines.choose_last"
+msgstr "点选后面的末音，按 Esc 取消。"
+
+msgid "editor.lines.musicxml"
+msgstr "请选择 MusicXML 以完整保留这些连线。"
+
+msgid "editor.accidental.sharp"
+msgstr "升号：升高所选音名半音"
+
+msgid "editor.accidental.flat"
+msgstr "降号：降低所选音名半音"
+
+msgid "editor.accidental.natural"
+msgstr "还原号：把所选音名还原为本位音"
+
+msgid "editor.accidental.musicxml"
+msgstr "请选择 MusicXML 以保留手写的升降记号。"
+
+msgid "editor.marks.position"
+msgstr "把位"
+
+msgid "editor.marks.auto"
+msgstr "自动"
+
+msgid "editor.marks.left_hand"
+msgstr "左手指号"
+
+msgid "editor.marks.circle"
+msgstr "圈弦号"
+
+msgid "editor.marks.position_hint"
+msgstr "从此音起按所选把位配弦。曲首输入会从该把位的低音区开始。"
+
+msgid "editor.marks.finger_hint"
+msgstr "标注所选音的左手指号。0 表示空弦，T 表示拇指。"
+
+msgid "editor.marks.circle_hint"
+msgstr "在所选音下标出实际演奏的弦号。换弦后标记随之更新。"
+
+msgid "editor.marks.fine_hint"
+msgstr "在所选音或休止的末尾标注 Fine（结束）。"
+
+msgid "editor.marks.musicxml"
+msgstr "请保存为 MusicXML 以保留把位、指号、圈弦号和 Fine 标记。"
+
+msgid "editor.marks.fine"
+msgstr "Fine"
+
+msgid "editor.marks.courtesy_hint"
+msgstr "给所选音显示或去除临时升降号的提示括号。音高保持不变。"
+
+msgid "editor.setup.print_tempo"
+msgstr "显示速度记号"
+
+msgid "editor.setup.beams_one"
+msgstr "每拍连梁"
+
+msgid "editor.setup.beams_two"
+msgstr "每两拍连梁"
+
+msgid "editor.setup.print_layout_format"
+msgstr "请使用 MusicXML 保存速度记号显隐和两拍连梁。"
+
+msgid "editor.notes.break_beam"
+msgstr "断开连梁"
+
+msgid "editor.notes.break_beam_hint"
+msgstr "从选中的八分音符另起一组。再点一次，与前一个音重新连梁。"
+
+msgid "editor.rhythm.normal"
+msgstr "普通音头"
+
+msgid "editor.rhythm.slash"
+msgstr "节奏斜杠"
+
+msgid "editor.rhythm.slash_stem"
+msgstr "带符干斜杠"
+
+msgid "editor.rhythm.diamond"
+msgstr "菱形音头"
+
+msgid "editor.rhythm.head_hint"
+msgstr "更改所选拍的符头。斜杠和菱形仍会弹奏和弦。"
+
+msgid "editor.rhythm.blank"
+msgstr "空白吉他轨"
+
+msgid "editor.rhythm.accompaniment"
+msgstr "和弦伴奏轨"
+
+msgid "editor.rhythm.source"
+msgstr "和弦名称来源"
+
+msgid "editor.rhythm.pattern"
+msgstr "伴奏节奏"
+
+msgid "editor.rhythm.written"
+msgstr "跟随谱上的节奏记号"
+
+msgid "editor.rhythm.each_beat"
+msgstr "每拍弹一次"
+
+msgid "editor.rhythm.copy_part"
+msgstr "沿用「{name}」的节奏与指法"
+
+msgid "editor.rhythm.repeat"
+msgstr "再写一拍和弦"
+
+msgid "editor.rhythm.musicxml"
+msgstr "保存为 MusicXML 可保留和弦节奏符头。"
+
+msgid "editor.track.no_harmony"
+msgstr "所选轨道没有和弦名称。请先在谱上添加和弦名。"
+
+msgid "editor.track.unsupported_voicing"
+msgstr "无法为这个和弦自动配指。请选择一条已有的伴奏轨来沿用指法。"
+
+msgid "library.search"
+msgstr "搜索曲名"
+
+msgid "editor.library.search"
+msgstr "搜索曲名或页码"
+
+msgid "editor.library.no_match"
+msgstr "没有找到匹配的曲谱"
+
+msgid "editor.metadata.subtitle"
+msgstr "副标题"
+
+msgid "editor.metadata.score_text"
+msgstr "谱面文字与图名"
+
+msgid "editor.metadata.translation"
+msgstr "译文"
+
+msgid "editor.metadata.above"
+msgstr "谱上"
+
+msgid "editor.metadata.below"
+msgstr "谱下"
+
+msgid "editor.metadata.mark_position"
+msgstr "第 {bar} 小节 · 第 {beat} 拍 · {position} · {text}"
+
+msgid "open_strings.heading"
+msgstr "空弦控制"
+
+msgid "open_strings.select_all"
+msgstr "全选"
+
+#. Tooltip for the dash in Select all when only some page checkboxes are enabled.
+msgid "open_strings.mixed"
+msgstr "部分页面已开启"
+
+msgid "open_strings.home"
+msgstr "开始页"
+
+msgid "open_strings.songs"
+msgstr "歌单页"
+
+msgid "open_strings.song_detail"
+msgstr "准备页"
+
+msgid "open_strings.pause"
+msgstr "暂停"
+
+msgid "open_strings.results"
+msgstr "结算"
+
+msgid "open_strings.exit_confirmation"
+msgstr "退出确认"
+
+msgid "open_strings.onboarding"
+msgstr "新手引导"
+
+msgid "editor.technique.prebend_half"
+msgstr "预推半音"
+
+msgid "editor.technique.prebend_full"
+msgstr "预推全音"
+
+msgid "editor.technique.bend_release_half"
+msgstr "推半音后释放"
+
+msgid "editor.technique.bend_release_full"
+msgstr "推全音后释放"
+
+msgid "editor.technique.prebend_release_half"
+msgstr "预推半音后释放"
+
+msgid "editor.technique.prebend_release_full"
+msgstr "预推全音后释放"
+
+msgid "editor.technique.slide_in_from_below"
+msgstr "从低处滑入"
+
+msgid "editor.technique.slide_in_from_above"
+msgstr "从高处滑入"
+
+msgid "editor.technique.slide_out_up"
+msgstr "向高处滑出"
+
+msgid "editor.technique.slide_out_down"
+msgstr "向低处滑出"
+
+msgid "editor.technique.multiple"
+msgid_plural "editor.technique.multiple.other"
+msgstr[0] "{count} 项技巧"
+
+msgid "editor.technique.slide_lower_fret"
+msgstr "这个滑音需要更低的品位。请在六线谱上选择按弦音。"
+
+msgid "editor.audition.options"
+msgstr "试听设置"
+
+msgid "editor.audition.rate"
+msgstr "试听速度"
+
+msgid "editor.audition.first_measure"
+msgstr "循环的起始小节"
+
+msgid "editor.audition.last_measure"
+msgstr "循环的结束小节"
+
+msgid "editor.audition.solo"
+msgstr "独奏"
+
+msgid "editor.audition.solo_help"
+msgstr "只听这条音轨"
+
+msgid "editor.measure.title"
+msgstr "小节"
+
+msgid "editor.measure.select"
+msgstr "选中当前小节"
+
+msgid "editor.measure.insert"
+msgstr "在当前小节前插入空小节"
+
+msgid "editor.measure.delete"
+msgstr "删除当前小节"
+
+msgid "editor.measure.settings"
+msgstr "小节设置"
+
+msgid "editor.measure.inherit"
+msgstr "沿用上一小节"
+
+msgid "editor.measure.copy"
+msgstr "复制选中小节"
+
+msgid "editor.measure.cut"
+msgstr "剪切选中小节"
+
+msgid "editor.clipboard.cut"
+msgstr "剪切"
+
+msgid "editor.clipboard.copy"
+msgstr "复制"
+
+msgid "editor.clipboard.paste"
+msgstr "粘贴"
+
+msgid "editor.measure.paste"
+msgstr "粘贴到当前空小节"
+
+msgid "editor.notes.quarter_triplet"
+msgstr "四分三连音"
+
+msgid "editor.notes.sixteenth_triplet"
+msgstr "十六分三连音"
+
+msgid "editor.notes.triplet_tooltip"
+msgstr "将当前四分、八分或十六分时值切换为三连音"
+
+msgid "editor.technique.source_unavailable"
+msgstr "请选择谱上明确标有弦和品的音符。连到其他音符的技巧和自定义符号按原谱保留。"
+
+msgid "editor.print.export"
+msgstr "导出当前分谱为 PDF…"
+
+msgid "editor.print.exporting"
+msgstr "正在导出分谱…"
+
+msgid "editor.print.saved"
+msgstr "已导出分谱 PDF。"
+
+msgid "editor.print.failed"
+msgstr "无法导出分谱 PDF。请检查保存位置后重试。"
+
+msgid "editor.print.settings"
+msgstr "分谱打印设置"
+
+msgid "editor.print.continue"
+msgstr "选择保存位置"
+
+msgid "editor.print.paper_size"
+msgstr "纸张"
+
+msgid "editor.print.letter"
+msgstr "美式信纸"
+
+msgid "editor.print.breaks_before"
+msgstr "指定从哪些小节另起一页"
+
+msgid "editor.print.breaks_placeholder"
+msgstr "留空自动分页，例如：8，17，26"
+
+msgid "editor.print.invalid_breaks"
+msgstr "输入 2 到 {last} 之间的小节编号，用逗号分隔。"
+
+msgid "editor.print.a4"
+msgstr "A4"
+
+msgid "editor.voices.number %d"
+msgstr "声部 %d"
+
+msgid "editor.voices.choose"
+msgstr "选择要编辑的声部。各声部从同一拍开始，可以同时演奏不同节奏。"
+
+msgid "editor.voices.midi_overlap"
+msgstr "这条 MIDI 轨道的多个声部同时演奏同一音高。请用 MusicXML 保留独立声部。"
+
+msgid "editor.tuplets.ratio"
+msgstr "n:m"
+
+msgid "editor.tuplets.title"
+msgstr "连音组"
+
+msgid "editor.tuplets.tooltip"
+msgstr "为选中的音符或休止符设置连音比例。"
+
+msgid "editor.tuplets.actual"
+msgstr "连音组实际包含的音符数"
+
+msgid "editor.tuplets.normal"
+msgstr "占用相同时长的普通音符数"
+
+msgid "editor.tuplets.remove"
+msgstr "移除连音组"
+
+msgid "editor.tuplets.invalid"
+msgstr "请在同一小节选择等时值的音符，或细分一个合适的音符。"
+
+msgid "editor.tuplets.duration"
+msgstr "请通过连音组比例修改，或移除连音组后再改时值。"
+
+msgid "editor.tuplets.selection"
+msgstr "请选中整个连音组再剪切、复制或在旁边插入。"
+
+msgid "editor.tuplets.musicxml"
+msgstr "请用 MusicXML 或 MXL 保留这个连音组的括号及准确时值。"
+
+msgid "editor.print.rendering"
+msgstr "图形格式"
+
+msgid "editor.print.vector"
+msgstr "矢量"
+
+msgid "editor.print.bitmap"
+msgstr "位图 · 300 DPI"
+
+msgid "editor.print.margins"
+msgstr "最小页边距（毫米）"
+
+msgid "editor.print.left"
+msgstr "左"
+
+msgid "editor.print.right"
+msgstr "右"
+
+msgid "editor.print.top"
+msgstr "上"
+
+msgid "editor.print.bottom"
+msgstr "下"
+
+msgid "editor.print.raster_fallback"
+msgstr "有字形缺少矢量轮廓，PDF 已保存为 300 DPI 位图。"
+
+msgid "editor.technique.bend_curve"
+msgstr "推弦曲线"
+
+msgid "editor.technique.bend_positions"
+msgstr "起点、峰段起点、峰段终点和终点（%）"
+
+msgid "editor.technique.bend_values"
+msgstr "起点、峰段和终点的音高变化（半音）"
+
+msgid "editor.technique.point_position"
+msgstr "位置（%）"
+
+msgid "editor.technique.point_pitch"
+msgstr "音高（半音）"
+
+msgid "editor.technique.add_bend_point"
+msgstr "添加推弦控制点"
+
+msgid "editor.technique.native_harmonic"
+msgstr "泛音类型"
+
+msgid "editor.technique.harmonic_node"
+msgstr "泛音节点（品位）"
+
+msgid "editor.technique.harmonic_natural"
+msgstr "自然泛音"
+
+msgid "editor.technique.harmonic_artificial"
+msgstr "人工泛音"
+
+msgid "editor.technique.harmonic_pinch"
+msgstr "捏弦泛音"
+
+msgid "editor.technique.harmonic_tap"
+msgstr "点弦泛音"
+
+msgid "editor.technique.harmonic_semi"
+msgstr "半泛音"
+
+msgid "editor.technique.harmonic_feedback"
+msgstr "反馈泛音"
+
+msgid "editor.technique.legato_slide"
+msgstr "连奏滑弦"

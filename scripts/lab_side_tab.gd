@@ -1,5 +1,5 @@
 extends Button
-## Vertical Chinese title or rotated English title, with a native button hit target.
+## Upright CJK title or rotated Latin title, with a native button hit target.
 const RehearsalStyle = preload("res://scripts/ui_rehearsal_style.gd")
 
 @export var page: Control
@@ -33,7 +33,8 @@ func _update_title() -> void:
 	var title := tr(caption_key if not caption_key.is_empty() else str(page.name))
 	accessibility_name = title
 	tooltip_text = title
-	var upright := TranslationServer.get_locale().begins_with("zh")
+	var locale := TranslationServer.get_locale().get_slice("_", 0)
+	var upright := locale in ["zh", "ja"]
 	caption.text = "\n".join(title.split("")) if upright else title
 	caption.rotation = 0.0 if upright else PI * 0.5
 	var text_size := caption.get_combined_minimum_size()

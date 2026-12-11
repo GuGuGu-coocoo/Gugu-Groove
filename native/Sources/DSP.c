@@ -115,6 +115,9 @@ typedef struct { double magnitude, frequency, cents; uint64_t generation; } Cach
 _Static_assert(PROBE_FEATURE_CANDIDATES == PROBE_POLY_CANDIDATES, "feature dictionary range capacity");
 
 typedef struct { uint32_t note; float coefficients[POLY_VARIANTS]; } ResearchProtectedNote;
+#if defined(_WIN32) && defined(GUGU_PORTABLE_DSP)
+typedef struct { uint32_t bin; float value; } WindowsPolyEntry;
+#endif
 
 struct ProbeDSP {
     uint32_t n, fft_n, log_n;
@@ -128,6 +131,10 @@ struct ProbeDSP {
     float *poly_templates, *poly_gram, *poly_spectrum, *poly_weight;
     float *poly_norm, *poly_projection, *poly_coefficients, *poly_gradient;
     uint32_t *poly_gram_first, *poly_gram_count;
+#if defined(_WIN32) && defined(GUGU_PORTABLE_DSP)
+    WindowsPolyEntry *poly_sparse_entries;
+    uint32_t *poly_sparse_offsets, poly_sparse_columns, poly_sparse_count;
+#endif
     double poly_rate, window_sum;
     uint32_t poly_bins, poly_capacity;
     uint32_t poly_columns, poly_column_capacity, poly_candidates, poly_max_notes;
@@ -184,6 +191,9 @@ void probe_dsp_destroy(ProbeDSP *d) {
     free(d->nsdf); free(d->window); free(d->residual); free(d->templates);
     free(d->poly_templates); free(d->poly_gram); free(d->poly_spectrum); free(d->poly_weight);
     free(d->poly_norm); free(d->poly_projection); free(d->poly_coefficients); free(d->poly_gradient);
+#if defined(_WIN32) && defined(GUGU_PORTABLE_DSP)
+    free(d->poly_sparse_entries); free(d->poly_sparse_offsets);
+#endif
     free(d->poly_gram_first); free(d->poly_gram_count); free(d);
 }
 
@@ -230,6 +240,10 @@ ProbeFeatureCacheStats probe_dsp_feature_cache_stats(const ProbeDSP *d) {
     stats.support_gram_bytes = sizeof(d->support_grams);
     stats.legacy_template_bytes = (size_t)49 * d->n * sizeof(float);
     if (d->poly_templates) stats.legacy_template_bytes += (size_t)d->poly_column_capacity * d->poly_capacity * sizeof(float);
+#if defined(_WIN32) && defined(GUGU_PORTABLE_DSP)
+    if (d->poly_sparse_entries) stats.legacy_template_bytes += (size_t)d->poly_sparse_count * sizeof(WindowsPolyEntry);
+    if (d->poly_sparse_offsets) stats.legacy_template_bytes += (size_t)(d->poly_sparse_columns + 1) * sizeof(uint32_t);
+#endif
     if (d->poly_gram) stats.gram_bytes = (size_t)d->poly_column_capacity * d->poly_column_capacity * sizeof(float);
     stats.scratch_bytes = (size_t)(3 * d->fft_n + 4 * d->n + 1) * sizeof(float);
     if (d->poly_spectrum) stats.scratch_bytes += (size_t)d->n * sizeof(float);
@@ -639,6 +653,56 @@ static double nominal_frequency(ProbeDSP *d, uint32_t note) {
     return 440 * pow(2, (d->poly_midi_min + (int)note - 69) / 12.0);
 }
 
+#if defined(_WIN32) && defined(GUGU_PORTABLE_DSP)
+static void prepare_windows_poly_projection(ProbeDSP *d) {
+    free(d->poly_sparse_entries); free(d->poly_sparse_offsets);
+    d->poly_sparse_entries = NULL; d->poly_sparse_offsets = NULL;
+    d->poly_sparse_columns = d->poly_sparse_count = 0;
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < d->poly_columns * d->poly_bins; ++i)
+        if (d->poly_templates[i] != 0) ++count;
+    if (!count) return;
+    WindowsPolyEntry *entries = malloc((size_t)count * sizeof(*entries));
+    uint32_t *offsets = malloc((size_t)(d->poly_columns + 1) * sizeof(*offsets));
+    if (!entries || !offsets) { free(entries); free(offsets); return; }
+    uint32_t next = 0;
+    for (uint32_t column = 0; column < d->poly_columns; ++column) {
+        offsets[column] = next;
+        const float *row = d->poly_templates + column * d->poly_bins;
+        for (uint32_t bin = 0; bin < d->poly_bins; ++bin)
+            if (row[bin] != 0) entries[next++] = (WindowsPolyEntry){bin, row[bin]};
+    }
+    offsets[d->poly_columns] = next;
+    d->poly_sparse_entries = entries; d->poly_sparse_offsets = offsets;
+    d->poly_sparse_columns = d->poly_columns; d->poly_sparse_count = next;
+}
+#endif
+
+static void project_poly_spectrum(ProbeDSP *d) {
+#if defined(_WIN32) && defined(GUGU_PORTABLE_DSP)
+    bool use_sparse = d->poly_sparse_entries != NULL;
+    if (use_sparse) for (uint32_t bin = 0; bin < d->poly_bins; ++bin)
+        if (!isfinite(d->poly_spectrum[bin])) { use_sparse = false; break; }
+    if (use_sparse) {
+        // Normalized templates and finite magnitudes are nonnegative.
+        // Skip exact zero products, preserving each float accumulation's bin
+        // order and every nonzero value from the original normalized matrix.
+        // Nonfinite spectra retain the dense path's zero-times-infinity behavior.
+        for (uint32_t column = 0; column < d->poly_columns; ++column) {
+            float sum = 0;
+            for (uint32_t i = d->poly_sparse_offsets[column]; i < d->poly_sparse_offsets[column + 1]; ++i) {
+                WindowsPolyEntry entry = d->poly_sparse_entries[i];
+                sum += entry.value * d->poly_spectrum[entry.bin];
+            }
+            d->poly_projection[column] = sum;
+        }
+        return;
+    }
+#endif
+    cblas_sgemv(CblasRowMajor, CblasNoTrans, d->poly_columns, (int)d->poly_bins, 1,
+                d->poly_templates, (int)d->poly_bins, d->poly_spectrum, 1, 0, d->poly_projection, 1);
+}
+
 void probe_poly_prepare(ProbeDSP *d, double rate) {
     if (!d || !isfinite(rate) || rate < 8000) return;
     if (d->poly_rate == rate) { prepare_acoustic_features(d, rate); return; }
@@ -701,6 +765,9 @@ void probe_poly_prepare(ProbeDSP *d, double rate) {
         d->poly_gram_first[column] = first;
         d->poly_gram_count[column] = last - first;
     }
+#if defined(_WIN32) && defined(GUGU_PORTABLE_DSP)
+    prepare_windows_poly_projection(d);
+#endif
     d->poly_rate = rate;
 }
 
@@ -827,8 +894,7 @@ static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, doubl
     if (!d || !x || !isfinite(rate) || rate < 8000) return result;
     if (!polyphonic_spectrum(d, x, rate, gate_db, &result)) return result;
     const uint32_t bins = d->poly_bins;
-    cblas_sgemv(CblasRowMajor, CblasNoTrans, d->poly_columns, (int)bins, 1,
-                d->poly_templates, (int)bins, d->poly_spectrum, 1, 0, d->poly_projection, 1);
+    project_poly_spectrum(d);
     float strongest = 0;
     vDSP_maxv(d->poly_projection, 1, &strongest, d->poly_columns);
     // A more flexible envelope must not invent a missing low note or absorb

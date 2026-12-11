@@ -2,48 +2,52 @@ class_name GuitarProChart
 extends RefCounted
 ## Import changed Guitar Pro files once. Runtime recognition never invokes Node.
 
-const ExternalBacking = preload("res://scripts/external_backing.gd")
+const ScoreIssue = preload("res://scripts/score_issue.gd")
+const ImportRuntime = preload("res://scripts/node_score_import.gd")
 const EXTENSIONS := ["gp3", "gp4", "gp5", "gpx", "gp"]
-const IMPORT_SCRIPT := "res://tools/guitar_pro/import_guitar_pro.mjs"
-const NOTATION_SCRIPT := "res://tools/guitar_pro/score_notation.mjs"
-const PREPARE_SCRIPT := "res://tools/guitar_pro/prepare_alphatab.cjs"
-const IMPORT_VERSION := "gp-1.8.4-v13"
-const MAX_FILE_BYTES := 16 * 1024 * 1024
-const REASONS := {
-	"PERCUSSION": "打击乐伴奏音轨。",
-	"NO_FINGERING": "此音轨没有吉他弦品信息，作为伴奏保留。",
-	"EMPTY": "此音轨没有可练习的弦品音符，完整伴奏仍保留。",
-}
+const IMPORT_VERSION := "gp-1.8.4-v16"
+const REASONS := ImportRuntime.REASONS
+const NOTE_FIELDS := ["beat", "duration_beats", "midi", "string", "fret"]
 
 
 static func load_file(path: String, cache_root: String = "user://guitar_pro_cache") -> Dictionary:
 	if path.get_extension().to_lower() not in EXTENSIONS:
-		return _failure("不支持此 Guitar Pro 文件扩展名。")
-	var source := FileAccess.open(path, FileAccess.READ)
-	if source == null: return _failure("文件无法打开。")
-	if source.get_length() > MAX_FILE_BYTES: return _failure("文件超过 16 MB，请拆分曲谱。")
+		return ScoreIssue.failure("GP_EXTENSION", "不支持此 Guitar Pro 文件扩展名。")
+	var source_error := ImportRuntime.source_error(path)
+	if not source_error.is_empty(): return source_error
 	var absolute_path := ProjectSettings.globalize_path(path)
-	var importer_path := GuguGrooveIdentity.file_path(IMPORT_SCRIPT)
-	var notation_path := GuguGrooveIdentity.file_path(NOTATION_SCRIPT)
-	var prepare_path := GuguGrooveIdentity.file_path(PREPARE_SCRIPT)
-	var cache_key := (IMPORT_VERSION + absolute_path + FileAccess.get_sha256(absolute_path) + FileAccess.get_sha256(importer_path) + FileAccess.get_sha256(notation_path) + FileAccess.get_sha256(prepare_path)).sha256_text()
-	var cache_directory := ProjectSettings.globalize_path(cache_root.path_join(cache_key))
-	var manifest_path := cache_directory.path_join("song.json")
-	var cached := _read_manifest(manifest_path)
-	if not cached.is_empty(): return _localize(cached, path, true)
+	var manifest_path := _manifest_path(absolute_path, cache_root)
+	var cached := ImportRuntime.read_manifest(manifest_path, IMPORT_VERSION)
+	if not cached.is_empty(): return ImportRuntime.attach_source(cached, path, true)
+	var imported := _import_file(absolute_path, manifest_path)
+	return ImportRuntime.attach_source(imported, path, false) if imported.get("ok", false) else imported
+
+
+static func _manifest_path(absolute_path: String, cache_root: String) -> String:
+	var importer_path := GuguGrooveIdentity.file_path(ImportRuntime.ALPHATAB_IMPORT_SCRIPT)
+	var notation_path := GuguGrooveIdentity.file_path(ImportRuntime.ALPHATAB_NOTATION_SCRIPT)
+	var prepare_path := GuguGrooveIdentity.file_path(ImportRuntime.PREPARE_SCRIPT)
+	return ImportRuntime.manifest_path(IMPORT_VERSION, absolute_path, cache_root,
+		[importer_path, notation_path, prepare_path])
+
+
+static func _import_file(absolute_path: String, manifest_path: String) -> Dictionary:
 	var dependency_path := GuguGrooveIdentity.file_path("res://tools/guitar_pro/node_modules/@coderline/alphatab/package.json")
 	if not FileAccess.file_exists(dependency_path):
-		return _failure("尚未安装 Guitar Pro 导入组件，请按项目说明安装本地依赖。")
-	var node := _find_node()
-	if node.is_empty(): return _failure("未找到 Node.js，请安装 Node.js 或设置 GUGU_GROOVE_NODE。")
+		return ScoreIssue.failure("GP_DEPENDENCY", "尚未安装 Guitar Pro 导入组件，请按项目说明安装本地依赖。")
+	var node := ImportRuntime.find_node()
+	if node.is_empty(): return ScoreIssue.failure("GP_NODE_MISSING", "未找到 Node.js，请安装 Node.js 或设置 GUGU_GROOVE_NODE。")
+	var importer_path := GuguGrooveIdentity.file_path(ImportRuntime.ALPHATAB_IMPORT_SCRIPT)
+	var prepare_path := GuguGrooveIdentity.file_path(ImportRuntime.PREPARE_SCRIPT)
 	var output: Array = []
-	var exit_code := OS.execute(node, PackedStringArray(["--require", prepare_path, importer_path, absolute_path, cache_directory]), output, true)
+	var exit_code := OS.execute(node, PackedStringArray(["--require", prepare_path, importer_path, absolute_path,
+		manifest_path.get_base_dir()]), output, true)
 	if exit_code != 0:
 		push_warning("Guitar Pro importer: " + "\n".join(output))
-		return _failure("Guitar Pro 曲谱无法解析，文件可能损坏或版本不受支持。")
-	var imported := _read_manifest(manifest_path)
-	if imported.is_empty(): return _failure("Guitar Pro 导入未生成有效曲谱。")
-	return _localize(imported, path, false)
+		return ScoreIssue.failure("GP_PARSE", "Guitar Pro 曲谱无法解析，文件可能损坏或版本不受支持。")
+	var imported := ImportRuntime.read_manifest(manifest_path, IMPORT_VERSION)
+	if imported.is_empty(): return ScoreIssue.failure("GP_EMPTY", "Guitar Pro 导入未生成有效曲谱。")
+	return imported
 
 
 ## Loads only the selected track's gameplay notes. The manifest itself never
@@ -51,9 +55,7 @@ static func load_file(path: String, cache_root: String = "user://guitar_pro_cach
 static func load_track_chart(song: Dictionary, track: Dictionary) -> Dictionary:
 	var result := track.duplicate()
 	if result.has("notes"): return result
-	var file := _track_file(song, track, "chart_file")
-	if file.is_empty(): return result
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(file))
+	var parsed: Variant = _load_track_payload(song, track, "chart_file")
 	if parsed is Array: result["notes"] = parsed
 	return result
 
@@ -63,14 +65,70 @@ static func load_track_chart(song: Dictionary, track: Dictionary) -> Dictionary:
 static func load_track_score(song: Dictionary, track: Dictionary) -> Dictionary:
 	var result := track.duplicate()
 	if result.has("score_bars"): return result
-	var file := _track_file(song, track, "score_file")
-	if file.is_empty(): return result
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(file))
+	var parsed: Variant = _load_track_payload(song, track, "score_file")
 	if parsed is Dictionary:
-		result["score_bars"] = parsed.get("score_bars", [])
-		result["score_marks"] = parsed.get("score_marks", [])
+		result["score_bars"] = parsed["score_bars"]
+		result["score_marks"] = parsed["score_marks"]
 		result["score_bpm"] = parsed.get("score_bpm", track.get("bpm", 60))
 	return result
+
+
+static func _load_track_payload(song: Dictionary, track: Dictionary, field: String) -> Variant:
+	var file := _track_file(song, track, field)
+	if file.is_empty(): return null
+	var payload: Variant = _read_track_payload(file, track, field)
+	if payload != null: return payload
+	_repair_track_payloads(song, track)
+	return _read_track_payload(file, track, field)
+
+
+static func _read_track_payload(file: String, track: Dictionary, field: String) -> Variant:
+	if not FileAccess.file_exists(file): return null
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(file)) != OK: return null
+	var data: Variant = json.data
+	if field == "chart_file":
+		if not data is Array or data.size() != int(track.get("note_count", data.size())):
+			return null
+		for note: Variant in data:
+			if not note is Dictionary or not note.has_all(NOTE_FIELDS): return null
+	else:
+		if not data is Dictionary or not data.get("score_bars") is Array or not data.get("score_marks") is Array:
+			return null
+		if track.get("playable", false) and data.score_bars.is_empty(): return null
+		for bar: Variant in data.score_bars:
+			if not bar is Dictionary or not bar.get("events") is Array: return null
+	return data
+
+
+## Only failed reads on the chosen track get here. Rebuild in isolation so an
+## ongoing accompaniment prepare still sees the same manifest and MIDI files.
+static func _repair_track_payloads(song: Dictionary, track: Dictionary) -> void:
+	var directory := str(song.get("cache_directory", "")).replace("\\", "/").simplify_path()
+	var source := str(song.get("path", ""))
+	if directory.is_empty() or source.is_empty() or not ImportRuntime.source_error(source).is_empty(): return
+	source = ProjectSettings.globalize_path(source)
+	var cache_root := directory.get_base_dir()
+	var manifest := directory.path_join("song.json")
+	if _manifest_path(source, cache_root).replace("\\", "/").simplify_path() != manifest: return
+	var staging := directory.path_join(".repair-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()])
+	if DirAccess.make_dir_absolute(staging) != OK: return
+	var rebuilt := _import_file(source, staging.path_join("song.json"))
+	# A source replaced during conversion belongs in its new cache directory.
+	if rebuilt.get("ok", false) and _manifest_path(source, cache_root).replace("\\", "/").simplify_path() == manifest:
+		for replacement: Dictionary in rebuilt["tracks"]:
+			if replacement.get("id") != track.get("id"): continue
+			for field: String in ["chart_file", "score_file"]:
+				var name := str(track.get(field, ""))
+				if not name.is_valid_filename() or replacement.get(field) != name: continue
+				var target := directory.path_join(name)
+				var repair := staging.path_join(name)
+				if _read_track_payload(target, track, field) == null and _read_track_payload(repair, track, field) != null:
+					DirAccess.rename_absolute(repair, target)
+			break
+	for filename: String in DirAccess.get_files_at(staging):
+		DirAccess.remove_absolute(staging.path_join(filename))
+	DirAccess.remove_absolute(staging)
 
 
 static func _track_file(song: Dictionary, track: Dictionary, field: String) -> String:
@@ -82,75 +140,3 @@ static func _track_file(song: Dictionary, track: Dictionary, field: String) -> S
 		var manifest := str(song.get("backing", {}).get("import_manifest", ""))
 		root = manifest.get_base_dir()
 	return root.path_join(file) if not root.is_empty() else ""
-
-
-static func _read_manifest(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path): return {}
-	var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not value is Dictionary or not bool(value.get("ok", false)): return {}
-	if str(value.get("importer_version", "")) != IMPORT_VERSION: return {}
-	var backing: Dictionary = value.get("backing", {})
-	var tracks: Array = backing.get("tracks", [])
-	if tracks.is_empty(): return {}
-	for track: Dictionary in tracks:
-		var source := str(track.get("audio_path", "")) if track.get("kind", "") == "audio_file" else str(track.get("midi_path", ""))
-		if not FileAccess.file_exists(source): return {}
-	return value
-
-
-static func _localize(song: Dictionary, path: String, cached: bool) -> Dictionary:
-	song["path"] = path
-	song["cache_hit"] = cached
-	for track: Dictionary in song.get("tracks", []):
-		var reason := str(track.get("reason_code", ""))
-		track["reason"] = TranslationServer.translate(str(REASONS.get(reason, "")))
-	return ExternalBacking.attach(song, path)
-
-
-static func _companion_audio(path: String) -> String:
-	return ExternalBacking.companion_audio(path)
-
-
-static func _find_node() -> String:
-	if OS.has_feature(GuguGrooveIdentity.WINDOWS_PLAYTEST):
-		var bundled := GuguGrooveIdentity.file_path("res://bin/node.exe")
-		return bundled if FileAccess.file_exists(bundled) else ""
-	var configured := OS.get_environment("GUGU_GROOVE_NODE")
-	if OS.get_name() == "Windows":
-		# GUI launchers can inherit an older PATH. Resolve an existing executable
-		# before spawning it, so a missing command does not add an error per song.
-		var candidates: Array[String] = []
-		if not configured.is_empty(): candidates.append(configured)
-		for path_directory: String in OS.get_environment("PATH").split(";", false):
-			var path := path_directory.strip_edges().trim_prefix("\"").trim_suffix("\"")
-			if not path.is_empty(): candidates.append(path.path_join("node.exe"))
-		for variable: String in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"]:
-			var install_directory := OS.get_environment(variable)
-			if not install_directory.is_empty(): candidates.append(install_directory.path_join("nodejs/node.exe"))
-		var local_appdata := OS.get_environment("LOCALAPPDATA")
-		if not local_appdata.is_empty():
-			candidates.append(local_appdata.path_join("Programs/nodejs/node.exe"))
-			candidates.append(local_appdata.path_join("nodejs/node.exe"))
-		candidates.append("res://bin/node.exe")
-		for candidate: String in candidates:
-			var absolute := ProjectSettings.globalize_path(candidate if candidate.is_absolute_path() else "res://".path_join(candidate)).simplify_path()
-			if FileAccess.file_exists(absolute): return absolute
-		return ""
-	if not configured.is_empty() and FileAccess.file_exists(configured): return configured
-	var output: Array = []
-	if OS.execute("node", PackedStringArray(["--version"]), output, true) == 0: return "node"
-	output.clear()
-	# GUI-launched apps may lack the user's normal login PATH.
-	var shell := OS.get_environment("SHELL")
-	if not shell.is_empty() and FileAccess.file_exists(shell):
-		if OS.execute(shell, PackedStringArray(["-lc", "command -v node"]), output, true) == 0:
-			for line: String in "\n".join(output).split("\n"):
-				if FileAccess.file_exists(line.strip_edges()): return line.strip_edges()
-	if OS.get_name() == "macOS":
-		for installed: String in ["/opt/homebrew/bin/node", "/usr/local/bin/node"]:
-			if FileAccess.file_exists(installed): return installed
-	return ""
-
-
-static func _failure(message: String) -> Dictionary:
-	return {"ok": false, "error": TranslationServer.translate(message), "title": "", "tracks": []}

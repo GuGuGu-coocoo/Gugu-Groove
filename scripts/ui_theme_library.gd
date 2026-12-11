@@ -4,7 +4,16 @@ const RehearsalStyle = preload("res://scripts/ui_rehearsal_style.gd")
 ## Theme resources for the user-selected UI designs.
 ## Pages own layout and actions; this library owns shared visual states.
 
-const STYLES := ["ticket", "vinyl", "staff"] + RehearsalStyle.IDS
+const JAZZ_BAR_STYLES := ["ticket", "vinyl", "staff"]
+const STYLES := JAZZ_BAR_STYLES + RehearsalStyle.IDS
+const BACKGROUND_STYLES := {
+	"jazz_bar": {"choices": JAZZ_BAR_STYLES, "default": "staff"},
+	"rehearsal_studio": {"choices": RehearsalStyle.IDS, "default": "clipboard"},
+}
+const STYLE_CAPTIONS := {
+	"ticket": "音乐戏票", "vinyl": "黑胶弧幕", "staff": "开放谱线",
+	"pedalboard": "踏板铭牌", "clipboard": "排练谱夹", "laminated": "玻璃夹层", "wayfinding": "室内导视",
+}
 const BADGE_NOTCH_RATIO := 1.4
 const PANEL_FILL_OPACITY := 0.76
 
@@ -496,6 +505,9 @@ static func resolved_palette(style_id: String, overrides: Dictionary = {}) -> Di
 		p.focus = p.accent.lightened(0.25)
 	if overrides.get("accent") is Color or overrides.get("panel") is Color:
 		p.select = Color(p.panel.lerp(p.accent, 0.28), p.select.a)
+	if style_id == "external":
+		for key: String in ["background", "muted", "line", "disabled", "select", "focus"]:
+			if overrides.get(key) is Color: p[key] = overrides[key]
 	return p
 
 
@@ -526,6 +538,8 @@ static func _shape(style_id: String, fill: Color, line: Color, padding: float, s
 			box = ticket
 		"vinyl":
 			return _vinyl_pause_box(fill, line, padding, selected, panel)
+		"external":
+			return _flat(fill, line, padding, 8)
 		_:
 			var staff := StaffBox.new()
 			staff.fill = fill
@@ -575,6 +589,7 @@ static func pause_panel_style(style_id: String, overrides: Dictionary = {}, tran
 
 
 static func _settings_box(style_id: String, fill: Color, outline: Color, padding: float, selected: bool = false, large_surface: bool = false) -> StyleBox:
+	if style_id == "external": return _flat(fill, outline, padding, 8)
 	if style_id in RehearsalStyle.IDS:
 		return RehearsalStyle.surface(style_id, fill, outline, padding, selected, large_surface)
 	if style_id == "vinyl":
@@ -845,6 +860,7 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	result.set_type_variation("ChordLabel", "Label")
 	result.set_type_variation("ChordLink", "LinkButton")
 	result.set_color("font_color", "Label", p.ink)
+	result.set_color("icon_normal_color", "Button", p.accent)
 	result.set_color("font_shadow_color", "Label", Color(0.015, 0.01, 0.01, 0.55))
 	result.set_constant("shadow_offset_x", "Label", 0)
 	result.set_constant("shadow_offset_y", "Label", 1)
@@ -884,6 +900,8 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 			var empty := StyleBoxEmpty.new()
 			empty.set_content_margin_all(12.0)
 			result.set_stylebox(state, "HomeButton", empty)
+	elif style_id == "external":
+		result.set_type_variation("HomeButton", "Button")
 	elif style_id == "staff":
 		result.set_type_variation("HomeButton", "Button")
 		var selected_ink: Color = p.ink if overrides.get("ink") is Color else (p.focus if overrides.get("accent") is Color else Color("fff2b3"))
@@ -931,6 +949,10 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	result.set_stylebox("read_only", "LineEdit", _flat(Color(p.panel, 0.6), p.line))
 	result.set_stylebox("focus", "LineEdit", _flat(Color.TRANSPARENT, p.focus))
 	result.set_stylebox("panel", "PanelContainer", panel_style(style_id, overrides))
+	result.set_type_variation("ScoreReadingBackground", "PanelContainer")
+	var reading_surface := StyleBoxFlat.new()
+	reading_surface.bg_color = Color(p.panel, 1.0)
+	result.set_stylebox("panel", "ScoreReadingBackground", reading_surface)
 	result.set_stylebox("panel", "PopupMenu", _flat(p.panel, p.line, 10.0))
 	result.set_color("font_color", "PopupMenu", p.ink)
 	result.set_color("font_hover_color", "PopupMenu", p.ink)
@@ -1024,6 +1046,10 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 		result.set_stylebox(state, "NavigationButton", result.get_stylebox(state, navigation_base))
 	if style_id == "vinyl": _apply_vinyl_outlines(result, overrides)
 	if style_id in RehearsalStyle.IDS: _add_rehearsal_controls(result, style_id, p, overrides)
+	_add_song_search_field(result, p.muted, p.ink, p.focus)
+	_add_preparation_mode_option(result, 42 if style_id == "ticket" else 16)
+	_add_score_preview_track_style(result)
+	_add_score_editor_controls(result, p)
 	result.set_type_variation("OnboardingPrimary", "SettingsButton")
 	var primary_fill := Color(p.accent, 1.0)
 	var light_fill := primary_fill.srgb_to_linear().get_luminance() >= 0.27
@@ -1040,3 +1066,117 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		result.set_color(state, "OnboardingPrimary", primary_ink)
 	return result
+
+
+# Keep the theme's actual drawing object. Duplicating a scripted StyleBox drops
+# its runtime colours, textures and selection flags, making all its states identical.
+class ControlFrame extends StyleBox:
+	var face: StyleBox
+	var outline: StyleBox
+
+	func _draw(canvas: RID, rect: Rect2) -> void:
+		face.draw(canvas, rect)
+		if outline != null: outline.draw(canvas, rect)
+
+
+class SongSearchFrame extends ControlFrame:
+	const MAGNIFIER := preload("res://assets/ui/search-magnifier.svg")
+	const ICON_INSET := 6.0
+	const LABEL_GAP := 8.0
+
+	var icon_color: Color
+
+	func _draw(canvas: RID, rect: Rect2) -> void:
+		super._draw(canvas, rect)
+		var icon_x := rect.position.x + face.get_content_margin(SIDE_LEFT) + ICON_INSET
+		var icon_y := rect.get_center().y - MAGNIFIER.get_height() * 0.5
+		MAGNIFIER.draw(canvas, Vector2(icon_x, icon_y), icon_color)
+
+	func wrap(style: StyleBox, color: Color) -> void:
+		face = style
+		icon_color = color
+		for side in [SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			set_content_margin(side, face.get_content_margin(side))
+		set_content_margin(SIDE_LEFT, face.get_content_margin(SIDE_LEFT) + ICON_INSET + MAGNIFIER.get_width() + LABEL_GAP)
+
+
+static func _add_song_search_field(theme: Theme, muted: Color, ink: Color, focus: Color) -> void:
+	const FIELD := &"SongSearchField"
+	const BASE := &"SettingsLineEdit"
+	theme.set_type_variation(FIELD, BASE)
+	for state in [&"normal", &"read_only"]:
+		var frame := SongSearchFrame.new()
+		frame.wrap(theme.get_stylebox(state, BASE), muted)
+		theme.set_stylebox(state, FIELD, frame)
+	theme.set_color("clear_button_color", FIELD, ink)
+	theme.set_color("clear_button_color_pressed", FIELD, focus)
+
+
+static func _add_preparation_mode_option(theme: Theme, edge_inset: int) -> void:
+	const MODE := &"PreparationModeOption"
+	const BASE := &"PreparationOption"
+	theme.set_type_variation(MODE, BASE)
+	theme.set_constant("arrow_margin", MODE, edge_inset)
+	for state: StringName in theme.get_stylebox_list(BASE):
+		var frame := ControlFrame.new()
+		frame.face = theme.get_stylebox(state, BASE)
+		frame.set_content_margin(SIDE_LEFT, edge_inset + 30.0 + 10.0)
+		frame.set_content_margin(SIDE_RIGHT, edge_inset)
+		for side in [SIDE_TOP, SIDE_BOTTOM]:
+			frame.set_content_margin(side, frame.face.get_content_margin(side))
+		theme.set_stylebox(state, MODE, frame)
+
+
+static func _add_score_preview_track_style(theme: Theme) -> void:
+	const TRACK := &"PreparationOption"
+	const COMPACT := &"ScorePreviewTrack"
+	theme.set_type_variation(COMPACT, TRACK)
+	for state: StringName in theme.get_stylebox_list(TRACK):
+		var box := ControlFrame.new()
+		box.face = theme.get_stylebox(state, TRACK)
+		var toolbar_button := theme.get_stylebox(state, &"SettingsButton")
+		for side in [SIDE_LEFT, SIDE_RIGHT]:
+			box.set_content_margin(side, box.face.get_content_margin(side))
+		for side in [SIDE_TOP, SIDE_BOTTOM]:
+			box.set_content_margin(side, toolbar_button.get_content_margin(side))
+		theme.set_stylebox(state, COMPACT, box)
+
+
+static func _add_score_editor_controls(theme: Theme, colors: Dictionary) -> void:
+	var hover_ring := _flat(Color.TRANSPARENT, Color(colors.accent, 0.95), 0, 2)
+	hover_ring.draw_center = false
+	hover_ring.set_border_width_all(2)
+	var bases := {"ScoreEditorButton": "SettingsButton", "ScoreEditorOption": "SettingsOption",
+		"ScoreEditorField": "SettingsLineEdit"}
+	for variant: String in bases:
+		var base: String = bases[variant]
+		theme.set_type_variation(variant, base)
+		for state: StringName in theme.get_stylebox_list(base):
+			var box := ControlFrame.new()
+			box.face = theme.get_stylebox(state, base)
+			# Some themes share the same face for a selected toggle under the pointer.
+			if state == &"hover_pressed": box.outline = hover_ring
+			box.set_content_margin(SIDE_TOP, 4.0)
+			box.set_content_margin(SIDE_BOTTOM, 4.0)
+			box.set_content_margin(SIDE_LEFT, 8.0)
+			box.set_content_margin(SIDE_RIGHT, 8.0)
+			theme.set_stylebox(state, variant, box)
+	theme.set_stylebox("hover_outline", "ScoreEditorField", hover_ring)
+	theme.set_constant("caret_width", "ScoreEditorField", 2)
+	theme.set_color("caret_color", "ScoreEditorField", colors.ink)
+	theme.set_type_variation("ScoreEditorCheck", "CheckBox")
+	for state in ["hover", "hover_pressed", "focus"]:
+		theme.set_stylebox(state, "ScoreEditorCheck", hover_ring)
+	theme.set_type_variation("ScoreEditorSpin", "SpinBox")
+	for side in ["up", "down"]:
+		theme.set_stylebox(side + "_background_hovered", "ScoreEditorSpin", hover_ring)
+		theme.set_stylebox(side + "_background_pressed", "ScoreEditorSpin", _flat(Color(colors.accent, 0.26), colors.accent, 0))
+	var paper := Color(colors.panel, 1.0)
+	theme.set_type_variation("ScoreEditorConfirmation", "ConfirmationDialog")
+	theme.set_stylebox("panel", "ScoreEditorConfirmation", _flat(paper, colors.line, 16.0))
+	var frame := _flat(paper.lerp(colors.ink, 0.06), colors.line, 1.0)
+	frame.set_expand_margin(SIDE_TOP, 32.0)
+	theme.set_constant("title_height", "ScoreEditorConfirmation", 32)
+	theme.set_color("title_color", "ScoreEditorConfirmation", colors.ink)
+	for border: String in ["embedded_border", "embedded_unfocused_border"]:
+		theme.set_stylebox(border, "ScoreEditorConfirmation", frame)

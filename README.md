@@ -10,11 +10,12 @@ Gugu Groove 是一款连接真实吉他进行练习的游戏。选择曲谱、�
 
 ### 功能
 
+- **谱面编辑**：在曲库中查看和编辑支持的 MIDI、Guitar Pro 和 MusicXML 曲谱，并可导出乐谱 PDF。
 - **五线谱与六线谱**：演奏时可选择五线谱、六线谱（TAB）或两者同时显示，并调整双谱的上下顺序；选曲时也可以预览乐谱。
 - **曲谱导入**：支持 MIDI（`.mid`、`.midi`）、Guitar Pro（`.gp3`、`.gp4`、`.gp5`、`.gpx`、`.gp`）和 MusicXML（`.xml`、`.musicxml`、`.mxl`）。可将自己的曲谱放入曲库或从游戏中导入。复杂曲谱的导入效果取决于文件内容。
 - **按自己的节奏练习**：调整 BPM，循环练习指定小节，或开启逐音符等待模式；支持选择练习轨，并调整伴奏音轨的开关和音量。
 - **音频实验室**：查看吉他输入的音高、和弦候选和识别信息，监听自己的琴声；查询和弦指法；组合和调整效果器链。效果包括噪声门、压缩、过载、失真、合唱、延迟和混响等，可以调整顺序、参数与启用状态。
-- **练习辅助**：使用调音器、节拍器和延迟校准，查看演奏结果与个人练习记录。界面支持中文和英文。
+- **练习辅助**：使用调音器、节拍器和延迟校准，查看演奏结果与个人练习记录。界面支持简体中文、繁體中文、English、Français、日本語、Español 和 Suomi。
 
 ### Steam 与 GitHub
 
@@ -72,7 +73,19 @@ Gugu Groove 正在为未来的 Steam 上线做准备。计划在 GitHub 免费�
    powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
-4. 在 Godot 中打开 `project.godot`，等待资源导入完成，再按 **F5** 或点击 **Run**。首次练习前，点击首页左上角的 **+** 创建玩家，在设置中选择吉他输入设备和通道，再从曲库打开一首内置练习。
+4. 构建识别引擎 1.1.0 使用的复音识别伴随程序。构建脚本会下载固定版本的 SoundShed 源码并在本机编译。
+
+   ```sh
+   # macOS
+   python3 tools/polyphonic_witness/build.py
+   ```
+
+   ```powershell
+   # Windows PowerShell
+   python tools/polyphonic_witness/build.py --compiler (Get-Command zig).Source
+   ```
+
+5. 在 Godot 中打开 `project.godot`，等待资源导入完成，再按 **F5** 或点击 **Run**。首次练习前，点击首页左上角的 **+** 创建玩家，在设置中选择吉他输入设备和通道，再从曲库打开一首内置练习。
 
 ---
 
@@ -82,11 +95,12 @@ Gugu Groove is a guitar practice game that listens to a real guitar. Choose a sc
 
 ### Features
 
+- **Score editing:** View and edit supported MIDI, Guitar Pro, and MusicXML scores from the library, and export sheet music as PDF.
 - **Standard notation and guitar tablature:** Play with standard notation, TAB, or both, and choose their vertical order. You can also preview the score before playing.
 - **Score import:** Supports MIDI (`.mid`, `.midi`), Guitar Pro (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`), and MusicXML (`.xml`, `.musicxml`, `.mxl`). Add your own scores to the library or import them from the game. Results for complex scores depend on the file.
 - **Practice at your own pace:** Change the BPM, loop selected measures, or use note-by-note waiting mode. Choose a practice track and control the volume and enabled state of backing tracks.
 - **Audio Lab:** Inspect detected pitch, chord candidates, and recognition information while monitoring your guitar. Look up chord fingerings and build an effects chain with adjustable order, parameters, and enabled states. Effects include a noise gate, compressor, overdrive, distortion, chorus, delay, and reverb.
-- **Practice tools:** Use the tuner, metronome, and latency calibration, and review your results and practice history. The interface is available in Chinese and English.
+- **Practice tools:** Use the tuner, metronome, and latency calibration, and review your results and practice history. The interface supports Simplified Chinese, Traditional Chinese, English, French, Japanese, Spanish, and Finnish.
 
 ### Steam and GitHub
 
@@ -144,4 +158,16 @@ You will need [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.
    powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
-4. Open `project.godot` in Godot, wait for the resources to import, and press **F5** or click **Run**. Before your first practice, click **+** in the top-left corner of the home screen to create a player. Choose your guitar input device and channel in Settings, then open a built-in exercise from the library.
+4. Build the polyphonic companion used by recognition engine 1.1.0. The build script downloads a pinned revision of the SoundShed source code and compiles it locally.
+
+   ```sh
+   # macOS
+   python3 tools/polyphonic_witness/build.py
+   ```
+
+   ```powershell
+   # Windows PowerShell
+   python tools/polyphonic_witness/build.py --compiler (Get-Command zig).Source
+   ```
+
+5. Open `project.godot` in Godot, wait for the resources to import, and press **F5** or click **Run**. Before your first practice, click **+** in the top-left corner of the home screen to create a player. Choose your guitar input device and channel in Settings, then open a built-in exercise from the library.

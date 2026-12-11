@@ -1,5 +1,7 @@
 @tool
 extends Control
+
+const Locale = preload("res://scripts/ui_locale.gd")
 ## A reusable, layered physical assembly shared by the board, library and previews.
 
 signal parameter_edited(key: String, value: float)
@@ -202,7 +204,7 @@ func _refresh_tooltips() -> void:
 	for i in _knobs.size():
 		var param: Dictionary = _definition.params[i]
 		var title := tr(str(param.title))
-		var display := String.num(_knobs[i].value, 1) + " " + str(param.get("unit", ""))
+		var display := Locale.decimal(_knobs[i].value) + " " + str(param.get("unit", ""))
 		if param.has("choices"): display = tr(str(param.choices[roundi(_knobs[i].value)]))
 		var explanation := tr(str(param.get("hint", "")))
 		_knobs[i].accessibility_name = title

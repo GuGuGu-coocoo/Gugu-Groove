@@ -35,6 +35,7 @@ func configure(type: String, title: String) -> void:
 func _ready() -> void:
 	focus_mode = FOCUS_ALL
 	UISelection.bind_pointer(self)
+	$Title.minimum_size_changed.connect(_layout_gate.call_deferred)
 	_translate()
 
 
@@ -58,10 +59,9 @@ func _get_drag_data(_position: Vector2) -> Variant:
 
 
 func _draw() -> void:
-	var ink := get_theme_color("font_color", "Label")
-	if _gate_face != null:
-		if UISelection.is_selected(self): draw_rect(Rect2(Vector2.ONE * 2, size - Vector2.ONE * 4), ink, false, 1.5)
-		return
+	if _gate_face != null and UISelection.is_selected(self):
+		var accent := get_theme_color("selection_glow", "EffectsPedal")
+		draw_rect(Rect2(Vector2.ONE * 2.0, size - Vector2.ONE * 4.0), accent, false, 1.5, true)
 
 
 func _notification(what: int) -> void:
@@ -75,7 +75,6 @@ func _translate() -> void:
 	accessibility_name = $Title.text
 	var font_size := maxi(16, roundi(get_theme_font_size("font_size", "ChordLabel") * 0.9))
 	if $Title.get_theme_font_size("font_size") != font_size: $Title.add_theme_font_size_override("font_size", font_size)
-	custom_minimum_size.x = maxf(122, font_size * 7.1)
 	if _gate_face != null:
 		_layout_gate()
 	queue_redraw()

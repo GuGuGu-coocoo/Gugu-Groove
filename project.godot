@@ -27,9 +27,20 @@ config/custom_user_dir_name.windows_playtest="Gugu Groove Playtest"
 
 [audio]
 
+recognition/engine_version="1.1.0"
+recognition/companion_chord_revision=true
+recognition/joint_pitch_sets=true
+recognition/joint_pitch_set_recovery=true
+
+
 driver/output_latency=5
 recognition/public_onset_dyads=true
 recognition/public_onset_single=false
+recognition/public_pitch_motion=true
+recognition/corroborated_rivals=true
+recognition/wait_low_legato=true
+recognition/wait_companion_dyad=false
+recognition/wait_ordered_plucks=true
 
 [display]
 
@@ -45,9 +56,7 @@ window/size/min_height=720
 
 [internationalization]
 
-locale/translations=PackedStringArray("res://locales/en.po")
-locale/test="zh_CN"
-locale/fallback="zh_CN"
+locale/translations=PackedStringArray("res://locales/zh_CN.po", "res://locales/en.po", "res://locales/zh_TW.po", "res://locales/fr.po", "res://locales/es.po", "res://locales/ja.po", "res://locales/fi.po")
 
 [rendering]
 

@@ -31,7 +31,8 @@ typedef struct {
     double input_effective_rate, output_effective_rate, clock_uncertainty_ppm;
     double reserve_frames, max_ready_delay_ms;
     uint32_t clock_ready;
-    /* Causal anti-alias FIR phase delay, not queue or physical endpoint delay. */
+    /* Worker filter delay: anti-alias FIR group delay or device-clocked
+     * fractional interpolation lookahead. Excludes device/queue latency. */
     double resampling_filter_delay_ms;
 } GGMonitorStats;
 
@@ -47,9 +48,11 @@ void gg_monitor_push(GGMonitor *monitor, const float *samples, uint32_t count);
 void gg_monitor_observe_input_clock(GGMonitor *monitor, const GGMonitorClockObservation *observation);
 void gg_monitor_observe_output_clock(GGMonitor *monitor, const GGMonitorClockObservation *observation);
 /* output_rate is the actual negotiated render rate, never a requested rate.
- * Cross-rate cubic conversion uses two input samples of lookahead on the worker.
+ * Device-clocked fractional conversion uses a short windowed sinc. Its
+ * fixed lookahead keeps integer and fractional positions on one timeline.
+ * Untimed cross-rate PCM retains its two-sample-lookahead cubic response.
  * Downsampling that can alias into the 0..20 kHz reference band applies a
- * causal anti-alias FIR; resampling_filter_delay_ms exposes its phase delay.
+ * causal anti-alias FIR followed by cubic interpolation.
  * Untimed locked same-rate audio retains in-range samples without this lookahead;
  * timed routes adapt scheduling reserve and fade in once per new stream.
  * The worker bounds physical PCM only after effects, gain and conversion. */

@@ -1,4 +1,5 @@
 #include "ProbeCore.h"
+#include "CoreAudioClock.h"
 #include <AudioUnit/AudioUnit.h>
 #include <CoreAudio/CoreAudio.h>
 #include <mach/mach_time.h>
@@ -19,8 +20,7 @@ struct ProbeCapture {
     double rate;
     double seconds_per_tick;
     uint32_t buffer_frames;
-    double monitor_next_sample;
-    bool monitor_sample_valid;
+    ProbeCoreAudioClock monitor_clock;
     float *samples;
     double *times;
     double *available_times;
@@ -68,25 +68,8 @@ static OSStatus capture_callback(void *ref, AudioUnitRenderActionFlags *flags,
     // Monitor delivery is independent of the analysis/recording queue. A slow
     // consumer may fill that queue without holding up the monitor worker.
     if (c->monitor) {
-        GGMonitorClockObservation clock = {
-            .sample_frame = (stamp->mFlags & kAudioTimeStampSampleTimeValid) ? stamp->mSampleTime : NAN,
-            .sample_host_seconds = valid ? (double)stamp->mHostTime * c->seconds_per_tick : NAN,
-            .callback_host_seconds = available,
-            .effective_rate_hint = NAN,
-            .period_frames = frames
-        };
-        if ((stamp->mFlags & kAudioTimeStampSampleHostTimeValid) == kAudioTimeStampSampleHostTimeValid) {
-            clock.flags |= GG_MONITOR_CLOCK_SAMPLE_TIME_VALID;
-            if (c->monitor_sample_valid && fabs(clock.sample_frame - c->monitor_next_sample) > .5)
-                clock.flags |= GG_MONITOR_CLOCK_DISCONTINUITY;
-            c->monitor_next_sample = clock.sample_frame + frames;
-            c->monitor_sample_valid = isfinite(clock.sample_frame);
-        } else c->monitor_sample_valid = false;
-        if ((stamp->mFlags & kAudioTimeStampRateScalarValid) && isfinite(stamp->mRateScalar) && stamp->mRateScalar > 0) {
-            // Core Audio's scalar is actual/nominal ticks per frame.
-            clock.effective_rate_hint = c->rate / stamp->mRateScalar;
-            clock.flags |= GG_MONITOR_CLOCK_RATE_HINT_VALID;
-        }
+        GGMonitorClockObservation clock = probe_coreaudio_clock_observation(
+            &c->monitor_clock, stamp, frames, c->rate, c->seconds_per_tick, available);
         // Keep observing the running input on muted pages. The runtime owns
         // validation/estimation and queues PCM only while monitoring is active.
         gg_monitor_observe_input_clock(c->monitor, &clock);

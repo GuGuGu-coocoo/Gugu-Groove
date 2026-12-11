@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/midi_fingering_panel.gd" id="panel"]
+[ext_resource type="Script" path="res://scripts/midi_fingering_paper.gd" id="paper"]
+
+[node name="MidiFingeringPanel" type="VBoxContainer"]
+offset_right = 1160.0
+offset_bottom = 760.0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+script = ExtResource("panel")
+
+[node name="Toolbar" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PreviousNote" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 36)
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "‹"
+tooltip_text = "上一个音符"
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Position" type="Label" parent="Toolbar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+text = "1 / 12"
+horizontal_alignment = 1
+auto_translate_mode = 2
+metadata/font_role = "caption"
+
+[node name="NextNote" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 36)
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "›"
+tooltip_text = "midi.fingering.next"
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="Current" type="Label" parent="Toolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "—"
+text_overrun_behavior = 3
+auto_translate_mode = 2
+metadata/font_role = "body"
+metadata/ui_color_role = "accent"
+
+[node name="Status" type="Label" parent="Toolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+horizontal_alignment = 2
+mouse_filter = 1
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+
+[node name="Save" type="Button" parent="Toolbar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+disabled = true
+theme_type_variation = &"SettingsButton"
+text = "保存"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+
+[node name="Help" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "midi.fingering.help"
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 4
+vertical_scroll_mode = 4
+
+[node name="Pages" type="VBoxContainer" parent="Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 1
+
+[node name="Paper" type="Control" parent="Scroll/Pages"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(680, 900)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 0
+mouse_filter = 1
+script = ExtResource("paper")
+
+[node name="Discard" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "midi.fingering.unsaved"
+dialog_text = "midi.fingering.unsaved"
+ok_button_text = "midi.fingering.discard"
+cancel_button_text = "取消"

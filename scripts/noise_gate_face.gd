@@ -1,5 +1,7 @@
 @tool
 extends Control
+
+const Locale = preload("res://scripts/ui_locale.gd")
 ## One physical assembly for the board, library and drag preview.
 
 signal parameter_edited(key: String, value: float)
@@ -124,5 +126,5 @@ func _refresh_tooltips() -> void:
 		var explanation := tr(parameter_hints[i]) if not parameter_hints[i].is_empty() else ""
 		captions[i].tooltip_text = explanation
 		knobs[i].accessibility_name = title
-		knobs[i].tooltip_text = "%s · %s %s" % [title, String.num(knobs[i].value, 1), "dB" if i == 0 else "ms"]
+		knobs[i].tooltip_text = "%s · %s %s" % [title, Locale.decimal(knobs[i].value), "dB" if i == 0 else "ms"]
 		if not explanation.is_empty(): knobs[i].tooltip_text += "\n" + explanation

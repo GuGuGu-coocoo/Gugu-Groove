@@ -539,6 +539,44 @@ func runSelfTests() -> Int32 {
                 check(server.recording == nil && server.replies[7]?["finalized"] as? Bool == true &&
                       server.replies[7]?["wav_path"] as? String == second,
                       "/private/tmp stop finalizes a /tmp take without changing its acknowledgement path")
+
+                let audioFolder = folder + "/audio-only"
+                try FileManager.default.createDirectory(atPath: audioFolder, withIntermediateDirectories: false)
+                let audioPath = audioFolder + "/take-001.wav"
+                server.command(["command": "record_audio_only", "request_id": 8, "path": audioPath])
+                check(server.replies[8]?["ok"] as? Bool == true && server.replies[8]?["active"] as? Bool == true &&
+                      server.replies[8]?["audio_only"] as? Bool == true && server.replies[8]?["events_path"] == nil,
+                      "player recording acknowledges WAV-only capture")
+                var constructedEvent = false
+                func diagnosticEvent() -> [String: Any] {
+                    constructedEvent = true
+                    return ["type": "pitch"]
+                }
+                server.recordEvent(diagnosticEvent(), index: 0)
+                check(!constructedEvent, "player recording skips diagnostic event generation")
+                let samples: [Float] = [0.25, -0.5, 0.0]
+                let times = samples.indices.map { 1.0 + Double($0) / 44100.0 }
+                try samples.withUnsafeBufferPointer { pcm in
+                    try times.withUnsafeBufferPointer { clock in
+                        try server.recording?.append(samples: pcm.baseAddress!, times: clock.baseAddress!,
+                                                     availableTimes: nil, count: pcm.count)
+                    }
+                }
+                server.command(["command": "record_stop", "request_id": 9, "path": audioPath])
+                let saved = server.replies[9]
+                check(saved?["ok"] as? Bool == true && saved?["finalized"] as? Bool == true &&
+                      saved?["audio_only"] as? Bool == true && saved?["frames"] as? UInt64 == UInt64(samples.count) &&
+                      saved?["diagnostics"] == nil, "player recording reports successful finalization without diagnostics")
+                let wav = try Data(contentsOf: URL(fileURLWithPath: audioPath))
+                let pcm = samples.withUnsafeBufferPointer { Data(buffer: $0) }
+                let dataChunk = Data("data".utf8) + Data([12, 0, 0, 0]) + pcm
+                let entries = try FileManager.default.contentsOfDirectory(atPath: audioFolder)
+                check(wav.starts(with: "RIFF".utf8) && Data(wav.dropFirst(48)) == dataChunk &&
+                      entries == ["take-001.wav"], "player take contains exact PCM and no sidecars")
+                server.command(["command": "record_audio_only", "request_id": 10, "path": audioPath])
+                let unchanged = try Data(contentsOf: URL(fileURLWithPath: audioPath))
+                check(server.replies[10]?["ok"] as? Bool == false && unchanged == wav,
+                      "a new player start cannot overwrite the finalized WAV")
             } catch { check(false, "production recording path identity: \(error)") }
         } else { check(false, "loopback transport creation") }
     } else { check(false, "loopback receiver creation") }

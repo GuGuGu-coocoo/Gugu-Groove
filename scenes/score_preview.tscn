@@ -1,8 +1,11 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/score_preview.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/score_paper.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/score_track_mixer.tscn" id="mixer"]
+[ext_resource type="Texture2D" path="res://assets/ui/score-expand.svg" id="expand"]
+
+[sub_resource type="ButtonGroup" id="reading_layout"]
 
 [node name="ScorePreview" type="VBoxContainer"]
 size_flags_horizontal = 3
@@ -39,12 +42,54 @@ metadata/font_role = "caption"
 metadata/layout_owned_width = true
 metadata/layout_owned_height = true
 
+[node name="FullscreenTrackSlot" type="HBoxContainer" parent="Toolbar"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+
 [node name="PageTools" type="HBoxContainer" parent="Toolbar"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 alignment = 2
 theme_override_constants/separation = 4
+
+[node name="PageLayout" type="HBoxContainer" parent="Toolbar/PageTools"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SinglePage" type="Button" parent="Toolbar/PageTools/PageLayout"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 36)
+theme_type_variation = &"SettingsButton"
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("reading_layout")
+text = "score_preview.single_page"
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/show_pressed_state = true
+
+[node name="TwoPages" type="Button" parent="Toolbar/PageTools/PageLayout"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 36)
+theme_type_variation = &"SettingsButton"
+toggle_mode = true
+button_group = SubResource("reading_layout")
+text = "score_preview.two_pages"
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/show_pressed_state = true
+
+[node name="Separator" type="VSeparator" parent="Toolbar/PageTools/PageLayout"]
+layout_mode = 2
 
 [node name="Previous" type="Button" parent="Toolbar/PageTools"]
 unique_name_in_owner = true
@@ -102,6 +147,21 @@ flat = true
 text = "+"
 tooltip_text = "放大乐谱"
 metadata/layout_owned_width = true
+
+[node name="Fullscreen" type="Button" parent="Toolbar/PageTools"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(42, 36)
+theme_type_variation = &"SettingsButton"
+theme_override_constants/icon_max_width = 20
+flat = true
+icon = ExtResource("expand")
+icon_alignment = 1
+accessibility_name = "score_preview.expand"
+tooltip_text = "score_preview.expand"
+metadata/layout_owned_width = true
+metadata/theme_tint_icon = true
 
 [node name="Scroll" type="ScrollContainer" parent="."]
 unique_name_in_owner = true

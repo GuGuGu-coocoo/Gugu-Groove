@@ -1,0 +1,1085 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/score_editor_notes.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/score_editor_preview.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/score_editor_repeat_dialog.tscn" id="repeats"]
+[ext_resource type="Script" path="res://scripts/score_editor_midi_preview.gd" id="3"]
+
+[sub_resource type="StyleBoxFlat" id="inspector_surface"]
+resource_local_to_scene = true
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+bg_color = Color(0.14, 0.135, 0.15, 1)
+border_width_left = 1
+border_width_bottom = 1
+border_color = Color(0.48, 0.44, 0.4, 0.44)
+shadow_color = Color(0, 0, 0, 0.22)
+shadow_size = 4
+
+[node name="ScoreEditorNotes" type="VBoxContainer"]
+offset_right = 1100.0
+offset_bottom = 720.0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+script = ExtResource("1")
+
+[node name="Toolbar" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 3
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 3
+
+[node name="ToolScroll" type="ScrollContainer" parent="Toolbar"]
+layout_mode = 2
+vertical_scroll_mode = 0
+horizontal_scroll_mode = 3
+
+[node name="Commands" type="HBoxContainer" parent="Toolbar/ToolScroll"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DraftVoice" type="OptionButton" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+focus_mode = 0
+auto_translate_mode = 2
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="Durations" type="HBoxContainer" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Dotted" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(26, 30)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"ScoreEditorButton"
+toggle_mode = true
+text = "·"
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="EighthTriplet" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"ScoreEditorButton"
+toggle_mode = true
+text = "editor.notes.triplet"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="TupletGroup" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"ScoreEditorButton"
+text = "editor.tuplets.ratio"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="SharpQuick" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(25, 30)
+theme_type_variation = &"ScoreEditorButton"
+text = "♯"
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="FlatQuick" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(25, 30)
+theme_type_variation = &"ScoreEditorButton"
+text = "♭"
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="NaturalQuick" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(25, 30)
+theme_type_variation = &"ScoreEditorButton"
+text = "♮"
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="CourtesyQuick" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(25, 30)
+theme_type_variation = &"ScoreEditorButton"
+toggle_mode = true
+text = "(♯)"
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="RestQuick" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="TieQuick" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="SlurQuick" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+toggle_mode = true
+
+[node name="InsertNote" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorButton"
+toggle_mode = true
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="NoteViewDivider" type="VSeparator" parent="Toolbar/ToolScroll/Commands"]
+layout_mode = 2
+
+[node name="Notation" type="OptionButton" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(116, 30)
+layout_mode = 2
+auto_translate_mode = 2
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+fit_to_longest_item = false
+clip_text = true
+metadata/layout_owned_width = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="EditCommands" type="HBoxContainer" parent="Toolbar/ToolScroll/Commands"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Undo" type="Button" parent="Toolbar/ToolScroll/Commands/EditCommands"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorButton"
+disabled = true
+text = "editor.layout.undo"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="Redo" type="Button" parent="Toolbar/ToolScroll/Commands/EditCommands"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorButton"
+disabled = true
+text = "editor.layout.redo"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="Save" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorButton"
+text = "保存"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="InspectorToggle" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorButton"
+toggle_mode = true
+text = "editor.layout.tools"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="ChordEntry" type="Button" parent="Toolbar/ToolScroll/Commands"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorButton"
+text = "editor.chord.entry"
+custom_minimum_size = Vector2(0, 28)
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="ChangeString" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 28)
+theme_type_variation = &"ScoreEditorButton"
+toggle_mode = true
+text = "editor.fingering.change_string"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="RepeatEntry" type="Button" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 28)
+theme_type_variation = &"ScoreEditorButton"
+text = "editor.repeat.title"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="RepeatDialog" parent="." instance=ExtResource("repeats")]
+unique_name_in_owner = true
+
+[node name="MeasureEdit" type="MenuButton" parent="Toolbar/ToolScroll/Commands"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 28)
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="ScoreSetup" type="MarginContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 38)
+
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 1
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 3
+
+[node name="SetupScroll" type="ScrollContainer" parent="ScoreSetup"]
+layout_mode = 2
+vertical_scroll_mode = 0
+horizontal_scroll_mode = 3
+
+[node name="Fields" type="HBoxContainer" parent="ScoreSetup/SetupScroll"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SetupTitleLabel" type="Label" parent="ScoreSetup/SetupScroll/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+text = "editor.metadata.title"
+metadata/ui_color_role = "muted"
+
+[node name="TrackTitle" type="LineEdit" parent="ScoreSetup/SetupScroll/Fields"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorField"
+custom_minimum_size = Vector2(146, 28)
+placeholder_text = "editor.workbench.untitled"
+max_length = 120
+
+[node name="Format" type="OptionButton" parent="ScoreSetup/SetupScroll/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(106, 28)
+layout_mode = 2
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+size_flags_horizontal = 3
+fit_to_longest_item = true
+metadata/layout_owned_width = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="SetupKeyLabel" type="Label" parent="ScoreSetup/SetupScroll/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+text = "editor.notes.key"
+metadata/ui_color_role = "muted"
+
+[node name="ScoreKey" type="OptionButton" parent="ScoreSetup/SetupScroll/Fields"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorOption"
+custom_minimum_size = Vector2(115, 28)
+auto_translate_mode = 2
+fit_to_longest_item = false
+clip_text = true
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="SetupMeterLabel" type="Label" parent="ScoreSetup/SetupScroll/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+text = "editor.notes.meter"
+metadata/ui_color_role = "muted"
+
+[node name="Meter" type="OptionButton" parent="ScoreSetup/SetupScroll/Fields"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorOption"
+custom_minimum_size = Vector2(76, 28)
+auto_translate_mode = 2
+fit_to_longest_item = false
+clip_text = true
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="PickupLabel" type="Label" parent="ScoreSetup/SetupScroll/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+text = "editor.setup.pickup"
+
+[node name="Pickup" type="SpinBox" parent="ScoreSetup/SetupScroll/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(64, 28)
+step = 0.125
+max_value = 3.875
+metadata/font_role = "caption"
+alignment = 1
+
+[node name="Tempo" type="HBoxContainer" parent="ScoreSetup/SetupScroll/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TempoLabel" type="Label" parent="ScoreSetup/SetupScroll/Fields/Tempo"]
+layout_mode = 2
+text = "BPM"
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+
+[node name="Bpm" type="SpinBox" parent="ScoreSetup/SetupScroll/Fields/Tempo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(62, 28)
+layout_mode = 2
+min_value = 30.0
+max_value = 999.0
+value = 120.0
+metadata/font_role = "caption"
+alignment = 1
+
+[node name="PrintTempo" type="CheckBox" parent="ScoreSetup/SetupScroll/Fields/Tempo"]
+unique_name_in_owner = true
+theme_type_variation = &"ScoreEditorCheck"
+custom_minimum_size = Vector2(0, 28)
+metadata/layout_owned_height = true
+metadata/layout_owned_width = true
+metadata/layout_owned_style = true
+layout_mode = 2
+button_pressed = true
+metadata/font_role = "caption"
+text = "editor.setup.print_tempo"
+
+[node name="BeamGrouping" type="OptionButton" parent="ScoreSetup/SetupScroll/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+metadata/layout_owned_width = true
+metadata/layout_owned_style = true
+layout_mode = 2
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorOption"
+metadata/layout_owned_height = true
+
+[node name="TuningQuick" type="Button" parent="ScoreSetup/SetupScroll/Fields"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorButton"
+custom_minimum_size = Vector2(146, 28)
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="MarkInset" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 3
+
+[node name="GuitarMarks" type="HBoxContainer" parent="MarkInset"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PositionLabel" type="Label" parent="MarkInset/GuitarMarks"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "editor.marks.position"
+metadata/font_role = "caption"
+
+[node name="HandPosition" type="OptionButton" parent="MarkInset/GuitarMarks"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ScoreEditorOption"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+
+[node name="FingerLabel" type="Label" parent="MarkInset/GuitarMarks"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "editor.marks.left_hand"
+metadata/font_role = "caption"
+
+[node name="LeftFinger" type="OptionButton" parent="MarkInset/GuitarMarks"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ScoreEditorOption"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+
+[node name="CircleString" type="Button" parent="MarkInset/GuitarMarks"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "editor.marks.circle"
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="FineMark" type="Button" parent="MarkInset/GuitarMarks"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "editor.marks.fine"
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="BreakBeam" type="Button" parent="MarkInset/GuitarMarks"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "editor.notes.break_beam"
+tooltip_text = "editor.notes.break_beam_hint"
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="RhythmHead" type="OptionButton" parent="MarkInset/GuitarMarks"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ScoreEditorOption"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="TechniqueLabel" type="Label" parent="MarkInset/GuitarMarks"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "editor.layout.technique"
+metadata/font_role = "caption"
+
+[node name="Technique" type="OptionButton" parent="MarkInset/GuitarMarks"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(132, 28)
+layout_mode = 2
+fit_to_longest_item = false
+clip_text = true
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="Body" type="Control" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Preview" parent="Body" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 2
+
+[node name="Inspector" type="PanelContainer" parent="Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -272.0
+offset_top = 48.0
+offset_right = -6.0
+offset_bottom = -6.0
+grow_horizontal = 0
+grow_vertical = 2
+theme_override_styles/panel = SubResource("inspector_surface")
+
+[node name="InspectorScroll" type="ScrollContainer" parent="Body/Inspector"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_scroll_mode = 3
+vertical_scroll_mode = 1
+
+[node name="Editing" type="VBoxContainer" parent="Body/Inspector/InspectorScroll"]
+layout_mode = 2
+theme_override_constants/separation = 6
+size_flags_horizontal = 3
+
+[node name="Tracks" type="VBoxContainer" parent="Body/Inspector/InspectorScroll/Editing"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ScoreDivider" type="HSeparator" parent="Body/Inspector/InspectorScroll/Editing/Tracks"]
+layout_mode = 2
+
+[node name="TrackHeading" type="Label" parent="Body/Inspector/InspectorScroll/Editing/Tracks"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "editor.layout.track"
+metadata/font_role = "compact_button"
+metadata/ui_color_role = "accent"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="TrackActions" type="HBoxContainer" parent="Body/Inspector/InspectorScroll/Editing/Tracks"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="DraftTrack" type="OptionButton" parent="Body/Inspector/InspectorScroll/Editing/Tracks/TrackActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(106, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+clip_text = true
+auto_translate_mode = 2
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="AddTrack" type="Button" parent="Body/Inspector/InspectorScroll/Editing/Tracks/TrackActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorButton"
+text = "+"
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="DeleteTrack" type="Button" parent="Body/Inspector/InspectorScroll/Editing/Tracks/TrackActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorButton"
+text = "−"
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="DraftTrackName" type="LineEdit" parent="Body/Inspector/InspectorScroll/Editing/Tracks"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+max_length = 120
+placeholder_text = "editor.notes.track_name"
+metadata/font_role = "compact_button"
+
+[node name="Instrument" type="OptionButton" parent="Body/Inspector/InspectorScroll/Editing/Tracks"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+fit_to_longest_item = false
+clip_text = true
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="TuningLabel" type="Label" parent="Body/Inspector/InspectorScroll/Editing/Tracks"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+text = "editor.notes.tuning"
+metadata/ui_color_role = "muted"
+
+[node name="Tuning" type="LineEdit" parent="Body/Inspector/InspectorScroll/Editing/Tracks"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+max_length = 40
+metadata/font_role = "compact_button"
+
+[node name="StandardTuning" type="Button" parent="Body/Inspector/InspectorScroll/Editing/Tracks"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorButton"
+text = "editor.notes.standard_tuning"
+custom_minimum_size = Vector2(0, 28)
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="TrackDivider" type="HSeparator" parent="Body/Inspector/InspectorScroll/Editing/Tracks"]
+layout_mode = 2
+
+[node name="HarmonyEditor" type="VBoxContainer" parent="Body/Inspector/InspectorScroll/Editing"]
+layout_mode = 2
+unique_name_in_owner = true
+
+[node name="HarmonyHeading" type="Label" parent="Body/Inspector/InspectorScroll/Editing/HarmonyEditor"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+text = "editor.chord.symbol"
+
+[node name="HarmonyChoice" type="OptionButton" parent="Body/Inspector/InspectorScroll/Editing/HarmonyEditor"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"ScoreEditorField"
+
+[node name="HarmonyRow" type="HBoxContainer" parent="Body/Inspector/InspectorScroll/Editing/HarmonyEditor"]
+layout_mode = 2
+
+[node name="HarmonyName" type="LineEdit" parent="Body/Inspector/InspectorScroll/Editing/HarmonyEditor/HarmonyRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 48
+placeholder_text = "editor.chord.symbol_example"
+metadata/font_role = "compact_button"
+theme_type_variation = &"ScoreEditorField"
+
+[node name="SetHarmony" type="Button" parent="Body/Inspector/InspectorScroll/Editing/HarmonyEditor/HarmonyRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "确定"
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorButton"
+
+[node name="ChordEditor" type="VBoxContainer" parent="Body/Inspector/InspectorScroll/Editing"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_override_constants/separation = 5
+
+[node name="ChordEditorHeading" type="Label" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "caption"
+text = "editor.chord.frets"
+metadata/ui_color_role = "muted"
+
+[node name="ChordFrets" type="HBoxContainer" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_override_constants/separation = 4
+
+[node name="Fret1" type="LineEdit" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor/ChordFrets"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorField"
+custom_minimum_size = Vector2(0, 28)
+size_flags_horizontal = 3
+theme_override_constants/minimum_character_width = 1
+placeholder_text = "×"
+max_length = 2
+alignment = 1
+
+[node name="Fret2" type="LineEdit" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor/ChordFrets"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorField"
+custom_minimum_size = Vector2(0, 28)
+size_flags_horizontal = 3
+theme_override_constants/minimum_character_width = 1
+placeholder_text = "×"
+max_length = 2
+alignment = 1
+
+[node name="Fret3" type="LineEdit" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor/ChordFrets"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorField"
+custom_minimum_size = Vector2(0, 28)
+size_flags_horizontal = 3
+theme_override_constants/minimum_character_width = 1
+placeholder_text = "×"
+max_length = 2
+alignment = 1
+
+[node name="Fret4" type="LineEdit" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor/ChordFrets"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorField"
+custom_minimum_size = Vector2(0, 28)
+size_flags_horizontal = 3
+theme_override_constants/minimum_character_width = 1
+placeholder_text = "×"
+max_length = 2
+alignment = 1
+
+[node name="Fret5" type="LineEdit" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor/ChordFrets"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorField"
+custom_minimum_size = Vector2(0, 28)
+size_flags_horizontal = 3
+theme_override_constants/minimum_character_width = 1
+placeholder_text = "×"
+max_length = 2
+alignment = 1
+
+[node name="Fret6" type="LineEdit" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor/ChordFrets"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorField"
+custom_minimum_size = Vector2(0, 28)
+size_flags_horizontal = 3
+theme_override_constants/minimum_character_width = 1
+placeholder_text = "×"
+max_length = 2
+alignment = 1
+
+[node name="StrumRow" type="HBoxContainer" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StrumDirection" type="OptionButton" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor/StrumRow"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorOption"
+custom_minimum_size = Vector2(72, 28)
+auto_translate_mode = 2
+fit_to_longest_item = false
+size_flags_horizontal = 3
+clip_text = true
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="ApplyChord" type="Button" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor/StrumRow"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/font_role = "caption"
+theme_type_variation = &"ScoreEditorButton"
+text = "editor.chord.apply"
+custom_minimum_size = Vector2(0, 28)
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="RepeatChord" type="Button" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor"]
+unique_name_in_owner = true
+theme_type_variation = &"ScoreEditorButton"
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+
+[node name="NoteHeader" type="HBoxContainer" parent="Body/Inspector/InspectorScroll/Editing"]
+layout_mode = 2
+
+[node name="NoteHeading" type="Label" parent="Body/Inspector/InspectorScroll/Editing/NoteHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "editor.notes.title"
+metadata/font_role = "compact_button"
+metadata/ui_color_role = "accent"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Selection" type="Label" parent="Body/Inspector/InspectorScroll/Editing/NoteHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/font_role = "compact_button"
+metadata/ui_color_role = "muted"
+
+[node name="Properties" type="GridContainer" parent="Body/Inspector/InspectorScroll/Editing"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 5
+
+[node name="PitchLabel" type="Label" parent="Body/Inspector/InspectorScroll/Editing/Properties"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "editor.notes.pitch"
+metadata/font_role = "compact_button"
+metadata/ui_color_role = "muted"
+
+[node name="Pitch" type="OptionButton" parent="Body/Inspector/InspectorScroll/Editing/Properties"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(100, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+clip_text = true
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="LengthLabel" type="Label" parent="Body/Inspector/InspectorScroll/Editing/Properties"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "editor.notes.length"
+metadata/font_role = "compact_button"
+metadata/ui_color_role = "muted"
+
+[node name="Length" type="OptionButton" parent="Body/Inspector/InspectorScroll/Editing/Properties"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(100, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+clip_text = true
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="ChordTools" type="VBoxContainer" parent="Body/Inspector/InspectorScroll/Editing"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ChordLabel" type="Label" parent="Body/Inspector/InspectorScroll/Editing/ChordTools"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "editor.layout.chord_tones"
+metadata/font_role = "compact_button"
+metadata/ui_color_role = "muted"
+
+[node name="ChordToneActions" type="HBoxContainer" parent="Body/Inspector/InspectorScroll/Editing/ChordTools"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Tone" type="OptionButton" parent="Body/Inspector/InspectorScroll/Editing/ChordTools/ChordToneActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(65, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+clip_text = true
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="AddTone" type="Button" parent="Body/Inspector/InspectorScroll/Editing/ChordTools/ChordToneActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorButton"
+text = "+"
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="DeleteTone" type="Button" parent="Body/Inspector/InspectorScroll/Editing/ChordTools/ChordToneActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorButton"
+text = "−"
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="NoteActions" type="HBoxContainer" parent="Body/Inspector/InspectorScroll/Editing"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Add" type="Button" parent="Body/Inspector/InspectorScroll/Editing/NoteActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ScoreEditorButton"
+text = "editor.layout.add_note"
+clip_text = true
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="AddRest" type="Button" parent="Body/Inspector/InspectorScroll/Editing/NoteActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ScoreEditorButton"
+text = "editor.notes.rest"
+clip_text = true
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="Delete" type="Button" parent="Body/Inspector/InspectorScroll/Editing/NoteActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorButton"
+text = "−"
+metadata/font_role = "compact_button"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+
+[node name="Footer" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 1
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 2
+
+[node name="Status" type="Label" parent="Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+text_overrun_behavior = 3
+metadata/font_role = "compact_button"
+metadata/ui_color_role = "muted"
+custom_minimum_size = Vector2(0, 18)
+clip_text = true
+
+[node name="Discard" type="ConfirmationDialog" parent="." groups=["score_editor_confirmation"]]
+theme_type_variation = &"ScoreEditorConfirmation"
+unique_name_in_owner = true
+dialog_text = "editor.notes.discard"
+ok_button_text = "midi.fingering.discard"
+cancel_button_text = "取消"
+
+[node name="NewPart" type="ConfirmationDialog" parent="." groups=["score_editor_confirmation"]]
+unique_name_in_owner = true
+theme_type_variation = &"ScoreEditorConfirmation"
+exclusive = true
+dialog_hide_on_ok = false
+min_size = Vector2i(340, 155)
+
+[node name="NameForm" type="VBoxContainer" parent="NewPart"]
+theme_override_constants/separation = 6
+
+[node name="PartKind" type="OptionButton" parent="NewPart/NameForm"]
+unique_name_in_owner = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="AccompanimentOptions" type="VBoxContainer" parent="NewPart/NameForm"]
+unique_name_in_owner = true
+visible = false
+
+[node name="SourceLabel" type="Label" parent="NewPart/NameForm/AccompanimentOptions"]
+unique_name_in_owner = true
+text = "editor.rhythm.source"
+
+[node name="PartSource" type="OptionButton" parent="NewPart/NameForm/AccompanimentOptions"]
+unique_name_in_owner = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="RhythmLabel" type="Label" parent="NewPart/NameForm/AccompanimentOptions"]
+unique_name_in_owner = true
+text = "editor.rhythm.pattern"
+
+[node name="PartRhythm" type="OptionButton" parent="NewPart/NameForm/AccompanimentOptions"]
+unique_name_in_owner = true
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="PartNameLabel" type="Label" parent="NewPart/NameForm"]
+unique_name_in_owner = true
+text = "editor.notes.track_name"
+
+[node name="PartName" type="LineEdit" parent="NewPart/NameForm"]
+unique_name_in_owner = true
+max_length = 120
+theme_type_variation = &"ScoreEditorField"
+
+[node name="PartError" type="Label" parent="NewPart/NameForm"]
+unique_name_in_owner = true
+visible = false
+autowrap_mode = 3
+metadata/font_role = "caption"
+
+[node name="RecordChange" type="ConfirmationDialog" parent="." groups=["score_editor_confirmation"]]
+theme_type_variation = &"ScoreEditorConfirmation"
+unique_name_in_owner = true
+ok_button_text = "保存"
+cancel_button_text = "取消"
+
+[node name="ManagePart" type="ConfirmationDialog" parent="." groups=["score_editor_confirmation"]]
+unique_name_in_owner = true
+exclusive = true
+min_size = Vector2i(320, 110)
+theme_type_variation = &"ScoreEditorConfirmation"
+
+[node name="TrackNameEdit" type="LineEdit" parent="ManagePart"]
+unique_name_in_owner = true
+max_length = 120
+theme_type_variation = &"ScoreEditorField"
+
+[node name="SaveFile" type="FileDialog" parent="."]
+unique_name_in_owner = true
+access = 2
+file_mode = 4
+use_native_dialog = true
+
+[node name="MidiProjection" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3")

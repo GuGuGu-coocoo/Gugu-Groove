@@ -84,9 +84,12 @@ final class CaptureLane {
     var previousDiscontinuities = 0
     let channel: Int
     var recording: DiagnosticRecording?
+    private var polyphonicWitness: OpaquePointer?
+    private var polyphonicWitnessPort: UInt16 = 0
 
     init(device: AudioDevice, channel: Int, buffer: Int, window: Int, gate: Double, chords: Bool,
-         automaticGate: Bool = false, margin: Double = 10, tuning: Bool = false, extendedGuitar: Bool = false) throws {
+         automaticGate: Bool = false, margin: Double = 10, tuning: Bool = false, extendedGuitar: Bool = false,
+         lowLegatoWitness: Bool = false, phaseLegatoWitness: Bool = false) throws {
         self.device = device; self.channel = channel
         var error: Int32 = 0
         guard let capture = probe_capture_open(device.id, UInt32(channel), UInt32(buffer), &error) else {
@@ -95,21 +98,49 @@ final class CaptureLane {
         handle = capture
         let info = probe_capture_info(capture)
         analyzer = SignalAnalyzer(rate: info.sample_rate, window: window, gateDB: gate, chords: chords,
-                                  automaticGate: automaticGate, gateMargin: margin, tuning: tuning, extendedGuitar: extendedGuitar)
+                                  automaticGate: automaticGate, gateMargin: margin, tuning: tuning, extendedGuitar: extendedGuitar,
+                                  lowLegatoWitness: lowLegatoWitness, phaseLegatoWitness: phaseLegatoWitness)
     }
 
-    deinit { probe_capture_close(handle) }
+    deinit {
+        polyphonic_witness_destroy(polyphonicWitness)
+        probe_capture_close(handle)
+    }
+
+    func setPolyphonicWitness(port: UInt16) {
+        guard port != polyphonicWitnessPort else { return }
+        polyphonic_witness_destroy(polyphonicWitness)
+        polyphonicWitness = port == 0 ? nil : polyphonic_witness_create(analyzer.rate, port)
+        polyphonicWitnessPort = polyphonicWitness == nil ? 0 : port
+    }
+
+    func setGroupQueries(_ revision: Int32, _ targets: [PolyphonicGroupQuery]) -> Bool {
+        targets.withUnsafeBufferPointer {
+            polyphonic_witness_set_queries(polyphonicWitness, revision, $0.baseAddress, $0.count)
+        }
+    }
+
+    func pollPolyphonicWitness(_ emit: (PolyphonicWitnessEvent) -> Void) {
+        guard let witness = polyphonicWitness else { return }
+        for _ in 0..<16 {
+            var event = PolyphonicWitnessEvent()
+            guard polyphonic_witness_poll(witness, probe_host_seconds(), &event) else { break }
+            if Int(event.epoch) == analyzer.discontinuities { emit(event) }
+        }
+    }
 
     func drain(monitor: MonitorOutput?) {
         // Bounded catch-up, keeping all DSP off the hardware callback thread.
         let capacity = UInt32(samples.count)
+        let witnessEnabled = analyzer.lowLegatoWitnessEnabled || analyzer.phaseLegatoWitnessEnabled
+        let needsPositions = monitor != nil || witnessEnabled
         for _ in 0..<8 {
             let count = samples.withUnsafeMutableBufferPointer { sampleBuffer in
                 times.withUnsafeMutableBufferPointer { timeBuffer in
                     availableTimes.withUnsafeMutableBufferPointer { availableBuffer in
                         framePositions.withUnsafeMutableBufferPointer { positions in
                             probe_capture_read(handle, sampleBuffer.baseAddress!, timeBuffer.baseAddress!,
-                                               availableBuffer.baseAddress!, monitor == nil ? nil : positions.baseAddress, capacity)
+                                               availableBuffer.baseAddress!, needsPositions ? positions.baseAddress : nil, capacity)
                         }
                     }
                 }
@@ -133,8 +164,27 @@ final class CaptureLane {
                                 self.recording = nil
                             }
                         }
-                        analyzer.feed(samples: sampleBuffer.baseAddress!, times: timeBuffer.baseAddress!, count: Int(count),
-                                      availableTimes: availableBuffer.baseAddress!)
+                        framePositions.withUnsafeBufferPointer { positions in
+                            // A group result must not inherit the final gate of an entire capture backlog.
+                            // At 128 samples at most one analysis hop can change the shared gate.
+                            let stride = polyphonic_witness_has_queries(polyphonicWitness) ? 128 : Int(count)
+                            var offset = 0
+                            while offset < Int(count) {
+                                let n = min(stride, Int(count) - offset)
+                                let epoch = analyzer.discontinuities
+                                let pcm = sampleBuffer.baseAddress! + offset
+                                let stamp = timeBuffer.baseAddress! + offset
+                                let arrival = availableBuffer.baseAddress! + offset
+                                analyzer.feed(samples: pcm, times: stamp, count: n, availableTimes: arrival,
+                                              framePositions: witnessEnabled ? positions.baseAddress! + offset : nil)
+                                if let witness = polyphonicWitness, epoch == analyzer.discontinuities {
+                                    polyphonic_witness_feed(witness, pcm, stamp, arrival, n, Int32(epoch),
+                                        analyzer.noiseGate.isOpen && !analyzer.noiseGate.calibrating)
+                                    polyphonic_witness_send_onset(witness, Int32(analyzer.onsetID), analyzer.lastDetectedOnset)
+                                }
+                                offset += n
+                            }
+                        }
                     }
                 }
             }
@@ -153,6 +203,8 @@ final class CaptureLane {
         value["render_errors"] = info.render_errors
         value["invalid_timestamps"] = info.invalid_timestamps
         value["received_frames"] = info.received_frames
+        if analyzer.lowLegatoWitnessEnabled { value["low_legato_witness"] = true }
+        if analyzer.phaseLegatoWitnessEnabled { value["phase_legato_witness"] = true }
         value["reported_input_ms"] = device.json["reported_input_ms"]
         return value
     }
@@ -272,6 +324,11 @@ final class AudioServerProcess {
         inFlight.remove(id); transport.send(reply)
     }
 
+    private static func queryNumber(_ value: Any?) -> Double? {
+        guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite else { return nil }
+        return n.doubleValue
+    }
+
     func command(_ message: [String: Any]) {
         lastPing = probe_host_seconds()
         let cmd = message["command"] as? String ?? ""
@@ -328,7 +385,7 @@ final class AudioServerProcess {
                 respond(id, ["type": "monitor_updated", "ok": false, "stream_id": streamID,
                              "message": String(describing: error)])
             }
-        case "record_start":
+        case "record_start", "record_audio_only":
             if let writer = recording {
                 respond(id, ["type": "recording", "active": false, "finalized": false,
                     "ok": false, "wav_path": message["path"] ?? "", "active_wav_path": writer.wavPath,
@@ -343,12 +400,23 @@ final class AudioServerProcess {
                 return
             }
             do {
-                var metadata = message["metadata"] as? [String: Any] ?? [:]
-                metadata["session_id"] = sessionID
-                metadata["simulation"] = !demoAnalyzers.isEmpty
-                metadata["input"] = lanes.first?.json ?? analyzer.json
-                metadata["config"] = activeConfig
-                let writer = try DiagnosticRecording(path: path, rate: analyzer.rate, metadata: metadata)
+                var audioOnly = cmd == "record_audio_only"
+                if !audioOnly, let value = message["audio_only"] {
+                    guard let flag = value as? NSNumber, CFGetTypeID(flag) == CFBooleanGetTypeID() else {
+                        throw LabError.message("Invalid audio_only recording flag.")
+                    }
+                    audioOnly = flag.boolValue
+                }
+                var metadata: [String: Any] = [:]
+                if !audioOnly {
+                    metadata = message["metadata"] as? [String: Any] ?? [:]
+                    metadata["session_id"] = sessionID
+                    metadata["simulation"] = !demoAnalyzers.isEmpty
+                    metadata["input"] = lanes.first?.json ?? analyzer.json
+                    metadata["config"] = activeConfig
+                }
+                let writer = try DiagnosticRecording(path: path, rate: analyzer.rate, metadata: metadata,
+                                                     audioOnly: audioOnly)
                 recording = writer; lanes.first?.recording = writer
                 lastRecordingStatus = writer.status
                 lastRecordingStatus["ok"] = true
@@ -391,6 +459,29 @@ final class AudioServerProcess {
                 respond(id, ["type": "error", "message": "请先完成系统麦克风权限提示，再停止或重新开始。"])
             } else { stop(); respond(id, ["type": "stopped"]) }
         case "reset": matcher.reset(); respond(id, ["type": "reset"])
+        case "set_group_queries":
+            guard message["session_id"] as? String == sessionID, !sessionID.isEmpty,
+                  lanes.count == 1, let lane = lanes.first,
+                  let revision = Self.queryNumber(message["revision"]).flatMap(Int32.init(exactly:)), revision > 0,
+                  let rows = message["targets"] as? [[String: Any]], rows.count <= POLYPHONIC_GROUP_QUERY_LIMIT else {
+                respond(id, ["type": "group_queries_updated", "applied": false]); return
+            }
+            var queries: [PolyphonicGroupQuery] = []
+            for row in rows {
+                guard let group = Self.queryNumber(row["group"]).flatMap(Int32.init(exactly:)),
+                      let due = Self.queryNumber(row["due_host_seconds"]),
+                      let previous = Self.queryNumber(row["previous_due_host_seconds"]),
+                      let values = row["midis"] as? [Any], (1...2).contains(values.count) else {
+                    respond(id, ["type": "group_queries_updated", "applied": false]); return
+                }
+                let midis = values.compactMap { Self.queryNumber($0).flatMap(Int32.init(exactly:)) }
+                guard midis.count == values.count else {
+                    respond(id, ["type": "group_queries_updated", "applied": false]); return
+                }
+                queries.append(PolyphonicGroupQuery(group: group, count: Int32(midis.count), midi0: midis[0],
+                    midi1: midis.count == 2 ? midis[1] : 0, previous_due_host_seconds: previous, due_host_seconds: due))
+            }
+            respond(id, ["type": "group_queries_updated", "revision": revision, "applied": lane.setGroupQueries(revision, queries)])
         case "set_score_points":
             let analyzers = lanes.isEmpty ? demoAnalyzers : lanes.map { $0.analyzer }
             guard message["session_id"] as? String == sessionID, !sessionID.isEmpty, !analyzers.isEmpty else {
@@ -456,6 +547,9 @@ final class AudioServerProcess {
                 }
                 _ = analyzer.observePublicOnsets(enabled ? dispatch : nil)
             }
+            let port = enabled && lanes.count == 1
+                ? UInt16(exactly: message["polyphonic_witness_port"] as? Int ?? 0) ?? 0 : 0
+            lanes.first?.setPolyphonicWitness(port: port)
             respond(id, ["type": "public_onsets_updated"])
         case "set_analysis_modes":
             let analyzers = lanes.isEmpty ? demoAnalyzers : lanes.map { $0.analyzer }
@@ -496,11 +590,14 @@ final class AudioServerProcess {
             guard inFlight.isEmpty else { return }
             stop(); matcher.reset()
             compactPitch = message["compact_pitch"] as? Bool ?? false
+            let lowLegatoWitness = message["low_legato_witness"] as? Bool ?? false
+            let phaseLegatoWitness = message["phase_legato_witness"] as? Bool ?? false
             demoRate = (message["rate"] as? NSNumber)?.doubleValue == 48000 ? 48000 : 44100
             demoStart = probe_host_seconds(); demoFrames = 0
             for index in 0..<2 {
                 let analyzer = SignalAnalyzer(rate: demoRate, window: 2048, gateDB: -48, chords: false,
-                                              tuning: message["tuning"] as? Bool ?? false)
+                                              tuning: message["tuning"] as? Bool ?? false,
+                                              lowLegatoWitness: lowLegatoWitness, phaseLegatoWitness: phaseLegatoWitness)
                 connectEvents(analyzer, index: index, simulation: true)
                 demoAnalyzers.append(analyzer)
             }
@@ -508,6 +605,12 @@ final class AudioServerProcess {
             lastWarnings = ["合成演示：B 比 A 晚 25 ms，所有结果来自生成的测试信号，未测量硬件。"]
             activeConfig = ["simulation": true, "rate": demoRate, "window": 2048,
                             "tuning": message["tuning"] as? Bool ?? false]
+            if lowLegatoWitness {
+                activeConfig["low_legato_witness"] = demoAnalyzers.allSatisfy { $0.lowLegatoWitnessEnabled }
+            }
+            if phaseLegatoWitness {
+                activeConfig["phase_legato_witness"] = demoAnalyzers.allSatisfy { $0.phaseLegatoWitnessEnabled }
+            }
             respond(id, ["type": "started", "simulation": true, "warnings": lastWarnings, "session_id": sessionID])
         case "quit": shutdown()
         default: respond(id, ["type": "error", "message": "未知命令。"])
@@ -529,6 +632,8 @@ final class AudioServerProcess {
             let chords = message["chords"] as? Bool ?? false
             let tuning = message["tuning"] as? Bool ?? false
             let extended = message["extended_guitar"] as? Bool ?? false
+            let lowLegatoWitness = message["low_legato_witness"] as? Bool ?? false
+            let phaseLegatoWitness = message["phase_legato_witness"] as? Bool ?? false
             guard rate.isFinite, rate > 0, [16, 32, 64, 128, 256, 512].contains(buffer),
                   [1024, 2048, 4096].contains(window), gate.isFinite, (-80 ... 0).contains(gate),
                   message["extended_guitar"] == nil || message["extended_guitar"] is Bool,
@@ -580,15 +685,28 @@ final class AudioServerProcess {
                 }
                 let lane = try CaptureLane(device: device, channel: pair.1, buffer: buffer,
                                            window: window, gate: pair.gate, chords: chords,
-                                           automaticGate: pair.automatic, margin: pair.margin, tuning: tuning, extendedGuitar: extended)
+                                           automaticGate: pair.automatic, margin: pair.margin, tuning: tuning, extendedGuitar: extended,
+                                           lowLegatoWitness: lowLegatoWitness, phaseLegatoWitness: phaseLegatoWitness)
                 connectEvents(lane.analyzer, index: index, simulation: false)
                 lanes.append(lane)
                 let actualBuffer = probe_capture_info(lane.handle).buffer_frames
                 if actualBuffer != buffer { lastWarnings.append("\(device.name) 实际使用 \(actualBuffer) 帧缓冲。") }
                 if abs(device.rate - rate) >= 1 { lastWarnings.append("\(device.name) 实际采样率 \(Int(device.rate)) Hz。") }
+                if lowLegatoWitness && !lane.analyzer.lowLegatoWitnessEnabled {
+                    lastWarnings.append("\(device.name) 无法启用低音击勾弦补证。")
+                }
+                if phaseLegatoWitness && !lane.analyzer.phaseLegatoWitnessEnabled {
+                    lastWarnings.append("\(device.name) 无法启用相位连奏补证。")
+                }
             }
             matcher.reset(); activeConfig = message; activeConfig.removeValue(forKey: "token")
             activeConfig["extended_guitar"] = extended
+            if lowLegatoWitness {
+                activeConfig["low_legato_witness"] = lanes.allSatisfy { $0.analyzer.lowLegatoWitnessEnabled }
+            }
+            if phaseLegatoWitness {
+                activeConfig["phase_legato_witness"] = lanes.allSatisfy { $0.analyzer.phaseLegatoWitnessEnabled }
+            }
             sessionID = UUID().uuidString
             respond(id, ["type": "started", "warnings": lastWarnings, "session_id": sessionID,
                          "lanes": lanes.map { $0.json }])
@@ -652,7 +770,7 @@ final class AudioServerProcess {
 
     @discardableResult func finishRecording(reason: String, failure: String? = nil, notify: Bool = true) -> [String: Any] {
         guard let writer = recording else { return lastRecordingStatus }
-        var diagnostics = lanes.first?.json ?? demoAnalyzers.first?.json ?? [:]
+        var diagnostics = writer.capturesDiagnostics ? lanes.first?.json ?? demoAnalyzers.first?.json ?? [:] : [:]
         if let failure = failure { diagnostics["recording_error"] = failure }
         let result = writer.finish(reason: reason, diagnostics: diagnostics)
         recording = nil; lanes.first?.recording = nil
@@ -661,9 +779,9 @@ final class AudioServerProcess {
         return result
     }
 
-    func recordEvent(_ value: [String: Any], index: Int) {
-        guard index == 0, let writer = recording else { return }
-        do { try writer.appendEvent(value) }
+    func recordEvent(_ value: @autoclosure () -> [String: Any], index: Int) {
+        guard index == 0, let writer = recording, writer.capturesDiagnostics else { return }
+        do { try writer.appendEvent(value()) }
         catch { finishRecording(reason: "write_error", failure: String(describing: error)) }
     }
 
@@ -679,15 +797,13 @@ final class AudioServerProcess {
             evidence["strength"] = onset.strength
             self.transport.send(["type": "onset", "lane": index, "session_id": self.sessionID,
                 "simulation": simulation, "onset": evidence])
-            var recorded = evidence
-            recorded["type"] = "onset"
-            self.recordEvent(recorded, index: index)
+            self.recordEvent(evidence.merging(["type": "onset"]) { _, latest in latest }, index: index)
         }
         analyzer.onPitch = { [weak self] result in
             guard let self = self else { return }
             var event = result
             event["simulation"] = simulation; event["session_id"] = self.sessionID
-            let recordingPitch = index == 0 && self.recording != nil ? event : nil
+            let recordingPitch = index == 0 && self.recording?.capturesDiagnostics == true ? event : nil
             // Scoring consumes the model's support fields. The full vector
             // remains available in recordings and to older telemetry clients.
             if self.compactPitch, var model = event["causal_model"] as? [String: Any] {
@@ -712,6 +828,50 @@ final class AudioServerProcess {
         }
         if now - lastPing > 15 || (parentPID > 1 && kill(parentPID, 0) != 0 && errno == ESRCH) { shutdown() }
         for (index, lane) in lanes.enumerated() { lane.drain(monitor: index == 0 ? monitor : nil) }
+        lanes.first?.pollPolyphonicWitness { evidence in
+            var event: [String: Any] = ["lane": 0, "session_id": sessionID, "discontinuities": Int(evidence.epoch),
+                "gate_open": true, "source_host_seconds": evidence.sample_host_seconds,
+                "available_host_seconds": evidence.available_host_seconds, "decision_host_seconds": evidence.available_host_seconds]
+            if evidence.joint_pitch_mask != 0 {
+                event["type"] = "joint_pitch_set"
+                event["onset_notes"] = (0..<54).compactMap { index in
+                    evidence.joint_pitch_mask & (UInt64(1) << index) != 0 ? index + 35 : nil
+                }
+                event["onset_host_seconds"] = evidence.estimated_host_seconds
+                event["sample_host_seconds"] = evidence.sample_host_seconds
+                event["pcm_available_host_seconds"] = evidence.pcm_available_host_seconds
+            } else if evidence.roll_count > 0 {
+                var packet = evidence
+                let voices = (0..<Int(evidence.roll_count)).map { index in
+                    polyphonic_witness_roll_voice(&packet, index)
+                }
+                event["type"] = "slow_roll_witness"
+                event["midis"] = voices.map { Int($0.midi) }
+                event["voice_sample_host_seconds"] = voices.map(\.source_host_seconds)
+                event["sample_host_seconds"] = evidence.sample_host_seconds
+                event["pcm_available_host_seconds"] = evidence.pcm_available_host_seconds
+            } else if evidence.is_group {
+                event["type"] = "group_query_witness"
+                event["group"] = Int(evidence.group)
+                event["revision"] = Int(evidence.revision)
+                event["midis"] = evidence.count == 2 ? [Int(evidence.midi0), Int(evidence.midi1)] : [Int(evidence.midi0)]
+                event["origin_host_seconds"] = evidence.count == 2 ? [evidence.origin0, evidence.origin1] : [evidence.origin0]
+                event["sample_host_seconds"] = evidence.sample_host_seconds
+                event["pcm_available_host_seconds"] = evidence.pcm_available_host_seconds
+                event["deadline_host_seconds"] = evidence.deadline_host_seconds
+                event["probability"] = Double(evidence.probability)
+                event["horizon_ms"] = Int(evidence.horizon_ms)
+            } else {
+                event["type"] = "polyphonic_witness"
+                event["midi"] = Int(evidence.midi)
+                event["start_probability"] = Double(evidence.start_probability)
+                event["sounding_probability"] = Double(evidence.sounding_probability)
+                event["estimated_host_seconds"] = evidence.estimated_host_seconds
+                if evidence.is_voice_attack { event["detector"] = "voice_attack" }
+            }
+            _ = transport.send(event)
+            recordEvent(event, index: 0)
+        }
         if let failure = lanes.first?.recordingFailure {
             lanes.first?.recordingFailure = nil
             finishRecording(reason: "write_error", failure: failure)

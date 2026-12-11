@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import * as alphaTab from '../guitar_pro/node_modules/@coderline/alphatab/dist/alphaTab.mjs';
 import { convertScore, PPQN } from '../guitar_pro/import_guitar_pro.mjs';
 import { MusicXmlNotation } from './score_notation.mjs';
 
-export const IMPORT_VERSION = 'musicxml-v13';
+export const IMPORT_VERSION = 'musicxml-v20';
 const MAX_INPUT = 16 * 1024 * 1024;
 const MAX_EXPANDED = 64 * 1024 * 1024;
 const MAX_ENTRIES = 256;
@@ -53,7 +54,7 @@ function extractMxl(data) {
     return xml;
 }
 
-function readSongCredits(root) {
+function readSongCredits(root, partSettings, readDirectionTranslations) {
     const creators = {}, printed = {}, info = {};
     for (const element of root.childElements()) {
         if (element.localName === 'identification') {
@@ -65,9 +66,14 @@ function readSongCredits(root) {
                     }
                 } else if (child.localName === 'miscellaneous') {
                     for (const field of child.childElements()) {
+                        if (field.localName !== 'miscellaneous-field') continue;
                         const name = field.getAttribute('name', '').toLowerCase();
-                        if (field.localName === 'miscellaneous-field' && ['album', 'genre', 'description'].includes(name))
-                            info[name] = field.innerText.trim();
+                        const value = field.innerText.trim();
+                        const parts = partSettings.get(name);
+                        if (parts) {
+                            for (const id of value.split(',').map(id => id.trim()).filter(Boolean)) parts.add(id);
+                        } else if (name === 'gugu-groove-direction-translations') readDirectionTranslations(value);
+                        else if (['album', 'genre', 'description'].includes(name)) info[name] = value;
                     }
                 }
             }
@@ -136,12 +142,54 @@ function readNavigationWords(element, bar, writtenJumps) {
     writtenJumps.set(bar.index, { kind, ending });
 }
 
+function resolveArpeggioBrushes(arpeggios, noteDurationTicks) {
+    const { ArpeggioDown, ArpeggioUp } = alphaTab.model.BrushType;
+    for (const [beat, direction] of arpeggios) {
+        const attacks = beat.notes.filter(note => !note.isTieDestination);
+        const intervals = attacks.length - 1;
+        if (intervals < 1 || !attacks.every(note => note.isStringed)) continue;
+        if (new Set(attacks.map(note => note.string)).size !== attacks.length) continue;
+
+        // The source supplies a roll direction but no speed. Use a short
+        // spread, limited to a sixteenth of a quarter beat and at most a
+        // quarter of the shortest written note. AlphaTab staggers both MIDI
+        // and game targets while keeping their release and attack group.
+        const shortest = Math.min(...attacks.map(note => noteDurationTicks(note) ?? beat.playbackDuration));
+        const spread = Math.floor(Math.min(intervals * PPQN / 64, PPQN / 16, shortest / 4));
+        if (spread < intervals) continue;
+        beat.brushDuration = spread;
+        // A downward guitar brush starts on the lower strings, so it realizes
+        // MusicXML's upward, low-to-high arpeggio. Use that order by default.
+        beat.brushType = direction === 'down' ? ArpeggioUp : ArpeggioDown;
+    }
+}
+
+function writtenTimeGroups(element) {
+    const groups = [];
+    let beats = null;
+    for (const child of element.childElements()) {
+        const value = child.innerText.trim();
+        if (child.localName === 'beats' && !beats && /^\d+(?:\s*\+\s*\d+)*$/.test(value)) {
+            beats = value.split('+').map(Number);
+            if (beats.some(quantity => !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 128)) return [];
+        } else if (child.localName === 'beat-type' && beats && [1, 2, 4, 8, 16, 32, 64].includes(Number(value))) {
+            groups.push({ beats, unit: Number(value) });
+            beats = null;
+        } else return [];
+    }
+    return beats ? [] : groups;
+}
+
 function readWrittenScore(xml) {
     // alphaTab 1.8.4's Bar defaults to C major even without a <key>, and
     // retains only measure-start keys. Capture the source marks on the same pass.
     const reader = alphaTab.Environment.buildImporters().find(importer => importer.name === 'MusicXML');
     const preview = new MusicXmlNotation();
-    const writtenJumps = new Map();
+    const writtenJumps = new Map(), arpeggios = new Map();
+    reader._parseArpeggiate = (element, beat) => {
+        const direction = element.getAttribute('direction', '');
+        if (direction || !arpeggios.has(beat)) arpeggios.set(beat, direction);
+    };
     const parseMeasure = reader._parsePartMeasure.bind(reader);
     reader._parsePartMeasure = (element, bar, track, ...args) => {
         preview.current = bar;
@@ -155,24 +203,38 @@ function readWrittenScore(xml) {
     const parseHarmony = reader._parseHarmony.bind(reader);
     reader._parseHarmony = (element, track) => {
         preview.harmony(element, track, reader._musicalPosition, reader);
-        parseHarmony(element, track);
+        if (element.findChildElement('kind')?.innerText.trim() !== 'none') parseHarmony(element, track);
     };
     // alphaTab puts both printed composer and arranger in score.artist.
     // Read their explicit roles on the same XML pass before they are collapsed.
     let credits;
+    const mutedParts = new Set(), backingOnlyParts = new Set(), backingOnlyTracks = new Set();
+    const partSettings = new Map([
+        ['gugu-groove-muted-parts', mutedParts],
+        ['gugu-groove-backing-only-parts', backingOnlyParts]
+    ]);
     const parseDom = reader._parseDom.bind(reader);
     reader._parseDom = dom => {
         const root = dom.firstElement;
-        credits = readSongCredits(root);
+        credits = readSongCredits(root, partSettings, text => preview.readDirectionTranslations(text));
+        const miscellaneous = root.findChildElement('identification')?.findChildElement('miscellaneous');
+        preview.bookHeldFrameFingering = credits.album === 'Custom Collection' &&
+            [...(miscellaneous?.childElements() ?? [])].some(field =>
+                field.localName === 'miscellaneous-field' && field.getAttribute('name', '') === 'book-pages' && field.innerText.trim());
         parseDom(dom);
     };
     const marks = new Map(), pitches = new WeakMap(), durations = new WeakMap(), ties = new Map(), instruments = new Map();
+    const sourcePartIds = new Map(), alternateFrets = new WeakMap();
     const phraseStarts = new Map(), phrases = [], phraseOrigins = new Map(), phraseTargets = new Map();
-    const ringStarts = new Map(), ringSpans = [];
+    const ringStarts = new Map(), ringSpans = [], releases = new WeakMap(), performedDurations = new WeakMap();
     const parsePart = reader._parseScorePart.bind(reader);
     reader._parseScorePart = element => {
         parsePart(element);
-        const track = reader._idToTrackInfo.get(element.getAttribute('id')).track;
+        const id = element.getAttribute('id');
+        const track = reader._idToTrackInfo.get(id).track;
+        sourcePartIds.set(track.index, id);
+        if (mutedParts.has(id)) track.playbackInfo.isMute = true;
+        if (backingOnlyParts.has(id)) backingOnlyTracks.add(track.index);
         const parts = [...element.childElements()].filter(c => c.localName === 'score-instrument');
         const name = parts.map(c => c.findChildElement('instrument-name')?.innerText.trim()).filter(Boolean).join(' / ');
         const sound = parts[0]?.findChildElement('instrument-sound')?.innerText.trim() ?? '';
@@ -203,14 +265,53 @@ function readWrittenScore(xml) {
             defaultTuningStaves.add(staff);
         }
         parseTechnical(element, note, beat);
+        if (!note || staff.isPercussion) return;
+        for (const mark of element.childElements()) {
+            if (mark.localName === 'other-technical') {
+                // Require an explicit label. Bare wavy lines may extend trills.
+                const label = mark.innerText.trim().toLowerCase().replace(/[.\s]+/g, '');
+                if (label === 'vibrato' || label === 'vib') note.vibrato = alphaTab.model.VibratoType.Slight;
+                if (label === 'palmmute' || label === 'pm') note.isPalmMute = true;
+                if (label === 'slideinfrombelow') note.slideInType = alphaTab.model.SlideInType.IntoFromBelow;
+                if (label === 'slideinfromabove') note.slideInType = alphaTab.model.SlideInType.IntoFromAbove;
+                if (label === 'slideoutup') note.slideOutType = alphaTab.model.SlideOutType.OutUp;
+                if (label === 'slideoutdown') note.slideOutType = alphaTab.model.SlideOutType.OutDown;
+            } else if (mark.localName === 'harmonic' && mark.findChildElement('natural') &&
+                    mark.findChildElement('touching-pitch') && note.string >= 1 && note.string <= staff.tuning.length &&
+                    [5, 7, 12].includes(note.fret)) {
+                // The sounding pitch is derived from the touched fret and the written tuning.
+                note.harmonicType = alphaTab.model.HarmonicType.Natural;
+                note.harmonicValue = note.fret;
+            }
+        }
     };
-    const importedNotes = [], instrumentNotes = [], writtenRests = new Set();
+    const importedNotes = [], instrumentNotes = [], writtenRests = new Set(), hiddenRests = new Set();
+    const writtenOrdinals = new WeakMap(), trackOrdinals = new WeakMap();
+    let sourceMutedGuitarStroke = false;
     const finalizeNote = reader._finalizeImportedNote.bind(reader);
     reader._finalizeImportedNote = (note, track, instrumentId, pitched, visible) => {
         const staff = note.beat.voice.bar.staff;
         // The default tuning must not replace a written pitch (for example a
         // low D with an omitted drop-D tuning). Check every note after source
         // transposition; incompatible fingering uses the existing inference.
+        // A cross on an unpitched guitar beat is a released-string stroke.
+        // Other unpitched notes retain their original percussion mapping.
+        const program = staff.track.playbackInfo.program;
+        if (sourceMutedGuitarStroke && instrumentId === null && !staff.isPercussion &&
+            (staff.tuning.length > 0 || (program >= 24 && program <= 31))) {
+            if (!staff.tuning.length) {
+                staff.stringTuning.tunings = [64, 59, 55, 50, 45, 40];
+                defaultTuningStaves.add(staff);
+            }
+            // The existing percussive target uses one lane as its anchor.
+            // No string or fret is prescribed by the unpitched source.
+            note.string = staff.tuning.length;
+            note.fret = 0;
+            note.isDead = true;
+            note.isVisible = visible;
+            importedNotes.push(note);
+            return;
+        }
         if (pitched && defaultTuningStaves.has(staff) && note.isStringed &&
             note.fret + note.stringTuning !== note.octave * 12 + note.tone) {
             if (note.beat.noteStringLookup.get(note.string) === note) note.beat.noteStringLookup.delete(note.string);
@@ -238,20 +339,57 @@ function readWrittenScore(xml) {
     reader._parseTied = () => {};
     const parseNote = reader._parseNote.bind(reader);
     reader._parseNote = (element, measure, track) => {
+        const ordinal = trackOrdinals.get(track) ?? 0;
+        trackOrdinals.set(track, ordinal + 1);
         const count = importedNotes.length;
-        parseNote(element, measure, track);
-        if (element.findChildElement('rest')) writtenRests.add(reader._lastBeat);
+        sourceMutedGuitarStroke = Boolean(element.findChildElement('unpitched')) &&
+            element.findChildElement('notehead')?.innerText.trim() === 'x';
+        try {
+            parseNote(element, measure, track);
+        } finally {
+            sourceMutedGuitarStroke = false;
+        }
+        if (element.findChildElement('rest')) {
+            writtenRests.add(reader._lastBeat);
+            if (element.getAttribute('print-object', 'yes') === 'no') hiddenRests.add(reader._lastBeat);
+        }
         preview.note(element, track, reader._lastBeat, importedNotes.length === count ? null : importedNotes.at(-1),
             type => reader._parseBeatDuration(type));
         if (importedNotes.length === count) return;
         const note = importedNotes.at(-1), staff = note.beat.voice.bar.staff;
+        writtenOrdinals.set(note, ordinal);
         const duration = element.findChildElement('duration');
         if (duration) durations.set(note, reader._parseDuration(duration));
+        const release = Number(element.getAttribute('release', '0'));
+        if (duration && Number.isFinite(release) && release !== 0) {
+            const end = durations.get(note) + reader._musicXmlDivisionsToAlphaTabTicks(release);
+            if (Number.isFinite(end)) {
+                if (release < 0) performedDurations.set(note, Math.max(1, end));
+                else releases.set(note, end);
+            }
+        }
+        const playMarks = [...(element.findChildElement('play')?.childElements() ?? [])];
+        const sustain = playMarks.find(mark =>
+            mark.localName === 'other-play' && mark.getAttribute('type', '') === 'gugu-groove-sustain-divisions');
+        if (duration && sustain) {
+            const length = reader._musicXmlDivisionsToAlphaTabTicks(Number(sustain.innerText));
+            if (Number.isFinite(length) && length > 0) performedDurations.set(note, length);
+        }
+        for (const mark of playMarks) {
+            if (!note.isStringed || mark.localName !== 'other-play' ||
+                mark.getAttribute('type', '') !== 'gugu-groove-alternate-fret') continue;
+            const text = mark.innerText.trim(), fret = Number(text);
+            if (!/^\d+$/.test(text) || fret > 36 || fret === note.fret) continue;
+            if (!alternateFrets.has(note)) alternateFrets.set(note, new Set());
+            alternateFrets.get(note).add(fret);
+        }
         const accidental = element.findChildElement('accidental');
+        const accidentalSign = accidental?.innerText.trim();
         const written = pitches.get(note);
         if (written && accidental?.getAttribute('print-object', 'yes') !== 'no' &&
-            ['flat', 'natural', 'sharp', 'double-sharp', 'flat-flat'].includes(accidental?.innerText.trim())) {
+            ['flat', 'natural', 'sharp', 'double-sharp', 'flat-flat', 'natural-sharp', 'natural-flat'].includes(accidentalSign)) {
             written.written_accidental = true;
+            if (accidentalSign.startsWith('natural-')) written.accidental_sign = accidentalSign;
             if (accidental.getAttribute('parentheses', 'no') === 'yes') written.accidental_parentheses = true;
         }
         const notations = element.findChildElement('notations');
@@ -291,7 +429,14 @@ function readWrittenScore(xml) {
                 const candidates = [...ties].filter(([id]) => id.startsWith(`${track.index}:${staff.index}:`) && id.endsWith(suffix));
                 if (candidates.length === 1) [originKey, origin] = candidates[0];
             }
-            if (origin) { note.isTieDestination = true; note.tieOrigin = origin; origin.tieDestination = note; ties.delete(originKey); }
+            if (origin) {
+                note.isTieDestination = true; note.tieOrigin = origin; origin.tieDestination = note; ties.delete(originKey);
+                // A tied harmonic sustains the sounding overtone across bars.
+                if (origin.harmonicType === alphaTab.model.HarmonicType.Natural && note.string === origin.string && note.fret === origin.fret) {
+                    note.harmonicType = origin.harmonicType;
+                    note.harmonicValue = origin.harmonicValue;
+                }
+            }
         }
         for (const mark of sourceTies) if (['start', 'continue'].includes(mark.type)) ties.set(key(mark), note);
     };
@@ -375,14 +520,17 @@ function readWrittenScore(xml) {
         const note = parsePitch(element);
         const step = ['C', 'D', 'E', 'F', 'G', 'A', 'B'].indexOf(element.findChildElement('step')?.innerText.trim());
         const alter = Number(element.findChildElement('alter')?.innerText ?? 0);
+        const octave = Number(element.findChildElement('octave')?.innerText);
         if (!Number.isInteger(alter)) throw Error('UNSUPPORTED_MICROTONAL_PITCH');
         if (step >= 0 && Number.isInteger(alter) && Math.abs(alter) <= 2) {
-            pitches.set(note, { written_step: step, written_alter: alter });
+            pitches.set(note, { written_step: step, written_alter: alter,
+                ...(Number.isInteger(octave) && octave >= 0 && octave <= 9 ? { written_octave: octave } : {}) });
         }
         return note;
     };
     const parseAttributes = reader._parseAttributes.bind(reader);
     reader._parseAttributes = (element, measure, track) => {
+        let playbackMeter = null;
         for (const attribute of element.childElements()) {
             const mark = { staff: Number(attribute.getAttribute('number', '0')) - 1,
                 beat: reader._musicalPosition / PPQN };
@@ -397,6 +545,14 @@ function readWrittenScore(xml) {
             } else if (attribute.localName === 'time' && mark.beat === 0) {
                 const symbol = attribute.getAttribute('symbol', '');
                 mark.timeSymbol = ['common', 'cut'].includes(symbol) ? symbol : '';
+                const groups = writtenTimeGroups(attribute);
+                mark.timeGroups = groups.length > 1 || groups[0]?.beats.length > 1 ? groups : [];
+                if (groups.length && mark.staff <= 0) {
+                    const unit = Math.max(...groups.map(group => group.unit));
+                    const numerator = groups.reduce((sum, group) =>
+                        sum + group.beats.reduce((count, beat) => count + beat, 0) * unit / group.unit, 0);
+                    if (numerator <= 128) playbackMeter = { numerator, unit };
+                }
             } else continue;
             if (!marks.has(track)) marks.set(track, new Map());
             const measures = marks.get(track);
@@ -404,36 +560,62 @@ function readWrittenScore(xml) {
             measures.get(measure.index).push(mark);
         }
         parseAttributes(element, measure, track);
+        if (playbackMeter) {
+            // alphaTab handles additive numerators but only reads the first
+            // beats/beat-type pair. Playback needs the full written measure.
+            measure.timeSignatureNumerator = playbackMeter.numerator;
+            measure.timeSignatureDenominator = playbackMeter.unit;
+        }
     };
     reader.init(alphaTab.io.ByteBuffer.fromBuffer(new TextEncoder().encode(xml)), new alphaTab.Settings());
     const score = reader.readScore(), signatures = new Map();
     resolvePlaybackJumps(score, writtenJumps);
     for (const [track, measures] of marks) for (const staff of track.staves) {
-        let current = {}, timeSymbol = '';
+        let current = {}, timeSymbol = '', timeGroups = [];
         for (const bar of staff.bars) {
             let opening = current;
             const changes = [];
             for (const mark of (measures.get(bar.index) ?? []).sort((a, b) => a.beat - b.beat)) {
                 if (mark.staff >= 0 && mark.staff !== staff.index) continue;
-                if (mark.timeSymbol !== undefined) { timeSymbol = mark.timeSymbol; continue; }
+                if (mark.timeSymbol !== undefined) {
+                    timeSymbol = mark.timeSymbol;
+                    timeGroups = mark.timeGroups;
+                    continue;
+                }
                 current = mark.signature;
                 if (mark.beat === 0) opening = current;
                 else changes.push({ beat: mark.beat, ...current });
             }
             const signature = { ...opening };
+            const line = alphaTab.model.BarLineStyle;
+            if (bar.barLineLeft === line.LightLight) signature.start_barline = 'light-light';
+            if (bar.barLineRight === line.LightLight) signature.end_barline = 'light-light';
+            if (bar.barLineRight === line.LightHeavy) signature.end_barline = 'light-heavy';
             if (changes.length) signature.key_changes = changes;
             if (timeSymbol) signature.time_symbol = timeSymbol;
+            if (timeGroups.length) signature.time_groups = timeGroups;
             signatures.set(bar, signature);
         }
     }
-    function writtenPitch(note, midi) {
-        const pitch = pitches.get(note);
-        if (pitch && ([0, 2, 4, 5, 7, 9, 11][pitch.written_step] + pitch.written_alter + 12) % 12 === midi % 12) return pitch;
+    function writtenScoreNote(note, midi) {
+        const { written_octave, ...pitch } = pitches.get(note) ?? {};
+        // A natural harmonic may be printed at its touching pitch while the
+        // practice target and backing still use the sounding overtone.
+        const writtenHarmonic = note.harmonicType === alphaTab.model.HarmonicType.Natural && written_octave !== undefined;
+        const agreesWithSound = ([0, 2, 4, 5, 7, 9, 11][pitch.written_step] + pitch.written_alter + 12) % 12 === midi % 12;
+        const spelling = writtenHarmonic ? { ...pitch, written_octave } : agreesWithSound ? pitch : undefined;
+        const style = preview.noteStyles.get(note);
+        const ordinal = writtenOrdinals.get(note);
+        return { ...spelling, ...style, ...(ordinal === undefined ? {} : { editor_source_ordinal: ordinal }) };
     }
-    return { score, credits, instruments, phrases, phraseOrigins, phraseTargets, ringSpans, instrumentNoteCount: instrumentNotes.length,
-        notation: { writtenSignatures: bar => signatures.get(bar), writtenPitch,
-            isWrittenRest: beat => writtenRests.has(beat),
-            noteDurationTicks: note => durations.get(note), writtenGrace: beat => preview.grace.get(beat),
+    return { score, credits, instruments, sourcePartIds, backingOnlyTracks, phrases, phraseOrigins, phraseTargets, ringSpans, arpeggios, instrumentNoteCount: instrumentNotes.length,
+        // The converter's writtenPitch hook supplies display fields only in score_bars.
+        notation: { writtenSignatures: bar => signatures.get(bar), writtenPitch: writtenScoreNote,
+            isWrittenRest: beat => writtenRests.has(beat), isHiddenRest: beat => hiddenRests.has(beat),
+            noteDurationTicks: note => durations.get(note), releaseDurationTicks: note => releases.get(note),
+            performedDurationTicks: note => performedDurations.get(note),
+            writtenGrace: beat => preview.grace.get(beat),
+            alternateFrets: note => alternateFrets.get(note),
             leftHandFingering: note => preview.fingerings.get(note) ?? {},
             trackNotation: (track, fallback) => preview.result(track, fallback) } };
 }
@@ -564,7 +746,7 @@ export function importMusicXml(inputPath, outputDirectory) {
     const text = xml.toString('utf8');
     if (/<!ENTITY/i.test(text)) throw Error('UNSUPPORTED_XML_ENTITY');
     if (!/<(?:[\w.-]+:)?score-(?:partwise|timewise)\b/i.test(text)) throw Error('NOT_MUSICXML_SCORE');
-    const { score, credits, notation, instruments, phrases, phraseOrigins, phraseTargets, ringSpans, instrumentNoteCount } = readWrittenScore(text);
+    const { score, credits, notation, instruments, sourcePartIds, backingOnlyTracks, phrases, phraseOrigins, phraseTargets, ringSpans, arpeggios, instrumentNoteCount } = readWrittenScore(text);
     // Guard against other alphaTab paths generating percussion articulation
     // on a non-percussion staff without an unambiguous source mapping.
     for (const track of score.tracks) for (const staff of track.staves) {
@@ -573,6 +755,7 @@ export function importMusicXml(inputPath, outputDirectory) {
             if (note.percussionArticulation >= 0) throw Error('UNSUPPORTED_NOTE_INSTRUMENT_MAPPING');
     }
     const fingering = inferFingering(score, notation.noteDurationTicks, phraseOrigins, phraseTargets);
+    resolveArpeggioBrushes(arpeggios, notation.noteDurationTicks);
     const ringDurations = letRingDurations(score, ringSpans, notation.noteDurationTicks);
     notation.letRingDurationTicks = note => ringDurations.get(note);
     for (const { origin, target } of phrases) {
@@ -582,19 +765,27 @@ export function importMusicXml(inputPath, outputDirectory) {
     const result = convertScore(score, path.resolve(inputPath), path.resolve(outputDirectory), notation);
     for (const track of result.tracks) {
         const summary = fingering.get(track.source_track_index);
+        track.editor_source_part_id = sourcePartIds.get(track.source_track_index);
         Object.assign(track.instrument, instruments.get(track.source_track_index));
         track.fingering_inferred = summary.inferredCount > 0;
+        if (backingOnlyTracks.has(track.source_track_index)) {
+            track.playable = false;
+            track.role = 'backing';
+        }
         if (summary.omitted) track.warnings.push({ code: 'UNASSIGNABLE_FINGERING', note_count: summary.omitted,
             message: 'Notes without a feasible guitar fingering remain in the source score and backing.' });
     }
     for (const track of result.backing.tracks) {
         const gameTrack = result.tracks.find(candidate => candidate.id === track.id);
-        if (gameTrack) Object.assign(track.instrument, instruments.get(gameTrack.source_track_index));
+        if (!gameTrack) continue;
+        Object.assign(track.instrument, instruments.get(gameTrack.source_track_index));
+        if (backingOnlyTracks.has(gameTrack.source_track_index)) track.role = 'backing';
     }
     Object.assign(result, credits);
     result.composer = credits.composer || score.artist || score.music || '';
     result.musicxml_normalized_instrument_note_count = instrumentNoteCount;
     result.importer_version = IMPORT_VERSION;
+    result.source_sha256 = createHash('sha256').update(source).digest('hex');
     result.format = 'musicxml';
     result.backing.warnings.push('MusicXML import preserves supported notation; not every technique or playback direction is guaranteed.');
     fs.writeFileSync(path.join(outputDirectory, 'song.json'), JSON.stringify(result));

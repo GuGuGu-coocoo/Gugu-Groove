@@ -91,6 +91,7 @@ static func _plan_group(notes: Array[Dictionary], start: int, end: int) -> Dicti
 	var group: Variant = notes[start].get("attack_group")
 	var pitches: Array[int] = []
 	var technique_pitches: Array[int] = []
+	var alternate_midis := {}
 	var repeated_class := false
 	for i in range(start, end):
 		var note := notes[i]
@@ -105,6 +106,7 @@ static func _plan_group(notes: Array[Dictionary], start: int, end: int) -> Dicti
 				dead_classes |= 1 << (int(note.midi) % 12)
 			continue
 		var midi := int(note.midi)
+		if note.has("alternate_midis"): alternate_midis[midi] = note.alternate_midis
 		if not note.get("techniques", []).is_empty() and not technique_pitches.has(midi): technique_pitches.append(midi)
 		for p: Dictionary in note.get("pitch_curve", []):
 			if absf(float(p.midi) - midi) > 0.01: return {}
@@ -125,7 +127,27 @@ static func _plan_group(notes: Array[Dictionary], start: int, end: int) -> Dicti
 		# the other written tones establish the chord's quality.
 		var fifth := 1 << ((root + 7) % 12)
 		if written != ((1 << root) | fifth): required &= ~fifth
-	return {"root": root, "required": required, "bass": bass, "midis": pitches, "technique_midis": technique_pitches, "voices": end - start}
+	var plan := {"root": root, "required": required, "bass": bass, "midis": pitches, "technique_midis": technique_pitches, "voices": end - start}
+	if not alternate_midis.is_empty(): plan["alternate_midis"] = alternate_midis
+	return plan
+
+
+static func played_midi(written: int, alternatives: Array, observed: Array) -> int:
+	if not observed.has(written):
+		for alternate: int in alternatives:
+			if observed.has(alternate): return alternate
+	return written
+
+
+static func played_voicing(written: Array[int], plan: Dictionary, observed: Array) -> Array[int]:
+	if not plan.has("alternate_midis"): return written
+	var chosen := written.duplicate()
+	for i in chosen.size():
+		var midi := written[i]
+		if plan.alternate_midis.has(midi):
+			var selected := played_midi(midi, plan.alternate_midis[midi], observed)
+			if selected != midi and not chosen.has(selected): chosen[i] = selected
+	return chosen
 
 
 static func final_attack(pitch: Dictionary) -> bool:

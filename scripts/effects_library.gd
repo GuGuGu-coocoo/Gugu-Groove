@@ -8,7 +8,6 @@ var _at_pedal_limit := false
 
 func _ready() -> void:
 	visibility_changed.connect(_build_visible_tiles)
-	$Scroll.resized.connect(_reflow)
 	_translate()
 	_build_visible_tiles()
 
@@ -23,7 +22,6 @@ func _build_visible_tiles() -> void:
 		$Scroll/Tiles.add_child(tile)
 		tile.configure(type, str(catalog[type].title))
 		tile.chosen.connect(_add_pedal)
-	_reflow.call_deferred()
 
 
 func bind_chain(model: RefCounted) -> void:
@@ -41,7 +39,6 @@ func _add_pedal(type: String) -> void:
 func _notification(what: int) -> void:
 	if is_node_ready() and what in [NOTIFICATION_TRANSLATION_CHANGED, NOTIFICATION_THEME_CHANGED]:
 		_translate()
-		_reflow.call_deferred()
 
 
 func _translate() -> void:
@@ -53,9 +50,3 @@ func _translate() -> void:
 
 func _refresh_hint() -> void:
 	$Hint.text = tr("最多添加 %d 个踏板") % Chain.MAX_PEDALS if _at_pedal_limit else ""
-
-
-func _reflow() -> void:
-	var width := 122.0
-	for tile: Control in $Scroll/Tiles.get_children(): width = maxf(width, tile.get_combined_minimum_size().x)
-	$Scroll/Tiles.columns = maxi(1, floori(($Scroll.size.x - 12) / (width + 8.0)))

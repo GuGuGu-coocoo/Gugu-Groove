@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/onboarding_technique_preview.gd" id="1_preview"]
+[ext_resource type="Script" path="res://scripts/feel_lab.gd" id="2_timeline"]
+[ext_resource type="Script" path="res://scripts/note_highway.gd" id="3_highway"]
+
+[node name="TechniquePreview" type="SubViewportContainer"]
+custom_minimum_size = Vector2(0, 140)
+size_flags_horizontal = 3
+mouse_filter = 2
+stretch = true
+script = ExtResource("1_preview")
+
+[node name="Timeline" type="Node" parent="."]
+process_mode = 4
+script = ExtResource("2_timeline")
+
+[node name="Canvas" type="SubViewport" parent="."]
+disable_3d = true
+gui_disable_input = true
+size = Vector2i(530, 140)
+render_target_update_mode = 0
+
+[node name="Backdrop" type="ColorRect" parent="Canvas"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.087, 0.071, 0.099, 1)
+
+[node name="Highway" type="Control" parent="Canvas"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_highway")
+fretboard_bounds = Rect2(26, 29, 56, 93)
+show_judgment_text = false

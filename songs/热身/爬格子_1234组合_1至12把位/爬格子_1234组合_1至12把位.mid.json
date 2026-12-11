@@ -2,5 +2,5 @@
   "title": "爬格子 · 1234组合（1–12把位）",
   "author": "Gugu Groove",
   "description": "每根弦依次弹奏 1234、4321、1434、2434，逐把位上移并交替换弦方向，完成 12–15 品后结束。",
-  "default_notation": "tab"
+  "bpm": 60
 }

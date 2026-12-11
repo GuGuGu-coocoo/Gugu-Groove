@@ -17,22 +17,12 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from backing_compiler import compiler_command
+from backing_dependencies import INPUTS, VERSION, build_tool, bundle_fingerprint, digest, has_current_tool, tool_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
-FONT = ROOT / "assets/audio/soundfonts/sonivox.sf2"
-SOURCE = ROOT / "tools/backing_render.c"
-VENDOR = ROOT / "tools/vendor/tiny_soundfont"
-VERSION = 5
+FONT = ROOT / INPUTS["soundfont"]
+SOURCE = ROOT / INPUTS["renderer"]["source"]
 TRACK_PEAK = 0.85
-
-
-def digest(paths):
-    value = hashlib.sha256()
-    for path in paths:
-        with Path(path).open("rb") as source:
-            for chunk in iter(lambda: source.read(1024 * 1024), b""):
-                value.update(chunk)
-    return value.hexdigest()
 
 
 def find_ffmpeg():
@@ -90,25 +80,60 @@ def publish(path, value):
     temporary.replace(path)
 
 
-def build_renderer():
+def renderer_build():
     directory = ROOT / "build/backing-tools"
-    directory.mkdir(parents=True, exist_ok=True)
     executable = directory / ("backing-render.exe" if os.name == "nt" else "backing-render")
-    stamp = directory / "source.sha256"
-    signature = digest([SOURCE, VENDOR / "tsf.h", VENDOR / "tml.h"])
-    if executable.exists() and stamp.exists() and stamp.read_text().strip() == signature:
-        return executable, signature
-    compiler = compiler_command(ROOT)
-    if Path(compiler[0]).stem.lower() == "cl":
-        command = compiler + ["/nologo", "/O2", "/std:c11", str(SOURCE), f"/Fe:{executable}"]
-    else:
-        command = compiler + ["-O2", "-std=c11", str(SOURCE), "-o", str(executable)]
-        if os.name != "nt": command.append("-lm")
-    result = subprocess.run(command, cwd=directory, capture_output=True, text=True)
-    if result.returncode:
-        raise RuntimeError("Backing renderer could not be built: " + result.stderr[-2000:])
-    stamp.write_text(signature + "\n")
-    return executable, signature
+    return executable, directory / "source.sha256", digest(tool_inputs(ROOT, "renderer"))
+
+
+def build_renderer(*, low_priority=False):
+    spec = renderer_build()
+    executable = build_tool(ROOT, spec, SOURCE, "-O2", "Backing renderer", low_priority=low_priority)
+    return executable, spec[2]
+
+
+def require_soundfont():
+    try:
+        with FONT.open("rb") as source:
+            header = source.read(12)
+    except OSError as error:
+        raise FileNotFoundError("The bundled SONiVOX SoundFont is missing.") from error
+    if len(header) != 12 or header[:4] != b"RIFF" or header[8:] != b"sfbk":
+        raise ValueError("The bundled SONiVOX SoundFont is invalid or still a Git LFS pointer.")
+
+
+def check_dependencies(midi_only=False):
+    # Probe exactly the programs used by the renderer without rebuilding tools.
+    from auto_backing_alignment import feature_build
+    require_soundfont()
+    builds = [renderer_build()]
+    ffmpeg_version = ""
+    if not midi_only:
+        _, version = find_ffmpeg()
+        ffmpeg_version = version.splitlines()[0]
+        builds.append(feature_build())
+    compiler = None if all(has_current_tool(*build) for build in builds) else compiler_command(ROOT)
+    return {"ffmpeg": ffmpeg_version,
+            "backing_tools": "prebuilt" if compiler is None else " ".join(compiler)}
+
+
+def warm_tools():
+    from auto_backing_alignment import _build_features, feature_build
+    require_soundfont()
+    if all(has_current_tool(*spec) for spec in (renderer_build(), feature_build())):
+        return
+    compiler_command(ROOT)
+    workers = 2
+    if hasattr(os, "nice"):
+        try:
+            os.nice(5)
+        except OSError:
+            workers = 1
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        renderer = pool.submit(build_renderer, low_priority=True)
+        alignment = pool.submit(_build_features, low_priority=True)
+        renderer.result()
+        alignment.result()
 
 
 def musical_seconds(tempos, length):
@@ -203,6 +228,28 @@ def prepare_group(group, group_kind, sources, speed, minimum_seconds, ffmpeg,
         return values
 
 
+def align_external_audio(song, audio_sources, ffmpeg, cache_directory):
+    backing = song["backing"]
+    default_mode = backing.get("external_audio", {}).get("offset_mode", "manual")
+    alignments = {}
+    for index, (source, offset) in audio_sources.items():
+        track = backing["tracks"][index]
+        mode = track.get("offset_mode", default_mode)
+        if mode == "auto":
+            from auto_backing_alignment import resolve_alignment
+            alignment = resolve_alignment(song, source, ffmpeg, cache_directory)
+            offset = float(alignment.get("offset_seconds", 0.0))
+            if not math.isfinite(offset): raise ValueError("Automatic audio offset must be finite.")
+            audio_sources[index] = (source, offset)
+        else:
+            alignment = {"offset_seconds": offset, "status": "native" if mode == "native" else "manual",
+                         "confidence": 1.0,
+                         "reason": "Embedded Guitar Pro audio synchronization." if mode == "native"
+                         else "Explicit audio timing configuration."}
+        alignments[str(track["id"])] = alignment
+    return alignments
+
+
 def prepare(args):
     started = time.perf_counter()
     song = json.loads(args.song_import.read_text(encoding="utf-8"))
@@ -218,8 +265,7 @@ def prepare(args):
     if not math.isfinite(args.bpm) or not 30 <= args.bpm <= 999:
         raise ValueError("Backing BPM must be between 30 and 999.")
     midi_tracks = [track for track in tracks if track.get("kind", "midi") != "audio_file"]
-    if midi_tracks and not FONT.exists():
-        raise FileNotFoundError("The bundled SONiVOX SoundFont is missing.")
+    if midi_tracks: require_soundfont()
     midi_paths = [Path(track["midi_path"]) for track in midi_tracks]
     if any(not path.is_file() for path in midi_paths):
         raise FileNotFoundError("An imported backing MIDI track is missing.")
@@ -238,13 +284,9 @@ def prepare(args):
         raise ValueError("Backing output must not overwrite an original source file.")
     ffmpeg, ffmpeg_version = find_ffmpeg() if audio_sources else (None, "")
     renderer, renderer_hash = build_renderer()
-    inputs = [Path(__file__), args.song_import, *midi_paths, *[entry[0] for entry in audio_sources.values()]]
-    if midi_tracks: inputs.append(FONT)
-    alignment_tool = ROOT / "tools/auto_backing_alignment.py"
-    alignment_feature = ROOT / "tools/alignment_features.c"
-    if alignment_tool.exists(): inputs.append(alignment_tool)
-    if alignment_feature.exists(): inputs.append(alignment_feature)
-    key = hashlib.sha256((digest(inputs) + renderer_hash + ffmpeg_version + repr(args.bpm)).encode()).hexdigest()
+    inputs = [args.song_import, *midi_paths, *[entry[0] for entry in audio_sources.values()]]
+    key = hashlib.sha256((digest(inputs) + bundle_fingerprint(ROOT) + ffmpeg_version +
+                          repr(args.bpm)).encode()).hexdigest()
     manifest_path = args.output / "backing.json"
     if manifest_path.exists():
         try:
@@ -260,39 +302,42 @@ def prepare(args):
     minimum_seconds = musical_seconds(tempos, length_beats) / speed
     if not math.isfinite(minimum_seconds) or not 0 <= minimum_seconds < 7199.5:
         raise ValueError("The score duration is invalid or exceeds the two-hour preparation limit.")
-    alignments = {}
-    for index, (source, offset) in list(audio_sources.items()):
-        mode = tracks[index].get("offset_mode", external.get("offset_mode", "manual"))
-        if mode == "auto":
-            from auto_backing_alignment import resolve_alignment
-            alignment = resolve_alignment(song, source, ffmpeg, args.output.parent / "alignment")
-            offset = float(alignment.get("offset_seconds", 0.0))
-            if not math.isfinite(offset): raise ValueError("Automatic audio offset must be finite.")
-            audio_sources[index] = (source, offset)
-        else:
-            alignment = {"offset_seconds": offset, "status": "native" if mode == "native" else "manual",
-                         "confidence": 1.0, "reason": "Embedded Guitar Pro audio synchronization." if mode == "native"
-                         else "Explicit audio timing configuration."}
-        alignments[str(tracks[index]["id"])] = alignment
     cache_directory = args.output.parent / "stems-v5"
     cache_directory.mkdir(parents=True, exist_ok=True)
-    signature = digest([Path(__file__), FONT] if midi_tracks else [Path(__file__)]) + renderer_hash + ffmpeg_version
-    sources = {index: audio_sources[index] if index in audio_sources else (
-        None if track.get("note_count") == 0 else Path(track["midi_path"]), 0.0)
-        for index, track in enumerate(tracks)}
+    renderer_signature = digest(ROOT / name for name in INPUTS["workflow"]) + renderer_hash
+    midi_signature = renderer_signature + digest([FONT]) if midi_tracks else ""
+    external_signature = renderer_signature + ffmpeg_version
     score_group = [(index, track) for index, track in enumerate(tracks) if index not in audio_sources]
-    groups = [(score_group, "score_midi")] if score_group else []
-    groups.extend(([(index, tracks[index])], "external_audio") for index in audio_sources)
+    score_sources = {index: (None if track.get("note_count") == 0 else Path(track["midi_path"]), 0.0)
+                     for index, track in score_group}
+    # Render the independent recording immediately after alignment. Waiting
+    # for parallel score synthesis before converting it leaves idle time.
+    groups = [([(index, tracks[index])], "external_audio") for index in audio_sources]
+    if score_group:
+        groups.append((score_group, "score_midi"))
     prepared = [None] * len(tracks)
-    for group, group_kind in groups:
-        values = prepare_group(group, group_kind, sources, speed, minimum_seconds,
-                               ffmpeg, renderer, signature, cache_directory)
-        for (index, track), value in zip(group, values):
-            entry = {**track, **value}
-            if index in audio_sources:
-                entry.update(source_audio_path=str(audio_sources[index][0].resolve()),
-                             offset_seconds=audio_sources[index][1], alignment=alignments[str(entry["id"])])
-            prepared[index] = entry
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        # MIDI synthesis is already on the score clock. The recording's offset
+        # is only needed by the separate external-audio groups.
+        score_job = None
+        if score_group and audio_sources:
+            score_job = worker.submit(prepare_group, score_group, "score_midi", score_sources,
+                                      speed, minimum_seconds, ffmpeg, renderer, midi_signature, cache_directory)
+        alignments = align_external_audio(song, audio_sources, ffmpeg, args.output.parent / "alignment")
+        sources = {**score_sources, **audio_sources}
+        for group, group_kind in groups:
+            if group_kind == "score_midi" and score_job is not None:
+                values = score_job.result()
+            else:
+                signature = midi_signature if group_kind == "score_midi" else external_signature
+                values = prepare_group(group, group_kind, sources, speed, minimum_seconds,
+                                       ffmpeg, renderer, signature, cache_directory)
+            for (index, track), value in zip(group, values):
+                entry = {**track, **value}
+                if index in audio_sources:
+                    entry.update(source_audio_path=str(audio_sources[index][0].resolve()),
+                                 offset_seconds=audio_sources[index][1], alignment=alignments[str(entry["id"])])
+                prepared[index] = entry
     return {"ok": True, "version": VERSION, "cache_key": key, "target_bpm": args.bpm,
             "source_bpm": base_bpm, "length_beats": length_beats,
             "duration_seconds": max(track["duration_seconds"] for track in prepared),
@@ -307,14 +352,36 @@ def prepare(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--song-import", required=True, type=Path)
-    parser.add_argument("--bpm", required=True, type=float)
-    parser.add_argument("--output", required=True, type=Path)
+    operations = parser.add_mutually_exclusive_group()
+    operations.add_argument("--check-dependencies", action="store_true",
+                        help="verify backing tools without compiling or writing a cache")
+    operations.add_argument("--warm-tools", action="store_true",
+                            help="build stale tools at low priority without decoding songs")
+    parser.add_argument("--midi-only", action="store_true",
+                        help="check MIDI synthesis without external-audio decoding or alignment")
+    parser.add_argument("--song-import", type=Path)
+    parser.add_argument("--bpm", type=float)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.warm_tools:
+        try:
+            warm_tools()
+        except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+            return 1
+        return 0
+    if args.check_dependencies:
+        try:
+            print(json.dumps({"ok": True, **check_dependencies(args.midi_only)}))
+        except (ValueError, OSError, RuntimeError) as error:
+            print(json.dumps({"ok": False, "error": str(error)}))
+            return 1
+        return 0
+    if args.song_import is None or args.bpm is None or args.output is None:
+        parser.error("rendering requires --song-import, --bpm and --output")
     args.output.mkdir(parents=True, exist_ok=True)
     try:
         value = prepare(args)
-    except (ValueError, TypeError, KeyError, OSError, RuntimeError) as error:
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError, subprocess.TimeoutExpired) as error:
         value = {"ok": False, "version": VERSION, "target_bpm": args.bpm, "error": str(error)}
     publish(args.output / "backing.json", value)
     print(json.dumps({"ok": value["ok"], "manifest": str((args.output / "backing.json").resolve()),

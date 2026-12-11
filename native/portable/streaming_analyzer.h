@@ -55,6 +55,14 @@ typedef struct {
     uint64_t source_end_frame;
 } StreamingLeadObservation;
 
+// A 256-sample pitch hop can span 32 ms at the minimum 8 kHz rate.
+enum { STREAMING_LOW_LEGATO_ROWS = 7 };
+typedef struct {
+    int midi, odd_partials;
+    double source_begin_host_seconds, source_end_host_seconds;
+    double support, margin, periodicity;
+} StreamingLowLegatoObservation;
+
 // Bound to one attack, not the continuous notes array. Peak fields never decay.
 // support_ms counts supported analysis hops, not physical note duration.
 typedef struct {
@@ -87,6 +95,13 @@ typedef struct {
     double raw_frequency, raw_cents, motion_prediction_cents;
     int raw_midi;
     StreamingLeadObservation lead_observation;
+    // Independent continuity marker. Zero denotes a disabled or historical packet.
+    uint64_t low_legato_epoch;
+    StreamingLowLegatoObservation low_legato_observations[STREAMING_LOW_LEGATO_ROWS];
+    int low_legato_observation_count;
+    bool phase_legato_available;
+    PhaseHarmonicObservation phase_legato;
+    double phase_legato_start_host, phase_legato_end_host;
     const char *pitch_estimation_method;
     double periodic_recovery_dsp_ms;
     double analysis_age_ms, sample_host_seconds, available_host_seconds;
@@ -151,6 +166,12 @@ StreamingAnalyzer *streaming_analyzer_create(double rate, int window, double gat
     bool automatic, double margin_db, bool chords, bool tuning, bool extended,
     StreamingClock clock, void *clock_context);
 void streaming_analyzer_destroy(StreamingAnalyzer *a);
+// Optional continuous evidence, independent of attack identity. Allocate only
+// on the consumer's configuration path, before feeding capture samples.
+bool streaming_analyzer_set_low_legato_witness(StreamingAnalyzer *a, bool enabled);
+bool streaming_analyzer_low_legato_witness_enabled(const StreamingAnalyzer *a);
+bool streaming_analyzer_set_phase_legato_witness(StreamingAnalyzer *a, bool enabled);
+bool streaming_analyzer_phase_legato_witness_enabled(const StreamingAnalyzer *a);
 // Development observer, independent of ordinary pitch/score decisions. NULL
 // disables it, releasing its state. Creation is on the consumer thread only.
 bool streaming_analyzer_observe_guitar_attacks(StreamingAnalyzer *a, double confidence,

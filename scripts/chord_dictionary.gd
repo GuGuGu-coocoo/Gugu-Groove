@@ -2,6 +2,10 @@ extends VBoxContainer
 ## A manual chord chart, independent of the live input on the left of the lab.
 const Chords = preload("res://scripts/chord_fingerings.gd")
 const Voicing = preload("res://scenes/chord_voicing.tscn")
+const MusicDisplay = preload("res://scripts/music_display.gd")
+const Locale = preload("res://scripts/ui_locale.gd")
+
+var music_display := MusicDisplay.new()
 
 @onready var tonic: OptionButton = %Root
 @onready var chord_index: OptionButton = %ChordIndex
@@ -34,6 +38,7 @@ func _notification(what: int) -> void:
 		_style_controls()
 	if what == NOTIFICATION_TRANSLATION_CHANGED:
 		_translate_controls()
+		refresh_music_display()
 		_translate_cards()
 
 
@@ -42,6 +47,8 @@ func _style_controls() -> void:
 	var symbol_font: Font = %Name.get_theme_font("font")
 	for picker: OptionButton in [tonic, chord_index]:
 		var popup := picker.get_popup()
+		picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		popup.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		if popup.get_theme_font("font") != symbol_font:
 			popup.add_theme_font_override("font", symbol_font)
 		for control in [picker, popup]:
@@ -50,9 +57,10 @@ func _style_controls() -> void:
 	var root_width := 0.0
 	var chord_width := 0.0
 	for root_index in Chords.ROOTS.size():
-		root_width = maxf(root_width, symbol_font.get_string_size(Chords.ROOTS[root_index], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+		var root_name := music_display.spelling(Chords.ROOTS[root_index])
+		root_width = maxf(root_width, symbol_font.get_string_size(root_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 		for symbol: String in Chords.MOVABLE:
-			var chord_name := Chords.chord_name(root_index, symbol)
+			var chord_name := music_display.spelling(Chords.chord_name(root_index, symbol))
 			chord_width = maxf(chord_width, symbol_font.get_string_size(chord_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 	_fit_picker(tonic, root_width)
 	_fit_picker(chord_index, chord_width)
@@ -80,7 +88,6 @@ func _translate_controls() -> void:
 	chord_index.tooltip_text = tr("选择和弦")
 	tonic.accessibility_name = tonic.tooltip_text
 	chord_index.accessibility_name = chord_index.tooltip_text
-	search.tooltip_text = tr("区分大小写，如 CM7 或 Cm7")
 	%Find.text = tr("查找")
 	%SearchError.text = tr("没有找到这个和弦")
 	%Legend.text = tr("标准调弦 · O 空弦 · X 不弹")
@@ -92,7 +99,8 @@ func _set_search_error(show_error: bool) -> void:
 
 
 func _search_for(query: String) -> void:
-	var match_chord := Chords.lookup(query)
+	var match_chord := Chords.lookup(music_display.chord_query(query))
+	if match_chord.is_empty() and music_display.note_system == "fixed_do": match_chord = Chords.lookup(query)
 	if match_chord.is_empty():
 		_set_search_error(true)
 		return
@@ -102,9 +110,23 @@ func _search_for(query: String) -> void:
 
 
 func _refresh_chord_names() -> void:
-	for i in chord_index.item_count:
-		chord_index.set_item_text(i, Chords.chord_name(tonic.selected, chord_index.get_item_metadata(i)))
+	refresh_music_display()
 	_select_chord()
+
+
+func refresh_music_display() -> void:
+	for i in tonic.item_count:
+		tonic.set_item_text(i, music_display.spelling(Chords.ROOTS[i]))
+	for i in chord_index.item_count:
+		chord_index.set_item_text(i, music_display.spelling(Chords.chord_name(tonic.selected, chord_index.get_item_metadata(i))))
+	%Name.text = chord_index.get_item_text(chord_index.selected)
+	%Name.tooltip_text = %Name.text
+	search.tooltip_text = Locale.message("chords.search_syntax",
+		{"major": music_display.spelling("CM7"), "minor": music_display.spelling("Cm7")})
+	var tuning := music_display.standard_tuning()
+	for card in gallery.get_children(): card.get_node("%Diagram").tuning = tuning
+	_style_controls()
+	_fit_card_widths()
 
 
 func _select_chord() -> void:
@@ -118,9 +140,11 @@ func _set_shapes(shapes: Array[Dictionary]) -> void:
 	for card in gallery.get_children():
 		gallery.remove_child(card)
 		card.queue_free()
+	var tuning := music_display.standard_tuning()
 	for shape: Dictionary in shapes:
 		var card := Voicing.instantiate()
 		card.get_node("%Diagram").shape = shape
+		card.get_node("%Diagram").tuning = tuning
 		gallery.add_child(card)
 	gallery_scroll.scroll_vertical = 0
 	_translate_cards()
@@ -130,11 +154,13 @@ func _set_shapes(shapes: Array[Dictionary]) -> void:
 
 func _fit_card_widths() -> void:
 	if gallery.get_child_count() == 0: return
-	var gaps := gallery.get_theme_constant("h_separation") * (gallery.columns - 1)
+	var gap := gallery.get_theme_constant("h_separation")
 	var diagram: Control = gallery.get_child(0).get_node("%Diagram")
 	var min_width := diagram.get_combined_minimum_size().x
 	var bar_width := gallery_scroll.get_v_scroll_bar().get_combined_minimum_size().x
-	gallery_scroll.custom_minimum_size.x = min_width * gallery.columns + gaps + bar_width
+	gallery_scroll.custom_minimum_size.x = min_width + bar_width
+	gallery.columns = clampi(floori((gallery_scroll.size.x - bar_width + gap) / (min_width + gap)), 1, 3)
+	var gaps := gap * (gallery.columns - 1)
 	var width := maxf(min_width, floorf((gallery_scroll.size.x - gaps - bar_width) / gallery.columns))
 	for card: Control in gallery.get_children(): card.custom_minimum_size.x = width
 

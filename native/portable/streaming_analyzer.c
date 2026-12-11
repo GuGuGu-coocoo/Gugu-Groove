@@ -1,4 +1,5 @@
 #include "streaming_analyzer.h"
+#include "low_legato_witness.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +41,9 @@ struct StreamingAnalyzer {
     const char *last_onset_method;
     int window, cursor, since_pitch, pitch_counter, discontinuities;
     uint64_t total, causal_epoch;
+    LowLegatoStream *low_legato;
+    PhaseHarmonic *phase_legato;
+    uint64_t low_legato_fed, low_legato_epoch;
     GuitarAttackBank *guitar_bank;
     uint64_t bank_epoch, bank_fed_total;
     double bank_threshold;
@@ -125,6 +129,55 @@ static bool in_range(const StreamingAnalyzer *a, int midi) {
     return midi >= minimum(a) && midi < minimum(a) + candidates(a);
 }
 static double now(const StreamingAnalyzer *a) { return a->clock(a->clock_context); }
+static void reset_low_legato(StreamingAnalyzer *a) {
+    if (!a->low_legato) return;
+    low_legato_stream_reset(a->low_legato, a->total);
+    a->low_legato_fed = a->total;
+    ++a->low_legato_epoch;
+    a->latest.low_legato_observation_count = 0;
+}
+
+typedef struct {
+    const StreamingAnalyzer *analyzer;
+    StreamingLowLegatoObservation observations[STREAMING_LOW_LEGATO_ROWS];
+    int count;
+} LowLegatoBatch;
+
+static void record_low_legato(void *context, uint64_t begin, uint64_t end,
+                              const LowLegatoObservation *value, bool qualified) {
+    LowLegatoBatch *batch = context;
+    const StreamingAnalyzer *a = batch->analyzer;
+    if (!qualified || begin >= end || end > a->total || a->total - begin > RING_SIZE) return;
+    // Frame frontiers are exclusive. As for other observations, use the
+    // actual capture time of their last sample, never the delivery clock.
+    double first = a->sample_times[begin % RING_SIZE], last = a->sample_times[(end - 1) % RING_SIZE];
+    if (!isfinite(first) || !isfinite(last) || first <= 0 || first >= last || last > a->last_time) return;
+    if (batch->count == STREAMING_LOW_LEGATO_ROWS) {
+        --batch->count;
+        memmove(batch->observations, batch->observations + 1, batch->count * sizeof(*batch->observations));
+    }
+    batch->observations[batch->count++] = (StreamingLowLegatoObservation){
+        value->midi, value->odd_partials, first, last, value->support, value->margin, value->periodicity
+    };
+}
+
+static void feed_low_legato(StreamingAnalyzer *a, LowLegatoBatch *batch, bool previously_open) {
+    bool listening = a->gate.is_open && !a->gate.calibrating;
+    if (!previously_open || !listening) {
+        // On opening, the preceding block was still behind the closed gate.
+        if (listening != previously_open) reset_low_legato(a);
+        return;
+    }
+    while (a->low_legato_fed < a->total) {
+        size_t cursor = a->low_legato_fed % RING_SIZE;
+        size_t count = a->total - a->low_legato_fed;
+        if (count > RING_SIZE - cursor) count = RING_SIZE - cursor;
+        low_legato_stream_push(a->low_legato, a->ring + cursor, (unsigned)count,
+                               a->low_legato_fed, record_low_legato, batch);
+        a->low_legato_fed += count;
+    }
+}
+
 static void clear_refinement(StreamingModelRefinement *r) {
     memset(r, 0, sizeof(*r)); r->fit = r->raw_coverage = r->coverage = -1; r->veto_midi = -1;
 }
@@ -177,6 +230,8 @@ static void reset_model(StreamingAnalyzer *a, uint64_t frame) {
     clear_refinement(&a->model_refinement); a->latest.model_refinement = a->model_refinement;
 }
 static void reset_recognition(StreamingAnalyzer *a) {
+    reset_low_legato(a);
+    phase_harmonic_interrupt(a->phase_legato, a->total);
     guitar_attack_bank_reset(a->guitar_bank);
     a->bank_epoch = a->bank_fed_total = a->total;
     a->causal_midi = -1;
@@ -676,6 +731,8 @@ StreamingAnalyzer *streaming_analyzer_create(double rate, int window, double gat
 }
 void streaming_analyzer_destroy(StreamingAnalyzer *a) {
     if (!a) return;
+    low_legato_stream_destroy(a->low_legato);
+    phase_harmonic_destroy(a->phase_legato);
     score_point_destroy(a->score_points);
     acoustic_voicing_destroy(a->voicing);
     joint_dyad_destroy(a->joint_dyad);
@@ -692,6 +749,44 @@ void streaming_analyzer_destroy(StreamingAnalyzer *a) {
     if (a->alternate_poly_dsp) probe_dsp_destroy(a->alternate_poly_dsp);
     portable_gate_destroy(&a->gate); free(a);
 }
+bool streaming_analyzer_set_low_legato_witness(StreamingAnalyzer *a, bool enabled) {
+    if (!a) return false;
+    if (!enabled) {
+        low_legato_stream_destroy(a->low_legato);
+        a->low_legato = NULL;
+        a->latest.low_legato_epoch = 0;
+        a->latest.low_legato_observation_count = 0;
+        return true;
+    }
+    if (a->low_legato) return true;
+    if (a->rate < 8000 || a->rate > 384000 || floor(a->rate) != a->rate) return false;
+    a->low_legato = low_legato_stream_create((unsigned)a->rate);
+    if (!a->low_legato) return false;
+    reset_low_legato(a);
+    return true;
+}
+bool streaming_analyzer_low_legato_witness_enabled(const StreamingAnalyzer *a) {
+    return a && a->low_legato;
+}
+
+bool streaming_analyzer_set_phase_legato_witness(StreamingAnalyzer *a, bool enabled) {
+    if (!a) return false;
+    if (!enabled) {
+        phase_harmonic_destroy(a->phase_legato);
+        a->phase_legato = NULL;
+        a->latest.phase_legato_available = false;
+        return true;
+    }
+    if (a->phase_legato) return true;
+    if (!isfinite(a->rate) || a->rate < 32000 || a->rate > 96000 || floor(a->rate) != a->rate) return false;
+    a->phase_legato = phase_harmonic_create((unsigned)a->rate);
+    phase_harmonic_interrupt(a->phase_legato, a->total);
+    return a->phase_legato != NULL;
+}
+bool streaming_analyzer_phase_legato_witness_enabled(const StreamingAnalyzer *a) {
+    return a && a->phase_legato;
+}
+
 bool streaming_analyzer_prepare_modes(StreamingAnalyzer *a) {
     if (!a) return false;
     if (a->alternate_fast_dsp && a->alternate_poly_dsp) return true;
@@ -712,6 +807,7 @@ bool streaming_analyzer_modes_ready(const StreamingAnalyzer *a) {
 }
 bool streaming_analyzer_set_modes(StreamingAnalyzer *a, bool chords, bool tuning, bool extended) {
     if (!a) return false;
+    bool context_changed = a->chords_enabled != chords || a->tuning_enabled != tuning || a->extended != extended;
     if (tuning && !a->tuning_dsp) {
         a->tuning_dsp = probe_dsp_create(TUNING_WINDOW);
         if (!a->tuning_dsp) return false;
@@ -737,6 +833,7 @@ bool streaming_analyzer_set_modes(StreamingAnalyzer *a, bool chords, bool tuning
     a->latest.tuning_enabled = tuning; a->latest.tuning = a->tuning;
     a->latest.extended_guitar = extended;
     a->latest.poly_midi_min = minimum(a); a->latest.poly_candidate_count = candidates(a);
+    if (context_changed) reset_low_legato(a);
     return true;
 }
 void streaming_analyzer_set_gate(StreamingAnalyzer *a, double gate_db, bool automatic,
@@ -1193,6 +1290,9 @@ static void emit_pending_attacks(StreamingAnalyzer *a, double time, StreamingPit
             revised.recognition_revision = p->revision;
             revised.recognition_final = final; revised.recognition_measured = true; revised.polyphonic_attack_measured = true;
             revised.attack_revision_only = true;
+            revised.phase_legato_available = false;
+            revised.low_legato_epoch = 0;
+            revised.low_legato_observation_count = 0;
             revised.technique = p->technique; revised.analysis_profile = p->profile;
             revised.causal_model = p->model; revised.model_available = p->model_available;
             revised.model_source_host_seconds = p->model_available ? p->model_source_host : 0;
@@ -1667,6 +1767,7 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
         }
     }
     bool was_calibrating = a->gate.calibrating;
+    bool low_legato_open = a->gate.is_open && !was_calibrating;
     // A chord can be aperiodic to the single-pitch estimator while its separated
     // voices remain stable. Do not learn that musical sustain as rising noise.
     // These voices are refreshed every four hops and cleared on gate/history
@@ -1850,6 +1951,37 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
     // on the current observation, and emit it last for live-state consumers.
     emit_pending_attacks(a, time, callback, context);
     recognition_stats(a, p);
+    if (a->low_legato) {
+        // The optional witness cannot change the primary DSP's decision clock.
+        LowLegatoBatch low_legato = {.analyzer = a};
+        feed_low_legato(a, &low_legato, low_legato_open);
+        p->low_legato_epoch = a->low_legato_epoch;
+        if (isfinite(decision) && time <= decision + 0.000001 && low_legato.count > 0) {
+            p->low_legato_observation_count = low_legato.count;
+            memcpy(p->low_legato_observations, low_legato.observations,
+                   (size_t)low_legato.count * sizeof(*low_legato.observations));
+        }
+    }
+    p->phase_legato_available = false;
+    if (a->phase_legato) {
+        const bool gate_open = a->gate.is_open && !a->gate.calibrating;
+        if (low_legato_open && !gate_open) {
+            phase_harmonic_interrupt(a->phase_legato, a->total);
+        } else if (!low_legato_open && gate_open) {
+            phase_harmonic_reset(a->phase_legato, a->total);
+        } else if (gate_open && a->partial_onset_valid && p->onset_count == 1 && p->recognition_measured &&
+                   isfinite(decision) && isfinite(available_time) && time <= decision + .000001 &&
+                   phase_harmonic_observe(a->phase_legato, a->ring, RING_SIZE, a->total - 1, a->partial_onset_frame,
+                                         p->onset_id, p->onset_notes[0], &p->phase_legato)) {
+            double first = a->sample_times[p->phase_legato.begin_frame % RING_SIZE];
+            double last = a->sample_times[(p->phase_legato.end_frame - 1) % RING_SIZE];
+            if (isfinite(first) && isfinite(last) && first > 0 && first < last && last <= time) {
+                p->phase_legato_available = true;
+                p->phase_legato_start_host = first;
+                p->phase_legato_end_host = last;
+            }
+        }
+    }
     if (callback) callback(context, p);
     return true;
 }
@@ -1860,14 +1992,26 @@ bool streaming_analyzer_feed(StreamingAnalyzer *a, const float *samples, const d
     if (!a || (!samples && count) || (!times && count)) return false;
     for (size_t i = 0; i < count; ++i) {
         double time = times[i], available = available_times ? available_times[i] : time;
-        if (isfinite(a->last_time) && isfinite(time) && fabs(time - a->last_time - 1 / a->rate) > 0.001) {
+        double previous_time = a->last_time;
+        if (isfinite(previous_time) && isfinite(time) && fabs(time - previous_time - 1 / a->rate) > 0.001) {
             ++a->discontinuities; reset_history(a);
+        } else if ((a->low_legato || a->phase_legato) && isfinite(previous_time) && isfinite(time) && time - previous_time > 1.5 / a->rate) {
+            // A small gap is insufficient to reset legacy pitch, but this
+            // witness needs a complete, contiguous waveform window.
+            reset_low_legato(a);
+            phase_harmonic_interrupt(a->phase_legato, a->total);
         }
         a->last_time = time;
         float value = isfinite(samples[i]) ? samples[i] : 0;
         a->sample_times[a->cursor] = time;
         a->available_times[a->cursor] = available;
         a->ring[a->cursor] = value; a->cursor = (a->cursor + 1) % RING_SIZE; ++a->total; ++a->since_pitch;
+        if ((a->low_legato || a->phase_legato) &&
+            (!isfinite(samples[i]) || !isfinite(time) || !isfinite(available) || time <= 0 ||
+             time > available + 0.000001 || (isfinite(previous_time) && time <= previous_time))) {
+            reset_low_legato(a);
+            phase_harmonic_interrupt(a->phase_legato, a->total);
+        }
         // The legacy lanes tolerate a nonfinite sample as silence. Independent
         // bank evidence must start a fresh epoch after that actual input gap.
         if (a->guitar_bank && !isfinite(samples[i])) {

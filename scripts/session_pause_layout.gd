@@ -9,6 +9,7 @@ const COMPACT_HEIGHT := 730.0
 @onready var info: VBoxContainer = %Info
 @onready var tracks: VBoxContainer = %Tracks
 @onready var actions: VBoxContainer = %Actions
+@onready var new_record: Label = %NewRecord
 var _footer_clearance := 0.0
 var _reserve_song_slots := false
 var _compact := false
@@ -21,6 +22,7 @@ func _ready() -> void:
 	tracks.visibility_changed.connect(_queue_fit)
 	resized.connect(_queue_fit)
 	visibility_changed.connect(_queue_fit)
+	new_record.theme_changed.connect(_sync_record_stamp_border)
 	for button: Button in actions.get_children():
 		button.set_meta("font_role", &"compact_button")
 		button.set_meta("layout_owned_height", true)
@@ -87,6 +89,16 @@ func reserve_song_slots(value: bool) -> void:
 	if _reserve_song_slots == value: return
 	_reserve_song_slots = value
 	_queue_fit()
+
+
+func set_new_record(value: bool) -> void:
+	new_record.visible = value
+
+
+func _sync_record_stamp_border() -> void:
+	var stamp: StyleBoxFlat = new_record.get_theme_stylebox("normal")
+	var accent := new_record.get_theme_color("font_color")
+	if stamp.border_color != accent: stamp.border_color = accent
 
 
 func set_footer_clearance(clearance: float) -> void:

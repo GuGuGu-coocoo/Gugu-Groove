@@ -20,6 +20,7 @@ struct CausalPitchModel {
 #if defined(__APPLE__) && !defined(GUGU_PORTABLE_DSP)
     float input_gates[NOTES][3 * WIDTH], hidden_gates[NOTES][3 * WIDTH];
 #endif
+    unsigned oldest_cache;
 };
 
 static float sigmoid(float x) { return 1.0f / (1.0f + expf(-x)); }
@@ -50,10 +51,11 @@ void causal_pitch_model_step(CausalPitchModel *m, const float features[600], flo
     const float *point_bias[] = {NULL, cmp_encoder_layers_1_pw_bias, cmp_encoder_layers_2_pw_bias,
         cmp_encoder_layers_3_pw_bias, cmp_encoder_layers_4_pw_bias, cmp_encoder_layers_5_pw_bias,
         cmp_encoder_layers_6_pw_bias, cmp_encoder_layers_7_pw_bias};
+    unsigned oldest_cache = m->oldest_cache, newest_cache = oldest_cache ^ 1u;
     for (int layer = 0; layer < 8; ++layer) {
         int inputs = layer ? CHANNELS : 2;
         int dilation = layer < 2 ? 1 : 1 << (layer - 1);
-        const float *past[] = {m->cache[layer][0], m->cache[layer][1], m->input};
+        const float *past[] = {m->cache[layer][oldest_cache], m->cache[layer][newest_cache], m->input};
         for (int channel = 0; channel < CHANNELS; ++channel) {
             float *depth = m->depth + channel * BANDS;
             for (int band = 0; band < BANDS; ++band)
@@ -85,10 +87,11 @@ void causal_pitch_model_step(CausalPitchModel *m, const float features[600], flo
             for (int band = 0; band < BANDS; ++band)
                 output[band] = fmaxf(0, output[band]) + (layer ? m->input[channel * BANDS + band] : 0);
         }
-        memcpy(m->cache[layer][0], m->cache[layer][1], inputs * BANDS * sizeof(float));
-        memcpy(m->cache[layer][1], m->input, inputs * BANDS * sizeof(float));
+        // This layer has finished reading both history rows. Reuse the oldest slot.
+        memcpy(m->cache[layer][oldest_cache], m->input, inputs * BANDS * sizeof(float));
         memcpy(m->input, m->output, sizeof(m->input));
     }
+    m->oldest_cache = newest_cache;
     for (int note = 0; note < NOTES; ++note) {
         float *gather = m->gathered[note];
         for (int feature = 0; feature < WIDTH; ++feature)

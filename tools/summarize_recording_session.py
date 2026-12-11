@@ -11,10 +11,13 @@ import argparse
 from collections import Counter
 import json
 import math
-import os
 from pathlib import Path
-import tempfile
+import struct
 from urllib.parse import quote
+
+from analyze_calibration_recording import (analysis_directory, analyze_take_to_directory,
+                                           atomic_write, take_report_prefix)
+from recording_archive import RecordingArchive
 
 
 HIT_GRADES = {"PERFECT", "GOOD", "EARLY", "LATE", "GREAT"}
@@ -92,13 +95,28 @@ def priority(note: dict, take_order: int, row_order: int) -> tuple:
     return rank, take_order, row_order
 
 
-def summarize(folder: Path) -> dict:
+def summarize(folder: Path, archive: RecordingArchive | None = None,
+              report_directory: Path | None = None, take_failures: dict | None = None) -> dict:
     folder = folder.resolve()
     issues: list[dict] = []
-    manifest = read_object(folder / "session.json", issues, "manifest_unavailable") or {}
+    manifest = archive.manifest if archive else read_object(folder / "session.json", issues, "manifest_unavailable") or {}
+    if archive is None and manifest.get("schema_version") == 2:
+        archive = RecordingArchive(folder)
+    version_two = archive is not None and archive.schema_version == 2
+    report_directory = report_directory or (folder / "analysis" if version_two else folder)
     chart_path = member(folder, manifest.get("chart_file", "chart.json"), issues)
-    chart = read_object(chart_path, issues, "chart_unavailable") if chart_path is not None else None
-    chart = chart or {}
+    chart = {}
+    if archive is not None and chart_path is not None:
+        try:
+            chart = archive.chart()
+        except (OSError, ValueError, UnicodeError) as error:
+            issues.append({"file": chart_path.name, "kind": "chart_unavailable", "error": str(error)})
+    elif chart_path is not None:
+        chart = read_object(chart_path, issues, "chart_unavailable") or {}
+    if version_two and archive.archive_state != "ready":
+        errors = manifest.get("archive_errors", [])
+        error = "，".join(map(str, errors)) if isinstance(errors, list) and errors else "归档仍在保存或录音资料不完整"
+        issues.append({"file": "session.json", "kind": "archive_" + archive.archive_state, "error": error})
     chart_notes = chart.get("notes", [])
     chart_notes = chart_notes if isinstance(chart_notes, list) else []
     chart_by_id = {index: note for index, note in enumerate(chart_notes) if isinstance(note, dict)}
@@ -121,14 +139,21 @@ def summarize(folder: Path) -> dict:
         if wav is None:
             row["analysis_status"] = "invalid"
             continue
-        analysis_path = wav.with_suffix(".analysis.json")
-        row.update({"analysis_json": analysis_path.name, "analysis_markdown": wav.with_suffix(".analysis.md").name,
-                    "notes_csv": wav.with_suffix(".notes.csv").name})
-        row["available_files"] = [path.name for path in [wav, analysis_path, wav.with_suffix(".analysis.md"), wav.with_suffix(".notes.csv")]
-                                  if path.exists()]
+        prefix = take_report_prefix(report_directory, wav.name)
+        analysis_path = Path(str(prefix) + ".analysis.json")
+        markdown_path = Path(str(prefix) + ".analysis.md")
+        csv_path = Path(str(prefix) + ".notes.csv")
+        row.update({"analysis_json": analysis_path.name, "analysis_markdown": markdown_path.name,
+                    "notes_csv": csv_path.name})
+        row["available_files"] = [path.name for path in (wav, analysis_path, markdown_path, csv_path) if path.is_file()]
         if segment.get("status") == "failed" or segment.get("ok") is False:
             row["analysis_status"] = "recording_failed"
             issues.append({"file": wav.name, "kind": "recording_failed", "error": str(segment.get("error", segment.get("reason", "保存失败")))})
+            continue
+        if take_failures and wav.name in take_failures:
+            row["analysis_status"] = "recording_incomplete"
+            row["available_files"] = [wav.name] if wav.is_file() else []
+            issues.append({"file": wav.name, "kind": "recording_incomplete", "error": take_failures[wav.name]})
             continue
         if not analysis_path.exists():
             row["analysis_status"] = "pending" if segment.get("status") in {"requested", "recording"} else "missing"
@@ -145,9 +170,10 @@ def summarize(folder: Path) -> dict:
         if isinstance(game, dict):
             row["scoring"] = game.get("scoring")
             row["summary"] = game.get("summary", {})
-        if analysis.get("recording_ok") is False or analysis.get("finalized") is False:
+        if analysis.get("recording_incomplete") or analysis.get("recording_ok") is False or analysis.get("finalized") is False:
             row["analysis_status"] = "recording_incomplete"
-            issues.append({"file": analysis_path.name, "kind": "recording_incomplete", "error": "录音未成功结束，不将其音符当作可靠统计"})
+            issues.append({"file": analysis_path.name, "kind": "recording_incomplete",
+                           "error": analysis.get("recording_incomplete") or "录音未成功结束，不将其音符当作可靠统计"})
             continue
         notes = game.get("notes") if isinstance(game, dict) else None
         if not isinstance(notes, list):
@@ -186,7 +212,7 @@ def summarize(folder: Path) -> dict:
             stored["take_index"] = row["index"]
             stored["wav_file"] = wav.name
             stored["analysis_json"] = analysis_path.name
-            stored["analysis_markdown"] = wav.with_suffix(".analysis.md").name
+            stored["analysis_markdown"] = markdown_path.name
             candidates.setdefault(key, []).append((priority(stored, take_order, row_order), stored))
     notes = []
     duplicate_rows = 0
@@ -212,6 +238,8 @@ def summarize(folder: Path) -> dict:
                "timezone_name", "status", "reason", "ended_at_local", "metadata")}
     session.update(scoring=metadata.get("scoring"), summary=metadata.get("summary", {}))
     return {"schema_version": 1, "session_folder": str(folder),
+            "recording_schema_version": manifest.get("schema_version", 1),
+            "archive_state": archive.archive_state if version_two else None,
             "session": session,
             "files": {"manifest": "session.json", "chart": chart_path.name if chart_path else None},
             "chart": {"note_count": len(chart_notes), "bpm": chart.get("bpm"), "length_beats": chart.get("length_beats")},
@@ -234,7 +262,7 @@ def text(value) -> str:
 
 
 def link(label: str, filename: str) -> str:
-    return f"[{text(label)}]({quote(filename, safe='')})"
+    return f"[{text(label)}]({quote(filename, safe='/')})"
 
 
 def note_name(value) -> str:
@@ -245,7 +273,7 @@ def note_name(value) -> str:
     return ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")[midi % 12] + str(midi // 12 - 1)
 
 
-def note_table(notes: list[dict]) -> list[str]:
+def note_table(notes: list[dict], source_prefix: str = "") -> list[str]:
     lines = ["| 音符 | 段 | 拍点 | 弦 / 品 | 目标音 | WAV秒 | 实时证据 | 独立音频复查 |",
              "| ---: | --- | ---: | --- | --- | ---: | --- | --- |"]
     for note in notes:
@@ -264,11 +292,11 @@ def note_table(notes: list[dict]) -> list[str]:
         observation = text(note.get("attribution_evidence", note.get("attribution"))) + heard + timing
         note_id = number(note.get("id"))
         realtime = text(note.get("evidence", note.get("reason"))) + "（" + text(note.get("reason")) + "）"
-        lines.append(f"| {int(note_id) + 1 if note_id is not None else '—'} | {link(str(note['take_index']), note['wav_file'])} | {text(note.get('beat'))} | {fingering} | {note_name(note.get('expected_midi'))} | {second_text} | {realtime} | {observation} |")
+        lines.append(f"| {int(note_id) + 1 if note_id is not None else '—'} | {link(str(note['take_index']), source_prefix + note['wav_file'])} | {text(note.get('beat'))} | {fingering} | {note_name(note.get('expected_midi'))} | {second_text} | {realtime} | {observation} |")
     return lines
 
 
-def markdown_report(result: dict) -> str:
+def markdown_report(result: dict, nested: bool = False) -> str:
     session = result["session"]
     metadata = session.get("metadata") or {}
     metadata = metadata if isinstance(metadata, dict) else {}
@@ -279,11 +307,13 @@ def markdown_report(result: dict) -> str:
     device_text = device.get("name", inputs.get("name", device.get("uid", inputs.get("uid", "—"))))
     counts = result["counts"]
     coverage = result["coverage"]
+    source_prefix = "../" if nested else ""
+    chart = result["files"]["chart"]
     lines = ["# 演奏会话分析", "", f"曲目：**{text(session.get('song_title'))}**。",
              f"开始时间：{text(session.get('started_at_local'))}；时区偏移 {text(session.get('timezone_offset_minutes'))} 分钟；状态 {text(session.get('status'))}。",
              f"输入：{text(device_text)}；通道 {text(inputs.get('channel'))}（从0起）；请求采样率 {text(inputs.get('sample_rate_requested'))} Hz；缓冲 {text(inputs.get('buffer_requested'))} 采样点。",
              f"起始 BPM：{text(metadata.get('bpm', result['chart'].get('bpm')))}；谱面共 {result['chart']['note_count']} 音。",
-             f"{link('会话元数据', 'session.json')} · {link('冻结曲谱', result['files']['chart']) if result['files']['chart'] else '冻结曲谱不可用'}。", ""]
+             f"{link('会话元数据', source_prefix + 'session.json')} · {link('冻结曲谱', source_prefix + chart) if chart else '冻结曲谱不可用'}。", ""]
     summary = metadata.get("summary", {})
     if isinstance(summary, dict) and summary:
         lines += [f"游戏结果：{text(summary.get('score'))} / {text(summary.get('score_max'))} 分，最高连击 {text(summary.get('best_combo'))}。", ""]
@@ -313,7 +343,7 @@ def markdown_report(result: dict) -> str:
         duration = number(audio.get("duration_seconds"))
         details = f"{text(audio.get('rate', audio.get('sample_rate')))} Hz / {duration:.3f} s" if duration is not None else "—"
         available = take.get("available_files", [])
-        files = [link("音频", take["wav_file"])] if take.get("wav_file") in available else ["音频缺失或尚未保存"]
+        files = [link("音频", source_prefix + take["wav_file"])] if take.get("wav_file") in available else ["音频缺失或尚未保存"]
         for key, label in (("analysis_markdown", "逐段报告"), ("analysis_json", "JSON"), ("notes_csv", "逐音CSV")):
             if take.get(key) in available:
                 files.append(link(label, take[key]))
@@ -328,46 +358,57 @@ def markdown_report(result: dict) -> str:
         lines.append("| 暂无可读取的逐音证据 | — |")
     misses = [note for note in result["notes"] if note["outcome"] == "miss"]
     lines += ["", "## 未命中音符复查", "", "WAV秒数是对应录音段内的位置；弦号以吉他1–6弦显示。", ""]
-    lines += note_table(misses) if misses else ["已有报告内没有未命中音符。" if counts["notes_evaluated"] else "尚无足够报告评价未命中情况。"]
+    lines += note_table(misses, source_prefix) if misses else ["已有报告内没有未命中音符。" if counts["notes_evaluated"] else "尚无足够报告评价未命中情况。"]
     disagreements = [note for note in result["notes"] if note["outcome"] == "hit" and note["attribution"] == "offline_live_disagree"]
     if disagreements:
-        lines += ["", "## 命中但需试听复核", ""] + note_table(disagreements)
+        lines += ["", "## 命中但需试听复核", ""] + note_table(disagreements, source_prefix)
     if result["extra_wrong_events"]:
         lines += ["", "## 额外错音事件", "", "以下为游戏记录的空拍错音，不计入谱面目标命中或漏弹数量。", "",
                   "| 段 | 输入音 | 起音ID | 游戏输入时刻（µs） |", "| --- | --- | ---: | ---: |"]
         for event in result["extra_wrong_events"]:
-            lines.append(f"| {link(str(event['take_index']), event['wav_file'])} | {note_name(event.get('actual_midi', event.get('midi')))} | {text(event.get('onset_id'))} | {text(event.get('input_usec'))} |")
+            lines.append(f"| {link(str(event['take_index']), source_prefix + event['wav_file'])} | {note_name(event.get('actual_midi', event.get('midi')))} | {text(event.get('onset_id'))} | {text(event.get('input_usec'))} |")
     lines += ["", result["interpretation"], "", "原始 WAV、实时事件与逐段分析均保留；本工具不自动删除或改写素材。", ""]
     return "\n".join(lines)
-
-
-def atomic_write(path: Path, content: str) -> None:
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent,
-                                         prefix="." + path.name + "-", suffix=".tmp", delete=False) as target:
-            temporary = Path(target.name)
-            target.write(content)
-            target.flush()
-            os.fsync(target.fileno())
-        os.replace(temporary, path)
-    finally:
-        if temporary is not None and temporary.exists():
-            temporary.unlink()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--analysis-dir", type=Path, help="regenerate reports in <session>/analysis, leaving existing v1 reports intact")
     parser.add_argument("--json", action="store_true", help="also print the combined JSON")
     args = parser.parse_args()
     if not args.folder.is_dir():
         parser.error("session folder does not exist")
-    result = summarize(args.folder)
-    atomic_write(args.folder / "report.json", json.dumps(result, ensure_ascii=False, indent=2) + "\n")
-    atomic_write(args.folder / "report.md", markdown_report(result))
-    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else str(args.folder / "report.md"))
+    folder = args.folder.resolve()
+    manifest = read_object(folder / "session.json", [], "manifest_unavailable") or {}
+    nested = args.analysis_dir is not None or manifest.get("schema_version") == 2
+    if nested:
+        archive = RecordingArchive(folder)
+        if args.analysis_dir is not None and args.analysis_dir.resolve() != folder / "analysis":
+            parser.error("--analysis-dir must be the session's analysis directory")
+        if archive.archive_state == "pending" or manifest.get("status") == "recording":
+            raise ValueError("Recording is still being saved; try again after archival")
+        output = analysis_directory(archive)
+        failures = {}
+        for segment in archive.segments:
+            if segment.get("status") == "failed" or segment.get("ok") is False:
+                continue
+            try:
+                analyze_take_to_directory(archive, segment, output)
+            except (OSError, ValueError, KeyError, struct.error) as error:
+                failures[str(segment.get("wav_file", ""))] = str(error)
+        result = summarize(folder, archive, output, failures)
+    else:
+        output = folder
+        result = summarize(folder)
+    markdown = output / "report.md"
+    atomic_write(markdown, markdown_report(result, nested))
+    atomic_write(output / "report.json", json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else str(markdown))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Analysis failed: {error}") from error

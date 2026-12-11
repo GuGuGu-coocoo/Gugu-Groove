@@ -8,6 +8,8 @@ signal library_requested
 
 const COMPACT_WIDTH := 430.0
 const WELCOME_WIDTH := 550.0
+const TECHNIQUE_WIDTH := 700.0
+const TECHNIQUE_LARGE_WIDTH := 810.0
 
 var _modal_active := false
 
@@ -16,6 +18,7 @@ var _modal_active := false
 @onready var body_label: Label = %Body
 @onready var shortcut_hint: Label = %ShortcutHint
 @onready var status_label: Label = %Status
+@onready var technique_lesson: Control = %TechniqueLesson
 @onready var previous_button: Button = %Previous
 @onready var next_button: Button = %Next
 @onready var skip_button: Button = %Skip
@@ -37,11 +40,13 @@ func _ready() -> void:
 
 func present(step: int, total: int, heading: String, body: String, can_go_back: bool,
 		vertical_alignment: int, modal: bool, status: String, wide: bool,
-		shortcut_note: String, show_input_settings: bool, library_intro: bool) -> void:
+		shortcut_note: String, show_input_settings: bool, library_intro: bool, show_techniques := false) -> void:
 	var entering_modal := modal and not _modal_active
 	_modal_active = modal
 	scrim.visible = modal
 	card.custom_minimum_size.x = WELCOME_WIDTH if modal or wide else COMPACT_WIDTH
+	if show_techniques:
+		card.custom_minimum_size.x = TECHNIQUE_LARGE_WIDTH if body_label.get_theme_font_size("font_size") >= 25 else TECHNIQUE_WIDTH
 	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if modal else Control.SIZE_SHRINK_END
 	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER if modal else vertical_alignment
 	placement.add_theme_constant_override("margin_top", 20 if modal else 88)
@@ -52,6 +57,8 @@ func present(step: int, total: int, heading: String, body: String, can_go_back: 
 	shortcut_hint.visible = not shortcut_note.is_empty()
 	status_label.text = status
 	status_label.visible = not status.is_empty()
+	technique_lesson.visible = show_techniques
+	if show_techniques: technique_lesson.refresh_description()
 	input_settings_button.text = tr("音频设备设置")
 	input_settings_button.visible = show_input_settings
 	browse_library_button.text = tr("自行选歌")
@@ -59,6 +66,20 @@ func present(step: int, total: int, heading: String, body: String, can_go_back: 
 	previous_button.disabled = not can_go_back
 	skip_button.text = tr("跳过引导")
 	if entering_modal: _focus_modal_next.call_deferred()
+
+
+func _input(event: InputEvent) -> void:
+	if not technique_lesson.is_visible_in_tree(): return
+	var backwards := event.is_action_pressed("ui_focus_prev")
+	if not backwards and not event.is_action_pressed("ui_focus_next"): return
+	var ordered: Array[Control] = [skip_button]
+	ordered.append_array(technique_lesson.selectors())
+	ordered.append_array([previous_button, next_button])
+	var current := ordered.find(get_viewport().gui_get_focus_owner())
+	var destination := posmod(current + (-1 if backwards else 1), ordered.size())
+	if current < 0 and backwards: destination = ordered.size() - 1
+	ordered[destination].grab_focus()
+	get_viewport().set_input_as_handled()
 
 
 func _focus_modal_next() -> void:

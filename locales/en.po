@@ -1,4 +1,4 @@
-# English interface catalog. Chinese source messages are the default locale.
+# English interface catalog. English is the fallback for unsupported system languages.
 # Keep printf placeholders and their order when adding a translation.
 msgid ""
 msgstr ""
@@ -8,6 +8,39 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "editor.setup.pickup"
+msgstr "Pickup"
+
+msgid "editor.setup.pickup_hint"
+msgstr "Length of the first bar in quarter notes. Set to 0 for a full bar."
+
+msgid "editor.setup.pickup_midi"
+msgstr "To preserve the pickup bar, select Guitar Pro or MusicXML."
+
+msgid "editor.parts.action"
+msgstr "Extract parts…"
+
+msgid "editor.parts.save"
+msgstr "Save parts as…"
+
+msgid "editor.parts.suffix"
+msgstr "Parts"
+
+msgid "editor.parts.saved"
+msgstr "Parts saved"
+
+msgid "editor.parts.invalid"
+msgstr "These MusicXML parts or their groups could not be matched."
+
+msgid "editor.fingering.change_string"
+msgstr "Change string"
+
+msgid "editor.fingering.change_string_hint"
+msgstr "Choose a grey fret on the tab to play this note on another string at the same pitch."
+
+msgid "editor.track.timeline_unsupported"
+msgstr "This track’s key or measure timing cannot be copied. Select a guitar part with a regular key and meter, then try again."
 
 msgid "乐谱预览"
 msgstr "Sheet Music"
@@ -29,6 +62,10 @@ msgstr "Tablature & Staff Notation"
 
 msgid "接受曲谱默认设置"
 msgstr "Use Song Notation Defaults"
+
+#. Gameplay display checkbox for the guitar fretboard to the left of the judgment line.
+msgid "notation.show_fretboard"
+msgstr "Show Fretboard on the Left"
 
 msgid "隐藏五线谱弦色"
 msgstr "Hide Staff String Colors"
@@ -105,8 +142,16 @@ msgstr "Link"
 msgid "选中的音轨按相同比例调节；0% 音轨保持为 0%"
 msgstr "Adjust linked tracks by the same ratio; tracks at 0% stay at 0%"
 
+#. Short vertical tab in the Audio Lab for looking up guitar chord fingerings alongside live input recognition.
+msgid "audio_lab.chords"
+msgstr "Chord chart"
+
+#. Startup hint on the calibration tab when the Audio Lab was opened from a paused or completed session.
+msgid "audio_lab.calibration_finish_session"
+msgstr "Go back and end the current session before starting calibration."
+
 msgid "和弦指法表"
-msgstr "Chord Dictionary"
+msgstr "Chord shapes"
 
 msgid "上一页"
 msgstr "Previous page"
@@ -155,6 +200,20 @@ msgstr "Pinch to zoom, slide with two fingers to scroll"
 
 msgid "此轨道没有可预览的乐谱"
 msgstr "No sheet music available for this track"
+
+msgid "score_preview.expand"
+msgstr "Full-screen preview"
+
+msgid "score_preview.exit_fullscreen"
+msgstr "Exit full-screen preview"
+
+#. Full-screen score layout: one printed page across.
+msgid "score_preview.single_page"
+msgstr "Single page"
+
+#. Full-screen score layout: two printed pages side by side.
+msgid "score_preview.two_pages"
+msgstr "Two pages"
 
 msgid "界面风格"
 msgstr "Interface style"
@@ -212,9 +271,6 @@ msgstr "Reset colors"
 
 msgid " · %d 个文件无法读取"
 msgstr " · %d unreadable files"
-
-msgid " · 放入 MIDI 后点击刷新曲库"
-msgstr " · Add MIDI files, then refresh songs"
 
 msgid " · 通道 %d"
 msgstr " · Channel %d"
@@ -291,23 +347,14 @@ msgstr "1 · E4"
 msgid "1024 · 高音"
 msgstr "1024 · High notes"
 
-msgid "1弦 · 开始游戏"
-msgstr "String 1 · PLAY"
-
 msgid "2 弦 B3"
 msgstr "2 · B3"
 
 msgid "2048 · 均衡"
 msgstr "2048 · Balanced"
 
-msgid "2弦 · 音频实验室"
-msgstr "String 2 · Audio Lab"
-
 msgid "3 弦 G3"
 msgstr "3 · G3"
-
-msgid "3弦 · 延迟校准"
-msgstr "String 3 · CALIBRATION"
 
 msgid "4 弦 D3"
 msgstr "4 · D3"
@@ -414,9 +461,6 @@ msgstr "Stop input"
 msgid "八分音符"
 msgstr "Eighth notes"
 
-msgid "再来一次 · 3弦"
-msgstr "Play again · String 3"
-
 msgid "准备中…"
 msgstr "Preparing…"
 
@@ -453,9 +497,6 @@ msgstr "Adaptive spacing"
 msgid "数值越大越宽松，下一局生效。\nPERFECT ±%.0f ms，GOOD ±%.0f ms，最外层 ±%.0f ms。"
 msgstr "Higher values are more forgiving and apply on the next run.\nPERFECT ±%.0f ms, GOOD ±%.0f ms, outer window ±%.0f ms."
 
-msgid "刷新曲库"
-msgstr "Refresh songs"
-
 msgid "刷新设备"
 msgstr "Refresh devices"
 
@@ -466,10 +507,10 @@ msgid "包含标准调弦 0–12 品以外的音高（MIDI %d）；不会自动�
 msgstr "A pitch is outside frets 0–12 in standard tuning (MIDI %d); no automatic transposition is applied."
 
 msgid "单音识别延迟 %.1f ms"
-msgstr "Pitch recognition latency %.1f ms"
+msgstr "Note detection latency %.1f ms"
 
 msgid "单音识别延迟 — ms"
-msgstr "Pitch recognition latency — ms"
+msgstr "Note detection latency — ms"
 
 msgid "可重新开始，或返回上一页选择曲目。"
 msgstr "Restart, or return to choose another song."
@@ -544,9 +585,6 @@ msgstr "Game calibration applied: %+.1f ms"
 msgid "已应用延迟补偿"
 msgstr "Compensation applied"
 
-msgid "已应用延迟补偿 · 3弦"
-msgstr "Compensation applied · String 3"
-
 msgid "已应用（%+.1f ms）"
 msgstr "Applied (%+.1f ms)"
 
@@ -558,9 +596,6 @@ msgstr "Apply calibration"
 
 msgid "应用延迟补偿"
 msgstr "Apply compensation"
-
-msgid "应用延迟补偿 · 3弦"
-msgstr "Apply compensation · String 3"
 
 msgid "应用校准（%+.1f ms）· 3弦"
 msgstr "Apply (%+.1f ms) · String 3"
@@ -588,9 +623,6 @@ msgstr "Open"
 
 msgid "开启 %.1f · 尾音关闭 %.1f dBFS · 底噪尚未校准"
 msgstr "Open %.1f · Sustain close %.1f dBFS · Noise floor not calibrated"
-
-msgid "开始跟弹 · 3弦"
-msgstr "Start playing · String 3"
 
 msgid "当前 %.1f dBFS · %s\n实际缓冲 %d 采样点 / %.2f ms"
 msgstr "Level %.1f dBFS · %s\nActual buffer %d samples / %.2f ms"
@@ -761,10 +793,10 @@ msgid "没有旋律音轨（空文件或只有打击乐通道）。"
 msgstr "No melody tracks found (the file is empty or contains only percussion channels)."
 
 msgid "音频实验室"
-msgstr "Audio Lab"
+msgstr "Tools"
 
 msgid "无法打开音频实验室。"
-msgstr "Could not open the audio lab."
+msgstr "Could not open Tools."
 
 msgid "清除当前输入的游戏校准"
 msgstr "Clear calibration for this input"
@@ -794,7 +826,7 @@ msgid "演奏手感"
 msgstr "Playing feel"
 
 msgid "演奏轨道"
-msgstr "Melody track"
+msgstr "Track to play"
 
 msgid "用本轮同步输入的平均偏差修正游戏判定。正数抵消偏晚，负数抵消偏早。"
 msgstr "Use the mean offset from this synchronized input test for game judgement. Positive offsets compensate for late input; negative offsets compensate for early input."
@@ -838,9 +870,6 @@ msgstr "End"
 msgid "绝对门限，越接近 0 越严格。−3 dBFS 会挡住大多数麦克风琴声；这不是音量。"
 msgstr "Absolute gate threshold: closer to 0 is stricter. −3 dBFS blocks most guitar sound through a microphone. This is not a volume control."
 
-msgid "继续 · 3弦"
-msgstr "Continue · String 3"
-
 msgid "缺少音频引擎。请先运行 scripts/build_native.sh，再重新打开项目。"
 msgstr "Audio engine missing. Run scripts/build_native.sh, then reopen the project."
 
@@ -879,9 +908,6 @@ msgstr "Compensation applied in this session, but saving failed. Enter it again 
 
 msgid "设置"
 msgstr "Settings"
-
-msgid "设置 · 5弦"
-msgstr "Settings · String 5"
 
 msgid "识别中位数 %.1f ms"
 msgstr "Median recognition latency %.1f ms"
@@ -958,15 +984,6 @@ msgstr "Approximate windows: PERFECT ±%.0f ms, GOOD ±%.0f ms, outer limit ±%.
 msgid "返回上一页"
 msgstr "Back"
 
-msgid "下一个 · 1弦"
-msgstr "Next · String 1"
-
-msgid "上一个 · 2弦"
-msgstr "Previous · String 2"
-
-msgid "确定 · 3弦"
-msgstr "Confirm · String 3"
-
 msgid "%s\n%d 条可用旋律轨"
 msgstr "%s\n%d playable melody tracks"
 
@@ -976,14 +993,8 @@ msgstr "%.2f Hz · %+.0f cents"
 msgid "%.2f Hz · %+.1f 音分"
 msgstr "%.2f Hz · %+.1f cents"
 
-msgid "返回上一页 · 4弦"
-msgstr "Back · String 4"
-
 msgid "返回主菜单"
 msgstr "Main menu"
-
-msgid "返回主菜单 · 6弦"
-msgstr "Main menu · String 6"
 
 msgid "这个文件没有可用旋律轨。"
 msgstr "This file has no playable melody track."
@@ -1008,18 +1019,6 @@ msgstr "Capture stopped · Results retained for export"
 
 msgid "重新开始"
 msgstr "Restart"
-
-msgid "重新开始 · 3弦"
-msgstr "Restart · String 3"
-
-msgid "重新开始 · 2弦"
-msgstr "Restart · String 2"
-
-msgid "重新校准 · 2弦"
-msgstr "Recalibrate · String 2"
-
-msgid "恢复默认 BPM · 1弦"
-msgstr "Reset BPM · String 1"
 
 msgid "重新开始 · 空格 / 3弦"
 msgstr "Restart · Space / String 3"
@@ -1067,7 +1066,7 @@ msgid "吉他输入的样本或时间信息无法确认连续，采集已停止�
 msgstr "Continuity of the guitar input samples or timing could not be verified; capture stopped. Reopen the game."
 
 msgid "音频缓冲"
-msgstr "Audio buffer"
+msgstr "Buffer size"
 
 msgid "预备  %d / 4"
 msgstr "Count-in  %d / 4"
@@ -1103,23 +1102,8 @@ msgstr "Allow calibration recordings"
 msgid "开发录音"
 msgstr "Development recordings"
 
-msgid "4弦 · 调音器"
-msgstr "String 4 · TUNER"
-
-msgid "5弦 · 设置"
-msgstr "String 5 · SETTINGS"
-
-msgid "6弦 · 退出游戏"
-msgstr "String 6 · EXIT"
-
 msgid "退出游戏？"
 msgstr "Exit game?"
-
-msgid "1弦 · 确定退出"
-msgstr "String 1 · Confirm exit"
-
-msgid "6弦 · 取消"
-msgstr "String 6 · Cancel"
 
 msgid "录音命令未收到确认，请重新开始。"
 msgstr "The recording command was not acknowledged. Please restart the session."
@@ -1133,14 +1117,38 @@ msgstr "Could not send the local command (%s)."
 msgid "指定录音尚未启动或已不存在。"
 msgstr "The specified recording has not started or no longer exists."
 
-msgid "自动录制歌曲与校准"
+msgid "recording.developer.auto"
 msgstr "Record songs and calibration automatically"
 
-msgid "每次开始按时间与曲名保存原始输入、曲谱、识别和判定。暂停后分段续录，结束后自动分析。"
-msgstr "Save raw input, chart, detection and judgments by start time and song. Resume into another take after a pause; analyze automatically when finished."
+msgid "recording.developer.hint"
+msgstr "Save raw input, the chart and recognition logs for songs and latency calibration. Analyze them on demand."
 
 msgid "默认关闭。开启后，录音文件保留供复查。"
 msgstr "Off by default. Recordings are kept for review when enabled."
+
+msgid "recording.analysis.action"
+msgstr "Analyze recording"
+
+msgid "recording.analysis.choose"
+msgstr "Choose a diagnostic recording folder"
+
+msgid "recording.analysis.requested"
+msgstr "Analysis queued. It will start when the game is idle."
+
+msgid "recording.analysis.unavailable"
+msgstr "Choose a finished diagnostic recording."
+
+msgid "recording.archive.ready"
+msgstr "Diagnostic recording archived."
+
+msgid "recording.archive.incomplete"
+msgstr "The recording is incomplete. Existing files were kept."
+
+msgid "recording.archive.codec_unavailable"
+msgstr "Zstandard was not found. The original recording is still on this device."
+
+msgid "recording.archive.pending"
+msgstr "Archiving is pending. The original recording is still on this device."
 
 msgid "分析未完成，请检查录音文件夹"
 msgstr "Analysis incomplete. Check the recordings folder."
@@ -1301,12 +1309,6 @@ msgstr "String 4 · Back"
 msgid "6弦 · %s"
 msgstr "String 6 · %s"
 
-msgid "4弦 · 第 4 弦 · 上一步"
-msgstr "String 4 · 4th string · Back"
-
-msgid "6弦 · 第 6 弦 · %s"
-msgstr "String 6 · 6th string · %s"
-
 msgid "一弦最细，六弦最粗。弹第 6 弦空弦，或点击下一步。"
 msgstr "String 1 is thinnest and string 6 is thickest. Play the open 6th string or click Next."
 
@@ -1379,8 +1381,8 @@ msgstr "Select Start playing or play the third string."
 msgid "点开始校准或弹三弦。跟着节拍弹一弦空弦，结束后可应用建议补偿值。"
 msgstr "Select Start calibration or play the third string. Now play the open first string to the beat. Apply the suggested offset when done."
 
-msgid "查看音高、和弦和识别耗时。打开吉他监听，拖入效果器，就能试听音色。"
-msgstr "See detected pitches, chords, and recognition time. Turn on guitar monitoring and drag in pedals to hear their effect."
+msgid "查看音高、和弦和识别耗时。打开「吉他声音」，拖入效果器，就能试听音色。"
+msgstr "See detected pitches, chords, and recognition time. Turn on “Guitar sound” and drag in pedals to hear their effect."
 
 msgid "通用：音量、语言、主题和曲库。"
 msgstr "General: sound, theme,\nlanguage and library."
@@ -1399,9 +1401,6 @@ msgstr "About: scoring, credits and assets."
 
 msgid "输入设备"
 msgstr "Input device"
-
-msgid "返回校准 · 3弦"
-msgstr "Back to calibration · String 3"
 
 msgid "重新校准 · 5弦"
 msgstr "Recalibrate · String 5"
@@ -1582,9 +1581,6 @@ msgstr "Backing preparation failed. Check the local components and score file."
 
 msgid "把 MIDI 或 Guitar Pro 曲谱放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
 msgstr "Put MIDI or Guitar Pro scores in the songs folder, optionally in song subfolders. Select a song to view its details before starting."
-
-msgid " · 放入曲谱后点击刷新曲库"
-msgstr " · Add scores, then refresh the library"
 
 msgid "%d 首曲目%s"
 msgstr "%d songs%s"
@@ -2192,9 +2188,6 @@ msgstr "Open string 1 E4 · 24 notes"
 msgid "先 8 个四分音符，再 16 个八分音符 · 四拍预备"
 msgstr "8 quarter notes, then 16 eighth notes · Four-beat count-in"
 
-msgid "开始校准 · 3弦"
-msgstr "Start calibration · String 3"
-
 msgid "玩家 1"
 msgstr "Player 1"
 
@@ -2253,7 +2246,7 @@ msgid "另存新玩家"
 msgstr "Save as New Player"
 
 msgid "已存在同一玩家的存档。覆盖会替换该玩家当前数据；另存会建立独立玩家。"
-msgstr "A save for this player already exists. Replace overwrites their current data; save as new creates an independent player."
+msgstr "A save for this player already exists. Overwriting replaces their current data. Saving a copy creates a separate player."
 
 msgid "得分 %d · 最长连击 %d · 演奏评分 %.1f%%"
 msgstr "Score %d · Best combo %d · Performance %.1f%%"
@@ -2657,38 +2650,38 @@ msgstr "Drag to reposition; use the wheel to zoom"
 msgid "取消"
 msgstr "Cancel"
 
-msgid "吉他监听"
-msgstr "Guitar monitor"
+msgid "吉他声音"
+msgstr "Guitar sound"
 
-msgid "监听音量"
-msgstr "Monitor volume"
+msgid "吉他音量"
+msgstr "Guitar volume"
 
-msgid "正在等待监听音频…"
-msgstr "Waiting for monitor audio…"
+msgid "正在等待吉他声音…"
+msgstr "Waiting for guitar sound…"
 
-msgid "监听未收到音频，请检查设备或重新构建音频引擎。"
-msgstr "No monitor audio received. Check the device or rebuild the audio engine."
+msgid "没有收到吉他声音，请检查设备或重新构建音频引擎。"
+msgstr "No guitar sound received. Check your device or rebuild the audio engine."
 
-msgid "监听输出未就绪，请检查声音输出设备。"
-msgstr "Monitor output is unavailable. Check the audio output device."
+msgid "吉他声音暂不可用，请检查声音输出设备。"
+msgstr "Guitar sound is unavailable. Check your audio output device."
 
-msgid "监听连接失败，请重新构建音频引擎后再试。"
-msgstr "Monitor connection failed. Rebuild the audio engine and try again."
+msgid "无法播放吉他声音，请重新构建音频引擎后再试。"
+msgstr "Guitar sound could not start. Rebuild the audio engine and try again."
 
-msgid "当前 Windows 音频引擎版本过旧，不支持监听。请运行 scripts/build_native_windows.ps1 后重新打开游戏。"
-msgstr "This Windows audio engine is too old for guitar monitoring. Run scripts/build_native_windows.ps1 and reopen the game."
+msgid "当前 Windows 音频引擎版本过旧，无法播放吉他声音。请运行 scripts/build_native_windows.ps1 后重新打开游戏。"
+msgstr "This Windows audio engine is too old to play guitar sound. Run scripts/build_native_windows.ps1 and reopen the game."
 
-msgid "监听连接中断，请检查声音输出设备。"
-msgstr "Guitar monitor disconnected. Check your audio output device."
+msgid "吉他声音已断开，请检查声音输出设备。"
+msgstr "Guitar sound disconnected. Check your audio output device."
 
-msgid "监听未收到音频，请检查输入设备。"
-msgstr "No guitar monitor audio received. Check your input device."
+msgid "没有收到吉他声音，请检查输入设备。"
+msgstr "No guitar sound received. Check your input device."
 
-msgid "正在重新连接吉他监听…"
-msgstr "Reconnecting guitar monitor…"
+msgid "正在恢复吉他声音…"
+msgstr "Restoring guitar sound…"
 
-msgid "监听音频不连续"
-msgstr "Monitor audio interrupted"
+msgid "吉他声音断断续续"
+msgstr "Guitar sound is cutting out"
 
 msgid "练习方式"
 msgstr "Practice mode"
@@ -2701,6 +2694,12 @@ msgstr "Note by note"
 
 msgid "逐音符模式会在当前音符停下，弹对后继续。"
 msgstr "Note by note waits until you play the target."
+
+msgid "practice.play_second_string"
+msgstr "Play the open second string to switch practice modes."
+
+msgid "calibration.wait_mode_hint"
+msgstr "Choose Normal Play to measure latency."
 
 msgid "小节循环"
 msgstr "Loop bars"
@@ -2972,8 +2971,8 @@ msgstr "Discard"
 msgid "旁通"
 msgstr "Bypass"
 
-msgid "从上方拖入效果器"
-msgstr "Drag an effect from the library above"
+msgid "audio_lab.drop_effect"
+msgstr "Drop an effect here"
 
 msgid "拖入踏板板，或双击添加"
 msgstr "Drag onto the pedalboard, or double-click to add"
@@ -3025,9 +3024,6 @@ msgstr "Bypass the entire effects chain"
 
 msgid "开关效果器"
 msgstr "Toggle effect"
-
-msgid "音频实验室 · 1弦"
-msgstr "Audio Lab · String 1"
 
 msgid "正在应用效果器…"
 msgstr "Applying effects…"
@@ -3162,7 +3158,7 @@ msgid "调整原始琴声与芯片音的比例。\n0 只有原始琴声，1 只�
 msgstr "Blend the original guitar with the chiptune voice.\n0 is dry guitar only; 1 is synth only."
 
 msgid "设备已打开，正在等待输入音频…"
-msgstr "Device opened. Waiting for input audio…"
+msgstr "Device open. Waiting for a signal…"
 
 msgid "吉他输入设备已断开或不可用。请重新连接，在设置中刷新设备并重试采集。"
 msgstr "The guitar input device was disconnected or is unavailable. Reconnect it, refresh devices in Settings, and retry capture."
@@ -3203,20 +3199,20 @@ msgstr "Unsupported backing audio format. Use WAV, OGG, MP3, FLAC, or M4A."
 msgid "指定的伴奏文件不存在：%s"
 msgstr "The specified backing audio file does not exist: %s"
 
-msgid "当前输入配置无法开启原生监听。"
-msgstr "Native monitoring is unavailable for this input configuration."
+msgid "当前输入配置无法播放吉他声音。"
+msgstr "Guitar sound is unavailable with these input settings."
 
-msgid "请先开启输入，再开始监听。"
-msgstr "Start audio input before enabling monitoring."
+msgid "请先开启输入，再打开吉他声音。"
+msgstr "Enable audio input before turning on guitar sound."
 
-msgid "监听参数无效。"
-msgstr "Invalid monitoring settings."
+msgid "吉他声音的输出配置无效。"
+msgstr "The guitar sound output settings are invalid."
 
-msgid "监听输出中断，请检查声音输出设备。"
-msgstr "Monitoring stopped. Check the audio output device."
+msgid "吉他声音已中断，请检查声音输出设备。"
+msgstr "Guitar sound stopped. Check your audio output device."
 
-msgid "无法打开监听输出（%s），请检查声音输出设备。"
-msgstr "Unable to open monitor output (%s). Check the audio output device."
+msgid "无法播放吉他声音（%s），请检查声音输出设备。"
+msgstr "Unable to play guitar sound (%s). Check your audio output device."
 
 msgid "无法打开声音输出设备（Core Audio %s）。"
 msgstr "Unable to open the audio output device (Core Audio %s)."
@@ -3227,11 +3223,11 @@ msgstr "Audio output device is unavailable."
 msgid "所选声音输出设备不可用。"
 msgstr "The selected audio output device is unavailable."
 
-msgid "无法准备原生监听。"
-msgstr "Unable to prepare native monitoring."
+msgid "无法准备吉他声音输出。"
+msgstr "Could not prepare guitar sound output."
 
-msgid "请先开启输入，并检查监听设备和音量。"
-msgstr "Start audio input and check the monitoring device and volume."
+msgid "请先开启输入，再检查输出设备和吉他音量。"
+msgstr "Enable audio input, then check the output device and guitar volume."
 
 msgid "恢复全部音轨的原谱音量，保留音轨开关"
 msgstr "Restore the original score levels for all tracks, keeping their on/off states"
@@ -3371,6 +3367,9 @@ msgstr "Beat %d: %s. Click to change the accent."
 msgid "开发版 · %s"
 msgstr "Development build · %s"
 
+msgid "识别引擎 %s"
+msgstr "Recognition engine %s"
+
 msgid "开发版"
 msgstr "Development build"
 
@@ -3412,15 +3411,6 @@ msgstr "Sound and effects"
 
 msgid "舞台与美术"
 msgstr "Stage and artwork"
-
-msgid "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\n游戏引擎。[url=source:godot]项目来源[/url] · [url=license:godot]许可正文[/url] · [url=license:godot_third_party]引擎第三方声明[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\n用于曲谱导入和生成伴奏 MIDI。修正了回跳后的结尾选择和延音时值。[url=source:alphatab]项目来源[/url] · [url=license:alphatab]许可正文[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\n用于低延迟降噪。跳过未启用的滤波器初始化，并调整了 Windows 的 AVX 检测。[url=source:specbleach]项目来源[/url] · [url=license:specbleach]许可正文[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\n采用 S-s3 模型的音高、辅助起音参数和校准数据，由本项目以原生 C 实现推理。[url=source:jit_mpe]项目来源[/url] · [url=license:jit_mpe]许可正文[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]项目来源[/url] · [url=license:cjson]许可正文[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling；TinySoundFont 基于 Steve Folta 的 SFZero\n歌曲伴奏与 MIDI 读取；分别采用 MIT 与 zlib 许可。[url=source:tinysoundfont]项目来源[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\n随 libspecbleach 使用，保留其独立版权与许可。[url=license:pffft]许可正文[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\n乐谱符号字体。[url=source:bravura]项目来源[/url] · [url=license:bravura]许可正文[/url]"
-msgstr "[b]Godot Engine[/b] · The Godot Engine contributors · MIT\nGame engine. [url=source:godot]Source[/url] · [url=license:godot]License[/url] · [url=license:godot_third_party]Engine third-party notices[/url]\n\n[b]alphaTab[/b] · Daniel Kuschny and contributors · MPL-2.0\nImports scores and generates accompaniment MIDI. Patched repeat endings and tied-note durations. [url=source:alphatab]Source[/url] · [url=license:alphatab]License[/url]\n\n[b]libspecbleach[/b] · Luciano Dato and contributors · LGPL-2.1-or-later\nLow-latency noise reduction. Skips setup for unused filters and uses revised AVX detection on Windows. [url=source:specbleach]Source[/url] · [url=license:specbleach]License[/url]\n\n[b]JIT-MPE[/b] · Yoshiyuki Kobayashi (Frieve-A) · MIT\nUses the S-s3 model's pitch and auxiliary onset parameters and calibration data, with inference implemented in native C. [url=source:jit_mpe]Source[/url] · [url=license:jit_mpe]License[/url]\n\n[b]cJSON[/b] · Dave Gamble and cJSON contributors · MIT\n[url=source:cjson]Source[/url] · [url=license:cjson]License[/url]\n\n[b]TinySoundFont / TinyMidiLoader[/b] · Bernhard Schelling; TinySoundFont is based on SFZero by Steve Folta\nSong accompaniment and MIDI reading; MIT and zlib respectively. [url=source:tinysoundfont]Source[/url] · [url=license:tinysoundfont]MIT[/url] · [url=license:tinymidiloader]zlib[/url]\n\n[b]PFFFT[/b] · PFFFT contributors\nUsed with libspecbleach; retains its own copyright and license. [url=license:pffft]License[/url]\n\n[b]Bravura[/b] · Steinberg Media Technologies GmbH · SIL OFL 1.1\nMusic notation font. [url=source:bravura]Source[/url] · [url=license:bravura]License[/url]"
-
-msgid "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\n轻量伴奏音源，取自 alphaTab 1.8.4，音源文件未修改。[url=source:sonivox]来源[/url] · [url=license:sonivox]许可声明[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\n每根空弦只取 800 毫秒做菜单提示音，调整了电平和淡入淡出。[url=source:menu_strings]采样来源[/url] · [url=license:menu_strings]许可正文[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\n箱体音色只取 LargeCombo 和 HighPowerStack 的静态左声道响应，重新采样并统一电平。[url=source:airwindows]项目来源[/url] · [url=license:airwindows]许可正文[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\n混响沿用 Freeverb 的 12 组延迟长度，反馈网络重新实现，混合方式参考 [url=source:signalsmith]Geraint Luff（Signalsmith Audio）[/url]。[url=source:freeverb]原始实现镜像[/url] · [url=license:freeverb]作者声明[/url]"
-msgstr "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\nLightweight accompaniment sound bank from alphaTab 1.8.4, used without modifying the sound bank file. [url=source:sonivox]Source[/url] · [url=license:sonivox]License notice[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\nMenu cues use an 800 ms excerpt from each open-string recording, with adjusted levels and fades. [url=source:menu_strings]Sample source[/url] · [url=license:menu_strings]License[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\nCabinet sounds use the static left-channel responses from LargeCombo and HighPowerStack, resampled and level-matched. [url=source:airwindows]Source[/url] · [url=license:airwindows]License[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\nThe reverb retains Freeverb's 12 delay lengths. Its feedback network was rebuilt with mixing based on [url=source:signalsmith]Geraint Luff's Signalsmith Audio design[/url]. [url=source:freeverb]Original implementation mirror[/url] · [url=license:freeverb]Author’s notice[/url]"
-
-msgid "[b]排练棚背景[/b]\n室内和乐器由本项目建模并在 Blender 渲染。电吉他琴体正面和琴头取自同一幅生成的絮状枫木贴图，分别取样，另做深绿染色与透明亮漆。\n\n[b]排练棚贴图与天光[/b] · Poly Haven · [url=license:polyhaven]CC0[/url]\n[url=source:studio_oak]White Oak Veneer[/url] · Jenelle van Heerden。逐板调整木纹方向。\n[url=source:studio_carpet]Dirty Carpet[/url] · Rohit Seervi。地毯贴图上叠加了建模的绒圈。\n[url=source:studio_sky]Kloofendal Overcast (Pure Sky)[/url] · Greg Zaal。用作天光，另加暖阳。\n\n[b]排练棚主题[/b]\n原稿生成模型为 GPT Image 2。四套主题的字标均重绘为矢量。\n[b]踏板铭牌[/b]取金属卷边和选中灯透镜，烤漆颗粒重新着色。\n[b]排练谱夹[/b]裁取金属夹、绿夹签与纸纹。\n[b]玻璃夹层[/b]的折射与选中亮光在 Godot 中实时绘制。\n[b]室内导视[/b]取样牌面纹理并重新着色。\n\n[b]音乐戏票主题[/b]\n从生成的纸面截取纤维样本，拼接成设置和音频实验室使用的纸纹。\n\n[b]爵士酒吧背景[/b]\n本项目布置场景、调整材质与灯光，再渲染为视频。\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\n导入后调整为红色漆面并修改摆位。[url=source:es335]模型来源[/url] · [url=license:es335]CC BY 4.0[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\n本地来源记录为 CC0；场景中调整部分材质与摆位。[url=source:piano]钢琴[/url] · [url=source:drums]鼓组[/url] · [url=source:table_lamp]桌灯[/url]\n\n[b]Double Bass[/b] · Grab3D\n本地来源记录为 CC0。[url=source:bass]模型来源[/url]\n\n[b]Poly Haven[/b] · CC0\nVelour Velvet（Rico Cilliers、colormass）的颜色贴图用于幕布。Plank Flooring 与 Dark Wood（Dario Barresi、Dimitrios Savva、Rico Cilliers）的木纹用于地板和桌面。另使用 Red Brick（Rob Tuytel）与 Dining Chair 02（James Ray Cock）。\n[url=source:velvet]绒布[/url] · [url=source:flooring]地板[/url] · [url=source:dark_wood]深色木纹[/url] · [url=source:brick]砖墙[/url] · [url=source:chair]座椅[/url] · [url=license:polyhaven]许可[/url]\n\n[b]效果器美术[/b]\n生图模型：GPT Image 2。外壳、字标、旋钮和开关分层制作。表针和指示灯随音频或开关状态绘制。"
-msgstr "[b]Rehearsal studio background[/b]\nThe room and instruments were modeled for the game and rendered in Blender. The electric guitar body and headstock use separate crops of the same generated quilted maple texture, with a dark green stain and glossy clear coat added in Blender.\n\n[b]Rehearsal studio textures and skylight[/b] · Poly Haven · [url=license:polyhaven]CC0[/url]\n[url=source:studio_oak]White Oak Veneer[/url] · Jenelle van Heerden. Wood grain was oriented for each panel.\n[url=source:studio_carpet]Dirty Carpet[/url] · Rohit Seervi. Modeled yarn loops were added over the carpet texture.\n[url=source:studio_sky]Kloofendal Overcast (Pure Sky)[/url] · Greg Zaal. Used for ambient light, with warm sunlight added separately.\n\n[b]Rehearsal studio themes[/b]\nConcept art generated with GPT Image 2. The four wordmarks were redrawn as vectors.\n[b]Pedalboard[/b] uses the rolled metal edges and indicator lens, with recolored enamel grain.\n[b]Score clipboard[/b] uses crops of the metal clip, green tab and paper grain.\n[b]Laminated glass[/b] has real-time refraction and selection glints drawn by Godot.\n[b]Studio signs[/b] uses a recolored sample of the sign texture.\n\n[b]Concert ticket theme[/b]\nCropped fibers from a generated paper sample were blended into the paper texture used in Settings and the Audio Lab.\n\n[b]Jazz bar background[/b]\nThe scene was staged, relit and rendered into video for the game.\n\n[b]Guitar, Gibson ES-335 Studio[/b] · Frank Heuver · CC BY 4.0\nAdjusted to a red lacquer finish and repositioned after import. [url=source:es335]Model source[/url] · [url=license:es335]CC BY 4.0[/url]\n\n[b]Grand piano – open lid / Five-piece drum kit / Orb Globe Table Lamp[/b] · Innerscene\nLocal source records identify these as CC0; some materials and positions were adjusted for the scene. [url=source:piano]Piano[/url] · [url=source:drums]Drums[/url] · [url=source:table_lamp]Table lamp[/url]\n\n[b]Double Bass[/b] · Grab3D\nLocal source records identify this as CC0. [url=source:bass]Model source[/url]\n\n[b]Poly Haven[/b] · CC0\nThe curtains use the color map from Velour Velvet (Rico Cilliers and colormass). The floor and tabletops use wood textures from Plank Flooring and Dark Wood (Dario Barresi, Dimitrios Savva and Rico Cilliers). The scene also uses Red Brick (Rob Tuytel) and Dining Chair 02 (James Ray Cock).\n[url=source:velvet]Velvet[/url] · [url=source:flooring]Flooring[/url] · [url=source:dark_wood]Dark wood[/url] · [url=source:brick]Brick[/url] · [url=source:chair]Chair[/url] · [url=license:polyhaven]License[/url]\n\n[b]Effects artwork[/b]\nImage generation model: GPT Image 2. Enclosures, wordmarks, knobs and switches are layered assets. Meter needles and indicator lights are drawn in response to audio or switch state."
 
 msgid "声音与设备"
 msgstr "Audio"
@@ -3544,3 +3534,1492 @@ msgstr "Windows does not support the current input format. Check the device's de
 
 msgid "无法打开吉他输入。请检查设备连接、权限和占用，再刷新设备并重试采集。"
 msgstr "Could not open the guitar input. Check the connection, permissions, and whether another app is using the device, then refresh devices and retry capture."
+
+msgid "界面设计"
+msgstr "UI design"
+
+msgid "不支持此 MusicXML 文件扩展名。"
+msgstr "This MusicXML file extension is unsupported."
+
+msgid "MusicXML 曲谱无法解析，文件可能损坏或包含暂不支持的记谱。"
+msgstr "The MusicXML score could not be read. It may be corrupted or contain unsupported notation."
+
+msgid "MusicXML 导入未生成有效曲谱。"
+msgstr "No usable score was found in the MusicXML file."
+
+msgid "谱面数据未加载，请返回曲库重新选择这首曲目。"
+msgstr "The chart did not load. Return to the song library and select this song again."
+
+msgid "作者"
+msgstr "Author"
+
+msgid "Gugu Groove 玩家存档"
+msgstr "Gugu Groove player save"
+
+msgid "删除玩家及其本地生涯记录？"
+msgstr "Delete this player and their local career records?"
+
+msgid "热身"
+msgstr "Warm-ups"
+
+msgid "图片"
+msgstr "Images"
+
+msgctxt "home menu"
+msgid "开始游戏"
+msgstr "PLAY"
+
+msgid "确定退出"
+msgstr "Quit game"
+
+msgctxt "home menu"
+msgid "音频实验室"
+msgstr "Tools"
+
+msgctxt "home menu"
+msgid "延迟校准"
+msgstr "CALIBRATION"
+
+msgid "第 4 弦 · 上一步"
+msgstr "4th string · Back"
+
+msgctxt "home menu"
+msgid "调音器"
+msgstr "TUNER"
+
+msgctxt "home menu"
+msgid "设置"
+msgstr "SETTINGS"
+
+msgid "第 6 弦 · %s"
+msgstr "6th string · %s"
+
+msgctxt "home menu"
+msgid "退出游戏"
+msgstr "EXIT"
+
+msgid "上一个"
+msgstr "Previous"
+
+msgid "下一个"
+msgstr "Next"
+
+msgid "再来一次"
+msgstr "Play again"
+
+msgid "开始校准"
+msgstr "Start calibration"
+
+msgid "开始跟弹"
+msgstr "Start playing"
+
+msgid "恢复默认 BPM"
+msgstr "Reset BPM"
+
+msgid "确定"
+msgstr "Confirm"
+
+msgid "继续"
+msgstr "Continue"
+
+msgid "返回校准"
+msgstr "Back to calibration"
+
+# Player archive conflict handling
+
+msgid "存档存在未处理的差异，两方数据均已保留，请在玩家页面选择。"
+msgstr "Unresolved save differences were found. Both versions are preserved; choose how to handle them on the player page."
+
+msgid "未保存版本无法读取，已保留原文件：%s"
+msgstr "A pending version could not be read. Its file is preserved: %s"
+
+msgid "没有可处理的存档差异。"
+msgstr "There are no save differences to resolve."
+
+msgid "磁盘存档再次变化，两方均已保留，请重新确认。"
+msgstr "The save on disk changed again. Both versions are preserved; please confirm again."
+
+msgid "已保存处理结果，待处理副本仍保留：%s"
+msgstr "The result was saved. A pending copy remains at: %s"
+
+msgid "无法保留另一份存档，未替换原文件。"
+msgstr "The other save could not be preserved. The original file was not replaced."
+
+msgid "另一游戏正在保存该玩家，请稍后重试。"
+msgstr "Another game instance is saving this player. Please try again shortly."
+
+msgid "player.save_conflict.title"
+msgstr "Confirm save"
+
+msgid "player.save_conflict.archive"
+msgstr "Save"
+
+msgid "player.save_conflict.time"
+msgstr "Save time"
+
+msgid "player.save_conflict.existing"
+msgstr "Save on this computer"
+
+msgid "player.save_conflict.pending"
+msgstr "Version to be saved"
+
+msgid "player.save_conflict.body"
+msgstr "New results are usually added to your save automatically. This time, existing results or player details differ between the two versions. Choose how to proceed. Both versions have been kept."
+
+msgid "player.save_conflict.merge"
+msgstr "Merge into current player"
+
+msgid "player.save_conflict.copy"
+msgstr "Save as new player"
+
+msgid "player.save_conflict.later"
+msgstr "Decide later"
+
+msgid "player.save_conflict.unknown_time"
+msgstr "Time unknown"
+
+msgid "玩家存档发生变化"
+msgstr "Player save changed"
+
+msgid "磁盘存档与待保存版本存在差异，两方均已保留。覆盖将采用待保存版本，并另存磁盘原件；另存新玩家将保留现有玩家，并保存待保存版本。取消后可稍后处理。"
+msgstr "The disk save and pending version differ. Both are preserved. Replace uses the pending version and keeps a separate disk original. Save as new player keeps the existing player and saves the pending version separately. Cancel leaves both for later."
+
+msgid "同一演奏记录或玩家信息存在差异，无法直接合并。请选择覆盖或另存。"
+msgstr "A performance record or player detail differs. Direct merging is unavailable. Choose Replace or Save as new player."
+
+msgid "合并演奏记录"
+msgstr "Merge performances"
+
+msgid "已存在同一玩家的存档。可合并互不冲突的演奏记录；覆盖将采用导入版本，另存将建立独立玩家。"
+msgstr "A save for this player already exists. You can merge nonconflicting performances, replace it with the imported version, or save an independent player."
+
+# Onboarding guitar techniques
+
+msgid "读懂特殊音符"
+msgstr "Guitar technique symbols"
+
+msgid "这些是六线谱上的技巧提示。选择下方的技巧，看它在游戏里怎样出现。"
+msgstr "These symbols appear on guitar tab. Pick a technique to see it in the game."
+
+msgid "滑弦"
+msgstr "Slide"
+
+msgid "击弦"
+msgstr "Hammer-on"
+
+msgid "勾弦"
+msgstr "Pull-off"
+
+msgid "推弦"
+msgstr "Bend"
+
+msgid "揉弦"
+msgstr "Vibrato"
+
+msgid "闷音"
+msgstr "Palm mute"
+
+msgid "泛音"
+msgstr "Harmonic"
+
+msgid "死音"
+msgstr "Dead note"
+
+msgid "让音延续"
+msgstr "Let ring"
+
+msgid "沿同一根弦滑到目标品，途中保持按弦。"
+msgstr "Keep the same string pressed as you slide to the target fret."
+
+msgid "拨响第一个音，再用按弦手敲到较高品。"
+msgstr "Pick the first note, then bring another fretting finger down firmly to sound the higher note."
+
+msgid "先按住两个品，拨响后用按弦手勾离高品，让低品发声。"
+msgstr "Hold both frets. Pick once, then flick the finger off the higher fret so the lower note rings."
+
+msgid "拨响后把琴弦推向一侧，让音高升高。"
+msgstr "Pick the note, then push the string sideways to raise its pitch."
+
+msgid "按住音符，轻轻来回摆动琴弦，让音高起伏。"
+msgstr "Hold the note and gently rock the string back and forth to vary its pitch."
+
+msgid "拨弦时用拨弦手掌根轻贴琴桥，让声音短而闷。"
+msgstr "Rest the edge of your picking hand on the strings near the bridge as you pick."
+
+msgid "以自然泛音为例：轻触品丝正上方，拨弦后放开。"
+msgstr "For a natural harmonic, touch above the fret wire, pick, then lift your finger."
+
+msgid "用按弦手轻搭琴弦再拨，弹出没有固定音高的短音。"
+msgstr "Rest a fretting finger lightly on the string and pick for a short, unpitched click."
+
+msgid "拨响后保持按弦，继续让琴弦振动。"
+msgstr "Pick the note and keep the fret held so the string can ring out."
+
+#. An explicit setting. Resolve the OS language at startup and fall back to English.
+msgid "locale.follow_system"
+msgstr "Follow system"
+
+msgid "notation.note_names"
+msgstr "Note names"
+
+msgid "notation.letter_names"
+msgstr "Letters (C D E)"
+
+msgid "notation.fixed_do"
+msgstr "Fixed do (Do Re Mi)"
+
+msgid "notation.finnish_names"
+msgstr "Finnish (H / B)"
+
+msgid "notation.accidentals"
+msgstr "Accidentals"
+
+msgid "notation.accidentals_music"
+msgstr "Music symbols (♯ ♭)"
+
+msgid "notation.accidentals_ascii"
+msgstr "Plain text (# b)"
+
+#. Display only. Written score and saved MIDI values are unaffected.
+msgid "notation.display_hint"
+msgstr "Applies to tuner, Tools and tuning readouts. Written notation keeps its original symbols."
+
+#. {pitch} is the localized name of MIDI 69, never the text of an imported score.
+msgid "tuner.reference_pitch"
+msgstr "Reference {pitch} = 440 Hz"
+
+#. Open first (thinnest) string. {pitch} is the localized name of MIDI 64.
+msgid "calibration.open_first"
+msgstr "Open 1st string ({pitch})"
+
+#. Chord search. {major} and {minor} use the selected note-name system; case distinguishes the qualities.
+msgid "chords.search_syntax"
+msgstr "Case-sensitive: for example, {major} or {minor}."
+
+msgid "library.items"
+msgid_plural "library.items.other"
+msgstr[0] "{count} item"
+msgstr[1] "{count} items"
+
+msgid "library.songs"
+msgid_plural "library.songs.other"
+msgstr[0] "{count} song"
+msgstr[1] "{count} songs"
+
+msgid "library.collection_tracks"
+msgid_plural "library.collection_tracks.other"
+msgstr[0] "Collection · {count} song"
+msgstr[1] "Collection · {count} songs"
+
+msgid "library.unreadable"
+msgid_plural "library.unreadable.other"
+msgstr[0] "{count} unreadable file"
+msgstr[1] "{count} unreadable files"
+
+#. {code} is an invariant English issue identifier, for example MIDI_HEADER.
+msgid "issue.with_code"
+msgstr "{message} ({code})"
+
+#. {file} is an original path or filename. Never alter its punctuation.
+msgid "library.issue_file"
+msgstr "{file}: {message}"
+
+msgid "audio.capture.retry"
+msgstr "Guitar input stopped. Check the connection, then refresh devices in Settings and try again."
+
+msgid "audio.engine.retry"
+msgstr "Audio engine error. Reopen the game."
+
+msgid "score.unsupported_format"
+msgstr "This score format is unsupported. Export as MIDI, Guitar Pro or MusicXML."
+
+msgid "library.folder_unreadable"
+msgstr "Could not open the score folder. Check its access permissions."
+
+msgid "library.file_exists"
+msgstr "A file with this name already exists. Rename the file you want to import and try again."
+
+msgid "library.copy_failed"
+msgstr "Could not copy the file. Check that you can write to the destination folder."
+
+msgid "library.add_scores"
+msgstr "Add scores"
+
+msgid "library.score_filter"
+msgstr "Supported score files"
+
+msgid "library.import_hint"
+msgstr "Select Add scores or drop MIDI, Guitar Pro or MusicXML files here."
+
+msgid "exercise.open_strings.description"
+msgstr "Play four beats on each open string, from the first to the sixth. Listen to the pitches as you change strings."
+
+msgid "exercise.chromatic.description"
+msgstr "Play four adjacent frets per string. Move up one position at a time and reverse the string order in each position. At frets 12–15, retrace your route."
+
+msgid "exercise.finger_patterns.description"
+msgstr "Play 1234, 4321, 1434 and 2434 on each string. Move up one position at a time, reverse the string order each time and finish at frets 12–15."
+
+msgid "exercise.twinkle.description"
+msgstr "Practise single notes with the melody of Twinkle, Twinkle, Little Star. Listen for repeated phrases and longer notes at the ends of phrases."
+
+msgid "exercise.ode.description"
+msgstr "Practise position shifts with the theme from Ode to Joy in C, F and A major. Use the rests between sections to move your fretting hand."
+
+msgid "上一步"
+msgstr "Previous step"
+
+msgid "主题"
+msgstr "Theme"
+
+msgid "导入主题包"
+msgstr "Import theme pack"
+
+msgid "背景播放"
+msgstr "Background playback"
+
+msgid "随机播放"
+msgstr "Shuffle"
+
+msgid "按顺序播放"
+msgstr "Play in order"
+
+#, c-format
+msgid "视频 %d"
+msgstr "Video %d"
+
+msgid "正在导入主题包…"
+msgstr "Importing theme pack…"
+
+#, c-format
+msgid "已导入：%s"
+msgstr "Imported: %s"
+
+msgid "无法读取主题包。"
+msgstr "Could not read the theme pack."
+
+msgid "主题包包含不支持的文件或路径。"
+msgstr "The theme pack contains an unsupported file or path."
+
+msgid "主题包清单无效。"
+msgstr "The theme pack manifest is invalid."
+
+msgid "主题包的界面风格无效。"
+msgstr "A theme pack interface style is invalid."
+
+msgid "主题包背景视频无效或包含音轨。"
+msgstr "A background video is invalid or contains an audio track."
+
+msgid "无法安装主题包。"
+msgstr "Could not install the theme pack."
+
+msgid "主题包的界面配置无效。"
+msgstr "The theme pack interface configuration is invalid."
+
+msgid "主题包的界面图片无法读取。"
+msgstr "Could not read an interface image in the theme pack."
+
+msgid "主题包的界面布局无效。"
+msgstr "The theme pack interface layout is invalid."
+
+#. Hover hint for the Import theme pack button in Settings.
+msgid "theme_pack.import_hint"
+msgstr "Choose a ZIP theme pack.\nThe pack needs at least one interface style and one silent OGV background video.\nThe theme is applied as soon as it is imported."
+
+msgid "recording.once"
+msgstr "Record this playthrough"
+
+msgid "recording.once.prep_hint"
+msgstr "Saves WAV audio only\nRecord this playthrough only. You can uncheck it before starting.\nRecordings are saved to {folder}"
+
+msgid "recording.once.game_hint"
+msgstr "Saves WAV audio only\nUncheck to stop recording and save the current take. If paused, recording starts when you resume.\nRecordings are saved to {folder}"
+
+msgid "recording.once.replay_hint"
+msgstr "Saves WAV audio only\nCheck to record the next playthrough when you play again.\nRecordings are saved to {folder}"
+
+msgid "recording.folder_hint"
+msgstr "Recordings folder\n{folder}"
+
+msgid "judgment.style.label"
+msgstr "Judgment text style"
+
+msgid "judgment.style.a"
+msgstr "Thin outline"
+
+msgid "judgment.style.b"
+msgstr "Thick outline"
+
+msgid "judgment.style.c"
+msgstr "Soft glow"
+
+msgid "recording.developer.locked_hint"
+msgstr "Developer recording is on. Turn it off in Settings → Advanced → Developer Recording.\nRecordings are saved to {folder}"
+
+msgid "recording.engine_update"
+msgstr "This audio engine cannot record audio only. Update the audio engine and reopen the game."
+
+msgid "midi.fingering.edit"
+msgstr "Edit fingering"
+
+msgid "midi.fingering.help"
+msgstr "Select a note, then click a gray fret number to change its string."
+
+msgid "midi.fingering.position"
+msgstr "{current} / {total}"
+
+msgid "midi.fingering.current"
+msgstr "{note} · String {string}, fret {fret}"
+
+msgid "midi.fingering.saved"
+msgstr "Fingering saved"
+
+msgid "midi.fingering.unsaved"
+msgstr "Your fingering changes have not been saved."
+
+msgid "midi.fingering.discard"
+msgstr "Discard changes"
+
+msgid "midi.fingering.next"
+msgstr "Next note"
+
+msgid "midi.fingering.reload_failed"
+msgstr "Fingering saved. Reopen the score from the library to load it."
+
+msgid "曲谱文件已更改，请重新打开后再保存。"
+msgstr "The score file changed. Reopen it before saving."
+
+msgid "此弦品无法用于所选音符。"
+msgstr "This string and fret cannot be used for the selected note."
+
+msgid "无法保存弦品，请确认曲谱文件可写。"
+msgstr "Could not save the fingering. Check that the score file is writable."
+
+msgid "editor.title"
+msgstr "Score editor"
+
+msgid "editor.open_error"
+msgstr "Could not open the score."
+
+msgid "score_editor_open"
+msgstr "Open score"
+
+msgid "score_editor_trial"
+msgstr "Play test"
+
+msgid "score_editor_empty"
+msgstr "Open or create a score."
+
+msgid "score_editor_export"
+msgstr "Export song"
+
+msgid "score_editor.export_collection"
+msgstr "Export collection"
+
+msgid "score_editor.collection_import"
+msgstr "Import collection"
+
+msgid "score_editor.collection_invalid"
+msgstr "This collection archive is invalid or unsupported."
+
+msgid "score_editor.collection_conflict"
+msgstr "“{name}” already exists in the library."
+
+msgid "score_editor.collection_overwrite"
+msgstr "Replace collection"
+
+msgid "score_editor.collection_save_as"
+msgstr "Save as new collection"
+
+msgid "score_editor.collection_name"
+msgstr "New collection name"
+
+msgid "editor.archive.zip_filter"
+msgstr "Collection archives (ZIP)"
+
+msgid "editor.archive.exported"
+msgstr "Collection archive exported."
+
+msgid "editor.metadata.default"
+msgstr "Default information"
+
+msgid "editor.metadata.language"
+msgstr "Information language"
+
+msgid "editor.metadata.title"
+msgstr "Title"
+
+msgid "editor.metadata.artist"
+msgstr "Artist"
+
+msgid "editor.metadata.album"
+msgstr "Album"
+
+msgid "editor.metadata.genre"
+msgstr "Genre"
+
+msgid "editor.metadata.saved"
+msgstr "Song information saved."
+
+msgid "editor.metadata.unsaved"
+msgstr "Discard unsaved song information?"
+
+msgid "editor.metadata.read_error"
+msgstr "Could not read the song information file. Check its contents and try again."
+
+msgid "editor.metadata.write_error"
+msgstr "Could not save the changes. Check that the folder is writable."
+
+msgid "editor.metadata.changed"
+msgstr "The file has changed. Reopen it before saving."
+
+msgid "editor.notes.title"
+msgstr "Edit notes"
+
+msgid "editor.notes.new"
+msgstr "New score"
+
+msgid "editor.notes.insert"
+msgstr "Insert note"
+
+msgid "editor.notes.remove"
+msgstr "Delete note"
+
+msgid "editor.notes.rest"
+msgstr "Rest"
+
+msgid "editor.notes.quarter"
+msgstr "Quarter note"
+
+msgid "editor.notes.eighth"
+msgstr "Eighth note"
+
+msgid "editor.notes.sixteenth"
+msgstr "Sixteenth note"
+
+msgid "editor.notes.half"
+msgstr "Half note"
+
+msgid "editor.notes.whole"
+msgstr "Whole note"
+
+msgid "editor.notes.pitch"
+msgstr "Pitch"
+
+msgid "editor.notes.length"
+msgstr "Duration"
+
+msgid "editor.notes.format"
+msgstr "File format"
+
+msgid "editor.notes.discard"
+msgstr "Discard unsaved changes to the score?"
+
+msgid "editor.notes.saved"
+msgstr "Score saved."
+
+msgid "editor.notes.new_record_warning"
+msgstr "{changed} of {total} notes changed. Saving starts a new score version. Tracks verified as unchanged keep their records."
+
+msgid "editor.musicxml.unsupported"
+msgstr "This score cannot be safely edited in place."
+
+msgid "editor.musicxml.read_error"
+msgstr "Could not read the MusicXML file."
+
+msgid "editor.musicxml.pitch_error"
+msgstr "This note cannot be changed to the selected pitch."
+
+msgid "editor.musicxml.record_confirmation"
+msgstr "Save as a new record version"
+
+msgid "editor.gp.unsupported"
+msgstr "This Guitar Pro score cannot be edited in place."
+
+msgid "editor.gp.read_error"
+msgstr "Could not read the Guitar Pro score."
+
+msgid "editor.gp.pitch_error"
+msgstr "The selected pitch cannot be used safely on this string."
+
+msgid "score_editor.draft_invalid"
+msgstr "Enter a valid title, tempo and notes."
+
+msgid "score_editor.draft_write_failed"
+msgstr "Could not save the new score."
+
+msgid "score_editor.midi_pitch_overlap"
+msgstr "The pitch overlaps another sounding note on the same MIDI channel."
+
+msgid "score_editor.midi_pitch_readonly"
+msgstr "This MIDI note’s pitch cannot be changed safely."
+
+msgid "editor.notes.bass"
+msgstr "Bass"
+
+msgid "editor.notes.keyboard"
+msgstr "Keyboard"
+
+msgid "editor.notes.drums"
+msgstr "Drums"
+
+msgid "editor.notes.add_track"
+msgstr "Add track"
+
+msgid "editor.notes.remove_track"
+msgstr "Remove track"
+
+msgid "editor.legacy.convert"
+msgstr "Save as Guitar Pro 7"
+
+msgid "editor.legacy.warning"
+msgstr "A new editable Guitar Pro 7 copy will be created. Conversion may change some layout, notation or sound settings. The original score is kept."
+
+msgid "score_editor.draft_fingering_unsupported"
+msgstr "The selected format cannot preserve this tuning or fingering."
+
+msgid "editor.legacy.loss_title"
+msgstr "Conversion changes these items"
+
+msgid "editor.legacy.loss_layout"
+msgstr "Layout and per-track tuning labels or chord diagram display"
+
+msgid "editor.legacy.loss_credits"
+msgstr "Title, credits or copyright information"
+
+msgid "editor.legacy.loss_tracks"
+msgstr "Track names"
+
+msgid "editor.legacy.loss_written_marks"
+msgstr "Score annotations or lyrics"
+
+msgid "editor.legacy.loss_techniques"
+msgstr "Playing technique markings"
+
+msgid "editor.legacy.loss_mix"
+msgstr "Instrument sound, volume, pan, or other mix settings"
+
+msgid "editor.legacy.loss_embedded_audio"
+msgstr "Embedded audio or its sync points"
+
+msgid "editor.legacy.saved"
+msgstr "Guitar Pro 7 copy saved."
+
+msgid "editor.notes.add_tone"
+msgstr "Add simultaneous note"
+
+msgid "editor.notes.remove_tone"
+msgstr "Remove selected tone"
+
+msgid "editor.notes.select_tone"
+msgstr "Select a simultaneous note"
+
+msgid "editor.notes.chord_unplayable"
+msgstr "These notes cannot be played together on this instrument."
+
+msgid "editor.notes.duration_warning"
+msgstr "This edit changes the song duration. The saved version will start its own records."
+
+msgid "score_editor.midi_tempo_error"
+msgstr "This BPM cannot preserve the original tempo changes."
+
+msgid "editor.notes.tuning"
+msgstr "Tuning"
+
+msgid "editor.notes.tuning_hint"
+msgstr "Enter each string from low to high, with note and octave separated by spaces. Example: D2 A2 D3 G3 A3 D4."
+
+msgid "editor.notes.tuning_invalid"
+msgstr "Enter a valid note and octave for each string."
+
+msgid "score_editor.draft_tuning_unsupported"
+msgstr "Save custom tuning as Guitar Pro or MusicXML."
+
+msgid "editor.technique.help"
+msgstr "Add or remove techniques on the selected note. Choose Ordinary note to clear them."
+
+msgid "editor.technique.none"
+msgstr "Plain note"
+
+msgid "editor.technique.palm_mute"
+msgstr "Palm mute"
+
+msgid "editor.technique.let_ring"
+msgstr "Let ring"
+
+msgid "editor.technique.vibrato"
+msgstr "Vibrato"
+
+msgid "editor.technique.bend_half"
+msgstr "Half-step bend"
+
+msgid "editor.technique.bend_full"
+msgstr "Whole-step bend"
+
+msgid "editor.technique.natural_harmonic"
+msgstr "Natural harmonic"
+
+msgid "editor.technique.harmonic_frets"
+msgstr "First place this note on fret 5, 7, or 12 in the tablature."
+
+msgid "editor.technique.midi_unsupported"
+msgstr "Choose Guitar Pro or MusicXML to save guitar techniques."
+
+msgid "editor.notes.meter"
+msgstr "Time signature"
+
+msgid "editor.archive.destination"
+msgstr "Export score"
+
+msgid "editor.archive.export_zip"
+msgstr "Export ZIP"
+
+msgid "editor.archive.copy_to_library"
+msgstr "Copy to library"
+
+msgid "editor.archive.replace_folder"
+msgstr "Replace folder"
+
+msgid "editor.archive.save_folder_as"
+msgstr "Save as a new folder"
+
+msgid "editor.archive.folder_name"
+msgstr "New folder name"
+
+msgid "editor.archive.copied_to_library"
+msgstr "Copied to the library."
+
+msgid "editor.notes.tempo_recorded_backing"
+msgstr "This score has recorded backing. Change practice speed on the play setup page to keep it in sync."
+
+msgid "editor.notes.dotted_quarter"
+msgstr "Dotted quarter"
+
+msgid "editor.notes.dotted_eighth"
+msgstr "Dotted eighth"
+
+msgid "editor.notes.dotted_sixteenth"
+msgstr "Dotted sixteenth"
+
+msgid "editor.notes.dotted_half"
+msgstr "Dotted half"
+
+msgid "editor.notes.dotted_whole"
+msgstr "Dotted whole"
+
+msgid "editor.technique.hammer_on"
+msgstr "Hammer-on"
+
+msgid "editor.technique.pull_off"
+msgstr "Pull-off"
+
+msgid "editor.technique.shift_slide"
+msgstr "Shift slide (pick target)"
+
+msgid "editor.technique.connection_invalid"
+msgstr "The next note must be on the same string. Hammer on to a higher fret, pull off to a lower fret, or shift slide to a different fret."
+
+msgid "editor.track.rename"
+msgstr "Rename track"
+
+msgid "editor.track.delete"
+msgstr "Delete track"
+
+msgid "editor.track.confirm_delete"
+msgstr "Delete “{name}” and its notes?"
+
+msgid "editor.notes.track_name"
+msgstr "Track name"
+
+msgid "editor.layout.tools"
+msgstr "Editing tools"
+
+msgid "editor.layout.undo"
+msgstr "Undo"
+
+msgid "editor.layout.redo"
+msgstr "Redo"
+
+msgid "editor.layout.track"
+msgstr "Track"
+
+msgid "editor.layout.technique"
+msgstr "Technique"
+
+msgid "editor.layout.note_list"
+msgstr "Note list"
+
+msgid "editor.layout.insert_rest"
+msgstr "Insert a rest after the selection"
+
+msgid "editor.layout.tab"
+msgstr "Tablature"
+
+msgid "editor.layout.staff"
+msgstr "Staff"
+
+msgid "editor.layout.both"
+msgstr "Both staves"
+
+msgid "editor.layout.chord_tones"
+msgstr "Chord tones"
+
+msgid "editor.layout.add_note"
+msgstr "Insert note"
+
+msgid "editor.open_external"
+msgstr "Open External Score"
+
+msgid "editor.audition.play"
+msgstr "Audition"
+
+msgid "editor.audition.stop"
+msgstr "Stop Audition"
+
+msgid "editor.audition.preparing"
+msgstr "Preparing audio…"
+
+msgid "editor.audition.none"
+msgstr "Open a score or add notes first."
+
+msgid "editor.audition.retry"
+msgstr "Please wait a moment and retry."
+
+msgid "editor.audition.error"
+msgstr "Couldn’t play this score. Try again."
+
+msgid "editor.audition.original"
+msgstr "Playing the saved score"
+
+msgid "editor.audition.space"
+msgstr "Space"
+
+msgid "editor.audition.from_start"
+msgstr "Play from the beginning"
+
+msgid "editor.audition.pause"
+msgstr "Pause"
+
+msgid "editor.audition.pause_resume"
+msgstr "Pause or resume audition"
+
+msgid "editor.audition.paused"
+msgstr "Audition paused"
+
+msgid "editor.shortcuts.adjacent_notes"
+msgstr "Select the previous or next onset"
+
+msgid "editor.shortcuts.chord_tones"
+msgstr "Move between notes on the same beat"
+
+msgid "editor.shortcuts.adjacent_measures"
+msgstr "Go to the previous or next measure"
+
+msgid "editor.goto_measure"
+msgstr "Go to Measure"
+
+msgid "editor.notes.note_entry"
+msgstr "Insert notes"
+
+msgid "editor.notes.note_entry_help"
+msgstr "Type A–G on the staff to follow the key signature. Duration applies to the next note. N or Esc ends entry. Click a TAB string to enter a fret."
+
+msgid "editor.notes.fret"
+msgstr "Fret"
+
+msgid "editor.notes.place_pitch"
+msgstr "Use ↑ / ↓ to move one staff position, or click to place. Enter or Esc ends the move."
+
+msgid "editor.notes.occupied"
+msgstr "There is not enough room at this beat. Free up space and try again."
+
+msgid "editor.notes.structure_unavailable"
+msgstr "This edit is unavailable for the notation at this position."
+
+msgid "editor.notes.preview_unavailable"
+msgstr "The score view could not refresh. Undo the edit or save and reopen the score."
+
+msgid "editor.audition.all_tracks"
+msgstr "All tracks"
+
+msgid "editor.musicxml.rhythm_error"
+msgstr "This notation cannot be edited here, or the available rest is too short."
+
+msgid "editor.notes.save_before_export"
+msgstr "Save the score before exporting."
+
+msgid "editor.notes.dotted"
+msgstr "Dotted duration"
+
+msgid "editor.workbench.file"
+msgstr "File"
+
+msgid "editor.workbench.score"
+msgstr "Score"
+
+msgid "editor.workbench.track"
+msgstr "Track"
+
+msgid "editor.workbench.enter_title"
+msgstr "Enter a score title before saving."
+
+msgid "editor.repeat.title"
+msgstr "Repeats"
+
+msgid "editor.repeat.measure"
+msgstr "Measures"
+
+msgid "editor.repeat.start"
+msgstr "Start repeat at first measure"
+
+msgid "editor.repeat.end"
+msgstr "End repeat at last measure"
+
+msgid "editor.repeat.ending"
+msgstr "Ending"
+
+msgid "editor.repeat.keep"
+msgstr "Keep existing endings"
+
+msgid "editor.repeat.none"
+msgstr "None"
+
+msgid "editor.repeat.midi"
+msgstr "Save as Guitar Pro or MusicXML to keep repeats and alternate endings."
+
+msgid "editor.workbench.open_library"
+msgstr "Open from library"
+
+msgid "editor.workbench.untitled"
+msgstr "Untitled score"
+
+msgid "editor.workbench.trial_save_first"
+msgstr "Save the score before trying it in the game."
+
+msgid "editor.notes.key"
+msgstr "Key"
+
+msgid "editor.notes.key_major"
+msgstr "{note} major"
+
+msgid "editor.notes.key_minor"
+msgstr "{note} minor"
+
+msgid "editor.notes.standard_tuning"
+msgstr "Standard tuning"
+
+msgid "editor.notes.thirty_second"
+msgstr "Thirty-second note"
+
+msgid "editor.notes.dotted_thirty_second"
+msgstr "Dotted thirty-second note"
+
+msgid "editor.notes.strum_midi_unsupported"
+msgstr "Choose Guitar Pro or MusicXML in the format field to retain strum direction."
+
+msgid "editor.chord.entry"
+msgstr "Chord"
+
+msgid "editor.chord.frets"
+msgstr "Chord frets · Low to high"
+
+msgid "editor.chord.apply"
+msgstr "Apply chord"
+
+msgid "editor.chord.strum"
+msgstr "Strum direction"
+
+msgid "editor.chord.simultaneous"
+msgstr "Together"
+
+msgid "editor.chord.down"
+msgstr "Downstroke"
+
+msgid "editor.chord.up"
+msgstr "Upstroke"
+
+msgid "editor.chord.string"
+msgstr "String {string}"
+
+msgid "editor.chord.invalid"
+msgstr "Enter valid frets on at least two strings."
+
+msgid "editor.chord.symbol"
+msgstr "Chord symbol"
+
+msgid "editor.chord.select_beat"
+msgstr "Select a note or rest to label this beat."
+
+msgid "editor.chord.symbol_invalid"
+msgstr "Enter a chord symbol such as E♭maj7, B♭-7 or C/G."
+
+msgid "editor.chord.symbol_midi"
+msgstr "Choose Guitar Pro or MusicXML to save written chord symbols."
+
+msgid "editor.chord.symbol_example"
+msgstr "e.g. E♭maj7"
+
+msgid "editor.notes.triplet"
+msgstr "Triplet"
+
+msgid "editor.notes.eighth_triplet"
+msgstr "Eighth-note triplet · three per quarter note"
+
+msgid "editor.notes.triplet_incomplete"
+msgstr "Complete each eighth-note triplet with three notes or rests in the same bar."
+
+msgid "editor.notes.entry_active"
+msgstr "● Entering notes"
+
+msgid "editor.shortcuts.shift_octave"
+msgstr "Raise / lower the selected note by an octave"
+
+msgid "editor.notes.octave_range"
+msgstr "This octave is outside the range of the current instrument."
+
+msgid "editor.notes.first_note_hint %s"
+msgstr "Choose a duration, then click %s to write on the staff. On TAB, click a string and type a fret."
+
+msgid "editor.lines.tie"
+msgstr "Tie"
+
+msgid "editor.lines.slur"
+msgstr "Slur"
+
+msgid "editor.lines.tie_hint"
+msgstr "Tie to the same pitch on the next beat, or extend the last draft note"
+
+msgid "editor.lines.slur_hint"
+msgstr "Select the first and last notes of a phrase; repeat to remove the slur"
+
+msgid "editor.lines.same_pitch"
+msgstr "A tie needs the same pitch at the next onset."
+
+msgid "editor.lines.choose_first"
+msgstr "Select the first note of the slur."
+
+msgid "editor.lines.choose_last"
+msgstr "Select a later note to end the slur. Esc cancels."
+
+msgid "editor.lines.musicxml"
+msgstr "Choose MusicXML to preserve these written lines."
+
+msgid "editor.accidental.sharp"
+msgstr "Sharp: sharpen the selected letter name"
+
+msgid "editor.accidental.flat"
+msgstr "Flat: flatten the selected letter name"
+
+msgid "editor.accidental.natural"
+msgstr "Natural: cancel the alteration on this note"
+
+msgid "editor.accidental.musicxml"
+msgstr "Choose MusicXML to keep the accidentals exactly as written."
+
+msgid "editor.marks.position"
+msgstr "Position"
+
+msgid "editor.marks.auto"
+msgstr "Auto"
+
+msgid "editor.marks.left_hand"
+msgstr "Left finger"
+
+msgid "editor.marks.circle"
+msgstr "Circled string"
+
+msgid "editor.marks.position_hint"
+msgstr "Fret new notes in this position from here. Entry at the start begins in its low register."
+
+msgid "editor.marks.finger_hint"
+msgstr "Mark the left-hand finger on this note. 0 is an open string; T is the thumb."
+
+msgid "editor.marks.circle_hint"
+msgstr "Show the playing string beneath this note. The number follows its fingering."
+
+msgid "editor.marks.fine_hint"
+msgstr "Place Fine at the end of this note or rest."
+
+msgid "editor.marks.musicxml"
+msgstr "Save as MusicXML to retain position, fingering, circled strings and Fine."
+
+msgid "editor.marks.fine"
+msgstr "Fine"
+
+msgid "editor.marks.courtesy_hint"
+msgstr "Show or remove parentheses around this accidental. The pitch stays the same."
+
+msgid "editor.setup.print_tempo"
+msgstr "Show tempo mark"
+
+msgid "editor.setup.beams_one"
+msgstr "Beam by beat"
+
+msgid "editor.setup.beams_two"
+msgstr "Beam by two beats"
+
+msgid "editor.setup.print_layout_format"
+msgstr "Save as MusicXML to preserve tempo mark visibility and two-beat beams."
+
+msgid "editor.notes.break_beam"
+msgstr "Break beam"
+
+msgid "editor.notes.break_beam_hint"
+msgstr "Start a new beam on the selected eighth note. Click again to join it to the previous note."
+
+msgid "editor.rhythm.normal"
+msgstr "Normal notehead"
+
+msgid "editor.rhythm.slash"
+msgstr "Rhythm slash"
+
+msgid "editor.rhythm.slash_stem"
+msgstr "Stemmed slash"
+
+msgid "editor.rhythm.diamond"
+msgstr "Diamond notehead"
+
+msgid "editor.rhythm.head_hint"
+msgstr "Change the selected beat’s notehead. Slashes and diamonds still sound the chord."
+
+msgid "editor.rhythm.blank"
+msgstr "Blank guitar track"
+
+msgid "editor.rhythm.accompaniment"
+msgstr "Chord accompaniment"
+
+msgid "editor.rhythm.source"
+msgstr "Chord symbols from"
+
+msgid "editor.rhythm.pattern"
+msgstr "Accompaniment rhythm"
+
+msgid "editor.rhythm.written"
+msgstr "Use written rhythm cues"
+
+msgid "editor.rhythm.each_beat"
+msgstr "Play every beat"
+
+msgid "editor.rhythm.copy_part"
+msgstr "Use rhythm and voicings from {name}"
+
+msgid "editor.rhythm.repeat"
+msgstr "Repeat chord on next beat"
+
+msgid "editor.rhythm.musicxml"
+msgstr "Save as MusicXML to keep chord rhythm noteheads."
+
+msgid "editor.track.no_harmony"
+msgstr "The selected track has no chord symbols. Add chord names to the score first."
+
+msgid "editor.track.unsupported_voicing"
+msgstr "No guitar voicing is available for this chord. Choose an existing accompaniment track to use its voicings."
+
+msgid "library.search"
+msgstr "Search song titles"
+
+msgid "editor.library.search"
+msgstr "Search by title or page"
+
+msgid "editor.library.no_match"
+msgstr "No matching scores"
+
+msgid "editor.metadata.subtitle"
+msgstr "Subtitle"
+
+msgid "editor.metadata.score_text"
+msgstr "Score text and diagram names"
+
+msgid "editor.metadata.translation"
+msgstr "Translation"
+
+msgid "editor.metadata.above"
+msgstr "Above staff"
+
+msgid "editor.metadata.below"
+msgstr "Below staff"
+
+msgid "editor.metadata.mark_position"
+msgstr "Bar {bar} · Beat {beat} · {position} · {text}"
+
+msgid "open_strings.heading"
+msgstr "Open-string controls"
+
+msgid "open_strings.select_all"
+msgstr "Select all"
+
+#. Tooltip for the dash in Select all when only some page checkboxes are enabled.
+msgid "open_strings.mixed"
+msgstr "Some pages are enabled"
+
+msgid "open_strings.home"
+msgstr "Start menu"
+
+msgid "open_strings.songs"
+msgstr "Song library"
+
+msgid "open_strings.song_detail"
+msgstr "Song setup"
+
+msgid "open_strings.pause"
+msgstr "Pause menu"
+
+msgid "open_strings.results"
+msgstr "Results"
+
+msgid "open_strings.exit_confirmation"
+msgstr "Quit confirmation"
+
+msgid "open_strings.onboarding"
+msgstr "Tutorial"
+
+msgid "editor.technique.prebend_half"
+msgstr "Half-step pre-bend"
+
+msgid "editor.technique.prebend_full"
+msgstr "Whole-step pre-bend"
+
+msgid "editor.technique.bend_release_half"
+msgstr "Half-step bend and release"
+
+msgid "editor.technique.bend_release_full"
+msgstr "Whole-step bend and release"
+
+msgid "editor.technique.prebend_release_half"
+msgstr "Half-step pre-bend and release"
+
+msgid "editor.technique.prebend_release_full"
+msgstr "Whole-step pre-bend and release"
+
+msgid "editor.technique.slide_in_from_below"
+msgstr "Slide in from below"
+
+msgid "editor.technique.slide_in_from_above"
+msgstr "Slide in from above"
+
+msgid "editor.technique.slide_out_up"
+msgstr "Slide out upward"
+
+msgid "editor.technique.slide_out_down"
+msgstr "Slide out downward"
+
+msgid "editor.technique.multiple"
+msgid_plural "editor.technique.multiple.other"
+msgstr[0] "{count} technique"
+msgstr[1] "{count} techniques"
+
+msgid "editor.technique.slide_lower_fret"
+msgstr "This slide needs a lower fret. Select a fretted note on the tablature."
+
+msgid "editor.audition.options"
+msgstr "Playback settings"
+
+msgid "editor.audition.rate"
+msgstr "Playback speed"
+
+msgid "editor.audition.first_measure"
+msgstr "First measure of the loop"
+
+msgid "editor.audition.last_measure"
+msgstr "Last measure of the loop"
+
+msgid "editor.audition.solo"
+msgstr "Solo"
+
+msgid "editor.audition.solo_help"
+msgstr "Listen to this track only"
+
+msgid "editor.measure.title"
+msgstr "Measure"
+
+msgid "editor.measure.select"
+msgstr "Select Current Measure"
+
+msgid "editor.measure.insert"
+msgstr "Insert Blank Measure Before"
+
+msgid "editor.measure.delete"
+msgstr "Delete Current Measure"
+
+msgid "editor.measure.settings"
+msgstr "Measure Settings"
+
+msgid "editor.measure.inherit"
+msgstr "Inherit from Previous Measure"
+
+msgid "editor.measure.copy"
+msgstr "Copy Selected Measures"
+
+msgid "editor.measure.cut"
+msgstr "Cut Selected Measures"
+
+msgid "editor.clipboard.cut"
+msgstr "Cut"
+
+msgid "editor.clipboard.copy"
+msgstr "Copy"
+
+msgid "editor.clipboard.paste"
+msgstr "Paste"
+
+msgid "editor.measure.paste"
+msgstr "Paste into Current Empty Measure"
+
+msgid "editor.notes.quarter_triplet"
+msgstr "Quarter-note triplet"
+
+msgid "editor.notes.sixteenth_triplet"
+msgstr "Sixteenth-note triplet"
+
+msgid "editor.notes.triplet_tooltip"
+msgstr "Toggle triplets for the current quarter, eighth or sixteenth note"
+
+msgid "editor.technique.source_unavailable"
+msgstr "Choose a note with a written string and fret. Linked or custom techniques are kept as written."
+
+msgid "editor.print.export"
+msgstr "Export current part as PDF…"
+
+msgid "editor.print.exporting"
+msgstr "Exporting part…"
+
+msgid "editor.print.saved"
+msgstr "Part exported as PDF."
+
+msgid "editor.print.failed"
+msgstr "Could not export the part as PDF. Check the destination and try again."
+
+msgid "editor.print.settings"
+msgstr "Part print settings"
+
+msgid "editor.print.continue"
+msgstr "Choose save location"
+
+msgid "editor.print.paper_size"
+msgstr "Paper size"
+
+msgid "editor.print.letter"
+msgstr "US Letter"
+
+msgid "editor.print.breaks_before"
+msgstr "Start a new page before these measures"
+
+msgid "editor.print.breaks_placeholder"
+msgstr "Empty for automatic pagination, e.g. 8, 17, 26"
+
+msgid "editor.print.invalid_breaks"
+msgstr "Enter measure numbers from 2 to {last}, separated by commas."
+
+msgid "editor.print.a4"
+msgstr "A4"
+
+msgid "editor.voices.number %d"
+msgstr "Voice %d"
+
+msgid "editor.voices.choose"
+msgstr "Choose the voice to edit. Voices share a starting beat and can play different rhythms together."
+
+msgid "editor.voices.midi_overlap"
+msgstr "That MIDI track has overlapping copies of the same pitch. Use MusicXML to keep separate voices."
+
+msgid "editor.tuplets.ratio"
+msgstr "n:m"
+
+msgid "editor.tuplets.title"
+msgstr "Tuplet"
+
+msgid "editor.tuplets.tooltip"
+msgstr "Set a custom tuplet ratio for the selected notes or rests."
+
+msgid "editor.tuplets.actual"
+msgstr "Written notes in the tuplet"
+
+msgid "editor.tuplets.normal"
+msgstr "Regular notes that occupy the same time"
+
+msgid "editor.tuplets.remove"
+msgstr "Remove tuplet"
+
+msgid "editor.tuplets.invalid"
+msgstr "Select equal note values in one measure or subdivide one suitable note."
+
+msgid "editor.tuplets.duration"
+msgstr "Change the tuplet through its ratio or remove it before changing note values."
+
+msgid "editor.tuplets.selection"
+msgstr "Select the whole tuplet to copy, cut or insert next to it."
+
+msgid "editor.tuplets.musicxml"
+msgstr "Use MusicXML or MXL for this tuplet to preserve its brackets and exact timing."
+
+msgid "editor.print.rendering"
+msgstr "Graphics"
+
+msgid "editor.print.vector"
+msgstr "Vector"
+
+msgid "editor.print.bitmap"
+msgstr "Bitmap · 300 DPI"
+
+msgid "editor.print.margins"
+msgstr "Minimum margins (mm)"
+
+msgid "editor.print.left"
+msgstr "Left"
+
+msgid "editor.print.right"
+msgstr "Right"
+
+msgid "editor.print.top"
+msgstr "Top"
+
+msgid "editor.print.bottom"
+msgstr "Bottom"
+
+msgid "editor.print.raster_fallback"
+msgstr "PDF saved at 300 DPI because a glyph has no vector outline."
+
+msgid "editor.technique.bend_curve"
+msgstr "Bend curve"
+
+msgid "editor.technique.bend_positions"
+msgstr "Start, peak start, peak end and finish (%)"
+
+msgid "editor.technique.bend_values"
+msgstr "Start, peak and finish pitches (semitones)"
+
+msgid "editor.technique.point_position"
+msgstr "Position (%)"
+
+msgid "editor.technique.point_pitch"
+msgstr "Pitch (semitones)"
+
+msgid "editor.technique.add_bend_point"
+msgstr "Add bend point"
+
+msgid "editor.technique.native_harmonic"
+msgstr "Harmonic type"
+
+msgid "editor.technique.harmonic_node"
+msgstr "Harmonic node (fret)"
+
+msgid "editor.technique.harmonic_natural"
+msgstr "Natural harmonic"
+
+msgid "editor.technique.harmonic_artificial"
+msgstr "Artificial harmonic"
+
+msgid "editor.technique.harmonic_pinch"
+msgstr "Pinch harmonic"
+
+msgid "editor.technique.harmonic_tap"
+msgstr "Tapped harmonic"
+
+msgid "editor.technique.harmonic_semi"
+msgstr "Semi-harmonic"
+
+msgid "editor.technique.harmonic_feedback"
+msgstr "Feedback harmonic"
+
+msgid "editor.technique.legato_slide"
+msgstr "Legato slide"

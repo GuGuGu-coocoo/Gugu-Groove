@@ -10,6 +10,7 @@
 #include <string.h>
 #include <stdatomic.h>
 #include "wasapi_monitor.h"
+#include "wasapi_monitor_pcm.h"
 #include "wasapi_shared.h"
 #include "wasapi_capture.h"
 
@@ -95,24 +96,6 @@ static int wave_kind(const WAVEFORMATEX *wave) {
     if (kind == WAVE_FORMAT_PCM && (wave->wBitsPerSample == 16 || wave->wBitsPerSample == 24 || wave->wBitsPerSample == 32)) return kind;
     return 0;
 }
-static void interleave(BYTE *data, const float *mono, UINT32 frames, const WAVEFORMATEX *wave, int kind) {
-    const uint32_t bytes = wave->wBitsPerSample / 8;
-    memset(data, 0, (size_t)frames * wave->nBlockAlign);
-    for (UINT32 i = 0; i < frames; ++i) {
-        float value = isfinite(mono[i]) ? mono[i] : 0;
-        for (UINT32 channel = 0; channel < wave->nChannels && channel < 2; ++channel) {
-            BYTE *p = data + i * wave->nBlockAlign + channel * bytes;
-            if (kind == WAVE_FORMAT_IEEE_FLOAT) memcpy(p, &value, sizeof(value));
-            else {
-                double clipped = fmax(-1.0, fmin(1.0, value));
-                int32_t v = clipped <= -1 ? INT32_MIN : (int32_t)llround(clipped * 2147483647.0);
-                if (bytes == 2) { int16_t pcm = (int16_t)(v >> 16); memcpy(p, &pcm, 2); }
-                else if (bytes == 3) { p[0] = (BYTE)(v >> 8); p[1] = (BYTE)(v >> 16); p[2] = (BYTE)(v >> 24); }
-                else memcpy(p, &v, 4);
-            }
-        }
-    }
-}
 static DWORD WINAPI render_thread(void *context) {
     WinMonitorOutput *output = context;
     HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
@@ -126,6 +109,12 @@ static DWORD WINAPI render_thread(void *context) {
     if (SUCCEEDED(hr)) hr = IMMDevice_Activate(device, &IID_IAudioClient, CLSCTX_ALL, NULL, (void **)&client);
     if (SUCCEEDED(hr)) hr = IAudioClient_GetMixFormat(client, &wave);
     int kind = SUCCEEDED(hr) ? wave_kind(wave) : 0;
+    unsigned valid_bits = kind ? wave->wBitsPerSample : 0;
+    if (kind == WAVE_FORMAT_PCM && wave->wFormatTag == WAVE_FORMAT_EXTENSIBLE) {
+        unsigned precision = ((const WAVEFORMATEXTENSIBLE *)wave)->Samples.wValidBitsPerSample;
+        if (precision) valid_bits = precision;
+        if (valid_bits > wave->wBitsPerSample) hr = AUDCLNT_E_UNSUPPORTED_FORMAT;
+    }
     if (SUCCEEDED(hr) && (!kind || wave->nSamplesPerSec < 8000 || wave->nSamplesPerSec > 192000)) hr = AUDCLNT_E_UNSUPPORTED_FORMAT;
     if (SUCCEEDED(hr)) hr = win_shared_initialize(device, &client, wave, output->requested, &timing);
     if (SUCCEEDED(hr)) hr = IAudioClient_GetBufferSize(client, &capacity);
@@ -193,7 +182,8 @@ static DWORD WINAPI render_thread(void *context) {
             BYTE *data = NULL; hr = IAudioRenderClient_GetBuffer(writer, count, &data);
             if (FAILED(hr)) break;
             gg_monitor_render(output->runtime, mono, count, wave->nSamplesPerSec);
-            interleave(data, mono, count, wave, kind);
+            win_monitor_interleave(data, mono, count, wave->nChannels, wave->wBitsPerSample,
+                                   valid_bits, kind == WAVE_FORMAT_IEEE_FLOAT);
             hr = IAudioRenderClient_ReleaseBuffer(writer, count, 0);
             if (FAILED(hr)) break;
             atomic_fetch_add(&output->rendered, count);

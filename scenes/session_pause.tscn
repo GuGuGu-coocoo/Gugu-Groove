@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/song_track_mixer.tscn" id="1_mixer"]
 [ext_resource type="PackedScene" path="res://scenes/practice_controls.tscn" id="practice"]
@@ -26,6 +26,23 @@ corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_left = 8
 corner_radius_bottom_right = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_record_stamp"]
+resource_local_to_scene = true
+content_margin_left = 7.0
+content_margin_top = 3.0
+content_margin_right = 7.0
+content_margin_bottom = 3.0
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9137, 0.749, 0.4824, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
 
 [node name="SessionPause" type="Control"]
 script = ExtResource("layout")
@@ -120,7 +137,16 @@ theme_override_font_sizes/font_size = 56
 metadata/ui_color_role = "accent"
 script = ExtResource("readout")
 
-[node name="Result" type="Label" parent="Center/Surface/Panel/Columns/Info/Metrics"]
+[node name="ResultSlot" type="MarginContainer" parent="Center/Surface/Panel/Columns/Info/Metrics"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/margin_left = 0
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 0
+
+[node name="Result" type="Label" parent="Center/Surface/Panel/Columns/Info/Metrics/ResultSlot"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -132,6 +158,32 @@ theme_override_font_sizes/font_size = 20
 metadata/ui_color_role = "ink"
 script = ExtResource("readout")
 reserved_lines = 2
+
+[node name="RecordStampLayer" type="Control" parent="Center/Surface/Panel/Columns/Info/Metrics/ResultSlot"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="NewRecord" type="Label" parent="Center/Surface/Panel/Columns/Info/Metrics/ResultSlot/RecordStampLayer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -105.0
+offset_top = -63.0
+offset_right = -3.0
+offset_bottom = -37.0
+rotation = 0.191986
+pivot_offset = Vector2(51, 13)
+mouse_filter = 2
+auto_translate_mode = 2
+theme_override_colors/font_color = Color(0.9137, 0.749, 0.4824, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBox_record_stamp")
+text = "New Record"
+horizontal_alignment = 1
+vertical_alignment = 1
+metadata/ui_color_role = "accent"
 
 [node name="Breakdown" type="Label" parent="Center/Surface/Panel/Columns/Info/Metrics"]
 unique_name_in_owner = true
@@ -203,23 +255,26 @@ unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 60)
 size_flags_horizontal = 4
-text = "继续 · 3弦"
-metadata/layout_caption_variants = ["继续 · 3弦", "再来一次 · 3弦", "重新开始 · 3弦"]
+text = "继续"
+metadata/menu_string = 3
+metadata/layout_caption_variants = ["继续", "再来一次", "重新开始"]
 
 [node name="Restart" type="Button" parent="Center/Surface/Panel/Columns/Info/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 60)
 size_flags_horizontal = 4
-text = "重新开始 · 2弦"
-metadata/layout_caption_variants = ["重新开始 · 2弦", "重新校准 · 2弦"]
+text = "重新开始"
+metadata/menu_string = 2
+metadata/layout_caption_variants = ["重新开始", "重新校准"]
 
 [node name="Settings" type="Button" parent="Center/Surface/Panel/Columns/Info/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 60)
 size_flags_horizontal = 4
-text = "设置 · 5弦"
+text = "设置"
+metadata/menu_string = 5
 
 [node name="AudioLab" type="Button" parent="Center/Surface/Panel/Columns/Info/Actions"]
 unique_name_in_owner = true
@@ -227,20 +282,23 @@ visible = false
 layout_mode = 2
 custom_minimum_size = Vector2(0, 60)
 size_flags_horizontal = 4
-text = "音频实验室 · 1弦"
+text = "音频实验室"
+metadata/menu_string = 1
 
 [node name="Back" parent="Center/Surface/Panel/Columns/Info/Actions" instance=ExtResource("2_navigation")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-text = "返回上一页 · 4弦"
+text = "返回上一页"
+metadata/menu_string = 4
 metadata/navigation_action = "back"
 
 [node name="Home" parent="Center/Surface/Panel/Columns/Info/Actions" instance=ExtResource("2_navigation")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-text = "返回主菜单 · 6弦"
+text = "返回主菜单"
+metadata/menu_string = 6
 metadata/navigation_action = "home"
 
 [node name="Tracks" type="VBoxContainer" parent="Center/Surface/Panel/Columns"]
@@ -266,3 +324,22 @@ reserved_lines = 2
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
+
+[node name="TitleOverlay" type="Control" parent="Center/Surface/Panel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="SongTitle" type="Label" parent="Center/Surface/Panel/TitleOverlay"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchor_right = 1.0
+offset_top = -20.0
+offset_bottom = -2.0
+grow_vertical = 0
+mouse_filter = 1
+auto_translate_mode = 2
+theme_override_font_sizes/font_size = 14
+vertical_alignment = 1
+metadata/ui_color_role = "ink"
+script = ExtResource("readout")

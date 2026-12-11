@@ -9,6 +9,7 @@ signal mix_preview_changed(active: bool)
 const SILENT_DB := -INF
 const MAX_TRACKS := 32
 const Volume = preload("res://scripts/audio_volume.gd")
+const TrackLevel = preload("res://scripts/track_level.gd")
 # tools/backing_render.c writes 48 kHz stereo PCM16 stems.
 const RENDERED_SAMPLE_RATE := 48000
 
@@ -31,8 +32,12 @@ var _preview_player: AudioStreamPlayer
 var preview_track_id := ""
 var mix_preview_active := false
 var _preview_start_seconds := 0.0
+var _preview_pause_seconds := -1.0
 var _preview_output_latency := 0.0
 var _preview_track_gain := 1.0
+var _preview_loop := Vector2(-1.0, -1.0)
+var _preview_last_raw_seconds := 0.0
+var _preview_loop_wrapped := false
 var _synchronized: AudioStreamSynchronized
 var _tracks: Array[Dictionary] = []
 var _prepared := false
@@ -256,14 +261,26 @@ static func mix_for_tracks(tracks: Array, settings: Dictionary = {}, practice_tr
 ## Entering a song or choosing a practice track reapplies automatic mutes.
 ## Ordinary mixer edits continue through mix_for_tracks without this gesture.
 static func selection_mix_for_tracks(tracks: Array, settings: Dictionary = {}, practice_track_id := "") -> Dictionary:
+	var levels := {}
+	for track: Dictionary in tracks: levels[str(track["id"])] = TrackLevel.from_track(track)
+	var has_selection := levels.has(practice_track_id)
+	var level: String = levels.get(practice_track_id, "")
+	var group := tracks
+	if has_selection:
+		group = tracks.filter(func(track: Dictionary) -> bool: return levels[str(track["id"])] == level)
 	var mix := mix_for_tracks(tracks, settings, practice_track_id)
-	var has_audio := tracks.any(func(track: Dictionary) -> bool: return track.get("kind", "") == "audio_file")
+	# Source solos outside the current group must not silence its legal stems.
+	if group.size() != tracks.size() and level.is_empty():
+		mix.merge(mix_for_tracks(group, settings, practice_track_id), true)
+	var has_audio := group.any(func(track: Dictionary) -> bool: return track.get("kind", "") == "audio_file")
 	for track: Dictionary in tracks:
 		var id := str(track["id"])
-		if has_audio:
-			mix[id]["enabled"] = track.get("kind", "") == "audio_file"
-		elif id == practice_track_id:
+		if id == practice_track_id or (has_selection and levels[id] != level):
 			mix[id]["enabled"] = false
+		elif has_audio:
+			mix[id]["enabled"] = track.get("kind", "") == "audio_file"
+		elif not level.is_empty():
+			mix[id]["enabled"] = true
 	return mix
 
 
@@ -353,7 +370,7 @@ func start_preview(id: String, from_seconds := -1.0, volume := 1.0) -> bool:
 	return true
 
 
-func start_mix_preview(from_seconds := -1.0) -> bool:
+func start_mix_preview(from_seconds := -1.0, start_paused := false, loop := Vector2(-1.0, -1.0)) -> bool:
 	# Preview the current enabled mix through the transport player, without
 	# touching the chart clock. Disabled or zero-volume stems stay silent.
 	stop_preview()
@@ -361,14 +378,21 @@ func start_mix_preview(from_seconds := -1.0) -> bool:
 	if is_instance_valid(controller) and controller.follow_active and not controller.paused and controller.phase != "complete": return false
 	if _synchronized == null or _tracks.is_empty(): return false
 	var position := _mix_preview_start() if from_seconds < 0 else maxf(0.0, from_seconds)
+	if loop.x >= 0.0:
+		if not _enable_preview_loop(loop): return false
+		if position < loop.x or position >= loop.y: position = loop.x
 	if position >= _synchronized.get_length(): return false
 	_stop_transport()
 	_player.stream = _synchronized
 	_player.pitch_scale = 1.0
 	_player.stream_paused = false
 	_preview_start_seconds = position
+	_preview_last_raw_seconds = position
 	_preview_output_latency = AudioServer.get_output_latency()
 	_player.play(position)
+	if start_paused:
+		_preview_pause_seconds = position
+		_player.stream_paused = true
 	mix_preview_active = true
 	mix_preview_changed.emit(true)
 	return true
@@ -376,10 +400,52 @@ func start_mix_preview(from_seconds := -1.0) -> bool:
 
 func preview_position_seconds() -> float:
 	if not mix_preview_active and preview_track_id.is_empty(): return -1.0
+	if is_mix_preview_paused(): return _preview_pause_seconds
 	var player := _player if mix_preview_active else _preview_player
 	# Use the audible stream clock, including the device's output buffering.
-	return maxf(_preview_start_seconds,
-		player.get_playback_position() + AudioServer.get_time_since_last_mix() - _preview_output_latency)
+	var raw := player.get_playback_position()
+	var seconds := raw + AudioServer.get_time_since_last_mix() - _preview_output_latency
+	if mix_preview_active and _preview_loop.x >= 0.0:
+		var span := _preview_loop.y - _preview_loop.x
+		if raw >= _preview_loop.x - 0.0001:
+			if _preview_last_raw_seconds - raw > span * 0.5: _preview_loop_wrapped = true
+			_preview_last_raw_seconds = raw
+		if _preview_loop_wrapped or seconds >= _preview_loop.y:
+			return _preview_loop.x + fposmod(seconds - _preview_loop.x, span)
+	return maxf(_preview_start_seconds, seconds)
+
+
+func _enable_preview_loop(loop: Vector2) -> bool:
+	if not loop.is_finite() or loop.y <= loop.x: return false
+	for index in _tracks.size():
+		var stream := _synchronized.get_sync_stream(index) as AudioStreamWAV
+		if stream == null or loop.y > stream.get_length(): return false
+	for index in _tracks.size():
+		var stream := _synchronized.get_sync_stream(index) as AudioStreamWAV
+		stream.loop_begin = roundi(loop.x * stream.mix_rate)
+		stream.loop_end = roundi(loop.y * stream.mix_rate)
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_preview_loop = loop
+	return true
+
+
+func _disable_preview_loop() -> void:
+	if _preview_loop.x < 0.0: return
+	for index in _tracks.size():
+		var stream := _synchronized.get_sync_stream(index) as AudioStreamWAV
+		stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	_preview_loop = Vector2(-1.0, -1.0)
+	_preview_loop_wrapped = false
+
+
+func is_mix_preview_paused() -> bool:
+	return mix_preview_active and _preview_pause_seconds >= 0.0
+
+
+func set_mix_preview_paused(paused: bool) -> void:
+	if not mix_preview_active or is_mix_preview_paused() == paused: return
+	_preview_pause_seconds = preview_position_seconds() if paused else -1.0
+	_player.stream_paused = paused
 
 
 func _mix_preview_start() -> float:
@@ -394,6 +460,7 @@ func _mix_preview_start() -> float:
 
 
 func stop_preview() -> void:
+	_preview_pause_seconds = -1.0
 	if is_instance_valid(_preview_player):
 		_preview_player.stop()
 		_preview_player.stream = null
@@ -402,7 +469,10 @@ func stop_preview() -> void:
 		if is_instance_valid(_player):
 			_player.stop()
 			_player.stream_paused = false
+		_disable_preview_loop()
 		mix_preview_changed.emit(false)
+	else:
+		_disable_preview_loop()
 	if preview_track_id.is_empty(): return
 	preview_track_id = ""
 	preview_changed.emit("")
@@ -411,6 +481,7 @@ func stop_preview() -> void:
 func _on_player_finished() -> void:
 	if not mix_preview_active: return
 	mix_preview_active = false
+	_disable_preview_loop()
 	mix_preview_changed.emit(false)
 
 
@@ -501,13 +572,14 @@ func _sync_transport() -> void:
 		else:
 			_stop_transport()
 			return
-	if not is_instance_valid(controller) or not controller.follow_active or not is_prepared_for(controller.bpm):
+	if not is_instance_valid(controller) or not controller.follow_active or controller.awaiting_start_backing or not is_prepared_for(controller.bpm):
 		_stop_transport()
 		return
 	if controller.phase == "complete":
 		# Let an already playing recording finish its natural reverb/outro.
 		# Leaving the page still stops it; a stopped result never restarts it.
-		var recorded := _tracks.any(func(track: Dictionary) -> bool: return track.get("kind", "") == "audio_file")
+		var recorded := _tracks.any(func(track: Dictionary) -> bool:
+			return track.get("kind", "") == "audio_file" and bool(_mix[str(track["id"])]["enabled"]))
 		if not recorded or not _player.playing:
 			_stop_transport()
 			return

@@ -1,4 +1,5 @@
 #include "ProbeCore.h"
+#include "CoreAudioClock.h"
 #include <AudioUnit/AudioUnit.h>
 #include <CoreAudio/CoreAudio.h>
 #include <mach/mach_time.h>
@@ -15,8 +16,7 @@ struct ProbeMonitorOutput {
     AudioDeviceID device;
     double rate, seconds_per_tick;
     UInt32 channels, buffer_frames, original_buffer, owned_buffer;
-    double next_sample;
-    bool sample_valid;
+    ProbeCoreAudioClock monitor_clock;
     float *mono;
     _Atomic uint64_t rendered, errors, last_callback;
 };
@@ -43,25 +43,9 @@ static OSStatus monitor_callback(void *ref, AudioUnitRenderActionFlags *flags,
         atomic_fetch_add_explicit(&output->errors, 1, memory_order_relaxed);
         return kAudioUnitErr_TooManyFramesToProcess;
     }
-    GGMonitorClockObservation clock = {
-        .sample_frame = (stamp->mFlags & kAudioTimeStampSampleTimeValid) ? stamp->mSampleTime : NAN,
-        .sample_host_seconds = (stamp->mFlags & kAudioTimeStampHostTimeValid) ?
-            (double)stamp->mHostTime * output->seconds_per_tick : NAN,
-        .callback_host_seconds = (double)callback_ticks * output->seconds_per_tick,
-        .effective_rate_hint = NAN,
-        .period_frames = frames
-    };
-    if ((stamp->mFlags & kAudioTimeStampSampleHostTimeValid) == kAudioTimeStampSampleHostTimeValid) {
-        clock.flags |= GG_MONITOR_CLOCK_SAMPLE_TIME_VALID;
-        if (output->sample_valid && fabs(clock.sample_frame - output->next_sample) > .5)
-            clock.flags |= GG_MONITOR_CLOCK_DISCONTINUITY;
-        output->next_sample = clock.sample_frame + frames;
-        output->sample_valid = isfinite(clock.sample_frame);
-    } else output->sample_valid = false;
-    if ((stamp->mFlags & kAudioTimeStampRateScalarValid) && isfinite(stamp->mRateScalar) && stamp->mRateScalar > 0) {
-        clock.effective_rate_hint = output->rate / stamp->mRateScalar;
-        clock.flags |= GG_MONITOR_CLOCK_RATE_HINT_VALID;
-    }
+    GGMonitorClockObservation clock = probe_coreaudio_clock_observation(
+        &output->monitor_clock, stamp, frames, output->rate, output->seconds_per_tick,
+        (double)callback_ticks * output->seconds_per_tick);
     // Publish the actual render cycle even when device timestamp flags are
     // absent. Clock fitting stays on the worker, outside the device callback.
     gg_monitor_observe_output_clock(output->monitor, &clock);

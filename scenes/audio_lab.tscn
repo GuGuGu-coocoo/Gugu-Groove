@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/song_detail.tscn" id="song_detail"]
 [ext_resource type="PackedScene" path="res://scenes/chord_dictionary.tscn" id="dictionary"]
 [ext_resource type="PackedScene" path="res://scenes/lab_side_tab.tscn" id="side_tab"]
 [ext_resource type="PackedScene" path="res://scenes/effects_library.tscn" id="effects_library"]
@@ -7,51 +8,164 @@
 
 [sub_resource type="StyleBoxEmpty" id="workspace"]
 
-[sub_resource type="ButtonGroup" id="tool_tabs"]
+[sub_resource type="ButtonGroup" id="lab_tabs"]
 resource_local_to_scene = true
 
-[node name="AudioLab" type="ScrollContainer"]
+[node name="AudioLab" type="HBoxContainer"]
 offset_right = 1180.0
 offset_bottom = 640.0
 size_flags_horizontal = 3
 size_flags_vertical = 3
-horizontal_scroll_mode = 0
-vertical_scroll_mode = 4
-follow_focus = true
+theme_override_constants/separation = 10
 
-[node name="Content" type="VBoxContainer" parent="."]
+[node name="SectionTabs" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CalibrationTab" parent="SectionTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(32, 96)
+button_pressed = true
+button_group = SubResource("lab_tabs")
+page = NodePath("../../Workspace/LabPages/CalibrationSetup")
+caption_key = "延迟校准"
+
+[node name="Caption" parent="SectionTabs/CalibrationTab" index="0"]
+offset_bottom = 96.0
+text = "延\n迟\n校\n准"
+
+[node name="EffectsTab" parent="SectionTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(32, 76)
+button_group = SubResource("lab_tabs")
+page = NodePath("../../Workspace/LabPages/Effects")
+caption_key = "效果器"
+
+[node name="Caption" parent="SectionTabs/EffectsTab" index="0"]
+offset_bottom = 76.0
+text = "效\n果\n器"
+
+[node name="DictionaryTab" parent="SectionTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(32, 76)
+button_group = SubResource("lab_tabs")
+page = NodePath("../../Workspace/LabPages/Chords")
+caption_key = "audio_lab.chords"
+
+[node name="Caption" parent="SectionTabs/DictionaryTab" index="0"]
+offset_bottom = 76.0
+text = "和弦指法表"
+
+[node name="Workspace" type="VBoxContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 8
 
-[node name="Upper" type="HBoxContainer" parent="Content"]
+[node name="LabPages" type="TabContainer" parent="Workspace"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-size_flags_stretch_ratio = 0.9
+current_tab = 0
+use_hidden_tabs_for_min_size = false
+tabs_visible = false
+theme_override_styles/panel = SubResource("workspace")
+
+[node name="CalibrationSetup" parent="Workspace/LabPages" instance=ExtResource("song_detail")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Title" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body/Info/TitleRow" index="0"]
+text = "延迟校准"
+
+[node name="TrackRow" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body/Info" index="1"]
+visible = false
+
+[node name="TrackInfo" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body/Info" index="2"]
+text = "—"
+reserved_lines = 2
+
+[node name="PracticeControls" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body/Info" index="5"]
+mode_only = true
+
+[node name="RecordSong" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body" index="2"]
+visible = false
+
+[node name="Start" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body/StartRow" index="0"]
+text = "开始校准"
+
+[node name="Effects" type="VBoxContainer" parent="Workspace/LabPages"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LibraryPanel" type="MarginContainer" parent="Workspace/LabPages/Effects"]
+layout_mode = 2
+
+[node name="Frame" type="PanelContainer" parent="Workspace/LabPages/Effects/LibraryPanel"]
+layout_mode = 2
+mouse_filter = 2
+metadata/ui_panel = true
+
+[node name="Inset" type="MarginContainer" parent="Workspace/LabPages/Effects/LibraryPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="EffectsLibrary" parent="Workspace/LabPages/Effects/LibraryPanel/Inset" instance=ExtResource("effects_library")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ChainPanel" type="MarginContainer" parent="Workspace/LabPages/Effects"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Frame" type="PanelContainer" parent="Workspace/LabPages/Effects/ChainPanel"]
+layout_mode = 2
+mouse_filter = 2
+metadata/ui_panel = true
+
+[node name="Inset" type="MarginContainer" parent="Workspace/LabPages/Effects/ChainPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="EffectsEditor" parent="Workspace/LabPages/Effects/ChainPanel/Inset" instance=ExtResource("effects_editor")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Chords" type="HBoxContainer" parent="Workspace/LabPages"]
+visible = false
+layout_mode = 2
 theme_override_constants/separation = 18
 
-[node name="InputPanel" type="PanelContainer" parent="Content/Upper"]
+[node name="InputPanel" type="PanelContainer" parent="Workspace/LabPages/Chords"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.76
 metadata/ui_panel = true
 
-[node name="Body" type="VBoxContainer" parent="Content/Upper/InputPanel"]
+[node name="Body" type="VBoxContainer" parent="Workspace/LabPages/Chords/InputPanel"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Header" type="HFlowContainer" parent="Content/Upper/InputPanel/Body"]
+[node name="Header" type="HFlowContainer" parent="Workspace/LabPages/Chords/InputPanel/Body"]
 layout_mode = 2
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 4
 
-[node name="Identity" type="HBoxContainer" parent="Content/Upper/InputPanel/Body/Header"]
+[node name="Identity" type="HBoxContainer" parent="Workspace/LabPages/Chords/InputPanel/Body/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="InputTitle" type="Label" parent="Content/Upper/InputPanel/Body/Header/Identity"]
+[node name="InputTitle" type="Label" parent="Workspace/LabPages/Chords/InputPanel/Body/Header/Identity"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "当前输入"
@@ -59,7 +173,7 @@ vertical_alignment = 1
 theme_override_font_sizes/font_size = 20
 metadata/ui_color_role = "accent"
 
-[node name="device" type="Label" parent="Content/Upper/InputPanel/Body/Header/Identity"]
+[node name="device" type="Label" parent="Workspace/LabPages/Chords/InputPanel/Body/Header/Identity"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(72, 0)
@@ -73,11 +187,11 @@ mouse_filter = 1
 theme_override_font_sizes/font_size = 15
 metadata/ui_color_role = "muted"
 
-[node name="Meter" type="HBoxContainer" parent="Content/Upper/InputPanel/Body/Header"]
+[node name="Meter" type="HBoxContainer" parent="Workspace/LabPages/Chords/InputPanel/Body/Header"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="LevelCaption" type="Label" parent="Content/Upper/InputPanel/Body/Header/Meter"]
+[node name="LevelCaption" type="Label" parent="Workspace/LabPages/Chords/InputPanel/Body/Header/Meter"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "输入端音量"
@@ -85,7 +199,7 @@ vertical_alignment = 1
 theme_override_font_sizes/font_size = 14
 metadata/ui_color_role = "muted"
 
-[node name="level" type="Label" parent="Content/Upper/InputPanel/Body/Header/Meter"]
+[node name="level" type="Label" parent="Workspace/LabPages/Chords/InputPanel/Body/Header/Meter"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "— dBFS"
@@ -95,23 +209,17 @@ vertical_alignment = 1
 theme_override_font_sizes/font_size = 14
 metadata/ui_color_role = "muted"
 
-[node name="MonitorSlot" type="HBoxContainer" parent="Content/Upper/InputPanel/Body/Header"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-alignment = 2
-
-[node name="Input" type="VBoxContainer" parent="Content/Upper/InputPanel/Body"]
+[node name="Input" type="VBoxContainer" parent="Workspace/LabPages/Chords/InputPanel/Body"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 3
 
-[node name="PitchRow" type="HBoxContainer" parent="Content/Upper/InputPanel/Body/Input"]
+[node name="PitchRow" type="HBoxContainer" parent="Workspace/LabPages/Chords/InputPanel/Body/Input"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="note" type="Label" parent="Content/Upper/InputPanel/Body/Input/PitchRow"]
+[node name="note" type="Label" parent="Workspace/LabPages/Chords/InputPanel/Body/Input/PitchRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "—"
@@ -121,7 +229,7 @@ max_lines_visible = 1
 theme_override_font_sizes/font_size = 40
 metadata/ui_color_role = "ink"
 
-[node name="frequency" type="Label" parent="Content/Upper/InputPanel/Body/Input/PitchRow"]
+[node name="frequency" type="Label" parent="Workspace/LabPages/Chords/InputPanel/Body/Input/PitchRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -135,7 +243,7 @@ vertical_alignment = 1
 theme_override_font_sizes/font_size = 18
 metadata/ui_color_role = "muted"
 
-[node name="chord" type="Label" parent="Content/Upper/InputPanel/Body/Input"]
+[node name="chord" type="Label" parent="Workspace/LabPages/Chords/InputPanel/Body/Input"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "和弦 —"
@@ -147,7 +255,7 @@ mouse_filter = 1
 theme_override_font_sizes/font_size = 23
 metadata/ui_color_role = "accent"
 
-[node name="poly" type="Label" parent="Content/Upper/InputPanel/Body/Input"]
+[node name="poly" type="Label" parent="Workspace/LabPages/Chords/InputPanel/Body/Input"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "识别到的音 —"
@@ -159,7 +267,7 @@ mouse_filter = 1
 theme_override_font_sizes/font_size = 18
 metadata/ui_color_role = "accent"
 
-[node name="recognition" type="Label" parent="Content/Upper/InputPanel/Body/Input"]
+[node name="recognition" type="Label" parent="Workspace/LabPages/Chords/InputPanel/Body/Input"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "单音识别延迟 — ms"
@@ -171,91 +279,20 @@ mouse_filter = 1
 theme_override_font_sizes/font_size = 19
 metadata/ui_color_role = "accent"
 
-[node name="ToolsPanel" type="MarginContainer" parent="Content/Upper"]
+[node name="DictionaryPanel" type="PanelContainer" parent="Workspace/LabPages/Chords"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.24
-
-[node name="Frame" type="PanelContainer" parent="Content/Upper/ToolsPanel"]
-layout_mode = 2
-mouse_filter = 2
 metadata/ui_panel = true
 
-[node name="Inset" type="MarginContainer" parent="Content/Upper/ToolsPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_bottom = 6
-
-[node name="Workspace" type="HBoxContainer" parent="Content/Upper/ToolsPanel/Inset"]
-layout_mode = 2
-theme_override_constants/separation = 5
-
-[node name="Tools" type="TabContainer" parent="Content/Upper/ToolsPanel/Inset/Workspace"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-tabs_visible = false
-theme_override_styles/panel = SubResource("workspace")
-
-[node name="和弦指法表" parent="Content/Upper/ToolsPanel/Inset/Workspace/Tools" instance=ExtResource("dictionary")]
+[node name="ChordDictionary" parent="Workspace/LabPages/Chords/DictionaryPanel" instance=ExtResource("dictionary")]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="EffectsLibrary" parent="Content/Upper/ToolsPanel/Inset/Workspace/Tools" instance=ExtResource("effects_library")]
+[node name="MonitorSlot" type="HBoxContainer" parent="Workspace"]
 unique_name_in_owner = true
-layout_mode = 2
 visible = false
-
-[node name="ToolTabs" type="VBoxContainer" parent="Content/Upper/ToolsPanel/Inset/Workspace"]
 layout_mode = 2
+alignment = 2
 
-[node name="DictionaryTab" parent="Content/Upper/ToolsPanel/Inset/Workspace/ToolTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(32, 120)
-button_pressed = true
-button_group = SubResource("tool_tabs")
-tooltip_text = "和弦指法表"
-accessibility_name = "和弦指法表"
-page = NodePath("../../Tools/和弦指法表")
-
-[node name="Caption" parent="Content/Upper/ToolsPanel/Inset/Workspace/ToolTabs/DictionaryTab" index="0"]
-layout_mode = 0
-offset_right = 32.0
-offset_bottom = 120.0
-mouse_filter = 2
-horizontal_alignment = 1
-vertical_alignment = 1
-text = "和\n弦\n指\n法\n表"
-theme_override_constants/line_spacing = 0
-
-[node name="EffectsTab" parent="Content/Upper/ToolsPanel/Inset/Workspace/ToolTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(32, 90)
-button_group = SubResource("tool_tabs")
-page = NodePath("../../Tools/EffectsLibrary")
-caption_key = "效果器"
-
-[node name="Caption" parent="Content/Upper/ToolsPanel/Inset/Workspace/ToolTabs/EffectsTab" index="0"]
-layout_mode = 0
-offset_right = 32.0
-offset_bottom = 90.0
-mouse_filter = 2
-horizontal_alignment = 1
-vertical_alignment = 1
-text = "效\n果\n器"
-theme_override_constants/line_spacing = 0
-
-[node name="EffectsChainArea" type="PanelContainer" parent="Content"]
-layout_mode = 2
-size_flags_vertical = 3
-size_flags_stretch_ratio = 1.1
-mouse_filter = 2
-metadata/ui_panel = true
-
-[node name="EffectsEditor" parent="Content/EffectsChainArea" instance=ExtResource("effects_editor")]
-unique_name_in_owner = true
-layout_mode = 2
+[editable path="Workspace/LabPages/CalibrationSetup"]

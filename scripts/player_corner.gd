@@ -1,5 +1,7 @@
 class_name PlayerCorner
 extends Control
+
+const Locale = preload("res://scripts/ui_locale.gd")
 ## Home-only player avatar. The caller controls its visibility and current profile.
 
 signal opened
@@ -87,7 +89,7 @@ func _apply() -> void:
 	%CompletedCount.text = tr("生涯演奏 %d 次") % int(songs.get("completed_count", 0))
 	%BestCombo.text = tr("最长连击 %d 次") % int(songs.get("best_combo", 0))
 	var rating := float(songs.get("best_performance_percent", -1.0))
-	%BestScore.text = tr("生涯最高评分 %.1f%%") % rating if rating >= 0.0 else tr("生涯最高评分 —")
+	%BestScore.text = Locale.message("生涯最高评分 %.1f%%", rating) if rating >= 0.0 else tr("生涯最高评分 —")
 	var accent: Color = _colors.get("accent", Color("d5ad73"))
 	var ink: Color = _colors.get("ink", Color("f0e7d9"))
 	var panel: Color = _colors.get("panel", Color("211b17"))

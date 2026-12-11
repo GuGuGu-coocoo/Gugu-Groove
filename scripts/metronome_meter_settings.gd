@@ -7,6 +7,7 @@ signal bpm_changed(value: float)
 signal pattern_changed(accents: Array, subdivision: String)
 
 const Metronome = preload("res://scripts/beat_metronome.gd")
+const UIMessages = preload("res://scripts/ui_messages.gd")
 const DENOMINATORS := [1, 2, 4, 8, 16]
 const SUBDIVISIONS := ["beat", "duplet", "triplet", "quadruplet", "swing"]
 const SUBDIVISION_LABELS := ["每拍", "二等分", "三连音", "四等分", "摇摆 2:1"]
@@ -126,42 +127,28 @@ func _refresh_chips() -> void:
 
 
 func refresh_translation() -> void:
-	_set_text(%Caption, "拍号")
-	_set_text(%SubdivisionCaption, "细分")
-	_set_text(%AccentCaption, "重音")
-	_set_text(%Tap, "轻点测速")
-	_set_text(%Preview, "停止" if _playing else "试听")
+	UIMessages.apply(%Caption, "拍号")
+	UIMessages.apply(%SubdivisionCaption, "细分")
+	UIMessages.apply(%AccentCaption, "重音")
+	UIMessages.apply(%Tap, "轻点测速")
+	UIMessages.apply(%Preview, "停止" if _playing else "试听")
 	_fit_preview_button()
-	_set_text(%ResetAccents, "重置重音")
-	_tooltip(%Tempo, "速度按四分音符计")
-	_tooltip(%Tap, "按四分音符连续轻点至少五次，测得速度。")
-	_tooltip(%ResetAccents, "恢复当前拍号的默认重音")
-	var items := {}
+	UIMessages.apply(%ResetAccents, "重置重音")
+	UIMessages.apply(%Tempo, "速度按四分音符计", null, "tooltip_text")
+	UIMessages.apply(%Tap, "按四分音符连续轻点至少五次，测得速度。", null, "tooltip_text")
+	UIMessages.apply(%ResetAccents, "恢复当前拍号的默认重音", null, "tooltip_text")
 	for index in range(SUBDIVISIONS.size()):
-		%Subdivision.set_item_text(index, tr(SUBDIVISION_LABELS[index]))
-		items[index] = {"source": SUBDIVISION_LABELS[index], "values": null}
-	%Subdivision.set_meta("i18n_items", items)
+		UIMessages.apply_item(%Subdivision, index, SUBDIVISION_LABELS[index])
 	_refresh_chips()
 
 
 func _fit_preview_button() -> void:
 	var button: Button = %Preview
 	var font := button.get_theme_font("font")
-	var size := button.get_theme_font_size("font_size")
-	var width := maxf(font.get_string_size(tr("试听"), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x,
-		font.get_string_size(tr("停止"), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	var font_size := button.get_theme_font_size("font_size")
+	var width := maxf(font.get_string_size(tr("试听"), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x,
+		font.get_string_size(tr("停止"), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 	button.custom_minimum_size.x = maxf(80.0, ceilf(width + button.get_theme_stylebox("normal").get_minimum_size().x))
-
-
-func _set_text(node: Control, source: String) -> void:
-	node.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	node.set_meta("i18n_text", {"source": source, "values": null})
-	node.set("text", tr(source))
-
-
-func _tooltip(node: Control, source: String) -> void:
-	node.tooltip_text = tr(source)
-	node.set_meta("i18n_tooltip_text", {"source": source, "values": null})
 
 
 func _on_meter_edited() -> void:

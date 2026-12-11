@@ -22,7 +22,8 @@ metadata/layout_owned_height = true
 theme_override_font_sizes/font_size = 20
 layout_mode = 2
 size_flags_vertical = 4
-text = "返回主菜单 · 6弦"
+text = "返回主菜单"
+metadata/menu_string = 6
 metadata/navigation_action = "home"
 
 [node name="PageTitle" type="Label" parent="."]

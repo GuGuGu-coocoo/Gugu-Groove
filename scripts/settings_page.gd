@@ -3,6 +3,8 @@ extends VBoxContainer
 ## Pages and controls are authored in the scene; this script only selects them.
 signal section_changed(id: String)
 
+const UIMessages = preload("res://scripts/ui_messages.gd")
+const Locale = preload("res://scripts/ui_locale.gd")
 const SECTIONS := ["general", "audio", "gameplay", "advanced", "about"]
 const TITLES := ["通用", "音频设备", "游戏", "高级", "关于"]
 const PRIMARY := {"general": "Language", "audio": "Capture",
@@ -59,6 +61,8 @@ class FieldSurface extends Node2D:
 
 
 func _ready() -> void:
+	%ThemeActions.resized.connect(func() -> void:
+		%BackgroundVideoCaption.custom_minimum_size.y = %ThemeActions.size.y)
 	_pages.tab_changed.connect(_on_tab_changed)
 	_pages.theme_changed.connect(_sync_tab_theme.call_deferred)
 	_pages.get_tab_bar().auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -118,7 +122,7 @@ func align_fields() -> void:
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var value: Label = row.get_node("Value")
 		value.custom_minimum_size.x = ceilf(value.get_theme_font("font").get_string_size(
-			"100%", HORIZONTAL_ALIGNMENT_LEFT, -1, value.get_theme_font_size("font_size")).x)
+			Locale.percent(100), HORIZONTAL_ALIGNMENT_LEFT, -1, value.get_theme_font_size("font_size")).x)
 	for fields in find_children("*", "VBoxContainer"):
 		if fields.get_meta("settings_aligned_rows", false):
 			_align_captions(fields.get_children())
@@ -137,30 +141,10 @@ func _align_captions(rows: Array[Node]) -> void:
 
 
 func refresh_translation() -> void:
-	_translate(self)
+	UIMessages.refresh_tree(self)
 	if is_node_ready():
 		for index in range(TITLES.size()): _pages.set_tab_title(index, tr(TITLES[index]))
 		_sync_tab_theme()
-
-
-func _translate(node: Node) -> void:
-	for property: String in ["text", "placeholder_text", "tooltip_text"]:
-		var key := "i18n_" + property
-		if not node.has_meta(key): continue
-		var entry: Dictionary = node.get_meta(key)
-		var translated := tr(str(entry["source"]))
-		if entry.get("values") != null: translated = translated % entry["values"]
-		node.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		if node.get(property) != translated: node.set(property, translated)
-	if node is OptionButton and node.has_meta("i18n_items"):
-		var entries: Dictionary = node.get_meta("i18n_items")
-		for index: int in entries:
-			if index < 0 or index >= node.item_count: continue
-			var entry: Dictionary = entries[index]
-			var translated := tr(str(entry["source"]))
-			if entry.get("values") != null: translated = translated % entry["values"]
-			if node.get_item_text(index) != translated: node.set_item_text(index, translated)
-	for child in node.get_children(): _translate(child)
 
 
 func _sync_tab_theme() -> void:

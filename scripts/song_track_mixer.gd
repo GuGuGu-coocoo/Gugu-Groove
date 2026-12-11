@@ -1,5 +1,7 @@
 class_name GuitarSongTrackMixer
 extends VBoxContainer
+
+const Locale = preload("res://scripts/ui_locale.gd")
 ## Both views share effective mix values. Only explicit user edits are saved.
 signal mix_changed(track_id: String, enabled: bool, volume: float)
 signal mix_edited(changes: Dictionary)
@@ -24,7 +26,7 @@ var _preview_available := false
 var _mix_preview_active := false
 var _panel_expanded := false
 var _was_visible := false
-var _editable := true
+var _volume_only := false
 var _mix_preview: Button
 var _reset_all: Button
 var _link_all: Button
@@ -35,6 +37,11 @@ func _ready() -> void:
 	_was_visible = is_visible_in_tree()
 	visibility_changed.connect(_visibility_changed)
 	refresh_translation()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		refresh_translation()
 
 
 func _ensure_toolbar() -> void:
@@ -221,7 +228,7 @@ func set_track_state(id: String, enabled: bool, volume: float, last_nonzero_volu
 	_rows[id]["enabled"].set_pressed_no_signal(enabled)
 	var percent := AudioVolume.percent_for_gain(track, volume)
 	_rows[id]["volume"].set_value_no_signal(percent)
-	_rows[id]["value"].text = "—" if AudioVolume.prepared_peak(track) < 0 else String.num(percent, 1).trim_suffix(".0") + "%"
+	_rows[id]["value"].text = "—" if AudioVolume.prepared_peak(track) < 0 else Locale.percent(percent, 0 if is_equal_approx(percent, roundf(percent)) else 1)
 
 
 func track_snapshot() -> Dictionary:
@@ -241,27 +248,27 @@ func set_preview_available(available: bool) -> void:
 	if _preview_available and not available and (not _preview_track.is_empty() or _mix_preview_active):
 		preview_stop_requested.emit()
 	_preview_available = available
-	_refresh_editable_controls()
+	_refresh_control_availability()
 
 
-func set_editable(editable: bool) -> void:
-	if _editable == editable: return
-	_editable = editable
-	_refresh_editable_controls()
+func set_volume_only(enabled: bool) -> void:
+	if _volume_only == enabled: return
+	_volume_only = enabled
+	_refresh_control_availability()
 
 
-func _refresh_editable_controls() -> void:
+func _refresh_control_availability() -> void:
 	if not is_instance_valid(_reset_all): return
-	var can_preview := _editable and _preview_available
+	var can_preview := _preview_available and not _volume_only
 	if is_instance_valid(_mix_preview): _mix_preview.disabled = not can_preview
-	_reset_all.disabled = not _editable
-	_link_all.disabled = not _editable
+	_reset_all.disabled = _volume_only
+	_link_all.disabled = _volume_only
 	for row: Dictionary in _rows.values():
-		row["enabled"].disabled = not _editable
-		row["linked"].disabled = not _editable
-		row["reset"].disabled = not _editable
+		row["enabled"].disabled = _volume_only
+		row["linked"].disabled = _volume_only
+		row["reset"].disabled = _volume_only
 		row["preview"].disabled = not can_preview
-		row["volume"].editable = can_preview and AudioVolume.prepared_peak(row["track"]) > 0
+		row["volume"].editable = _preview_available and AudioVolume.prepared_peak(row["track"]) > 0
 
 
 func set_preview_track(id: String) -> void:
@@ -274,7 +281,7 @@ func set_preview_track(id: String) -> void:
 		var playing := key == _preview_track
 		button.text = "■" if playing else "▶"
 		button.set_pressed_no_signal(playing)
-		button.disabled = not (_preview_available and _editable)
+		button.disabled = not _preview_available or _volume_only
 		button.tooltip_text = tr("停止试听" if playing else "试听此音轨")
 		_set_flat_active(button, playing)
 
@@ -290,7 +297,7 @@ func set_mix_preview_active(active: bool) -> void:
 func _refresh_mix_preview_button() -> void:
 	if not is_instance_valid(_mix_preview): return
 	_mix_preview.text = "■" if _mix_preview_active else "▶"
-	_mix_preview.disabled = not (_preview_available and _editable)
+	_mix_preview.disabled = not _preview_available or _volume_only
 	_mix_preview.tooltip_text = tr("停止试听当前混音" if _mix_preview_active else "试听当前混音")
 	_set_flat_active(_mix_preview, _mix_preview_active)
 

@@ -1,4 +1,4 @@
-// Windows shared-mode capture. All functions, including close,
+// Windows WASAPI capture. All functions, including close,
 // must be called on the same COM-initialized thread. No DSP or IO in read.
 #pragma once
 #include <stdint.h>
@@ -21,22 +21,25 @@ typedef struct {
     int low_period;
     int32_t low_period_error;
     double stream_latency_ms;
+    int exclusive;
 } WinCaptureFormat;
 typedef struct {
     uint32_t frames, flags;
     uint64_t device_frame, raw_device_frame;
-    // First sample in QPC seconds. The direct primitive returns packet QPC;
+    // First sample in QPC seconds. The direct primitive uses the device stamp;
     // capture_worker maps continuous device frames using an estimated rate.
     // It is not a measured physical input latency. NAN if unanchored.
     double sample_seconds, available_seconds;
-    // Unmodified GetBuffer first-frame QPC (NAN on TIMESTAMP_ERROR), and
-    // raw minus estimated sample time. Availability is the independent host
-    // clock immediately after GetBuffer, never substituted for sample time.
+    // The first-frame QPC before clock fitting and its fit residual. Spark
+    // exclusive capture adjusts the device stamp from end to start of packet.
     double raw_sample_seconds, clock_residual_seconds;
+    // Unmodified GetBuffer QPC (NAN on TIMESTAMP_ERROR). Availability is
+    // sampled from the host clock immediately after GetBuffer.
+    double driver_qpc_seconds;
     double sample_period_seconds;
     int clock_rate_estimated;
     // The PCM and its position were checked against a later reliable packet.
-    // Raw driver position/QPC and flags remain available for diagnostics.
+    // Driver position/QPC and flags remain available for diagnostics.
     int timestamp_recovered;
     const char *clock_failure_reason;
     // A new segment never silently joins missing or invalid input. Consumers
@@ -61,8 +64,8 @@ WinCapture *win_capture_open_requested(const wchar_t *endpoint_id, uint32_t chan
                                        WinCaptureFormat *format, int32_t *error);
 int32_t win_capture_start(WinCapture *capture);
 // Producer-thread wait: 1 audio-ready, 0 stop event, negative HRESULT.
-// Device invalidation is checked on idle timeouts as an endpoint may stop
-// signaling. The opaque stop_event is a Windows event HANDLE owned by caller.
+// An idle timeout also checks for invalidation because removed devices can
+// stop signaling. The opaque stop_event is a Windows event HANDLE owned by caller.
 int32_t win_capture_wait(WinCapture *capture, void *stop_event);
 // 0 means success (including no pending packet, with frames == 0).
 // An insufficient capacity error leaves the packet in WASAPI, unconsumed.

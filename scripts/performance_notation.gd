@@ -9,6 +9,9 @@ const Paper = preload("res://scripts/score_paper.gd")
 var bars: Array[Dictionary] = []
 var marks: Array[Dictionary] = []
 var spans: Array[Dictionary] = []
+var ties: Array[Dictionary] = []
+var maximum_tie_beats := 0.0
+var slur_pairs := {}
 var clef := "treble"
 var mapping_complete := true
 var source_available := false
@@ -30,6 +33,8 @@ func _notification(what: int) -> void:
 
 func configure(track: Dictionary) -> void:
 	bars.clear(); marks.clear(); spans.clear()
+	ties.clear(); slur_pairs.clear()
+	maximum_tie_beats = 0.0
 	_info.clear(); _by_id.clear(); _by_position.clear(); _by_source.clear(); _occurrences.clear()
 	_sources.clear(); _starts.clear()
 	_notes.assign(track.get("notes", []))
@@ -86,6 +91,7 @@ func configure(track: Dictionary) -> void:
 	for playback in _starts.size():
 		var source := _sources[playback]
 		var reliable := source >= 0 and source < _written.size()
+		if playback > 0 and (not reliable or _sources[playback - 1] + 1 != source): open_ties.clear()
 		if not reliable: mapping_complete = false
 		var original: Dictionary = _written[source] if reliable else fallback_by_start.get(_tick(_starts[playback]), {})
 		if original.is_empty(): continue
@@ -116,14 +122,17 @@ func configure(track: Dictionary) -> void:
 				info.merge(head, true)
 				if index >= 0 and index < _notes.size(): info["midi"] = _notes[index].midi
 				var spelling: Vector2i = _paper._spelling(info, key)
-				var tie_key := "%d/%d/%d/%d" % [int(event.get("staff", 0)), int(event.get("voice", 0)), int(info.get("string", 0)), int(info.midi)]
-				if head.get("tie_in", false) and open_ties.has(tie_key): spelling = open_ties[tie_key]
-				if head.get("tie_out", false): open_ties[tie_key] = spelling
-				else: open_ties.erase(tie_key)
+				var tie_key := Vector4i(int(event.get("staff", 0)), int(event.get("voice", 0)), int(info.get("string", 0)), int(info.midi))
+				var pending: Dictionary = open_ties.get(tie_key, {})
+				var joins := bool(head.get("tie_in", false)) and not pending.is_empty() \
+					and absf(float(pending.release_beat) - float(event.beat)) < 0.0001
+				if joins: spelling = Vector2i(int(pending.head.step), int(pending.head.alter))
 				var accidental_key := Vector2i(int(event.get("staff", 0)), spelling.x)
 				var expected := int(accidentals.get(accidental_key, _paper._key_alter(posmod(spelling.x, 7), key)))
-				var show: bool = not head.get("tie_in", false) and info.get("pitch_required", true) and (spelling.y != expected or head.get("written_accidental", false))
-				if not head.get("tie_in", false): accidentals[accidental_key] = spelling.y
+				var written_pitch: bool = head.get("written_notehead", "") not in ["slash", "none", "x"] and not head.get("written_staff_middle", false)
+				var show: bool = written_pitch and not head.get("tie_in", false) and info.get("pitch_required", true) \
+					and (spelling.y != expected or head.get("written_accidental", false))
+				if written_pitch and not head.get("tie_in", false): accidentals[accidental_key] = spelling.y
 				info.merge({"step": spelling.x, "alter": spelling.y, "show_accidental": show,
 					"denominator": rhythm.x, "dots": rhythm.y, "tuplet": rhythm.z, "tuplet_normal": event.tuplet_normal,
 					"tie_in": bool(head.get("tie_in", false)), "tie_out": bool(head.get("tie_out", false)),
@@ -133,6 +142,15 @@ func configure(track: Dictionary) -> void:
 					"source_bar_index": source, "playback_bar_index": playback,
 					"grace_type": int(event.get("grace_type", info.get("grace_type", 0))),
 					"grace_before": int(event.get("grace_before", 0)), "clef": clef}, true)
+				if joins:
+					var from := float(pending.head.written_beat)
+					var to := float(event.beat)
+					if from < to:
+						ties.append({"beat": from, "end_beat": to, "start": pending.head, "end": info})
+						maximum_tie_beats = maxf(maximum_tie_beats, to - from)
+				if info.tie_out:
+					open_ties[tie_key] = {"head": info, "release_beat": float(event.beat) + float(event.duration_beats)}
+				else: open_ties.erase(tie_key)
 				heads.append(info)
 				if index >= 0 and (not _info.has(index) or not info.tie_in): _info[index] = info
 			event["notes"] = heads
@@ -148,6 +166,7 @@ func configure(track: Dictionary) -> void:
 			if not marks.any(func(mark: Dictionary) -> bool: return mark.get("kind") == "tempo" and is_equal_approx(float(mark.beat), float(tempo.beat))):
 				marks.append(tempo.merged({"kind": "tempo", "unit": 4, "dots": 0}, true))
 	marks.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.beat) < float(b.beat))
+	ties.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.beat) < float(b.beat))
 
 
 func note_info(note: Dictionary) -> Dictionary:
@@ -270,4 +289,8 @@ func _expand_spans(track: Dictionary) -> void:
 			expanded.merge({"beat": expanded.start.beat, "end_beat": expanded.end.beat,
 				"continued_before": source != first, "continued_after": end_source != last}, true)
 			spans.append(expanded)
+			if expanded.get("kind") == "slur":
+				var a := int(expanded.start.get("note_index", -1))
+				var b := int(expanded.end.get("note_index", -1))
+				if a >= 0 and b >= 0: slur_pairs[Vector2i(a, b)] = true
 			playback = end + 1

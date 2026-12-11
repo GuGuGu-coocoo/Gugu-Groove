@@ -168,6 +168,15 @@ private final class ReplayWriter {
     func finish() throws { try flush(); try file.close(); if let error = error { throw error } }
 }
 
+// A replay command is applied at the first capture-block boundary at or after
+// its frame. Array order supplies the monotone native revision, starting at 1.
+private struct ReplayScoreTarget: Decodable {
+    let frame: Int
+    let midis: [Int32]
+    let root: Int32
+    let upper: Bool
+}
+
 func runReplay(arguments: [String]) throws {
     func option(_ key: String) -> String? {
         guard let index = arguments.firstIndex(of: key), index + 1 < arguments.count else { return nil }
@@ -175,8 +184,33 @@ func runReplay(arguments: [String]) throws {
     }
     guard let wavPath = option("--replay") else { throw LabError.message("--replay requires a WAV path.") }
     let audio = try ReplayAudio(path: wavPath)
+    let scorePlanPath = option("--score-plan")
+    let pointsOnly = arguments.contains("--score-observations-only")
+    if (arguments.contains("--score-plan") || pointsOnly) && scorePlanPath == nil {
+        throw LabError.message("--score-plan requires a JSON array of timestamped game target commands.")
+    }
+    let scorePlan = try scorePlanPath.map {
+        try JSONDecoder().decode([ReplayScoreTarget].self, from: Data(contentsOf: URL(fileURLWithPath: $0)))
+    } ?? []
+    for (index, target) in scorePlan.enumerated() {
+        guard target.frame >= 0, target.frame <= audio.samples.count,
+              index == 0 || target.frame >= scorePlan[index - 1].frame,
+              target.midis.count <= 6, Set(target.midis).count == target.midis.count,
+              target.midis.allSatisfy({ (35...95).contains($0) }), (-1...11).contains(target.root),
+              !target.upper || target.midis.count == 1
+        else { throw LabError.message("Invalid score command at index \(index).") }
+    }
     let defaultEvents = URL(fileURLWithPath: wavPath).deletingPathExtension().path + ".events.jsonl"
     let explicitEvents = option("--events")
+    let rollBassPath = option("--roll-bass-plan")
+    if arguments.contains("--roll-bass-plan") && rollBassPath == nil {
+        throw LabError.message("--roll-bass-plan requires a JSON path.")
+    }
+#if !ROLL_BASS_REPLAY
+    if rollBassPath != nil {
+        throw LabError.message("--roll-bass-plan requires a build with --with-roll-bass-replay.")
+    }
+#endif
     let eventsPath = explicitEvents ?? (FileManager.default.fileExists(atPath: defaultEvents) ? defaultEvents : nil)
     var timeline = try ReplayTimeline(eventsPath: eventsPath, frames: audio.samples.count, rate: audio.rate)
     timeline.warnings.append("Analyzer history starts at WAV frame zero; private detector state from before recording was not saved.")
@@ -208,14 +242,26 @@ func runReplay(arguments: [String]) throws {
     }
     let normalizedOutput = canonicalPath(output)
     let summaryPath = URL(fileURLWithPath: output).deletingPathExtension().path + ".summary.json"
-    let protected = [wavPath, eventsPath, timeline.metadata["game_events_path"] as? String].compactMap { $0 }
+    let protected = [wavPath, eventsPath, rollBassPath, scorePlanPath, timeline.metadata["game_events_path"] as? String].compactMap { $0 }
         .map(canonicalPath)
     guard !protected.contains(normalizedOutput), !protected.contains(canonicalPath(summaryPath)) else {
-        throw LabError.message("Replay output cannot replace input audio or events.")
+        throw LabError.message("Replay output cannot replace input audio, events or score plans.")
     }
-    let writer = try ReplayWriter(path: output)
+    let lowLegatoWitness = arguments.contains("--low-legato-witness")
+    let phaseLegatoWitness = arguments.contains("--phase-legato-witness")
     let analyzer = SignalAnalyzer(rate: audio.rate, window: window, gateDB: gateDB, chords: chords,
-                                  tuning: arguments.contains("--tuning"), extendedGuitar: extendedGuitar)
+                                  tuning: arguments.contains("--tuning"), extendedGuitar: extendedGuitar,
+                                  lowLegatoWitness: lowLegatoWitness, phaseLegatoWitness: phaseLegatoWitness)
+    if lowLegatoWitness && !analyzer.lowLegatoWitnessEnabled {
+        throw LabError.message("Low legato witness is unavailable at this sample rate.")
+    }
+    if phaseLegatoWitness && !analyzer.phaseLegatoWitnessEnabled {
+        throw LabError.message("Phase legato witness is unavailable at this sample rate.")
+    }
+#if ROLL_BASS_REPLAY
+    let rollBass = try rollBassPath.map { try RollBassReplay(path: $0, frames: audio.samples.count, sampleRate: audio.rate) }
+#endif
+    let writer = try ReplayWriter(path: output)
     let decodedPCMHash = audio.samples.withUnsafeBytes { bytes -> String in
         let data = bytes.baseAddress.map { Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: $0), count: bytes.count, deallocator: .none) } ?? Data()
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -242,18 +288,30 @@ func runReplay(arguments: [String]) throws {
     let nonfinite = audio.nonfinite
     var pitchCPU: [Double] = [], polyCPU: [Double] = [], feedCPU: [Double] = [], recognitions: [Double] = []
     var seenConfirmations: Set<Int> = []
-    writer.append(["type": "replay_start", "replay": true, "hardware_opened": false,
+    var replayStart: [String: Any] = ["type": "replay_start", "replay": true, "hardware_opened": false,
         "wav_path": wavPath, "events_path": eventsPath ?? NSNull(), "sample_rate": audio.rate,
         "window": window, "gate_db": gateDB, "chords_requested": chords, "extended_guitar": extendedGuitar,
         "decoded_frames": audio.samples.count, "decoded_pcm_sha256": decodedPCMHash, "decoded_pcm_encoding": "float32_le",
         "timing_model": "recorded callback availability plus measured local feed CPU; no OS/transport delay",
-        "metadata": timeline.metadata])
-    analyzer.onOnset = { event in
+        "metadata": timeline.metadata]
+    if lowLegatoWitness { replayStart["low_legato_witness"] = true }
+    if phaseLegatoWitness { replayStart["phase_legato_witness"] = true }
+    if rollBassPath != nil { replayStart["roll_bass_plan"] = true }
+    if scorePlanPath != nil { replayStart["score_plan_commands"] = scorePlan.count }
+    writer.append(replayStart)
+    analyzer.onOnset = { [weak analyzer] event in
         onsets += 1
-        writer.append(["type": "onset", "sample_host_seconds": event.time,
-            "available_host_seconds": event.availableTime, "strength": event.strength,
-            "onset_id": onsets,
-            "audio_seconds": timeline.audioSeconds(host: event.time, rate: audio.rate) ?? -1])
+#if ROLL_BASS_REPLAY
+        if let analyzer = analyzer {
+            rollBass?.noteOnset(event, id: analyzer.onsetID, epoch: analyzer.discontinuities)
+        }
+#endif
+        if !pointsOnly {
+            writer.append(["type": "onset", "sample_host_seconds": event.time,
+                "available_host_seconds": event.availableTime, "strength": event.strength,
+                "onset_id": onsets,
+                "audio_seconds": timeline.audioSeconds(host: event.time, rate: audio.rate) ?? -1])
+        }
     }
     analyzer.onPitch = { event in
         pitchFrames += 1
@@ -269,10 +327,11 @@ func runReplay(arguments: [String]) throws {
             seenConfirmations.insert(onset); stable += 1
             if let latency = event["recognition_latency_ms"] as? Double, latency.isFinite, latency >= 0 { recognitions.append(latency) }
         }
-        writer.append(["type": "pitch", "pitch": pitch])
+        if !pointsOnly { writer.append(["type": "pitch", "pitch": pitch]) }
     }
     var times = [Double](repeating: 0, count: 256), availability = [Double](repeating: 0, count: 256)
     let started = probe_host_seconds()
+    var targetIndex = 0
     for block in timeline.blocks {
         if block.frame >= maximumFrames { break }
         let blockCount = min(block.count, maximumFrames - block.frame)
@@ -287,6 +346,16 @@ func runReplay(arguments: [String]) throws {
             }
             decisionAvailable = availability[count - 1]
             feedStarted = probe_host_seconds()
+            while targetIndex < scorePlan.count && scorePlan[targetIndex].frame <= block.frame + local {
+                let target = scorePlan[targetIndex]
+                targetIndex += 1
+                guard analyzer.setScorePoints(target.midis, revision: targetIndex, rootPC: target.root,
+                                              upperStringExpert: target.upper, observer: { point in
+                    var event = point
+                    event["type"] = "score_points"
+                    writer.append(event)
+                }) else { throw LabError.message("Score observer could not install target \(targetIndex).") }
+            }
             audio.samples.withUnsafeBufferPointer { samples in
                 times.withUnsafeBufferPointer { sampleTimes in
                     availability.withUnsafeBufferPointer { availableTimes in
@@ -296,7 +365,17 @@ func runReplay(arguments: [String]) throws {
                 }
             }
             feedCPU.append((probe_host_seconds() - feedStarted) * 1000)
-            if chords {
+#if ROLL_BASS_REPLAY
+            if let rollBass = rollBass {
+                let frame = block.frame + local
+                try audio.samples.withUnsafeBufferPointer { samples in
+                    try rollBass.consume(samples: samples.baseAddress! + frame, firstFrame: frame, count: count,
+                                         times: times, availability: availability, epoch: analyzer.discontinuities,
+                                         emit: writer.append)
+                }
+            }
+#endif
+            if chords && !pointsOnly {
                 let frame = analyzer.json
                 var state: [String: Any] = ["type": "polyphony_frame", "sample_host_seconds": times[count - 1],
                     "audio_seconds": Double(block.frame + local + count - 1) / audio.rate]
@@ -312,7 +391,7 @@ func runReplay(arguments: [String]) throws {
         if values.isEmpty { return NSNull() }
         return percentile(values, fraction)
     }
-    let summary: [String: Any] = ["type": "replay_summary", "replay": true, "hardware_opened": false,
+    var summary: [String: Any] = ["type": "replay_summary", "replay": true, "hardware_opened": false,
         "wav_path": wavPath, "events_path": eventsPath ?? NSNull(), "output_events": output,
         "sample_rate": audio.rate, "window": window, "gate_db": gateDB, "frames": maximumFrames,
         "decoded_frames": audio.samples.count, "decoded_pcm_sha256": decodedPCMHash, "decoded_pcm_encoding": "float32_le",
@@ -323,8 +402,14 @@ func runReplay(arguments: [String]) throws {
         "pitch_dsp_median_ms": percentile(pitchCPU, 0.5), "pitch_dsp_p95_ms": percentile(pitchCPU, 0.95),
         "poly_dsp_median_ms": optionalPercentile(polyCPU, 0.5), "poly_dsp_p95_ms": optionalPercentile(polyCPU, 0.95),
         "feed_with_telemetry_median_ms": percentile(feedCPU, 0.5), "feed_with_telemetry_p95_ms": percentile(feedCPU, 0.95),
+        "feed_with_telemetry_p99_ms": percentile(feedCPU, 0.99),
         "recognition_median_ms": percentile(recognitions, 0.5), "recognition_p95_ms": percentile(recognitions, 0.95),
         "warnings": timeline.warnings]
+    if lowLegatoWitness { summary["low_legato_witness"] = true }
+    if phaseLegatoWitness { summary["phase_legato_witness"] = true }
+#if ROLL_BASS_REPLAY
+    if let rollBass = rollBass { summary["roll_bass"] = rollBass.summary }
+#endif
     writer.append(summary); try writer.finish()
     try JSONSerialization.data(withJSONObject: summary, options: [.prettyPrinted, .sortedKeys]).write(to: URL(fileURLWithPath: summaryPath), options: .atomic)
     print(String(data: try JSONSerialization.data(withJSONObject: summary, options: [.sortedKeys]), encoding: .utf8)!)

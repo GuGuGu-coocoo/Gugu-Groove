@@ -1,0 +1,285 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/score_preview.tscn" id="preview"]
+[ext_resource type="Script" path="res://scripts/midi_fingering_paper.gd" id="fingering"]
+[ext_resource type="Script" path="res://scripts/score_editor_audition_options.gd" id="audition_options"]
+[ext_resource type="Script" path="res://scripts/score_editor_pdf.gd" id="print_part"]
+[ext_resource type="PackedScene" path="res://scenes/score_editor_pdf_layout.tscn" id="pdf_layout"]
+
+[node name="ScoreEditorPreview" instance=ExtResource("preview")]
+focus_mode = 2
+theme_override_constants/separation = 3
+fit_editor_sheet = true
+
+[node name="Toolbar" parent="." index="0"]
+custom_minimum_size = Vector2(0, 30)
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 0
+
+[node name="PreviewPlay" parent="Toolbar" index="0"]
+visible = true
+custom_minimum_size = Vector2(88, 30)
+metadata/layout_owned_style = true
+metadata/font_role = "compact_button"
+theme_type_variation = &"ScoreEditorButton"
+
+[node name="EditorAuditionStop" type="Button" parent="Toolbar" index="2"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(34, 30)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"ScoreEditorButton"
+disabled = true
+text = "■"
+metadata/font_role = "compact_button"
+metadata/layout_owned_style = true
+metadata/layout_owned_height = true
+
+[node name="EditorAuditionMetronome" type="CheckBox" parent="Toolbar" index="3"]
+theme_type_variation = &"ScoreEditorCheck"
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+text = "节拍器"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+
+[node name="EditorAuditionOptions" type="Button" parent="Toolbar" index="4"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"ScoreEditorButton"
+text = "editor.audition.options"
+metadata/font_role = "compact_button"
+metadata/layout_owned_style = true
+metadata/layout_owned_height = true
+
+[node name="EditorTransportStatus" type="Label" parent="Toolbar" index="5"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+mouse_filter = 1
+text_overrun_behavior = 3
+metadata/font_role = "compact_button"
+metadata/ui_color_role = "muted"
+
+[node name="PageTools" parent="Toolbar" index="6"]
+size_flags_horizontal = 1
+alignment = 1
+theme_override_constants/separation = 3
+
+[node name="Previous" parent="Toolbar/PageTools" index="0"]
+flat = false
+custom_minimum_size = Vector2(25, 30)
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+theme_type_variation = &"ScoreEditorButton"
+
+[node name="Page" parent="Toolbar/PageTools" index="1"]
+metadata/font_role = "compact_button"
+
+[node name="Next" parent="Toolbar/PageTools" index="2"]
+flat = false
+custom_minimum_size = Vector2(25, 30)
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+theme_type_variation = &"ScoreEditorButton"
+
+[node name="Smaller" parent="Toolbar/PageTools" index="4"]
+flat = false
+custom_minimum_size = Vector2(25, 30)
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+theme_type_variation = &"ScoreEditorButton"
+
+[node name="Zoom" parent="Toolbar/PageTools" index="5"]
+metadata/font_role = "compact_button"
+
+[node name="Larger" parent="Toolbar/PageTools" index="6"]
+flat = false
+custom_minimum_size = Vector2(25, 30)
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+theme_type_variation = &"ScoreEditorButton"
+
+[node name="Paper" parent="Scroll/Content" index="1"]
+size_flags_horizontal = 4
+script = ExtResource("fingering")
+compact_editor_header = true
+selection_enabled = false
+select_on_press = false
+
+[node name="EmptyActions" type="HFlowContainer" parent="Scroll/Content/Paper"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchor_top = 0.14
+anchor_right = 1.0
+anchor_bottom = 0.14
+offset_left = 16.0
+offset_right = -16.0
+mouse_filter = 2
+alignment = 1
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 12
+metadata/button_group_alignment = 0
+metadata/button_group_min_width = 184.0
+
+[node name="NewScore" type="Button" parent="Scroll/Content/Paper/EmptyActions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(184, 56)
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SettingsButton"
+text = "editor.notes.new"
+metadata/font_role = "button"
+metadata/layout_owned_style = true
+
+[node name="OpenLibrary" type="Button" parent="Scroll/Content/Paper/EmptyActions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(184, 56)
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SettingsButton"
+text = "editor.workbench.open_library"
+metadata/font_role = "button"
+metadata/layout_owned_style = true
+
+[node name="FretOverlay" type="Node2D" parent="."]
+z_index = 10
+
+[node name="FretEntry" type="LineEdit" parent="FretOverlay"]
+unique_name_in_owner = true
+visible = false
+offset_right = 58.0
+offset_bottom = 34.0
+theme_type_variation = &"ScoreEditorField"
+theme_override_constants/minimum_character_width = 2
+max_length = 2
+alignment = 1
+context_menu_enabled = false
+
+[node name="EditorGoTo" type="ConfirmationDialog" parent="." index="3" groups=["score_editor_confirmation"]]
+theme_type_variation = &"ScoreEditorConfirmation"
+unique_name_in_owner = true
+visible = false
+min_size = Vector2i(250, 110)
+unresizable = true
+transient = true
+exclusive = true
+
+[node name="EditorGoToValue" type="SpinBox" parent="EditorGoTo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 36)
+min_value = 1.0
+value = 1.0
+alignment = 1
+
+[node name="AuditionOptions" type="AcceptDialog" parent="." index="4" groups=["score_editor_confirmation"]]
+unique_name_in_owner = true
+theme_type_variation = &"ScoreEditorConfirmation"
+visible = false
+min_size = Vector2i(355, 142)
+unresizable = true
+transient = true
+exclusive = true
+script = ExtResource("audition_options")
+
+[node name="Settings" type="VBoxContainer" parent="AuditionOptions"]
+theme_override_constants/separation = 8
+
+[node name="Speed" type="HBoxContainer" parent="AuditionOptions/Settings"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Label" type="Label" parent="AuditionOptions/Settings/Speed"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "editor.audition.rate"
+
+[node name="Rate" type="OptionButton" parent="AuditionOptions/Settings/Speed"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"ScoreEditorOption"
+
+[node name="Range" type="HBoxContainer" parent="AuditionOptions/Settings"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Loop" type="CheckBox" parent="AuditionOptions/Settings/Range"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ScoreEditorCheck"
+text = "小节循环"
+
+[node name="First" type="SpinBox" parent="AuditionOptions/Settings/Range"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 0)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorSpin"
+min_value = 1.0
+value = 1.0
+
+[node name="Separator" type="Label" parent="AuditionOptions/Settings/Range"]
+layout_mode = 2
+text = "–"
+
+[node name="Last" type="SpinBox" parent="AuditionOptions/Settings/Range"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 0)
+layout_mode = 2
+theme_type_variation = &"ScoreEditorSpin"
+min_value = 1.0
+value = 1.0
+
+[node name="TrackControls" type="VBoxContainer" parent="AuditionOptions/Settings"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Separator" type="HSeparator" parent="AuditionOptions/Settings/TrackControls"]
+layout_mode = 2
+
+[node name="Header" type="HBoxContainer" parent="AuditionOptions/Settings/TrackControls"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Label" type="Label" parent="AuditionOptions/Settings/TrackControls/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "音轨混音"
+
+[node name="AllTracks" type="Button" parent="AuditionOptions/Settings/TrackControls/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"ScoreEditorButton"
+text = "editor.audition.all_tracks"
+
+[node name="TrackScroll" type="ScrollContainer" parent="AuditionOptions/Settings/TrackControls"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Rows" type="VBoxContainer" parent="AuditionOptions/Settings/TrackControls/TrackScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="PrintPart" type="Node" parent="." index="5"]
+unique_name_in_owner = true
+script = ExtResource("print_part")
+
+[node name="PrintLayout" parent="PrintPart" instance=ExtResource("pdf_layout")]

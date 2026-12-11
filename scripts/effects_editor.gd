@@ -1,6 +1,7 @@
 extends HBoxContainer
 ## The editor owns transient selection and confirmations; the model owns sound state.
 const Chain = preload("res://scripts/effects_chain.gd")
+const Locale = preload("res://scripts/ui_locale.gd")
 const PedalRow = preload("res://scenes/pedal_parameter_row.tscn")
 const Pedal = preload("res://scenes/effects_pedal.tscn")
 const STAGES := ["踏板板", "音箱设计", "通道均衡"]
@@ -23,6 +24,8 @@ var _discard: Button
 func _ready() -> void:
 	%InspectorColumn.resized.connect(_fit_inspector)
 	%InspectorPane.minimum_size_changed.connect(_fit_inspector.call_deferred)
+	%NoiseFloorControls.minimum_size_changed.connect(_fit_inspector.call_deferred)
+	%DenoiseCaptureControls.minimum_size_changed.connect(_fit_inspector.call_deferred)
 	%Preset.item_selected.connect(func(index: int): _request_transition("load", str(%Preset.get_item_metadata(index))))
 	%Save.pressed.connect(func(): _save_current(false))
 	%SaveAs.pressed.connect(func(): _open_save_name(false))
@@ -201,12 +204,18 @@ func _refresh() -> void:
 func _fit_inspector() -> void:
 	var column: Control = %InspectorColumn
 	var font_size := maxi(16, roundi(get_theme_font_size("font_size", "ChordLabel") * 0.9))
-	var required := maxf(maxf(192.0, ceilf(font_size * 10.6)), %InspectorPane.get_combined_minimum_size().x)
+	# Reserve both optional control blocks even when the selected pedal hides them.
+	var controls_width := maxf(%NoiseFloorControls.get_combined_minimum_size().x,
+		%DenoiseCaptureControls.get_combined_minimum_size().x)
+	var scrollbar_width: float = %InspectorScroll.get_v_scroll_bar().get_combined_minimum_size().x
+	var frame_width: float = %InspectorPane.get_theme_stylebox("panel").get_minimum_size().x
+	var inspector_width := maxf(controls_width + scrollbar_width, %InspectorEnabled.get_combined_minimum_size().x) + frame_width
+	var required := ceilf(maxf(maxf(192.0, font_size * 10.6), inspector_width))
 	if not is_equal_approx(column.custom_minimum_size.x, required): column.custom_minimum_size.x = required
 	var status_height := maxf(28.0, ceilf(%Status.get_theme_font("font").get_height(font_size)) + 4.0)
 	%Status.offset_bottom = status_height
 	%InspectorPane.offset_top = status_height + 6.0
-	%InspectorPane.offset_bottom = column.size.y if _inspected_type in ["gate", "denoise"] else minf(column.size.y, %InspectorPane.offset_top + roundf(column.size.x * 1.35))
+	%InspectorPane.offset_bottom = column.size.y
 
 
 func _sync_pedals() -> void:
@@ -404,7 +413,10 @@ func _handle_result(result: Dictionary) -> void:
 func _show_status() -> void:
 	if not is_node_ready(): return
 	var message := _local_status if not _local_status.is_empty() else (_storage_status if not _storage_status.is_empty() else _external_status)
-	var text := tr(message) % Chain.MAX_PEDALS if message == "最多添加 %d 个踏板" else tr(message)
+	var text := tr(message)
+	if message == "最多添加 %d 个踏板": text = Locale.render(text, Chain.MAX_PEDALS)
+	elif not _local_status.is_empty() or not _storage_status.is_empty():
+		text = Locale.issue(text, "EFFECTS_PRESET")
 	for label: Label in [%Status, %AmpStatus, %EqStatus]:
 		label.text = text
 		label.tooltip_text = text
@@ -424,7 +436,7 @@ func _translate() -> void:
 	for button: Button in [%InspectorEnabled, %AmpEnabled, %EqEnabled]:
 		button.text = tr("启用")
 		button.tooltip_text = tr("开关效果器")
-	%Empty.text = tr("从上方拖入效果器")
+	%Empty.text = tr("audio_lab.drop_effect")
 	%Preset.tooltip_text = tr("选择预设")
 	%Unsaved.title = tr("未保存的修改")
 	%Unsaved.dialog_text = tr("要先保存当前效果器链吗？")
@@ -439,11 +451,11 @@ func _translate() -> void:
 	%Overwrite.dialog_text = tr("保存会覆盖这个预设。")
 	%Overwrite.get_ok_button().text = tr("覆盖")
 	%Overwrite.get_cancel_button().text = tr("取消")
+	%PresetFile.title = tr("导出效果器预设" if %PresetFile.file_mode == FileDialog.FILE_MODE_SAVE_FILE else "导入效果器预设")
 	%PresetFile.filters = PackedStringArray(["*.json ; " + tr("Gugu Groove 效果器预设")])
 	var font_size := maxi(16, roundi(get_theme_font_size("font_size", "ChordLabel") * 0.9))
 	%Preset.custom_minimum_size.x = ceilf(font_size * 12.0)
 	%Dirty.custom_minimum_size.x = ceilf(%Dirty.get_theme_font("font").get_string_size("●", HORIZONTAL_ALIGNMENT_LEFT, -1, %Dirty.get_theme_font_size("font_size")).x)
-	%InspectorColumn.custom_minimum_size.x = maxf(192.0, ceilf(font_size * 10.6))
 	for parameters: Control in [%AmpParameters, %EqParameters]: parameters.get_parent().custom_minimum_size.x = maxf(300.0, ceilf(font_size * 14.0))
 	%InspectorPane.add_theme_stylebox_override("panel", get_theme_stylebox("panel", "EffectsInspector"))
 	_fit_inspector()

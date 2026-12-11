@@ -10,12 +10,21 @@ signal pitch_received(lane: int, pitch: Dictionary)
 signal onset_received(lane: int, onset: Dictionary)
 signal score_points_received(lane: int, evidence: Dictionary)
 signal public_onset_voice_received(lane: int, evidence: Dictionary)
+signal group_query_received(lane: int, evidence: Dictionary)
+signal polyphonic_witness_received(lane: int, evidence: Dictionary)
+signal slow_roll_received(lane: int, evidence: Dictionary)
+signal joint_pitch_set_received(lane: int, evidence: Dictionary)
 signal recording_updated(status: Dictionary)
+signal recording_observation(kind: String, packet: Dictionary, received_usec: int)
 signal monitor_status_changed
 signal effects_status_changed
 
 const MonitorOutput = preload("res://scripts/guitar_monitor_output.gd")
+const Locale = preload("res://scripts/ui_locale.gd")
+const ENGLISH_TEXT = preload("res://locales/en.po")
 const DEFAULT_MONITOR_VOLUME := 0.5
+const RECORDING_COMMANDS := ["record_start", "record_audio_only", "record_stop"]
+const WINDOWS_WITNESS_RETRY_MSEC := 5000
 var monitor_status := ""
 var effects_status := ""
 var _effects_config: Dictionary = {"bypass": false, "nodes": []}
@@ -29,6 +38,10 @@ var _native_monitor_stream := 0
 var _native_monitor_serial := 0
 var _native_monitor_stats: Dictionary = {}
 var _monitor_request := -1
+var _polyphonic_witness_pid := -1
+var _polyphonic_witness_port := 0
+var polyphonic_stream_available := false
+var _polyphonic_witness_retry_at := 0
 var _monitor_started_usec := 0
 var _monitor_device := ""
 var _monitor_mix_rate := 0.0
@@ -39,7 +52,19 @@ var _monitor_retry_count := 0
 var devices: Array = []
 var last_frame: Dictionary = {}
 var state := "offline"
-var state_detail := ""
+var state_detail: String:
+	get:
+		if state != "error" or _failure_code.is_empty(): return Locale.message(_state_source)
+		var detail := (_input_failure_message(_state_source, failure_diagnostics) if _retryable_capture
+			else localize_native_message(_state_source))
+		if _state_values != null:
+			detail = Locale.render(detail, _state_values)
+		elif detail == _state_source and ENGLISH_TEXT.get_message(_state_source).is_empty():
+			detail = Locale.message("audio.capture.retry" if _retryable_capture else "audio.engine.retry")
+		return Locale.issue(detail, _failure_code)
+var _state_source := ""
+var _state_values: Variant = null
+var _failure_code := ""
 var simulation := false
 var permission := "not_determined"
 var _peer := PacketPeerUDP.new()
@@ -50,6 +75,9 @@ var _request_id := 0
 var _pending: Dictionary = {}
 var _public_onset_request := -1
 var _score_point_request := -1
+var _group_query_request := -1
+var _group_query_revision := 0
+var _group_query_unavailable := ""
 var _score_point_serial := 0
 var _heartbeat := 0.0
 var _boot_age := 0.0
@@ -60,6 +88,7 @@ var clock_offset_seconds := 0.0
 var clock_rtt_ms := INF
 var clock_ready := false
 var recording_status: Dictionary = {}
+var record_observations := false
 var failure_diagnostics: Dictionary = {}
 var _retryable_capture := false
 var _capture_session := ""
@@ -75,24 +104,25 @@ func _init() -> void:
 func _ready() -> void:
 	var windows := OS.get_name() == "Windows"
 	if not windows and OS.get_name() != "macOS":
-		_fail(TranslationServer.translate("当前原生采集模块支持 macOS 和 Windows。Godot 界面和组件源码可以复用到其他平台。"))
+		_fail("当前原生采集模块支持 macOS 和 Windows。Godot 界面和组件源码可以复用到其他平台。", {}, "AUDIO_PLATFORM")
 		return
 	var result := _peer.bind(0, "127.0.0.1", 1048576)
 	if result != OK:
-		_fail(TranslationServer.translate("本机通信端口无法打开（%s）。") % error_string(result))
+		_fail("本机通信端口无法打开（%s）。", {}, "AUDIO_PORT", error_string(result))
 		return
 	_token = OS.get_entropy(24).hex_encode()
 	var helper := _native_engine_path()
 	if not FileAccess.file_exists(helper):
-		_fail(TranslationServer.translate("缺少 Windows 音频引擎。请先运行 scripts/build_native_windows.ps1，再重新打开项目。") if windows else TranslationServer.translate("缺少音频引擎。请先运行 scripts/build_native.sh，再重新打开项目。"))
+		_fail(("缺少 Windows 音频引擎。请先运行 scripts/build_native_windows.ps1，再重新打开项目。" if windows
+			else "缺少音频引擎。请先运行 scripts/build_native.sh，再重新打开项目。"), {}, "AUDIO_ENGINE_MISSING")
 		return
 	_pid = OS.create_process(helper, PackedStringArray([
 		"--client-port", str(_peer.get_local_port()), "--token", _token,
 		"--parent-pid", str(OS.get_process_id())]))
 	if _pid <= 0:
-		_fail(TranslationServer.translate("音频引擎未能启动，请重新构建原生模块。"))
+		_fail("音频引擎未能启动，请重新构建原生模块。", {}, "AUDIO_ENGINE_START")
 		return
-	_set_state("connecting", TranslationServer.translate("正在连接本机音频引擎…"))
+	_set_state("connecting", "正在连接本机音频引擎…")
 
 
 # Source-level backend selection. An adapter implements the same control events
@@ -102,6 +132,14 @@ func _native_engine_path() -> String:
 		return GuguGrooveIdentity.file_path("res://bin/guitar-audio-engine.exe")
 	var bundled := OS.get_executable_path().get_base_dir().path_join("../Helpers/guitar-audio-engine").simplify_path()
 	return bundled if FileAccess.file_exists(bundled) else ProjectSettings.globalize_path("res://bin/guitar-audio-engine")
+
+
+func recording_build_identity() -> Dictionary:
+	var path := _native_engine_path()
+	var binary := FileAccess.open(path, FileAccess.READ)
+	if binary == null: return {}
+	return {"binary": path.get_file(), "modified_unix": FileAccess.get_modified_time(path),
+		"bytes": binary.get_length(), "process_id": _pid if _pid > 0 else null}
 
 
 func _process(delta: float) -> void:
@@ -128,16 +166,21 @@ func _process(delta: float) -> void:
 		if not _connected:
 			_connected = true
 			_send_effects_config()
-			_set_state("idle", TranslationServer.translate("音频引擎已就绪 · 尚未开启输入"))
+			_set_state("idle", "音频引擎已就绪 · 尚未开启输入")
 		var message: Dictionary = parsed
 		var ack := int(message.get("request_id", -1))
 		var acknowledged: Dictionary = _pending.get(ack, {}).get("message", {})
 		_pending.erase(ack)
+		if acknowledged.get("command") == "set_group_queries":
+			if message.get("type") == "error": _group_query_unavailable = str(acknowledged.get("session_id", ""))
+			continue
 		if acknowledged.get("command") == "set_score_points":
 			if message.get("type") == "error": push_warning(str(message.get("message", "Score point observer unavailable")))
 			continue
 		if acknowledged.get("command") == "observe_public_onsets":
-			if str(message.get("type", "")) == "error": push_warning(str(message.get("message", "Optional public onset head unavailable")))
+			if str(message.get("type", "")) == "error":
+				if ack == _public_onset_request: polyphonic_stream_available = false
+				push_warning(str(message.get("message", "Optional public onset head unavailable")))
 			continue
 		if acknowledged.get("command") == "effects":
 			if ack == _effects_request and _effects_send_at == 0:
@@ -152,7 +195,11 @@ func _process(delta: float) -> void:
 		if acknowledged.get("command") == "monitor":
 			if ack == _monitor_request: _on_monitor_reply(message)
 			continue
-		match str(message.get("type", "")):
+		var kind := str(message.get("type", ""))
+		if record_observations and (kind == "error" or (kind in ["frame", "onset", "score_points",
+				"public_onset_voice", "group_query_witness", "polyphonic_witness", "slow_roll_witness", "joint_pitch_set"] and _current_capture_event(message))):
+			recording_observation.emit(kind, message, _last_receive_usec)
+		match kind:
 			"devices":
 				devices = message.get("devices", [])
 				permission = str(message.get("permission", "not_determined"))
@@ -163,12 +210,12 @@ func _process(delta: float) -> void:
 				_capture_session = str(message.get("session_id", ""))
 				last_frame = {}
 				_send({"command": "ping", "client_usec": Time.get_ticks_usec()})
-				_set_state("starting", tr("设备已打开，正在等待输入音频…"))
+				_set_state("starting", "设备已打开，正在等待输入音频…")
 			"stopped":
 				if ack > 0 and acknowledged.is_empty(): continue
 				_capture_session = ""
 				simulation = false
-				_set_state("idle", TranslationServer.translate("采集已停止 · 保留本次结果供导出"))
+				_set_state("idle", "采集已停止 · 保留本次结果供导出")
 			"frame":
 				if not _current_capture_event(message): continue
 				newest = message
@@ -180,7 +227,7 @@ func _process(delta: float) -> void:
 					if has_samples:
 						_retryable_capture = false
 						failure_diagnostics = {}
-						_set_state("running", tr("合成演示正在运行 · 未测量硬件") if simulation else tr("正在同时分析输入"))
+						_set_state("running", "合成演示正在运行 · 未测量硬件" if simulation else "正在同时分析输入")
 			"pitch":
 				if state != "running" or not _current_capture_event(message): continue
 				var pitch: Dictionary = message.get("pitch", {})
@@ -194,6 +241,22 @@ func _process(delta: float) -> void:
 				if state != "running" or not _current_capture_event(message): continue
 				message["received_usec"] = Time.get_ticks_usec()
 				public_onset_voice_received.emit(int(message.get("lane", 0)), message)
+			"group_query_witness":
+				if state == "running" and _current_capture_event(message):
+					message["received_usec"] = Time.get_ticks_usec()
+					group_query_received.emit(int(message.get("lane", 0)), message)
+			"polyphonic_witness":
+				if state != "running" or not _current_capture_event(message): continue
+				message["received_usec"] = Time.get_ticks_usec()
+				polyphonic_witness_received.emit(int(message.get("lane", 0)), message)
+			"slow_roll_witness":
+				if state != "running" or not _current_capture_event(message): continue
+				message["received_usec"] = _last_receive_usec
+				slow_roll_received.emit(int(message.get("lane", 0)), message)
+			"joint_pitch_set":
+				if state != "running" or not _current_capture_event(message): continue
+				message["received_usec"] = _last_receive_usec
+				joint_pitch_set_received.emit(int(message.get("lane", 0)), message)
 			"onset":
 				if state != "running" or not _current_capture_event(message): continue
 				onset_received.emit(int(message.get("lane", 0)), message.get("onset", {}))
@@ -219,8 +282,11 @@ func _process(delta: float) -> void:
 					if is_instance_valid(_monitor): _monitor.set_host_clock(clock_offset_seconds)
 			"error":
 				if ack > 0 and acknowledged.is_empty(): continue # already handled or superseded command
+				if acknowledged.get("command") == "record_audio_only":
+					_recording_command_failed(acknowledged, Locale.message("recording.engine_update"))
+					continue
 				var diagnostics: Dictionary = message.get("diagnostics", {}) if message.get("diagnostics", {}) is Dictionary else {}
-				_fail(str(message.get("message", TranslationServer.translate("音频引擎错误。"))), diagnostics)
+				_fail(str(message.get("message", "")), diagnostics, "AUDIO_ENGINE_ERROR")
 	if not newest.is_empty():
 		# Only the new session can make the reopened input live.
 		if bool(newest.get("active", false)) and state == "running":
@@ -238,15 +304,15 @@ func _process(delta: float) -> void:
 		_heartbeat = 0
 		_send({"command": "ping", "client_usec": Time.get_ticks_usec()})
 	if state != "error" and _pid > 0 and _boot_age > 6 and not _connected:
-		_fail(TranslationServer.translate("音频引擎无响应。请检查是否已构建，或重新打开游戏。"))
+		_fail("音频引擎无响应。请检查是否已构建，或重新打开游戏。", {}, "AUDIO_ENGINE_TIMEOUT")
 	if _connected and _boot_age - _last_receive > 8 and state != "error":
-		_fail(TranslationServer.translate("音频引擎连接中断。请重新打开游戏。"))
+		_fail("音频引擎连接中断。请重新打开游戏。", {}, "AUDIO_ENGINE_DISCONNECTED")
 	for key in _pending.keys():
 		if not _pending.has(key): continue
 		var item: Dictionary = _pending[key]
 		item["age"] = float(item["age"]) + delta
 		item["retry"] = float(item["retry"]) + delta
-		if item["message"].get("command") in ["observe_public_onsets", "set_score_points"] and float(item["age"]) > 2.5:
+		if item["message"].get("command") in ["observe_public_onsets", "set_score_points", "set_group_queries"] and float(item["age"]) > 2.5:
 			_pending.erase(key)
 		elif item["message"].get("command") == "effects" and (key != _effects_request or float(item["age"]) > 2.5):
 			if key == _effects_request: _set_effects_status("效果器设置未收到确认，请重试。")
@@ -255,11 +321,11 @@ func _process(delta: float) -> void:
 			if key == _monitor_request and _current_monitor_stream() != 0:
 				_monitor_connection_failed()
 			_pending.erase(key)
-		elif str(item["message"].get("command", "")) in ["record_start", "record_stop"] and float(item["age"]) > RECORDING_COMMAND_TIMEOUT_SECONDS:
+		elif item["message"].get("command", "") in RECORDING_COMMANDS and float(item["age"]) > RECORDING_COMMAND_TIMEOUT_SECONDS:
 			_recording_command_failed(item["message"], TranslationServer.translate("录音命令未收到确认，请重新开始。"))
 		elif float(item["age"]) > 120:
 			_pending.erase(key)
-			_fail(TranslationServer.translate("操作等待超时。请完成系统麦克风权限提示后重试。"))
+			_fail("操作等待超时。请完成系统麦克风权限提示后重试。", {}, "AUDIO_COMMAND_TIMEOUT")
 		elif float(item["retry"]) > 0.8:
 			item["retry"] = 0.0
 			_send(item["message"])
@@ -287,11 +353,11 @@ func _process(delta: float) -> void:
 			_monitor_connection_failed()
 		elif now - maxi(_monitor_started_usec, int(stats.get("last_packet_usec", 0))) > 750000:
 			if OS.get_name() == "Windows":
-				_monitor_failed("监听未收到音频，请检查输入设备。")
+				_monitor_failed("没有收到吉他声音，请检查输入设备。")
 			else:
-				_set_monitor_status("监听未收到音频，请检查设备或重新构建音频引擎。")
+				_set_monitor_status("没有收到吉他声音，请检查设备或重新构建音频引擎。")
 		elif int(stats.get("last_issue_usec", 0)) > 0 and now - int(stats.last_issue_usec) < 500000:
-			_set_monitor_status("监听音频不连续")
+			_set_monitor_status("吉他声音断断续续")
 		elif int(stats.get("frames_pushed", 0)) > 0:
 			if now - _monitor_started_usec > 2000000: _monitor_retry_count = 0
 			_set_monitor_status("")
@@ -400,7 +466,7 @@ func _sync_monitor() -> void:
 		if _native_monitor_stream != 0: return
 		_native_monitor_serial = _native_monitor_serial % 2147483646 + 1
 		_native_monitor_stream = _native_monitor_serial
-		_set_monitor_status("正在等待监听音频…")
+		_set_monitor_status("正在等待吉他声音…")
 		_send_effects_config()
 		_send_native_monitor(true)
 		return
@@ -413,7 +479,7 @@ func _sync_monitor() -> void:
 	if port == 0:
 		_monitor_connection_failed()
 		return
-	_set_monitor_status("正在等待监听音频…")
+	_set_monitor_status("正在等待吉他声音…")
 	_send_effects_config()
 	_send_monitor_route(port)
 
@@ -428,7 +494,7 @@ func _on_monitor_reply(message: Dictionary) -> void:
 	if _native_monitor_stream != 0:
 		if int(message.get("stream_id", 0)) != _native_monitor_stream: return
 		if not message.get("ok", false):
-			_monitor_failed(localize_native_message(str(message.get("message", "监听输出未就绪，请检查声音输出设备。"))))
+			_monitor_failed(localize_native_message(str(message.get("message", "吉他声音暂不可用，请检查声音输出设备。"))))
 			return
 		_native_monitor_stats = message.duplicate()
 		_monitor_device = AudioServer.output_device
@@ -441,12 +507,12 @@ func _on_monitor_reply(message: Dictionary) -> void:
 		if OS.get_name() == "Windows" and message.get("type") == "error" and message.get("message") == "Unknown input command.":
 			# An older local helper can capture and score but has no monitor command.
 			_monitor.close_route()
-			_set_monitor_status("当前 Windows 音频引擎版本过旧，不支持监听。请运行 scripts/build_native_windows.ps1 后重新打开游戏。")
+			_set_monitor_status("当前 Windows 音频引擎版本过旧，无法播放吉他声音。请运行 scripts/build_native_windows.ps1 后重新打开游戏。")
 		else:
 			_monitor_connection_failed()
 	elif not _monitor.begin_playback(int(message.get("sample_rate", 0)), clock_ready, clock_offset_seconds,
 			int(message.get("buffer_frames", 0))):
-		_monitor_failed("监听输出未就绪，请检查声音输出设备。")
+		_monitor_failed("吉他声音暂不可用，请检查声音输出设备。")
 	else:
 		_monitor_device = AudioServer.output_device
 		_monitor_mix_rate = AudioServer.get_mix_rate()
@@ -454,7 +520,7 @@ func _on_monitor_reply(message: Dictionary) -> void:
 
 
 func _monitor_connection_failed() -> void:
-	_monitor_failed("监听连接中断，请检查声音输出设备。" if OS.get_name() == "Windows" else "监听连接失败，请重新构建音频引擎后再试。")
+	_monitor_failed("吉他声音已断开，请检查声音输出设备。" if OS.get_name() == "Windows" else "无法播放吉他声音，请重新构建音频引擎后再试。")
 
 
 func _monitor_failed(detail: String) -> void:
@@ -462,7 +528,7 @@ func _monitor_failed(detail: String) -> void:
 	if OS.get_name() == "Windows" and _monitor_wanted and state == "running" and _monitor_retry_count < WINDOWS_MONITOR_RETRY_MSEC.size():
 		_monitor_retry_at = Time.get_ticks_msec() + int(WINDOWS_MONITOR_RETRY_MSEC[_monitor_retry_count])
 		_monitor_retry_count += 1
-		_set_monitor_status("正在重新连接吉他监听…")
+		_set_monitor_status("正在恢复吉他声音…")
 	else:
 		_set_monitor_status(detail)
 
@@ -473,27 +539,41 @@ func _set_monitor_status(detail: String) -> void:
 	monitor_status_changed.emit()
 
 
+static func wait_low_legato_enabled() -> bool:
+	return bool(ProjectSettings.get_setting("audio/recognition/wait_low_legato", false))
+
+
+static func phase_legato_enabled() -> bool:
+	return bool(ProjectSettings.get_setting("audio/recognition/phase_legato_witness", false))
+
+
 func start_capture(lanes: Array[Dictionary], rate := 44100, buffer := 128,
 		window := 2048, gate_db := -48.0, chords := false, tuning := false) -> void:
 	if not _connected:
 		problem.emit(TranslationServer.translate("音频引擎尚未连接。"))
 		return
 	_prepare_capture()
-	_set_state("starting", TranslationServer.translate("正在打开设备 · 首次使用请允许麦克风权限…"))
-	_command({"command": "start", "lanes": lanes, "rate": rate, "buffer": buffer,
-		"window": window, "gate_db": gate_db, "chords": chords, "tuning": tuning, "compact_pitch": true})
+	_set_state("starting", "正在打开设备 · 首次使用请允许麦克风权限…")
+	var command := {"command": "start", "lanes": lanes, "rate": rate, "buffer": buffer,
+		"window": window, "gate_db": gate_db, "chords": chords, "tuning": tuning, "compact_pitch": true}
+	if wait_low_legato_enabled(): command["low_legato_witness"] = true
+	if phase_legato_enabled(): command["phase_legato_witness"] = true
+	_command(command)
 
 
 func start_demo(rate := 44100, tuning := false) -> void:
 	if not _connected:
 		return
 	_prepare_capture()
-	_set_state("starting", TranslationServer.translate("正在生成测试信号…"))
-	_command({"command": "demo", "rate": rate, "tuning": tuning, "compact_pitch": true})
+	_set_state("starting", "正在生成测试信号…")
+	var command := {"command": "demo", "rate": rate, "tuning": tuning, "compact_pitch": true}
+	if wait_low_legato_enabled(): command["low_legato_witness"] = true
+	if phase_legato_enabled(): command["phase_legato_witness"] = true
+	_command(command)
 
 
 func stop_capture() -> void:
-	_set_state("stopping", TranslationServer.translate("正在停止采集…"))
+	_set_state("stopping", "正在停止采集…")
 	_command({"command": "stop"})
 
 
@@ -518,11 +598,55 @@ func set_score_points(midis: Array[int], root_pc := -1, upper_string_expert := f
 	return _score_point_serial
 
 
-func observe_public_onsets(enabled: bool) -> void:
+func set_group_queries(targets: Array[Dictionary]) -> int:
+	if score_point_session().is_empty() or _group_query_unavailable == _capture_session: return 0
+	_pending.erase(_group_query_request)
+	_group_query_request = _request_id + 1
+	_group_query_revision += 1
+	_command({"command": "set_group_queries", "session_id": _capture_session,
+		"revision": _group_query_revision, "targets": targets})
+	return _group_query_revision
+
+
+func observe_public_onsets(enabled: bool, witness_enabled := false) -> void:
 	if state != "running": return
 	_pending.erase(_public_onset_request)
 	_public_onset_request = _request_id + 1
-	_command({"command": "observe_public_onsets", "enabled": enabled})
+	var port := _ensure_polyphonic_witness() if enabled and witness_enabled and _connected and not simulation else 0
+	polyphonic_stream_available = port > 0
+	_command({"command": "observe_public_onsets", "enabled": enabled, "polyphonic_witness_port": port})
+
+
+func _ensure_polyphonic_witness() -> int:
+	if not ProjectSettings.get_setting("audio/recognition/polyphonic_witness", true): return 0
+	if _polyphonic_witness_pid > 0 and OS.is_process_running(_polyphonic_witness_pid): return _polyphonic_witness_port
+	var windows := OS.get_name() == "Windows"
+	if windows and Time.get_ticks_msec() < _polyphonic_witness_retry_at: return 0
+	var port := _launch_polyphonic_witness()
+	# The witness is owned by this probe, so reconnecting the input device does
+	# not restart process creation while the optional component is unavailable.
+	if windows:
+		_polyphonic_witness_retry_at = 0 if port > 0 else Time.get_ticks_msec() + WINDOWS_WITNESS_RETRY_MSEC
+	return port
+
+
+func _launch_polyphonic_witness() -> int:
+	var suffix := ".exe" if OS.get_name() == "Windows" else ""
+	var helper := ProjectSettings.globalize_path("res://build/polyphonic-witness/gg-polyphonic-witness" + suffix)
+	if not FileAccess.file_exists(helper): return 0
+	var socket := PacketPeerUDP.new()
+	if socket.bind(0, "127.0.0.1") != OK: return 0
+	_polyphonic_witness_port = socket.get_local_port()
+	socket.close()
+	var args := PackedStringArray(["--port", str(_polyphonic_witness_port), "--parent-pid", str(OS.get_process_id())])
+	if ProjectSettings.get_setting("audio/recognition/slow_roll_witness", false) or ProjectSettings.get_setting("audio/recognition/wait_ordered_plucks", false):
+		args.append("--slow-roll")
+	if ProjectSettings.get_setting("audio/recognition/voice_attack_witness", false): args.append("--voice-attacks")
+	if ProjectSettings.get_setting("audio/recognition/joint_pitch_sets", true):
+		args.append("--joint-pitch-sets")
+		if not ProjectSettings.get_setting("audio/recognition/joint_pitch_set_recovery", true): args.append("--joint-fast-only")
+	_polyphonic_witness_pid = OS.create_process(helper, args)
+	return _polyphonic_witness_port if _polyphonic_witness_pid > 0 else 0
 
 
 func refresh_devices() -> void:
@@ -535,6 +659,10 @@ func reset_trials() -> void:
 
 func record_start(wav_path: String, metadata: Dictionary = {}) -> void:
 	_command({"command": "record_start", "path": wav_path, "metadata": metadata})
+
+
+func record_audio_only(wav_path: String) -> void:
+	_command({"command": "record_audio_only", "path": wav_path})
 
 
 func record_stop(reason := "complete", wav_path := "") -> void:
@@ -561,7 +689,7 @@ func _send(message: Dictionary) -> void:
 	packet["token"] = _token
 	var result := ERR_UNCONFIGURED if _port == 0 else _peer.put_packet(JSON.stringify(packet).to_utf8_buffer())
 	if result == OK: return
-	if str(message.get("command", "")) in ["record_start", "record_stop"]:
+	if message.get("command", "") in RECORDING_COMMANDS:
 		_recording_command_failed(message, TranslationServer.translate("录音命令发送失败（%s）。") % error_string(result))
 
 
@@ -575,31 +703,33 @@ func _recording_command_failed(message: Dictionary, detail: String) -> void:
 
 
 func _set_state(value: String, detail: String) -> void:
+	if value != "running": polyphonic_stream_available = false
 	state = value
-	state_detail = detail
+	_state_source = detail
 	_sync_monitor()
-	state_changed.emit(state, detail)
+	state_changed.emit(state, state_detail)
 
 
-func _fail(message: String, native_diagnostics: Dictionary = {}) -> void:
-	var native_message := message
-	message = localize_native_message(message)
+func _fail(message: String, native_diagnostics: Dictionary = {}, code := "", values: Variant = null) -> void:
 	# Keep the cause in the local game log when the user reports a disconnect.
+	var reason := str(native_diagnostics.get("reason", ""))
+	_failure_code = reason.to_upper() if not reason.is_empty() else code
+	_state_values = values
 	push_warning("Audio engine failure: " + JSON.stringify({"message": message, "state": state,
+		"code": _failure_code, "values": values,
 		"native_pid": _pid, "native_running": _pid > 0 and OS.is_process_running(_pid),
 		"last_packet_age_ms": (Time.get_ticks_usec() - _last_receive_usec) / 1000.0 if _last_receive_usec > 0 else -1.0,
 		"pending_commands": _pending.size(), "native_diagnostics": native_diagnostics}))
 	_retryable_capture = (_retryable_capture or state in ["starting", "running"]) \
 		and _connected and (_pid <= 0 or OS.is_process_running(_pid))
 	failure_diagnostics = native_diagnostics.duplicate(true)
-	message = _input_failure_message(native_message, native_diagnostics) if _retryable_capture else message
 	_capture_session = ""
 	last_frame = {}
 	clock_ready = false
 	clock_rtt_ms = INF
 	_pending.clear()
 	_set_state("error", message)
-	problem.emit(message)
+	problem.emit(state_detail)
 
 
 func _input_failure_message(message: String, diagnostics: Dictionary) -> String:
@@ -627,14 +757,17 @@ func _input_failure_message(message: String, diagnostics: Dictionary) -> String:
 
 func localize_native_message(message: String) -> String:
 	var monitor_messages := {
-		"Native monitoring is unavailable for this input configuration.": "当前输入配置无法开启原生监听。",
-		"No active input for monitoring.": "请先开启输入，再开始监听。",
-		"Invalid native monitor configuration.": "监听参数无效。",
-		"The native monitor output stopped.": "监听输出中断，请检查声音输出设备。"}
+		"Native monitoring is unavailable for this input configuration.": "当前输入配置无法播放吉他声音。",
+		"No active input for monitoring.": "请先开启输入，再打开吉他声音。",
+		"Invalid native monitor configuration.": "吉他声音的输出配置无效。",
+		"The native monitor output stopped.": "吉他声音已中断，请检查声音输出设备。",
+		"无法准备原生监听。": "无法准备吉他声音输出。",
+		"请先开启输入，并检查监听设备和音量。": "请先开启输入，再检查输出设备和吉他音量。",
+		"监听输出中断，请检查声音输出设备。": "吉他声音已中断，请检查声音输出设备。"}
 	if monitor_messages.has(message): return tr(monitor_messages[message])
 	var windows_prefix := "Unable to open native monitor output ("
 	if message.begins_with(windows_prefix) and message.ends_with(")."):
-		return tr("无法打开监听输出（%s），请检查声音输出设备。") % message.trim_prefix(windows_prefix).trim_suffix(").")
+		return tr("无法播放吉他声音（%s），请检查声音输出设备。") % message.trim_prefix(windows_prefix).trim_suffix(").")
 	var mac_prefix := "无法打开声音输出设备（Core Audio "
 	if message.begins_with(mac_prefix) and message.ends_with("）。"):
 		return tr("无法打开声音输出设备（Core Audio %s）。") % message.trim_prefix(mac_prefix).trim_suffix("）。")
@@ -677,4 +810,6 @@ func localize_native_message(message: String) -> String:
 func _exit_tree() -> void:
 	_send({"command": "quit"})
 	_peer.close()
+	if _polyphonic_witness_pid > 0 and OS.is_process_running(_polyphonic_witness_pid):
+		OS.kill(_polyphonic_witness_pid)
 	# The helper also watches our PID and heartbeat, and releases devices on exit.

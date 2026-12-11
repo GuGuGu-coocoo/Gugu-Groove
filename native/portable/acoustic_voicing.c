@@ -16,12 +16,19 @@ enum {
     PAIRS = 8,
     DIM = PITCHES * PAIRS,
     MAX_VOICES = 6,
-    MAX_FIT = (MAX_VOICES + 1) * PAIRS,
+    TARGET_COLUMNS = MAX_VOICES * PAIRS,
+    MAX_FIT = TARGET_COLUMNS + PAIRS,
     WINDOWS = 3,
+    FOLLOW_UP_WINDOWS = 2,
     MAX_N = 920
 };
 static const double tau = 6.2831853071795864769;
 static const int window_ms[WINDOWS] = {25, 40, 60};
+#ifdef GUGU_DISABLE_VOICING_FOLLOW_UP
+static const bool follow_up_enabled = false;
+#else
+static const bool follow_up_enabled = true;
+#endif
 
 typedef struct {
     int n;
@@ -34,6 +41,11 @@ typedef struct {
 typedef struct {
     double lower[MAX_FIT][MAX_FIT], forward[MAX_FIT][2];
 } FitFactor;
+typedef struct {
+    bool valid;
+    // Cached fits contain only written voices. Rival fits remain uncached.
+    double lower[TARGET_COLUMNS * (TARGET_COLUMNS + 1) / 2];
+} FactorCache;
 enum { REPICK_FFT = 1024, REPICK_LOG = 10, RISE_ROWS = 5 };
 typedef struct {
     FFTSetup fft;
@@ -74,8 +86,10 @@ struct AcousticVoicing {
     int stride, pitches[MAX_VOICES], voices, onset_id, next_window;
     uint64_t origin, target_start, clean_start;
     uint64_t reported_voices;
+    uint64_t follow_up_shift[FOLLOW_UP_WINDOWS];
     double weights[MAX_VOICES];
     Geometry windows[WINDOWS];
+    FactorCache factors[WINDOWS][MAX_VOICES + 1];
 };
 
 // Exact finite Hann inner product of two sinusoids. This avoids constructing a
@@ -138,6 +152,8 @@ AcousticVoicing *acoustic_voicing_create(double rate) {
     if (!v) return NULL;
     v->stride = (int)fmax(1, nearbyint(rate / 10000.));
     v->rate = rate;
+    v->follow_up_shift[0] = (uint64_t)lround(rate * .015);
+    v->follow_up_shift[1] = (uint64_t)lround(rate * .030);
     v->change.stride = (int)fmax(1, lround(rate / 11025.));
     v->change.hop = (int)fmax(1, lround(rate * .0058));
     Repick *r = &v->repick;
@@ -189,6 +205,9 @@ void acoustic_voicing_reset(AcousticVoicing *v, uint64_t clean) {
 }
 void acoustic_voicing_target(AcousticVoicing *v, const int *midis, int n, int root, uint64_t frame) {
     if (!v) return;
+    int previous_n = v->voices;
+    int previous_pitches[MAX_VOICES];
+    memcpy(previous_pitches, v->pitches, sizeof(previous_pitches));
     v->recovery_id = 0;
     v->voices = 0;
     v->onset_id = v->harmonic_attack.onset_id = 0;
@@ -206,6 +225,9 @@ void acoustic_voicing_target(AcousticVoicing *v, const int *midis, int n, int ro
         if (j && v->pitches[j - 1] == midis[i]) return;
         v->pitches[j] = midis[i];
     }
+    if (previous_n != n || memcmp(previous_pitches, v->pitches, (size_t)n * sizeof(v->pitches[0])))
+        for (int w = 0; w < WINDOWS; ++w)
+            for (int i = 0; i <= MAX_VOICES; ++i) v->factors[w][i].valid = false;
     // Single-string periods use only the small FFT. Preparing the joint
     // chord bases on the first single would stall the capture consumer.
     if (n >= 2 && !v->windows[0].n) {
@@ -284,12 +306,13 @@ typedef struct {
     double level;
 } FitSignal;
 
-static bool fit_signal(const Geometry *g, const AcousticVoicing *v, uint64_t origin,
+static bool fit_signal(const Geometry *g, const AcousticVoicing *v, uint64_t origin, uint64_t foreground,
                        const float *ring, int capacity, FitSignal *signal) {
     float (*x)[MAX_N] = signal->x;
     double level = 0;
     for (int side = 0; side < 2; side++) {
-        int start = (int)((origin - (side ? g->n * v->stride : 0)) % capacity);
+        uint64_t first = side ? origin - g->n * v->stride : foreground;
+        int start = (int)(first % capacity);
         double mean = 0;
         pcm_group_sums(ring, capacity, start, v->stride, x[side], g->n);
         for (int j = 0; j < g->n; j++) {
@@ -325,7 +348,7 @@ static void correlations(const Geometry *g, const FitSignal *signal, uint64_t wa
 // A neighboring pitch adds its columns after the retained voices. Reuse
 // their factor and forward solve, then back-substitute the current model.
 static void fit(const Geometry *g, const float b[DIM][2], const int *pitches, int count, int skip, int extra,
-                FitFactor *factor, int prefix, Fit *f) {
+                FitFactor *factor, int prefix, Fit *f, FactorCache *cache) {
     int n = 0;
     for (int i = 0; i <= count; i++) {
         int pitch = i == count ? extra : pitches[i];
@@ -337,11 +360,17 @@ static void fit(const Geometry *g, const float b[DIM][2], const int *pitches, in
     double (*y)[2] = factor->forward;
     for (int i = prefix; i < n; i++) {
         const int a = f->ids[i];
-        const float *gram = g->gram[a];
-        for (int j = 0; j <= i; j++) {
-            double val = gram[f->ids[j]];
-            for (int k = 0; k < j; k++) val -= l[i][k] * l[j][k];
-            l[i][j] = i == j ? sqrt(val + .04) : val / l[j][j];
+        size_t row_offset = (size_t)i * (i + 1) / 2;
+        if (cache && cache->valid) {
+            memcpy(l[i], &cache->lower[row_offset], (i + 1) * sizeof(l[i][0]));
+        } else {
+            const float *gram = g->gram[a];
+            for (int j = 0; j <= i; j++) {
+                double val = gram[f->ids[j]];
+                for (int k = 0; k < j; k++) val -= l[i][k] * l[j][k];
+                l[i][j] = i == j ? sqrt(val + .04) : val / l[j][j];
+            }
+            if (cache) memcpy(&cache->lower[row_offset], l[i], (i + 1) * sizeof(l[i][0]));
         }
         for (int side = 0; side < 2; side++) {
             double val = b[a][side];
@@ -349,6 +378,7 @@ static void fit(const Geometry *g, const float b[DIM][2], const int *pitches, in
             y[i][side] = val / l[i][i];
         }
     }
+    if (cache) cache->valid = true;
     f->gain[0] = f->gain[1] = 0;
     for (int i = n - 1; i >= 0; i--)
         for (int side = 0; side < 2; side++) {
@@ -378,7 +408,7 @@ static uint64_t neighbor_mask(const AcousticVoicing *v) {
     return (pitches << 1) | (pitches >> 1) | pitches;
 }
 
-static double score(const AcousticVoicing *v, const Geometry *g, const FitSignal *signal,
+static double score(AcousticVoicing *v, const Geometry *g, const FitSignal *signal, bool follow_up,
                     AcousticVoicingHit *hit) {
     float b[DIM][2];
     // Most rejected windows only need the written pitches and neighboring frets.
@@ -386,7 +416,8 @@ static double score(const AcousticVoicing *v, const Geometry *g, const FitSignal
     correlations(g, signal, nearby, b);
     Fit full, base, other;
     FitFactor full_factor, excluded_factor;
-    fit(g, b, v->pitches, v->voices, -1, -1, &full_factor, 0, &full);
+    FactorCache *factors = v->factors[g - v->windows];
+    fit(g, b, v->pitches, v->voices, -1, -1, &full_factor, 0, &full, &factors[0]);
     double now = sqrt(fmax(0, full.gain[0])), old = sqrt(fmax(0, full.gain[1]));
     if (now <= old) return 0;
     double fresh[MAX_VOICES], fund[MAX_VOICES], separate[MAX_VOICES], reference = 0;
@@ -400,7 +431,7 @@ static double score(const AcousticVoicing *v, const Geometry *g, const FitSignal
             memcpy(excluded_factor.lower, full_factor.lower, prefix * sizeof(full_factor.lower[0]));
             memcpy(excluded_factor.forward, full_factor.forward, prefix * sizeof(full_factor.forward[0]));
         }
-        fit(g, b, v->pitches, v->voices, i, -1, &excluded_factor, prefix, &base);
+        fit(g, b, v->pitches, v->voices, i, -1, &excluded_factor, prefix, &base, &factors[i + 1]);
         fresh[i] = growth(&full, &base);
         reference += v->weights[i] * fresh[i] * fresh[i];
         fund[i] = partial_growth(g, b, &base, (pitch - LOW) * PAIRS);
@@ -410,7 +441,7 @@ static double score(const AcousticVoicing *v, const Geometry *g, const FitSignal
             if (p < LOW || p > HIGH || (i > 0 && p == v->pitches[i - 1]) ||
                 (i + 1 < v->voices && p == v->pitches[i + 1]))
                 continue;
-            fit(g, b, v->pitches, v->voices, i, p, &excluded_factor, base.count, &other);
+            fit(g, b, v->pitches, v->voices, i, p, &excluded_factor, base.count, &other, NULL);
             strongest = fmax(strongest, growth(&other, &base));
         }
         separate[i] = fresh[i] / fmax(.015, fresh[i] + strongest);
@@ -419,6 +450,11 @@ static double score(const AcousticVoicing *v, const Geometry *g, const FitSignal
     double coverage = 0;
     hit->count = 0;
     for (int i = 0; i < v->voices; i++) {
+        // A rolling window may pick up room response or another string's
+        // leakage. Only use it for a complete voicing whose individual
+        // growth, fundamental and fret separation all hold.
+        if (follow_up && (fresh[i] < .16 * reference || fund[i] < fmax(.012, .12 * reference) || separate[i] < .52))
+            return 0;
         coverage += v->weights[i] * fresh[i] / (fresh[i] + .18 * reference + 1e-8) * (.5 + .5 * separate[i]);
         if (fresh[i] > .015 * reference && fund[i] > .01 * reference) {
             int p = v->pitches[i];
@@ -450,7 +486,7 @@ static double score(const AcousticVoicing *v, const Geometry *g, const FitSignal
     }
     double extra = 0;
     for (int k = 0; k < 3 && top[k] > 0; k++) {
-        fit(g, b, v->pitches, v->voices, -1, index[k], &full_factor, full.count, &other);
+        fit(g, b, v->pitches, v->voices, -1, index[k], &full_factor, full.count, &other, NULL);
         double gain = growth(&other, &full);
         extra += gain * gain * fmin(1, top[k] / fmax(.015, gain));
     }
@@ -477,17 +513,23 @@ static bool rival_dominates(AcousticVoicing *v, const float *ring, int capacity,
 bool acoustic_voicing_poll(AcousticVoicing *v, const float *ring, int capacity, uint64_t total, bool gate_open,
                            AcousticVoicingHit *hit) {
     if (!v || v->voices < 2 || !v->onset_id || !ring || !hit || capacity <= 0) return false;
-    while (v->next_window < WINDOWS) {
-        const Geometry *g = &v->windows[v->next_window];
+    const int attempts = follow_up_enabled && v->voices >= 3 ? WINDOWS + FOLLOW_UP_WINDOWS : WINDOWS;
+    while (v->next_window < attempts) {
+        const int attempt = v->next_window;
+        const bool follow_up = attempt >= WINDOWS;
+        const Geometry *g = &v->windows[follow_up ? WINDOWS - 1 : attempt];
         uint64_t count = (uint64_t)(g->n * v->stride);
-        if (total < v->origin + count) return false;
+        // Reuse the longest cached geometry. The background stays anchored
+        // immediately before this pick while the foreground can follow a strum.
+        uint64_t foreground = v->origin + (follow_up ? v->follow_up_shift[attempt - WINDOWS] : 0);
+        if (total < foreground + count) return false;
         v->next_window++;
         if (!gate_open || v->origin - v->clean_start < count ||
             total - (v->origin - count) > (uint64_t)capacity)
             continue;
         FitSignal signal;
-        if (!fit_signal(g, v, v->origin, ring, capacity, &signal)) continue;
-        double result = score(v, g, &signal, hit);
+        if (!fit_signal(g, v, v->origin, foreground, ring, capacity, &signal)) continue;
+        double result = score(v, g, &signal, follow_up, hit);
         uint64_t reported = v->reported_voices;
         if (result < .125 || !adds_voices(hit, &reported) ||
             rival_dominates(v, ring, capacity, total, v->origin, hit)) continue;
@@ -573,8 +615,8 @@ static bool poll_repick(AcousticVoicing *v, const float *ring, int capacity, uin
         r->window_index++;
         if (r->origin < v->clean_start + n || total - (r->origin - n) > (uint64_t)capacity) continue;
         FitSignal signal;
-        if (!fit_signal(g, v, r->origin, ring, capacity, &signal)) continue;
-        double evidence = score(v, g, &signal, hit);
+        if (!fit_signal(g, v, r->origin, r->origin, ring, capacity, &signal)) continue;
+        double evidence = score(v, g, &signal, false, hit);
         uint64_t reported = r->reported_voices;
         if (evidence < .125 || !adds_voices(hit, &reported) ||
             rival_dominates(v, ring, capacity, total, r->origin, hit)) continue;
@@ -1030,15 +1072,15 @@ static bool poll_recovered_dyad(AcousticVoicing *v, const float *ring, int capac
     uint64_t count = (uint64_t)g->n * v->stride;
     if (total < count * 2 || total - count * 2 < v->clean_start || count * 2 > (uint64_t)capacity) return false;
     FitSignal signal;
-    if (!fit_signal(g, v, total - count, ring, capacity, &signal)) return false;
+    if (!fit_signal(g, v, total - count, total - count, ring, capacity, &signal)) return false;
     float dots[DIM][2];
     correlations(g, &signal, neighbor_mask(v), dots);
     Fit full, other, competing;
     FitFactor factor;
-    fit(g, dots, v->pitches, 2, -1, -1, &factor, 0, &full);
+    fit(g, dots, v->pitches, 2, -1, -1, &factor, 0, &full, NULL);
     float strength = 1;
     for (int voice = 0; voice < 2; voice++) {
-        fit(g, dots, v->pitches, 2, voice, -1, &factor, 0, &other);
+        fit(g, dots, v->pitches, 2, voice, -1, &factor, 0, &other, NULL);
         float fresh = (float)growth(&full, &other);
         if (fresh < .10f) return false;
         int row = voice * PAIRS;
@@ -1055,7 +1097,7 @@ static bool poll_recovered_dyad(AcousticVoicing *v, const float *ring, int capac
         for (int delta = -1; delta <= 1; delta += 2) {
             int candidate = v->pitches[voice] + delta;
             if (candidate < LOW || candidate > HIGH || candidate == v->pitches[1 - voice]) continue;
-            fit(g, dots, v->pitches, 2, voice, candidate, &factor, other.count, &competing);
+            fit(g, dots, v->pitches, 2, voice, candidate, &factor, other.count, &competing, NULL);
             if (growth(&competing, &other) > fresh * 1.20f) return false;
         }
         strength = fminf(strength, fresh);

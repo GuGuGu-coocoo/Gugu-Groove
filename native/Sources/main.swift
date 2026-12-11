@@ -25,5 +25,10 @@ if arguments.contains("--list") {
         fputs("\(error)\n", stderr); exit(1)
     }
 } else {
-    print("Gugu Groove audio engine\n  --list\n  --self-test\n  --replay WAV [--events JSONL] [--gate-db DB] [--window N] [--chords] [--extended-guitar] [--output JSONL]\n  --client-port PORT --token TOKEN --parent-pid PID")
+#if ROLL_BASS_REPLAY
+    let replayPlanOption = " [--roll-bass-plan JSON]"
+#else
+    let replayPlanOption = ""
+#endif
+    print("Gugu Groove audio engine\n  --list\n  --self-test\n  --replay WAV [--events JSONL] [--gate-db DB] [--window N] [--chords] [--extended-guitar] [--low-legato-witness] [--phase-legato-witness]\(replayPlanOption) [--output JSONL]\n  --client-port PORT --token TOKEN --parent-pid PID")
 }

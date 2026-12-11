@@ -9,12 +9,13 @@ import { fileURLToPath } from 'node:url';
 import * as alphaTab from '@coderline/alphatab';
 import { modelNotation, attachNotation, modelLeftHandFingering } from './score_notation.mjs';
 
-export const IMPORT_VERSION = 'gp-1.8.4-v13';
+export const IMPORT_VERSION = 'gp-1.8.4-v16';
 export const PPQN = 960;
 const MAX_EVENTS = 500000;
 const MAX_PLAYBACK_BARS = 16000;
 const MAX_BYTES = 16 * 1024 * 1024;
 const MT = alphaTab.midi.MidiEventType;
+const { ArpeggioDown, ArpeggioUp, BrushDown, BrushUp } = alphaTab.model.BrushType;
 
 class BoundedGenerator extends alphaTab.midi.MidiFileGenerator {
     playedBars = 0;
@@ -22,6 +23,8 @@ class BoundedGenerator extends alphaTab.midi.MidiFileGenerator {
     currentBarStart = 0;
     noteDurationTicks = null;
     letRingDurationTicks = null;
+    releaseDurationTicks = null;
+    performedDurationTicks = null;
     _notePlayDuration(note, beatDuration) {
         const duration = this.noteDurationTicks?.(note);
         if (duration === undefined || duration === null || note.beat.playbackDuration <= 0) return beatDuration;
@@ -39,6 +42,22 @@ class BoundedGenerator extends alphaTab.midi.MidiFileGenerator {
             result.noteOnly = duration;
             result.untilTieOrSlideEnd = Math.max(result.untilTieOrSlideEnd, duration);
             result.letRingEnd = duration;
+        }
+        const performedTicks = this.performedDurationTicks?.(note);
+        if (performedTicks !== undefined && note.beat.playbackDuration > 0) {
+            // A held finger can be silent once that string plays a new fret.
+            // Keep the source rhythm and ties for engraving, but bound both
+            // the MIDI note and the duration graded by the game.
+            const duration = performedTicks * beatDuration / note.beat.playbackDuration;
+            result.noteOnly = duration;
+            result.untilTieOrSlideEnd = duration;
+            result.letRingEnd = duration;
+        }
+        const releaseTicks = this.releaseDurationTicks?.(note);
+        if (releaseTicks !== undefined && note.beat.playbackDuration > 0) {
+            // MusicXML release changes backing NoteOff without extending the practice target.
+            const duration = releaseTicks * beatDuration / note.beat.playbackDuration;
+            result.letRingEnd = Math.max(result.letRingEnd, duration);
         }
         return result;
     }
@@ -139,10 +158,13 @@ function techniqueFlags(note) {
     add(note.slideOutType, 'slide_out');
     add(note.slideOutType === 2 || note.slideOrigin?.slideOutType === 2, 'legato_slide');
     add(note.slideOutType === 1 || note.slideOrigin?.slideOutType === 1, 'shift_slide');
-    const hammerTarget = note.hammerPullDestination || note;
-    const hammerOrigin = note.hammerPullOrigin || note;
-    if (note.isHammerPullOrigin || note.isHammerPullDestination) flags.push(
-        hammerTarget.realValue >= hammerOrigin.realValue ? 'hammer_on' : 'pull_off');
+    if (note.hammerPullOrigin) {
+        flags.push(note.realValue >= note.hammerPullOrigin.realValue ? 'hammer_on' : 'pull_off');
+    }
+    if (note.hammerPullDestination) {
+        const outgoing = note.hammerPullDestination.realValue >= note.realValue ? 'hammer_on' : 'pull_off';
+        if (!flags.includes(outgoing)) flags.push(outgoing);
+    }
     add(note.isTieDestination || note.isTieOrigin, 'tie');
     add(note.vibrato || beat.vibrato, 'vibrato');
     add(note.isPalmMute, 'palm_mute');
@@ -196,10 +218,13 @@ function pitchCurve(entry) {
     return curve;
 }
 
-function sourceNote(entry, index, leftHandFingering) {
+function sourceNote(entry, index, leftHandFingering, alternateFrets) {
     const note = entry.source, staff = note.beat.voice.bar.staff, beat = note.beat;
     const valid = !staff.isPercussion && note.isStringed && staff.tuning.length >= 1 && staff.tuning.length <= 8 &&
         note.string >= 1 && note.string <= staff.tuning.length && note.fret >= 0 && note.fret <= 36;
+    const frets = valid && alternateFrets?.(note);
+    const alternateMidis = frets ? Array.from(frets, fret => entry.midi + fret - note.fret)
+        .filter(midi => midi >= 0 && midi <= 127) : null;
     return {
         id: `gp-track-${staff.track.index}-note-${index}`, source_note_id: note.id, staff_id: staff.index,
         source_bar_index: beat.voice.bar.index, playback_bar_index: entry.playbackBar,
@@ -207,6 +232,7 @@ function sourceNote(entry, index, leftHandFingering) {
         attack_group: entry.group, beat: entry.start / PPQN,
         duration_beats: entry.duration / PPQN, source_duration_beats: entry.beatDuration / PPQN,
         midi: entry.midi, string: note.string - 1, fret: note.fret,
+        ...(alternateMidis?.length ? { alternate_midis: alternateMidis } : {}),
         ...leftHandFingering(note),
         open_midi: note.isStringed ? note.stringTuning - staff.transpositionPitch : null,
         capo: staff.capo, string_count: staff.tuning.length,
@@ -287,7 +313,7 @@ function assistedTieTargets(entries, eventsByHead, isWrittenRest) {
 }
 
 function gameTrack(track, barStarts, tempoMap, meterMap, lengthBeats, sourceEntries, playedNotes,
-    isWrittenRest = beat => beat.isRest && !beat.isEmpty, leftHandFingering = modelLeftHandFingering) {
+    { isWrittenRest = beat => beat.isRest && !beat.isEmpty, leftHandFingering = modelLeftHandFingering, alternateFrets }) {
     const entries = sourceEntries.filter(entry => entry.source.beat.voice.bar.staff.track === track);
     const latest = new Map();
     for (const entry of entries) {
@@ -297,7 +323,7 @@ function gameTrack(track, barStarts, tempoMap, meterMap, lengthBeats, sourceEntr
         }
         latest.set(entry.source, entry);
     }
-    const raw = entries.map((entry, index) => sourceNote(entry, index, leftHandFingering));
+    const raw = entries.map((entry, index) => sourceNote(entry, index, leftHandFingering, alternateFrets));
     const eventsByHead = new Map();
     for (const event of playedNotes) {
         if (!eventsByHead.has(event.occurrence)) eventsByHead.set(event.occurrence, []);
@@ -331,6 +357,7 @@ function gameTrack(track, barStarts, tempoMap, meterMap, lengthBeats, sourceEntr
             if (subIndex > 0) {
                 delete subdivision.left_hand_finger;
                 delete subdivision.left_hand_finger_source;
+                delete subdivision.left_hand_finger_placement;
             }
             notes.push(subdivision);
         }
@@ -388,15 +415,26 @@ function gameTrack(track, barStarts, tempoMap, meterMap, lengthBeats, sourceEntr
 
 // Keep the written bar order while using the actual practice targets (including
 // ornament subdivisions). Playback timing can swing or brush a notated chord.
-function scoreBars(track, playbackBars, game, { writtenSignatures = guitarProSignatures, writtenPitch, noteDurationTicks, writtenGrace }, sourceEntries) {
-    if (!game.playable) return [];
+function scoreBars(track, playbackBars, game, { writtenSignatures = guitarProSignatures, writtenPitch,
+    noteDurationTicks, writtenGrace, isHiddenRest = () => false }, sourceEntries) {
+    const primary = primaryStaff(game.staves);
+    if (!primary) return [];
+    // A saved empty fretted part still has a written staff in the editor.
+    // Keep its key, meter and rests without assigning it a practice target.
+    if (!game.playable) {
+        if (game.source_note_count !== 0 || game.percussion || primary.percussion ||
+            primary.string_count < 1 || primary.string_count > 8) return [];
+        if (track.staves.some(staff => staff.bars.some(bar =>
+            bar.voices.some(voice => voice.beats.some(beat => beat.notes.length > 0))))) return [];
+    }
     const firstPass = new Map();
     playbackBars.forEach(({ masterBar }, index) => {
         if (!firstPass.has(masterBar.index)) firstPass.set(masterBar.index, index);
     });
-    const notationStaff = track.staves[primaryStaff(game.staves).staff_id];
+    const notationStaff = track.staves[primary.staff_id];
     const written = track.score.masterBars.map(bar => ({
         number: bar.index + 1, length_beats: bar.calculateDuration(true) / PPQN,
+        ...(bar.isAnacrusis ? { pickup: true } : {}),
         numerator: bar.timeSignatureNumerator, denominator: bar.timeSignatureDenominator,
         repeat_start: bar.isRepeatStart, repeat_count: bar.repeatCount,
         alternate_endings: bar.alternateEndings, events: []
@@ -444,20 +482,33 @@ function scoreBars(track, playbackBars, game, { writtenSignatures = guitarProSig
             chords[barIndex].set(key, event);
             written[barIndex].events.push(event);
         }
+        // MusicXML supplies the actual printed mark (including hidden marks) separately.
+        const nativeBrush = !writtenPitch && !note.source_head_id && beat.notes.length > 1;
+        const nativeArpeggio = nativeBrush && (beat.brushType === ArpeggioUp || beat.brushType === ArpeggioDown);
+        const nativeStrum = nativeBrush && (beat.brushType === BrushDown || beat.brushType === BrushUp);
         event.notes.push({ note_index: noteIndex, midi: note.midi, string: note.string, fret: note.fret,
             pitch_required: note.pitch_required, techniques: note.techniques,
+            ...(source.guguAuthoredBend ? { bend_points: note.bend_points } : {}),
+            ...(nativeArpeggio ? { written_arpeggio: true } : {}),
+            ...(nativeStrum ? { written_strum: beat.brushType === BrushDown ? 'down' : 'up' } : {}),
             ...(note.left_hand_finger !== undefined ? { left_hand_finger: note.left_hand_finger,
                 left_hand_finger_source: note.left_hand_finger_source } : {}),
+            ...(note.left_hand_finger_placement ? { left_hand_finger_placement: note.left_hand_finger_placement } : {}),
             ...writtenPitch?.(source, note.midi),
             tie_in: source.isTieDestination, tie_out: source.isTieOrigin });
     }
     for (const [index, measure] of written.entries()) {
+        let hasHiddenRest = false;
         for (const staff of track.staves) {
             if (staff.isPercussion || !staff.tuning.length) continue;
             const bar = sourceStaves[index].get(staff.index) ?? staff.bars[index];
             for (const voice of bar?.voices ?? []) {
                 if (voice.isEmpty) continue;
                 for (const beat of voice.beats) {
+                    if (isHiddenRest(beat)) {
+                        hasHiddenRest = true;
+                        continue;
+                    }
                     if (!beat.isRest || beat.isEmpty) continue;
                     measure.events.push({ beat: beat.displayStart / PPQN, duration_beats: beat.displayDuration / PPQN,
                         ...rhythm(beat), voice: voice.index, staff: staff.index, notes: [] });
@@ -467,7 +518,10 @@ function scoreBars(track, playbackBars, game, { writtenSignatures = guitarProSig
         // A merged fretted part can outlast its primary staff.
         const notationBar = notationStaff.bars[index] ?? track.staves[measure.events[0]?.staff]?.bars[index];
         if (notationBar) Object.assign(measure, writtenSignatures(notationBar));
-        if (!measure.events.length) measure.events.push({ beat: 0, duration_beats: measure.length_beats, voice: 0, notes: [] });
+        if (!measure.events.length) {
+            if (hasHiddenRest) measure.hide_default_rest = true;
+            else measure.events.push({ beat: 0, duration_beats: measure.length_beats, voice: 0, notes: [] });
+        }
         measure.events.sort((a, b) => a.beat - b.beat || (b.grace_before || 0) - (a.grace_before || 0) || a.voice - b.voice);
     }
     return written;
@@ -540,6 +594,8 @@ export function convertScore(score, inputPath, outputDirectory, notation = {}) {
     const generator = new BoundedGenerator(score, new alphaTab.Settings(), handler);
     generator.noteDurationTicks = notation.noteDurationTicks ?? null;
     generator.letRingDurationTicks = notation.letRingDurationTicks ?? null;
+    generator.releaseDurationTicks = notation.releaseDurationTicks ?? null;
+    generator.performedDurationTicks = notation.performedDurationTicks ?? null;
     generator.generate();
     const bars = generator.tickLookup.masterBars;
     if (bars.length === 0) throw new Error('EMPTY_SCORE');
@@ -586,7 +642,7 @@ export function convertScore(score, inputPath, outputDirectory, notation = {}) {
     const lengthBeats = lengthTicks / PPQN;
     if (!Number.isFinite(lengthBeats) || lengthBeats <= 0) throw new Error('EMPTY_SCORE');
     const gameTracks = score.tracks.map(track => gameTrack(track, barStarts, tempoMap, meterMap, lengthBeats,
-        generator.sourceNotes, handler.playedNotes, notation.isWrittenRest, notation.leftHandFingering));
+        generator.sourceNotes, handler.playedNotes, notation));
     fs.mkdirSync(outputDirectory, { recursive: true });
     for (const track of score.tracks) {
         const game = gameTracks[track.index];

@@ -1,4 +1,6 @@
 extends VBoxContainer
+
+const Locale = preload("res://scripts/ui_locale.gd")
 ## Compact view of the shared input-learning model; the editor owns selection.
 var _model: RefCounted
 var _selected_id := ""
@@ -54,12 +56,12 @@ func _refresh() -> void:
 	if not is_equal_approx(%MarginValue.value, float(_model.margin_db)):
 		%MarginValue.set_value_no_signal(float(_model.margin_db))
 	if learning:
-		_set_label(%Floor, tr("请安静 · 剩余 %.1f 秒") % maxf(0, float(_model.remaining_s)))
+		_set_label(%Floor, Locale.message("请安静 · 剩余 %.1f 秒", maxf(0, float(_model.remaining_s))))
 	elif bool(_model.noise_floor_measured):
-		_set_label(%Floor, tr("底噪 %.1f dBFS") % float(_model.noise_floor_db))
+		_set_label(%Floor, Locale.message("底噪 %.1f dBFS", float(_model.noise_floor_db)))
 	else:
 		_set_label(%Floor, tr("底噪 — dBFS"))
-	_set_label(%Threshold, tr("实际门限 %.1f dBFS") % float(_model.effective_db) if bool(_model.capture_active) else tr("实际门限 — dBFS"))
+	_set_label(%Threshold, Locale.message("实际门限 %.1f dBFS", float(_model.effective_db)) if bool(_model.capture_active) else tr("实际门限 — dBFS"))
 
 
 func _set_label(label: Label, text: String) -> void:

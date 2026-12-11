@@ -1,0 +1,5019 @@
+# Gugu Grooven suomenkieliset tekstit.
+# Keep printf placeholders and their order when adding a translation.
+msgid ""
+msgstr ""
+"Project-Id-Version: Gugu Groove\n"
+"Language: fi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "editor.setup.pickup"
+msgstr "Kohotahti"
+
+msgid "editor.setup.pickup_hint"
+msgstr "Ensimmäisen tahdin pituus neljäsosanuotteina. Arvo 0 tarkoittaa täyttä tahtia."
+
+msgid "editor.setup.pickup_midi"
+msgstr "Säilytä kohotahti valitsemalla Guitar Pro tai MusicXML."
+
+msgid "editor.parts.action"
+msgstr "Poimi stemmat…"
+
+msgid "editor.parts.save"
+msgstr "Tallenna stemmat nimellä…"
+
+msgid "editor.parts.suffix"
+msgstr "Stemmat"
+
+msgid "editor.parts.saved"
+msgstr "Stemmat tallennettu"
+
+msgid "editor.parts.invalid"
+msgstr "MusicXML-tiedoston stemmoja tai niiden ryhmiä ei voitu yhdistää."
+
+msgid "editor.fingering.change_string"
+msgstr "Vaihda kieltä"
+
+msgid "editor.fingering.change_string_hint"
+msgstr "Valitse tabulatuurin harmaa nauhanumero, jos haluat soittaa saman sävelen toisella kielellä."
+
+msgid "editor.track.timeline_unsupported"
+msgstr "Raidan sävellajia tai tahtien kestoa ei voitu kopioida. Valitse kitaraosuus, jossa on tavanomainen sävellaji ja tahtilaji."
+
+msgid "乐谱预览"
+msgstr "Nuottien esikatselu"
+
+msgid "谱面显示"
+msgstr "Nuottinäkymä"
+
+msgid "显示方式"
+msgstr "Näyttötapa"
+
+msgid "仅六线谱"
+msgstr "Tabulatuuri"
+
+msgid "仅五线谱"
+msgstr "Nuottiviivasto"
+
+msgid "同时显示"
+msgstr "Tabulatuuri ja nuottiviivasto"
+
+msgid "接受曲谱默认设置"
+msgstr "Käytä kappaleen nuottiasetuksia"
+
+#. Gameplay display checkbox for the guitar fretboard to the left of the judgment line.
+msgid "notation.show_fretboard"
+msgstr "Näytä otelauta vasemmalla"
+
+msgid "隐藏五线谱弦色"
+msgstr "Piilota kielten värit nuottiviivastossa"
+
+msgid "曲谱未指定谱式时，使用这里选择的显示方式。"
+msgstr "Tätä asetusta käytetään, jos kappaleelle ei ole määritetty nuottinäkymää."
+
+msgid "上下顺序"
+msgstr "Järjestys"
+
+msgid "五线谱在上"
+msgstr "Nuottiviivasto ylhäällä"
+
+msgid "六线谱在上"
+msgstr "Tabulatuuri ylhäällä"
+
+msgid "音轨混音"
+msgstr "Raitamikseri"
+
+msgid "播放预览"
+msgstr "Kuuntele esikatselu"
+
+msgid "停止预览"
+msgstr "Pysäytä esikatselu"
+
+msgid "此处开始"
+msgstr "Toista tästä"
+
+msgid "试听当前混音"
+msgstr "Kuuntele miksausta"
+
+msgid "停止试听当前混音"
+msgstr "Pysäytä miksauksen toisto"
+
+msgid "全部恢复"
+msgstr "Palauta kaikki"
+
+msgid "全部选中"
+msgstr "Ota kaikki käyttöön"
+
+msgid "恢复默认"
+msgstr "Palauta oletus"
+
+msgid "全选联动"
+msgstr "Linkitä kaikki"
+
+msgid "恢复全部音轨默认音量 50%，保留音轨开关"
+msgstr "Palauta kaikkien raitojen äänenvoimakkuus 50 %:iin. Raitojen valinnat säilyvät."
+
+msgid "勾选全部音轨的联动，不改音量和开关"
+msgstr "Linkitä kaikki raidat. Voimakkuudet ja raitojen valinnat säilyvät."
+
+msgid "取消全选"
+msgstr "Poista kaikki valinnat"
+
+msgid "取消全部音轨的联动，不改音量和开关"
+msgstr "Poista kaikkien raitojen linkitys. Voimakkuudet ja raitojen valinnat säilyvät."
+
+msgid "选中全部音轨，音量保持不变"
+msgstr "Ota kaikki raidat käyttöön nykyisillä voimakkuuksilla."
+
+msgid "恢复音量为 50%，保留音轨开关"
+msgstr "Palauta voimakkuus 50 %:iin. Raidan valinta säilyy."
+
+msgid "试听此音轨"
+msgstr "Kuuntele raitaa"
+
+msgid "停止试听"
+msgstr "Lopeta kuuntelu"
+
+msgid "联动"
+msgstr "Linkitä"
+
+msgid "选中的音轨按相同比例调节；0% 音轨保持为 0%"
+msgstr "Linkitettyjen raitojen voimakkuus muuttuu samassa suhteessa. Mykistetty raita (0 %) pysyy mykistettynä."
+
+#. Short vertical tab in the Audio Lab for looking up guitar chord fingerings alongside live input recognition.
+msgid "audio_lab.chords"
+msgstr "Sointuotteet"
+
+#. Startup hint on the calibration tab when the Audio Lab was opened from a paused or completed session.
+msgid "audio_lab.calibration_finish_session"
+msgstr "Palaa takaisin ja lopeta nykyinen harjoitus ennen kalibroinnin aloittamista."
+
+msgid "和弦指法表"
+msgstr "Sointuotteet"
+
+msgid "上一页"
+msgstr "Edellinen sivu"
+
+msgid "下一页"
+msgstr "Seuraava sivu"
+
+msgid "缩小乐谱"
+msgstr "Pienennä nuotteja"
+
+msgid "放大乐谱"
+msgstr "Suurenna nuotteja"
+
+msgid "区分大小写，如 CM7 或 Cm7"
+msgstr "Kirjainkoolla on väliä, esim. CM7 ja Cm7"
+
+msgid "查找"
+msgstr "Hae"
+
+msgid "选择和弦"
+msgstr "Valitse sointu"
+
+msgid "根音"
+msgstr "Perussävel"
+
+msgid "没有找到这个和弦"
+msgstr "Sointua ei löytynyt"
+
+msgid "根音在"
+msgstr "Perussävel"
+
+msgid "第 %s 弦"
+msgid_plural "第 %s 弦"
+msgstr[0] "kielellä %s"
+msgstr[1] "kielillä %s"
+
+msgctxt "chord strings"
+msgid "、"
+msgstr ", "
+
+msgid "标准调弦 · O 空弦 · X 不弹"
+msgstr "Vakioviritys · O avoin kieli · X jätä soittamatta"
+
+msgid "双指捏合缩放，双指滑动浏览"
+msgstr "Lähennä nipistämällä ja selaa liu’uttamalla kahta sormea."
+
+msgid "此轨道没有可预览的乐谱"
+msgstr "Tällä raidalla ei ole esikatseltavia nuotteja"
+
+msgid "score_preview.expand"
+msgstr "Koko näytön esikatselu"
+
+msgid "score_preview.exit_fullscreen"
+msgstr "Poistu koko näytön esikatselusta"
+
+#. Full-screen score layout: one printed page across.
+msgid "score_preview.single_page"
+msgstr "Yksi sivu"
+
+#. Full-screen score layout: two printed pages side by side.
+msgid "score_preview.two_pages"
+msgstr "Kaksi sivua"
+
+msgid "界面风格"
+msgstr "Ulkoasu"
+
+msgid "界面语言"
+msgstr "Kieli"
+
+msgid "通用"
+msgstr "Yleiset"
+
+msgid "曲库"
+msgstr "Kappalekirjasto"
+
+msgid "音乐戏票"
+msgstr "Konserttilippu"
+
+msgid "黑胶弧幕"
+msgstr "Vinyylikaari"
+
+msgid "开放谱线"
+msgstr "Avoin nuottiviivasto"
+
+msgid "踏板铭牌"
+msgstr "Pedaalilauta"
+
+msgid "排练谱夹"
+msgstr "Nuottikansio"
+
+msgid "玻璃夹层"
+msgstr "Laminoitu lasi"
+
+msgid "室内导视"
+msgstr "Studio-opasteet"
+
+msgid "字体名称"
+msgstr "Fontti"
+
+msgid "留空使用默认字体"
+msgstr "Jätä tyhjäksi, jos haluat käyttää oletusfonttia"
+
+msgid "应用字体"
+msgstr "Ota fontti käyttöön"
+
+msgid "文字颜色"
+msgstr "Tekstin väri"
+
+msgid "强调颜色"
+msgstr "Korostusväri"
+
+msgid "面板颜色"
+msgstr "Paneelin väri"
+
+msgid "恢复默认颜色"
+msgstr "Palauta värit"
+
+msgid " · %d 个文件无法读取"
+msgstr " · %d tiedostoa ei voitu lukea"
+
+msgid " · 通道 %d"
+msgstr " · Kanava %d"
+
+msgid "%.1f BPM%s · %d/4 拍 · %d 个音符\n约 %d 秒 · %.1f 小节"
+msgstr "%.1f BPM%s · %d/4 · %d nuottia\nNoin %d s · %.1f tahtia"
+
+msgid "%d 分"
+msgstr "%d p"
+
+msgid "%d 小节"
+msgstr "Tahti %d"
+
+msgid "%d 连击"
+msgstr "Putki %d"
+
+msgid "%d 采样点 · %.2f ms"
+msgstr "%d näytettä · %.2f ms"
+
+msgid "%d 首 MIDI 曲目"
+msgstr "MIDI-kappaleita: %d"
+
+msgid "%d 首 MIDI 曲目%s"
+msgstr "MIDI-kappaleita: %d%s"
+
+msgid "%d弦"
+msgstr "Kieli %d"
+
+msgid "%d弦 · "
+msgstr "Kieli %d · "
+
+msgid "%d弦 · %s"
+msgstr "Kieli %d · %s"
+
+msgid "%s    命中 %d / 漏弹 %d / 音高不符 %d"
+msgstr "%s    Osumat %d / Ohi %d / Väärä sävel %d"
+
+msgid "%s    得分 %d · 连击 %d · 命中 %d / 漏弹 %d"
+msgstr "%s    Pisteet %d · Putki %d · Osumat %d / Ohi %d"
+
+msgid "%s 不支持请求的 %s Hz，将按设备实际采样率分析。"
+msgstr "Laite %s ei tue taajuutta %s Hz. Analyysi käyttää laitteen todellista näytteenottotaajuutta."
+
+msgid "%s 实际使用 %s 帧缓冲。"
+msgstr "Laitteen %s puskurissa on %s näytettä kanavaa kohti."
+
+msgid "%s 实际采样率 %s Hz。"
+msgstr "Laitteen %s näytteenottotaajuus on %s Hz."
+
+msgid "%s 已断开、采样率或缓冲被更改，或未提供输入。采集已停止，请刷新设备后重试。"
+msgstr "Laitteen %s yhteys katkesi, asetukset vaihtuivat tai signaali katosi. Päivitä laitelista ja käynnistä tulo uudelleen."
+
+msgid "%s 拒绝更改采样率（%s），将读取实际值。"
+msgstr "Laite %s kieltäytyi vaihtamasta näytteenottotaajuutta (%s). Käytetään laitteen ilmoittamaa arvoa."
+
+msgid "%s 采样率切换未确认，将读取实际值。"
+msgstr "Laite %s ei vahvistanut taajuuden vaihtoa. Käytetään laitteen ilmoittamaa arvoa."
+
+msgid "%s%s\n%d 条可用旋律轨"
+msgstr "%s%s\nSoitettavia melodiaraitoja: %d"
+
+msgid "%s：%s"
+msgstr "%s: %s"
+
+msgid "0 分"
+msgstr "0 p"
+
+msgid "0 连击"
+msgstr "Putki 0"
+
+msgid "1 弦 E4"
+msgstr "1 · E4"
+
+msgid "1024 · 高音"
+msgstr "1024 · Korkeat sävelet"
+
+msgid "2 弦 B3"
+msgstr "2 · B3"
+
+msgid "2048 · 均衡"
+msgstr "2048 · Tasapainoinen"
+
+msgid "3 弦 G3"
+msgstr "3 · G3"
+
+msgid "4 弦 D3"
+msgstr "4 · D3"
+
+msgid "4096 · 稳定"
+msgstr "4096 · Vakaa"
+
+msgid "4弦 · 设置"
+msgstr "Kieli 4 · Asetukset"
+
+msgid "5 弦 A2"
+msgstr "5 · A2"
+
+msgid "6 弦 E2"
+msgstr "6 · E2"
+
+msgid "60 BPM · 4/4 · 每小节固定一根空弦 · 一弦 → 六弦"
+msgstr "60 BPM · 4/4 · Yksi avoin kieli tahdissa · Kielet 1 → 6"
+
+msgid "A · 吉他声卡（默认）"
+msgstr "A · Kitaran äänikortti (oletus)"
+
+msgid "A 和 B 不能选择同一设备的同一通道；单设备测试请关闭 B。"
+msgstr "A ja B käyttävät samaa kanavaa. Jos testaat vain yhtä laitetta, poista B käytöstä."
+
+msgid "B · 电脑麦克风"
+msgstr "B · Tietokoneen mikrofoni"
+
+msgid "B 比 A %s %.1f ms · %d 次拨弦"
+msgstr "B on %s kuin A, ero %.1f ms · %d näppäisyä"
+
+msgid "End of Track 事件长度无效。"
+msgstr "MIDI-tiedoston End of Track -tapahtuman pituus on virheellinen."
+
+msgid "Gugu Groove"
+msgstr "Gugu Groove"
+
+msgid "MIDI 可变长度数值超过四字节。"
+msgstr "MIDI-tiedoston vaihtuvapituinen arvo ylittää neljä tavua."
+
+msgid "MIDI 文件头长度无效。"
+msgstr "MIDI-tiedoston otsakkeen pituus on virheellinen."
+
+msgid "MIDI 每四分音符的 tick 数不能为零。"
+msgstr "MIDI-tiedostossa on oltava vähintään yksi aikayksikkö neljäsosanuottia kohti."
+
+msgid "MIDI 通道事件的数据字节无效。"
+msgstr "MIDI-kanavatapahtuma sisältää virheellisen datatavun."
+
+msgid "MIDI 速度不能为零。"
+msgstr "MIDI-tiedoston tempo ei voi olla nolla."
+
+msgid "MIDI 音轨数量与文件类型不符。"
+msgstr "MIDI-tiedoston raitamäärä ei vastaa tiedostotyyppiä."
+
+msgid "PERFECT · GOOD · EARLY 偏早 · LATE 偏晚 · MISS"
+msgstr "PERFECT · GOOD · EARLY · LATE · MISS"
+
+msgid "Set Tempo 事件长度必须为三字节。"
+msgstr "MIDI-tiedoston Set Tempo -tapahtuman on oltava kolmen tavun pituinen."
+
+msgid "Time Signature 事件长度必须为四字节。"
+msgstr "MIDI-tiedoston Time Signature -tapahtuman on oltava neljän tavun pituinen."
+
+msgid "‹ 返回上一页"
+msgstr "‹ Takaisin"
+
+msgid "‹ 返回上一页 · 4弦"
+msgstr "‹ Takaisin · Kieli 4"
+
+msgid "一弦空弦 E4 · %s · 第 %d / 2 小节"
+msgstr "Avoin 1. kieli E4 · %s · Tahti %d / 2"
+
+msgid "不是标准 MIDI 文件（缺少 MThd 文件头）。"
+msgstr "Tiedosto ei ole tavallinen MIDI-tiedosto (MThd-otsake puuttuu)."
+
+msgid "中文"
+msgstr "中文"
+
+msgid "事件数量过多，请拆分曲谱。"
+msgstr "Tapahtumia on liikaa. Jaa nuotit pienempiin tiedostoihin."
+
+msgid "事件无效"
+msgstr "Virheellinen tapahtuma"
+
+msgid "仅一弦空弦 E4"
+msgstr "Vain avoin 1. kieli · E4"
+
+msgid "仅支持同步的 MIDI Type 0 / Type 1，暂不支持 Type 2。"
+msgstr "Peli tukee synkronisia MIDI-tiedostoja (tyypit 0 ja 1). Vie tiedosto uudelleen jommassakummassa muodossa."
+
+msgid "仪表数据发送失败，采集已停止。请检查本机通信或重启游戏。"
+msgstr "Mittaustietojen lähetys epäonnistui ja tulo pysähtyi. Tarkista paikallinen yhteys tai käynnistä peli uudelleen."
+
+msgid "低于开启线"
+msgstr "Avausrajan alapuolella"
+
+msgid "余量 +"
+msgstr "Marginaali +"
+
+msgid "停止采集"
+msgstr "Pysäytä tulo"
+
+msgid "八分音符"
+msgstr "Kahdeksasosanuotit"
+
+msgid "准备中…"
+msgstr "Valmistellaan…"
+
+msgid "准备开始"
+msgstr "Valmiina aloittamaan"
+
+msgid "判定宽容度（近似）"
+msgstr "Ajoitusvara (arvio)"
+
+msgid "判定宽容度"
+msgstr "Ajoitusvara"
+
+msgid "严格"
+msgstr "Tiukka"
+
+msgid "标准"
+msgstr "Normaali"
+
+msgid "宽松"
+msgstr "Väljä"
+
+msgid "自定义"
+msgstr "Mukautettu"
+
+msgid "谱面滚动"
+msgstr "Nuottien vieritys"
+
+msgid "固定速度"
+msgstr "Tasainen nopeus"
+
+msgid "自适应缩放"
+msgstr "Mukautuva nuottiväli"
+
+msgid "数值越大越宽松，下一局生效。\nPERFECT ±%.0f ms，GOOD ±%.0f ms，最外层 ±%.0f ms。"
+msgstr "Suurempi arvo antaa enemmän ajoitusvaraa seuraavalla soittokerralla.\nPERFECT ±%.0f ms, GOOD ±%.0f ms, uloin raja ±%.0f ms."
+
+msgid "刷新设备"
+msgstr "Päivitä laitelista"
+
+msgid "包含不支持的系统状态 0x%02X。"
+msgstr "MIDI-tiedoston järjestelmätilaa 0x%02X ei tueta."
+
+msgid "包含标准调弦 0–12 品以外的音高（MIDI %d）；不会自动移调。"
+msgstr "Sävel (MIDI %d) on vakiovirityksen nauhavälin 0–12 ulkopuolella. Peli ei transponoi sitä."
+
+msgid "单音识别延迟 %.1f ms"
+msgstr "Sävelen tunnistusviive %.1f ms"
+
+msgid "单音识别延迟 — ms"
+msgstr "Sävelen tunnistusviive — ms"
+
+msgid "可重新开始，或返回上一页选择曲目。"
+msgstr "Aloita uudelleen tai palaa kappalevalintaan."
+
+msgid "合成演示正在运行 · 未测量硬件"
+msgstr "Testisignaali käynnissä · Laitteistoa ei mitata"
+
+msgid "合成演示：B 比 A 晚 25 ms，所有结果来自生成的测试信号，未测量硬件。"
+msgstr "Testisignaali: B tulee 25 ms A:n jälkeen. Tulokset kuvaavat testisignaalia. Laitteistoa ei mitata."
+
+msgid "同步跟拍平均偏差 %+.1f ms · %d 次有效拨弦"
+msgstr "Keskimääräinen poikkeama tahdista %+.1f ms · %d kelvollista näppäisyä"
+
+msgid "周期性不足"
+msgstr "Jaksollisuus liian heikko"
+
+msgid "和弦 %s"
+msgstr "Sointu %s"
+
+msgid "和弦候选 %s"
+msgstr "Mahdollinen sointu %s"
+
+msgid "候选不唯一 · 分析窗 %.0f ms"
+msgstr "Useita sointuehdokkaita · Analyysi-ikkuna %.0f ms"
+
+msgid "和弦 —"
+msgstr "Sointu —"
+
+msgid "和弦使用较长的分析窗；这是窗口时长，不是实测识别延迟。频谱匹配分数也不是准确率。"
+msgstr "Sointutunnistus käyttää pidempää analyysi-ikkunaa. Lukema kertoo ikkunan pituuden. Spektrin vastaavuuspisteet kuvaavat äänisignaalin samankaltaisuutta."
+
+msgid "和弦识别默认开启"
+msgstr "Sointutunnistus käytössä"
+
+msgid "和弦识别默认开启 · 等待输入"
+msgstr "Sointutunnistus käytössä · Odotetaan signaalia"
+
+msgid "噪声门设置与当前输入数量不一致。"
+msgstr "Kohinaportin asetukset eivät vastaa käytössä olevien tulojen määrää."
+
+msgid "噪声门限或自动余量无效。"
+msgstr "Kohinaportin kynnys tai automaattinen marginaali on virheellinen."
+
+msgid "四分音符"
+msgstr "Neljäsosanuotit"
+
+msgid "四拍预备使用设定的节拍器音量。关闭此开关后，演奏中只显示节拍灯。"
+msgstr "Neljän iskun alkulaskenta kuuluu aina. Ilman metronomia näet soiton aikana vain iskuvalot."
+
+msgid "存在没有 Note Off 的音符，请重新导出完整 MIDI。"
+msgstr "Nuotilta puuttuu Note Off -tapahtuma. Vie koko MIDI-tiedosto uudelleen."
+
+msgid "存在零时长音符，请在 MIDI 中设置音符结束时间。"
+msgstr "Nuotin kesto on nolla. Aseta nuotille päättymisaika ja vie MIDI-tiedosto uudelleen."
+
+msgid "实验性识别 · 分析窗 %.0f ms"
+msgstr "Kokeellinen tunnistus · Analyysi-ikkuna %.0f ms"
+
+msgid "小星星"
+msgstr "Tuiki, tuiki tähtönen"
+
+msgid "尚未采集"
+msgstr "Tulo pysäytetty"
+
+msgid "尾音识别中"
+msgstr "Tunnistetaan sointihäntää"
+
+msgid "已应用游戏校准：%+.1f ms"
+msgstr "Pelin kalibrointi käytössä: %+.1f ms"
+
+msgid "已应用延迟补偿"
+msgstr "Viivekorjaus käytössä"
+
+msgid "已应用（%+.1f ms）"
+msgstr "Käytössä (%+.1f ms)"
+
+msgid "已暂停"
+msgstr "Tauolla"
+
+msgid "应用校准"
+msgstr "Käytä kalibrointia"
+
+msgid "应用延迟补偿"
+msgstr "Käytä viivekorjausta"
+
+msgid "应用校准（%+.1f ms）· 3弦"
+msgstr "Käytä korjausta (%+.1f ms) · Kieli 3"
+
+msgid "应用校准（等待有效结果）"
+msgstr "Odotetaan kalibrointitulosta"
+
+msgid "底噪 %.1f · 开启 %.1f · 尾音关闭 %.1f dBFS"
+msgstr "Pohjakohina %.1f · Avaus %.1f · Sulku %.1f dBFS"
+
+msgid "延迟校准 · 一弦空弦"
+msgstr "Viiveen kalibrointi · Avoin 1. kieli"
+
+msgid "延迟补偿"
+msgstr "Viivekorjaus"
+
+msgid "延迟补偿 %+.1f ms"
+msgstr "Viivekorjaus %+.1f ms"
+
+msgid "延迟补偿 — ms"
+msgstr "Viivekorjaus — ms"
+
+msgid "开启"
+msgstr "Auki"
+
+msgid "开启 %.1f · 尾音关闭 %.1f dBFS · 底噪尚未校准"
+msgstr "Avaus %.1f · Sulku %.1f dBFS · Pohjakohinaa ei ole mitattu"
+
+msgid "当前 %.1f dBFS · %s\n实际缓冲 %d 采样点 / %.2f ms"
+msgstr "Taso %.1f dBFS · %s\nPuskuri %d näytettä / %.2f ms"
+
+msgid "当前原生采集模块支持 macOS 和 Windows。Godot 界面和组件源码可以复用到其他平台。"
+msgstr "Äänituloa voi käyttää macOS:ssä ja Windowsissa."
+
+msgid "当前输入尚未应用游戏校准"
+msgstr "Tälle tulolle ei ole käytössä viivekorjausta"
+
+msgid "当前延迟补偿：%+.1f ms"
+msgstr "Viivekorjaus: %+.1f ms"
+
+msgid "当前延迟补偿：未设置"
+msgstr "Viivekorjausta ei ole asetettu"
+
+msgid "得分 %d / %d · 最高连击 %d"
+msgstr "Pisteet %d / %d · Pisin putki %d"
+
+msgid "得分 %d / %d · 最高连击 %d\n输入设置已更改，本轮将重新开始。"
+msgstr "Pisteet %d / %d · Pisin putki %d\nTuloasetukset muuttuivat. Soitto alkaa alusta."
+
+msgid "得分 %d · 连击 %d"
+msgstr "Pisteet %d · Putki %d"
+
+msgid "所选输入设备已断开或通道无效，请刷新设备。"
+msgstr "Valittu laite ei ole käytettävissä tai kanava puuttuu. Päivitä laitelista."
+
+msgid "打开曲谱文件夹"
+msgstr "Avaa nuottikansio"
+
+msgid "把 .mid / .midi 放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
+msgstr "Lisää .mid- tai .midi-tiedostot songs-kansioon. Voit käyttää alikansioita. Valitse kappale, tarkista tiedot ja aloita soitto."
+
+msgid "按音符上的品位跟弹，音符头到线时拨弦"
+msgstr "Katso nauhan numero nuotista. Näppää, kun nuotin alku osuu viivalle."
+
+msgid "操作等待超时。请完成系统麦克风权限提示后重试。"
+msgstr "Yhteyden avaaminen kesti liian kauan. Vastaa järjestelmän mikrofonilupapyyntöön ja yritä uudelleen."
+
+msgid "文件截断，事件或区块长度超出文件。"
+msgstr "Tiedosto on katkennut kesken tapahtuman tai lohkon."
+
+msgid "文件无法打开。"
+msgstr "Tiedostoa ei saatu auki."
+
+msgid "新音低于开启线"
+msgstr "Uusi sävel alittaa avausrajan"
+
+msgid "旋律"
+msgstr "Melodia"
+
+msgid "无法创建本机通信端口。"
+msgstr "Paikallista tiedonsiirtoporttia ei voitu luoda."
+
+msgid "无法打开 %s 的通道 %s（Core Audio %s）。请检查权限、连接和设备占用。"
+msgstr "Laitteen %s kanavaa %s ei saatu auki (Core Audio %s). Tarkista käyttöoikeudet, kytkentä ja laitteen varaus."
+
+msgid "无法演奏此轨道"
+msgstr "Raitaa ei voi soittaa"
+
+msgid "无法绑定本机通信端口。"
+msgstr "Paikallinen tiedonsiirtoportti ei ole käytettävissä."
+
+msgid "无法解析"
+msgstr "Ei voitu lukea"
+
+msgid "无法读取曲谱文件夹："
+msgstr "Nuottikansiota ei voitu lukea: "
+
+msgid "早"
+msgstr "aikaisemmin"
+
+msgid "晚"
+msgstr "myöhemmin"
+
+msgid "暂不支持 SMPTE 时间码，请导出为 PPQN 拍点格式。"
+msgstr "SMPTE-aikakoodia ei tueta. Vie tiedosto PPQN-aikaruudukossa."
+
+msgid "暂不支持中途变拍号，请导出固定的 3/4 或 4/4 拍曲谱。"
+msgstr "Tahtilaji vaihtuu kesken kappaleen. Vie nuotit niin, että tahtilaji on koko ajan 3/4 tai 4/4."
+
+msgid "暂停 · 空格"
+msgstr "Tauko · Välilyönti"
+
+msgid "暂只支持固定的 3/4 或 4/4 拍曲谱。"
+msgstr "Vie nuotit kiinteässä 3/4- tai 4/4-tahtilajissa."
+
+msgid "曲目信息"
+msgstr "Kappaleen tiedot"
+
+msgid "曲谱无法开始，请返回选曲检查旋律轨。"
+msgstr "Soitto ei käynnistynyt. Palaa kappalevalintaan ja tarkista melodiaraita."
+
+msgid "未知命令。"
+msgstr "Tuntematon komento."
+
+msgid "未知设备"
+msgstr "Tuntematon laite"
+
+msgid "本机通信端口无法打开（%s）。"
+msgstr "Paikallista tiedonsiirtoporttia ei saatu auki (%s)."
+
+msgid "本次运行已清除校准，但保存失败。"
+msgstr "Viivekorjaus poistettiin tältä pelikerralta. Muutosta ei voitu tallentaa."
+
+msgid "本轮时钟未同步，请重新校准后应用。"
+msgstr "Kelloja ei saatu synkronoitua. Kalibroi uudelleen ennen korjauksen käyttöönottoa."
+
+msgid "本轮没有有效命中，请点击“重新校准”再试。"
+msgstr "Kelvollisia osumia ei saatu. Valitse Kalibroi uudelleen."
+
+msgid "标准调弦 E A D G B E · 自动分配 0–12 品\n四拍视觉预备后跟弹；已应用的输入校准继续生效。当前只读谱和判定，保持静音。"
+msgstr "Vakioviritys E A D G B E · Nauhat 0–12 valitaan automaattisesti\nAloita neljän iskun alkulaskennan jälkeen. Nykyinen viivekorjaus on käytössä. MIDI-säestys on mykistetty."
+
+msgid "校准完成 · 四小节"
+msgstr "Kalibrointi valmis · Neljä tahtia"
+
+msgid "校准已在本次运行中应用，但保存失败；重启后需重新应用。"
+msgstr "Viivekorjaus on käytössä tällä pelikerralla. Tallennus epäonnistui, joten ota korjaus käyttöön uudelleen käynnistyksen jälkeen."
+
+msgid "校准顺序：两小节四分音符 → 两小节八分音符"
+msgstr "Kalibrointi: kaksi tahtia neljäsosanuotteja → kaksi tahtia kahdeksasosanuotteja"
+
+msgid "欢乐颂 · 慢速换把练习（0–12品）"
+msgstr "Oodi ilolle · Hidas asemanvaihto (nauhat 0–12)"
+
+msgid "正在停止采集…"
+msgstr "Pysäytetään tuloa…"
+
+msgid "正在准备输入…"
+msgstr "Valmistellaan äänituloa…"
+
+msgid "正在同时分析输入"
+msgstr "Analysoidaan molempia tuloja"
+
+msgid "正在打开设备 · 首次使用请允许麦克风权限…"
+msgstr "Avataan äänilaitetta · Salli mikrofonin käyttö ensimmäisellä kerralla…"
+
+msgid "正在校准底噪"
+msgstr "Mitataan pohjakohinaa"
+
+msgid "正在生成测试信号…"
+msgstr "Luodaan testisignaalia…"
+
+msgid "正在等待麦克风权限，请先完成系统提示。"
+msgstr "Odotetaan mikrofonilupaa. Vastaa järjestelmän lupapyyntöön."
+
+msgid "正在识别"
+msgstr "Tunnistetaan säveltä"
+
+msgid "正在连接本机音频引擎…"
+msgstr "Yhdistetään äänimoottoriin…"
+
+msgid "此音轨含同时起奏的不同音高（和弦）；当前测试只判定单音，请选择旋律音轨。"
+msgstr "Raidalla soi useita säveliä yhtä aikaa. Valitse tätä testiä varten yksisävelinen melodiaraita."
+
+msgid "每弦 4 个四分音符，一小节换弦"
+msgstr "Neljä neljäsosanuottia kullakin kielellä. Vaihda kieltä tahdin vaihtuessa."
+
+msgid "每弦弹四拍，一小节换下一根弦"
+msgstr "Soita kullakin kielellä neljä iskua ja vaihda seuraavaan."
+
+msgid "每通道采样点数（Samples）。设备实际采用值见采集时的输入提示。"
+msgstr "Näytteitä kanavaa kohti. Todellinen puskurikoko näkyy, kun tulo on käytössä."
+
+msgid "没有旋律音轨（空文件或只有打击乐通道）。"
+msgstr "Melodiaraitaa ei löytynyt. Tiedosto on tyhjä tai sisältää vain lyömäsoittimia."
+
+msgid "音频实验室"
+msgstr "Työkalut"
+
+msgid "无法打开音频实验室。"
+msgstr "Työkaluja ei saatu auki."
+
+msgid "清除当前输入的游戏校准"
+msgstr "Poista tämän tulon viivekorjaus"
+
+msgid "清除当前延迟补偿"
+msgstr "Poista viivekorjaus"
+
+msgid "清除校准"
+msgstr "Poista kalibrointi"
+
+msgid "游戏 / 校准使用"
+msgstr "Pelin ja kalibroinnin tulo"
+
+msgid "游戏校准：已应用当前输入"
+msgstr "Viivekorjaus käytössä tällä tulolla"
+
+msgid "游戏校准：未应用"
+msgstr "Viivekorjaus ei ole käytössä"
+
+msgid "演奏完成"
+msgstr "Soitto valmis"
+
+msgid "演奏完成 · %d 分 · 最高连击 %d"
+msgstr "Soitto valmis · %d p · Pisin putki %d"
+
+msgid "演奏手感"
+msgstr "Soittotuntuma"
+
+msgid "演奏轨道"
+msgstr "Soitettava raita"
+
+msgid "用本轮同步输入的平均偏差修正游戏判定。正数抵消偏晚，负数抵消偏早。"
+msgstr "Pelin ajoitus korjataan synkronoidun tulon keskiarvolla. Plus kompensoi myöhästymistä, miinus aikaista soittoa."
+
+msgid "界面语言 / Language"
+msgstr "Kieli"
+
+msgid "启动采集并校准"
+msgstr "Käynnistä tulo ja kalibroi"
+
+msgid "空弦练习\n60 BPM · 每弦一小节 · 一弦 → 六弦"
+msgstr "Avointen kielten harjoitus\n60 BPM · Tahti per kieli · Kielet 1 → 6"
+
+msgid "空弦跟弹"
+msgstr "Avoimet kielet"
+
+msgid "第 %d / %d 小节 · %s"
+msgstr "Tahti %d / %d · %s"
+
+msgid "第 %d 弦空弦 · %s · 每小节四拍"
+msgstr "Avoin kieli %d · %s · Neljä iskua tahdissa"
+
+msgid "等待两个输入收到同一次拨弦。"
+msgstr "Odotetaan samaa näppäisyä molemmista tuloista."
+
+msgid "等待设备"
+msgstr "Odotetaan laitetta"
+
+msgid "等待输入"
+msgstr "Odotetaan signaalia"
+
+msgid "— dBFS"
+msgstr "— dBFS"
+
+msgid "%.1f dBFS"
+msgstr "%.1f dBFS"
+
+msgid "结束"
+msgstr "Loppu"
+
+msgid "绝对门限，越接近 0 越严格。−3 dBFS 会挡住大多数麦克风琴声；这不是音量。"
+msgstr "Mitä lähempänä nollaa kynnys on, sitä voimakkaampi signaali tarvitaan portin avaamiseen. −3 dBFS sulkee pois enimmän osan mikrofonin kautta tulevasta kitaran äänestä. Säädä äänenvoimakkuutta omasta säätimestään."
+
+msgid "缺少音频引擎。请先运行 scripts/build_native.sh，再重新打开项目。"
+msgstr "Äänimoottori puuttuu. Suorita scripts/build_native.sh ja avaa projekti uudelleen."
+
+msgid "自动开启线 = 底噪 + 余量；尾音使用较低关闭线。"
+msgstr "Automaattinen avausraja on pohjakohina ja marginaali yhteen laskettuna. Portti sulkeutuu alemmalla tasolla, jotta sävel saa soida."
+
+msgid "自动识别底噪（安静 2 秒）"
+msgstr "Mittaa pohjakohina (2 s hiljaisuutta)"
+
+msgid "节拍器音量"
+msgstr "Metronomin voimakkuus"
+
+msgid "菜单提示音量"
+msgstr "Valikkoäänten voimakkuus"
+
+msgid "节拍器声音"
+msgstr "Metronomin ääni"
+
+msgid "本音偏差 %+.1f ms"
+msgstr "Sävelen ajoituspoikkeama %+.1f ms"
+
+msgid "本音偏差 — ms"
+msgstr "Sävelen ajoituspoikkeama — ms"
+
+msgid "补偿 %+.1f ms；按设备、通道、采样率、缓冲和识别窗口分别保存。"
+msgstr "Korjaus %+.1f ms tallennetaan erikseen kullekin laitteelle, kanavalle, näytteenottotaajuudelle, puskurikoolle ja analyysi-ikkunalle."
+
+msgid "让两个输入同时收到同一次拨弦。"
+msgstr "Anna molempien tulojen vastaanottaa sama näppäisy."
+
+msgid "设备在初始化时断开，请重新连接。"
+msgstr "Laitteen yhteys katkesi käynnistettäessä. Kytke laite uudelleen."
+
+msgid "延迟补偿已应用，但保存失败；重启后需重新填写。"
+msgstr "Viivekorjaus on käytössä tällä pelikerralla. Tallennus epäonnistui. Syötä arvo uudelleen seuraavalla kerralla."
+
+msgid "设置"
+msgstr "Asetukset"
+
+msgid "识别中位数 %.1f ms"
+msgstr "Tunnistusviiveen mediaani %.1f ms"
+
+msgid "识别延迟 %.1f ms"
+msgstr "Tunnistusviive %.1f ms"
+
+msgid "识别延迟 — ms"
+msgstr "Tunnistusviive — ms"
+
+msgid "识别延迟：起音块可用到首个稳定音高判定；节奏偏差另按该起音块的时间和谱面拍点比较。两者都不是物理端到端声卡延迟。"
+msgstr "Tunnistusviive on aika siitä, kun aluke on analysoitavissa, ensimmäiseen vakaaseen sävelhavaintoon. Ajoituspoikkeama vertaa aluketta nuotin paikkaan tahdissa. Äänilaitteen fyysinen kokonaisviive mitataan erikseen."
+
+msgid "识别窗口"
+msgstr "Analyysi-ikkuna"
+
+msgid "请先完成系统麦克风权限提示，再停止或重新开始。"
+msgstr "Vastaa järjestelmän mikrofonilupapyyntöön ennen pysäytystä tai uudelleenkäynnistystä."
+
+msgid "请先选择有效的输入设备。"
+msgstr "Valitse ensin käytettävissä oleva äänitulolaite."
+
+msgid "请在设置中选择输入 A 和输入 B。"
+msgstr "Valitse asetuksista tulot A ja B."
+
+msgid "请安静 2 秒，正在识别两路底噪…"
+msgstr "Ole hiljaa 2 sekuntia, kun peli mittaa molempien tulojen pohjakohinaa…"
+
+msgid "越大越宽松，重新开始后生效。此数值是试手感用的近似窗口。"
+msgstr "Suurempi arvo antaa enemmän ajoitusvaraa. Muutos tulee voimaan, kun aloitat alusta. Arvot ovat arvioita soittotuntuman kokeiluun."
+
+msgid "跟拍偏差包含人的演奏误差，单独显示识别耗时；点击“应用校准”后用于当前输入的游戏判定。"
+msgstr "Ajoituspoikkeamaan vaikuttaa myös oma soitto. Tunnistusviive näkyy erikseen. Ota korjaus käyttöön, jos haluat käyttää tulosta tällä tulolla."
+
+msgid "输入 %s · %s"
+msgstr "Tulo %s · %s"
+
+msgid "输入 A"
+msgstr "Tulo A"
+
+msgid "输入 A · 吉他声卡"
+msgstr "Tulo A · Kitaran äänikortti"
+
+msgid "输入 A/B 当前是同一设备通道。请连接 Spark MINI USB，或在设置中选择两路不同输入。"
+msgstr "A ja B käyttävät samaa kanavaa. Kytke Spark MINI USB tai valitse asetuksista kaksi eri tuloa."
+
+msgid "输入 B"
+msgstr "Tulo B"
+
+msgid "输入 B · 麦克风"
+msgstr "Tulo B · Mikrofoni"
+
+msgid "输入 —"
+msgstr "Tulo —"
+
+msgid "输入参数无效。"
+msgstr "Äänitulon asetukset ovat virheelliset."
+
+msgid "输入噪声门参数无效。"
+msgstr "Äänitulon kohinaportin asetukset ovat virheelliset."
+
+msgid "输入时间差  B − A"
+msgstr "Tulojen aikaero B − A"
+
+msgid "输入设置"
+msgstr "Tuloasetukset"
+
+msgid "输入设置已更改，本轮将重新开始。"
+msgstr "Tuloasetukset muuttuivat. Soitto alkaa alusta."
+
+msgid "近似窗口：PERFECT ±%.0f ms，GOOD ±%.0f ms，最外层接受 ±%.0f ms。不是 Rocksmith 官方判定数据。"
+msgstr "Arvioidut rajat: PERFECT ±%.0f ms, GOOD ±%.0f ms, uloin raja ±%.0f ms. Arvot eivät perustu Rocksmithin julkaisemiin tietoihin."
+
+msgid "返回上一页"
+msgstr "Takaisin"
+
+msgid "%s\n%d 条可用旋律轨"
+msgstr "%s\nSoitettavia melodiaraitoja: %d"
+
+msgid "%.2f Hz · %+.0f 音分"
+msgstr "%.2f Hz · %+.0f senttiä"
+
+msgid "%.2f Hz · %+.1f 音分"
+msgstr "%.2f Hz · %+.1f senttiä"
+
+msgid "返回主菜单"
+msgstr "Päävalikko"
+
+msgid "这个文件没有可用旋律轨。"
+msgstr "Tiedostossa ei ole soitettavaa melodiaa."
+
+msgid "选择曲谱"
+msgstr "Valitse kappale"
+
+msgid "通道 %d"
+msgstr "Kanava %d"
+
+msgid "通道 1"
+msgstr "Kanava 1"
+
+msgid "遇到没有前置状态的 running status 数据。"
+msgstr "MIDI-tiedoston running status -datasta puuttuu edeltävä tilatavu."
+
+msgid "采样率"
+msgstr "Näytteenottotaajuus"
+
+msgid "采集已停止 · 保留本次结果供导出"
+msgstr "Tulo pysäytetty · Tulokset voi vielä viedä"
+
+msgid "重新开始"
+msgstr "Aloita alusta"
+
+msgid "重新开始 · 空格 / 3弦"
+msgstr "Aloita alusta · Välilyönti / kieli 3"
+
+msgid "重新校准"
+msgstr "Kalibroi uudelleen"
+
+msgid "重新校准此输入"
+msgstr "Kalibroi tämä tulo uudelleen"
+
+msgid "重新计数"
+msgstr "Nollaa mittaukset"
+
+msgid "音轨 %d"
+msgstr "Raita %d"
+
+msgid "音轨 %d 缺少 MTrk 区块。"
+msgstr "Raidalta %d puuttuu MTrk-lohko."
+
+msgid "音轨 %d：%s"
+msgstr "Raita %d: %s"
+
+msgid "音频引擎尚未连接。"
+msgstr "Yhteys äänimoottoriin puuttuu."
+
+msgid "音频引擎已就绪 · 尚未开启输入"
+msgstr "Äänimoottori valmiina · Tulo pois käytöstä"
+
+msgid "音频引擎无响应。请检查是否已构建，或重新打开游戏。"
+msgstr "Äänimoottori ei vastaa. Tarkista asennus tai avaa peli uudelleen."
+
+msgid "音频引擎未能启动，请重新构建原生模块。"
+msgstr "Äänimoottori ei käynnistynyt. Käännä natiivimoduuli uudelleen."
+
+msgid "音频引擎连接中断。请重新打开游戏。"
+msgstr "Yhteys äänimoottoriin katkesi. Avaa peli uudelleen."
+
+msgid "音频引擎错误。"
+msgstr "Äänimoottorin virhe."
+
+msgid "吉他输入设备读取失败，采集已停止。请重新打开游戏。"
+msgstr "Kitaratuloa ei voitu lukea. Avaa peli uudelleen."
+
+msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
+msgstr "Kitaratulon signaalissa tai ajoituksessa havaittiin katkos. Avaa peli uudelleen."
+
+msgid "音频缓冲"
+msgstr "Puskurikoko"
+
+msgid "预备  %d / 4"
+msgstr "Alkulaskenta %d / 4"
+
+msgid "麦克风访问未获允许。请到 系统设置 → 隐私与安全性 → 麦克风，允许 Gugu Groove（开发运行时可能显示 Godot 或终端），然后重新打开游戏。"
+msgstr "Mikrofonin käyttö estetty. Salli pääsy kohdassa Järjestelmäasetukset → Tietosuoja ja suojaus → Mikrofoni. Kehitystilassa sovellus voi näkyä nimellä Godot tai Pääte. Avaa peli uudelleen."
+
+msgid "（含变速）"
+msgstr " (tempo vaihtuu)"
+
+msgid "（暂不支持）"
+msgstr " (ei tuettu)"
+
+msgid "%s · 有效 %d / 24 · 漏弹 %d"
+msgstr "%s · Kelvolliset %d / 24 · Ohi %d"
+
+msgid "5弦 · 调音器"
+msgstr "Kieli 5 · Viritysmittari"
+
+msgid "仅在延迟校准时保存声卡原始输入、识别与判定事件。暂停或离开时结束录音。"
+msgstr "Kalibroinnissa tallennetaan äänikortin raakasignaali sekä tunnistus- ja arviointitapahtumat. Tauko tai poistuminen päättää oton."
+
+msgid "偏低"
+msgstr "Liian matala"
+
+msgid "偏高"
+msgstr "Liian korkea"
+
+msgid "允许保存校准录音"
+msgstr "Salli kalibroinnin äänitys"
+
+msgid "开发录音"
+msgstr "Kehitysäänitykset"
+
+msgid "退出游戏？"
+msgstr "Lopetetaanko peli?"
+
+msgid "录音命令未收到确认，请重新开始。"
+msgstr "Äänityskomennolle ei saatu kuittausta. Aloita soitto alusta."
+
+msgid "录音命令发送失败（%s）。"
+msgstr "Äänityskomentoa ei voitu lähettää (%s)."
+
+msgid "本机命令发送失败（%s）。"
+msgstr "Paikallista komentoa ei voitu lähettää (%s)."
+
+msgid "指定录音尚未启动或已不存在。"
+msgstr "Äänitys ei ole käynnissä tai se on jo päättynyt."
+
+msgid "recording.developer.auto"
+msgstr "Tallenna kappaleet ja kalibroinnit automaattisesti"
+
+msgid "recording.developer.hint"
+msgstr "Tallentaa kappaleiden ja kalibrointien raakasyötteen, nuotit ja tunnistuslokin. Voit analysoida tallenteen tarvittaessa."
+
+msgid "默认关闭。开启后，录音文件保留供复查。"
+msgstr "Oletuksena pois käytöstä. Kun äänitys on käytössä, tiedostot jäävät tarkistettaviksi."
+
+msgid "recording.analysis.action"
+msgstr "Analysoi tallenne"
+
+msgid "recording.analysis.choose"
+msgstr "Valitse diagnostiikkatallenteen kansio"
+
+msgid "recording.analysis.requested"
+msgstr "Analyysi alkaa, kun peli on joutilaana."
+
+msgid "recording.analysis.unavailable"
+msgstr "Valitse päättynyt diagnostiikkatallenne."
+
+msgid "recording.archive.ready"
+msgstr "Diagnostiikkatallenne arkistoitu."
+
+msgid "recording.archive.incomplete"
+msgstr "Tallenne on puutteellinen. Olemassa olevat tiedostot säilytettiin."
+
+msgid "recording.archive.codec_unavailable"
+msgstr "Zstandardia ei löytynyt. Alkuperäinen tallenne on yhä tällä laitteella."
+
+msgid "recording.archive.pending"
+msgstr "Arkistointi odottaa. Alkuperäinen tallenne on yhä tällä laitteella."
+
+msgid "分析未完成，请检查录音文件夹"
+msgstr "Analyysi jäi kesken. Tarkista äänityskansio."
+
+msgid "参考音 A4 = 440 Hz"
+msgstr "Vertailusävel A4 = 440 Hz"
+
+msgid "合成吉他 · A"
+msgstr "Synteettinen kitara · A"
+
+msgid "合成麦克风 · B（+25 ms）"
+msgstr "Synteettinen mikrofoni · B (+25 ms)"
+
+msgid "吉他指法与 MIDI 音高不一致，无法按指定弦位演奏。"
+msgstr "Kielestä ja nauhasta saatava sävel ei vastaa MIDI-säveltä."
+
+msgid "吉他指法标记必须紧接同拍点、同通道的 Note On。"
+msgstr "Kitaran kieli- ja nauhamerkintää täytyy seurata Note On samalla MIDI-aikahetkellä ja samalla kanavalla."
+
+msgid "吉他指法标记无效：需要 GIL1、通道、弦号和 0–12 品。"
+msgstr "Virheellinen kieli- ja nauhamerkintä. Tarkista GIL1, kanava, kieli ja nauha (0–12)."
+
+msgid "同一通道的吉他指法标记重复，缺少对应的 Note On。"
+msgstr "Samalla kanavalla on useita kieli- ja nauhamerkintöjä ilman vastaavaa Note On -tapahtumaa."
+
+msgid "均值 %+.1f ms"
+msgstr "Keskiarvo %+.1f ms"
+
+msgid "均值 — ms"
+msgstr "Keskiarvo — ms"
+
+msgid "已应用校准"
+msgstr "Kalibrointi käytössä"
+
+msgid "已忽略旧录音的停止请求。"
+msgstr "Aiemman äänityksen pysäytyspyyntö ohitettiin."
+
+msgid "已有诊断录音正在进行。"
+msgstr "Diagnostiikkaäänitys on jo käynnissä."
+
+msgid "应用校准 · 3弦"
+msgstr "Käytä kalibrointia · Kieli 3"
+
+msgid "当前输入"
+msgstr "Nykyinen tulo"
+
+msgid "录音已保存，正在分析…"
+msgstr "Äänitys tallennettu. Analysoidaan…"
+
+msgid "录音已保存：%s"
+msgstr "Äänitys tallennettu: %s"
+
+msgid "录音未保存：%s"
+msgstr "Äänitystä ei tallennettu: %s"
+
+msgid "录音路径或实际采样率无效。"
+msgstr "Äänityksen tallennuspolku tai käytössä oleva näytteenottotaajuus on virheellinen."
+
+msgid "录音默认关闭"
+msgstr "Äänitys oletuksena pois käytöstä"
+
+msgid "打开录音文件夹"
+msgstr "Avaa äänityskansio"
+
+msgid "无法创建判定诊断文件"
+msgstr "Arviointilokia ei voitu luoda"
+
+msgid "无法创建录音文件夹"
+msgstr "Äänityskansiota ei voitu luoda"
+
+msgid "无法创建录音文件，或同名文件已存在。"
+msgstr "Äänitystiedostoa ei voitu luoda tai samanniminen tiedosto on jo olemassa."
+
+msgid "无法创建录音诊断文件，或同名文件已存在。"
+msgstr "Äänityslokia ei voitu luoda tai samanniminen tiedosto on jo olemassa."
+
+msgid "本次 %+.1f ms"
+msgstr "Viimeisin %+.1f ms"
+
+msgid "本次 — ms"
+msgstr "Viimeisin — ms"
+
+msgid "校准诊断"
+msgstr "Kalibrointidiagnostiikka"
+
+msgid "正在保存诊断录音…"
+msgstr "Tallennetaan diagnostiikkaäänitystä…"
+
+msgid "正在准备诊断录音…"
+msgstr "Valmistellaan diagnostiikkaäänitystä…"
+
+msgid "爬格子 · 全指板（1–12品）"
+msgstr "Kromaattinen harjoitus · Koko otelauta (nauhat 1–12)"
+
+msgid "爬格子 · 1–12把位往返"
+msgstr "Kromaattinen harjoitus · Asemat 1–12 edestakaisin"
+
+msgid "爬格子 · 1234组合（1–12把位）"
+msgstr "Kromaattinen harjoitus · Sormijärjestys 1234 (asemat 1–12)"
+
+msgid "吉他指法标记无效：需要 GIL1、通道、弦号和 0–15 品。"
+msgstr "Virheellinen kieli- ja nauhamerkintä. Tarkista GIL1, kanava, kieli ja nauha (0–15)."
+
+msgid "空弦练习"
+msgstr "Avointen kielten harjoitus"
+
+msgid "空弦练习\n24 个音符 · 6 小节 · 一弦 → 六弦"
+msgstr "Avointen kielten harjoitus\n24 nuottia · 6 tahtia · Kielet 1 → 6"
+
+msgid "标准调弦 E A D G B E · 四拍预备"
+msgstr "Vakioviritys E A D G B E · Neljän iskun alkulaskenta"
+
+msgid "等待拨弦"
+msgstr "Näppää kieltä"
+
+msgid "识别 %.1f ms"
+msgstr "Tunnistus %.1f ms"
+
+msgid "识别 — ms"
+msgstr "Tunnistus — ms"
+
+msgid "诊断已生成：%s"
+msgstr "Diagnostiikka valmis: %s"
+
+msgid "诊断录音中"
+msgstr "Diagnostiikkaäänitys käynnissä"
+
+msgid "诊断录音超过 WAV 文件大小限制。"
+msgstr "Diagnostiikkaäänitys ylittää WAV-tiedoston kokorajan."
+
+msgid "请先开启输入，再开始诊断录音。"
+msgstr "Käynnistä äänitulo ennen diagnostiikkaäänitystä."
+
+msgid "请在设置中选择输入设备。"
+msgstr "Valitse äänitulolaite asetuksista."
+
+msgid "请安静 2 秒，正在识别底噪…"
+msgstr "Ole hiljaa 2 sekuntia, kun peli mittaa pohjakohinaa…"
+
+msgid "吉他输入过大，容易破音。请调低吉他音量或声卡输入增益。"
+msgstr "Kitaran signaali on lähellä leikkautumista. Pienennä kitaran äänenvoimakkuutta tai äänikortin tulovahvistusta."
+
+msgid "调音器"
+msgstr "Viritysmittari"
+
+msgid "打开新手引导"
+msgstr "Avaa aloitusopas"
+
+msgid "新手引导 · %d/%d"
+msgstr "Opas · %d/%d"
+
+msgid "跳过引导"
+msgstr "Ohita opas"
+
+msgid "4弦 · 上一步"
+msgstr "Kieli 4 · Edellinen"
+
+msgid "6弦 · %s"
+msgstr "Kieli 6 · %s"
+
+msgid "一弦最细，六弦最粗。弹第 6 弦空弦，或点击下一步。"
+msgstr "Kieli 1 on ohuin ja kieli 6 paksuin. Näppää avoin kuudes kieli tai valitse Seuraava."
+
+msgid "用琴弦操作"
+msgstr "Ohjaa peliä kitaralla"
+
+msgid "吉他接好并启动采集后，带圈数字的按钮都能用琴弦操作。圈里的数字就是弦号，弹对应的空弦就等于点这个按钮。"
+msgstr "Kun äänitulo on käynnissä, painikkeen ympyröity numero kertoo, mitä kieltä käytetään. Näppää kyseistä avointa kieltä."
+
+msgid "试一试：不按琴品，拨最粗的第 6 弦，就能进入调音器。"
+msgstr "Kokeile: näppää paksuinta eli kuudetta kieltä painamatta sitä otelautaa vasten. Viritysmittari avautuu."
+
+msgid "自行选歌"
+msgstr "Selaa kappaleita"
+
+msgid "下一步"
+msgstr "Seuraava"
+
+msgid "完成引导"
+msgstr "Valmis"
+
+msgid "接入设备"
+msgstr "Kytke laitteet"
+
+msgid "音频设备设置"
+msgstr "Äänilaitteen asetukset"
+
+msgid "正在等待声卡连接…"
+msgstr "Odotetaan äänikorttia…"
+
+msgid "选择声卡。列表里还没有时，点「刷新设备」。"
+msgstr "Valitse äänikortti. Jos se ei näy, valitse Päivitä laitelista."
+
+msgid "请把声卡接到电脑，并把吉他接到声卡。连接成功后会自动进入下一步。"
+msgstr "Kytke äänikortti tietokoneeseen ja kitara äänikorttiin. Opas jatkuu, kun äänitulo toimii."
+
+msgid "声卡已连接：%s"
+msgstr "Yhdistetty: %s"
+
+msgid "弹一弦空弦，观察音高偏高还是偏低。"
+msgstr "Näppää ohuinta kieltä avoimena. Katso, onko sävel liian korkea vai liian matala."
+
+msgid "创建玩家档案"
+msgstr "Luo pelaajaprofiili"
+
+msgid "点首页左上角的加号，建立自己的玩家档案。档案会记录你的练习和成绩。"
+msgstr "Luo oma profiili vasemman yläkulman pluspainikkeella. Profiiliin tallentuvat harjoitukset ja tulokset."
+
+msgid "创建档案"
+msgstr "Luo profiili"
+
+msgid "可以点选一首曲谱，或用一弦选下一首、二弦选上一首、三弦确认。"
+msgstr "Valitse kappale hiirellä. Voit myös vaihtaa kappaletta kielillä 1 ja 2 ja vahvistaa valinnan kielellä 3."
+
+msgid "准备跟弹"
+msgstr "Valmistaudu soittamaan"
+
+msgid "普通演奏：跟着节拍走。"
+msgstr "Tavallinen soitto: seuraa tahtia."
+
+msgid "等待模式：弹对才继续。"
+msgstr "Odotustila: nuotit etenevät, kun soitat oikean sävelen."
+
+msgid "小节循环：反复练习指定小节。"
+msgstr "Tahtien toisto: harjoittele valitsemiasi tahteja."
+
+msgid "点「开始跟弹」或弹三弦试弹。"
+msgstr "Valitse Aloita soitto tai näppää kolmatta kieltä."
+
+msgid "点开始校准或弹三弦。跟着节拍弹一弦空弦，结束后可应用建议补偿值。"
+msgstr "Valitse Aloita kalibrointi tai näppää kolmatta kieltä. Soita sitten avointa ensimmäistä kieltä tahdissa. Lopuksi voit ottaa ehdotetun viivekorjauksen käyttöön."
+
+msgid "查看音高、和弦和识别耗时。打开「吉他声音」，拖入效果器，就能试听音色。"
+msgstr "Katso tunnistetut sävelet, soinnut ja tunnistusviive. Laita Kitaran ääni päälle ja vedä efektejä pedaalilaudalle, niin kuulet niiden vaikutuksen."
+
+msgid "通用：音量、语言、主题和曲库。"
+msgstr "Yleiset: voimakkuudet, kieli, ulkoasu ja kappalekirjasto."
+
+msgid "音频设备：输入、输出和采样率。"
+msgstr "Äänilaitteet: tulot, lähdöt ja näytteenottotaajuus."
+
+msgid "游戏：谱面、节拍器、判定和新手引导。"
+msgstr "Peli: nuottinäkymä, metronomi, ajoitus ja aloitusopas."
+
+msgid "高级：延迟补偿、识别参数和开发录音。"
+msgstr "Lisäasetukset: viivekorjaus, analyysi ja kehitysäänitykset."
+
+msgid "关于：评分系统、制作人员和素材来源。"
+msgstr "Tietoja: pisteytys, tekijät ja aineistot."
+
+msgid "输入设备"
+msgstr "Äänitulolaite"
+
+msgid "重新校准 · 5弦"
+msgstr "Kalibroi uudelleen · Kieli 5"
+
+msgid "音准正确"
+msgstr "Vireessä"
+
+msgid "识别到的音 —"
+msgstr "Tunnistetut sävelet —"
+
+msgid "识别到的音 %s"
+msgstr "Tunnistetut sävelet %s"
+
+msgid "判定评分"
+msgstr "Osumapisteet"
+
+msgid "全 Good = 100%；Perfect 可超过 100%。"
+msgstr "Kaikki Good = 100 %. Perfect-osumilla tulos voi ylittää 100 %."
+
+msgid "%.1f%%"
+msgstr "%.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 %.1f%%"
+msgstr "Osumat %.1f%% · Pidetyt sävelet %.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 —"
+msgstr "Osumat %.1f%% · Pidetyt sävelet —"
+
+msgid "命中率 %.1f%% · 延音完成率 —\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Osumat %.1f%% · Pidetyt sävelet —\nSoittotekniikat %d / %d · %d bonuspistettä"
+
+msgid "命中率 — · 延音完成率 —"
+msgstr "Osumat — · Pidetyt sävelet —"
+
+msgid "曲目进度"
+msgstr "Kappaleen eteneminen"
+
+msgid "演奏评分"
+msgstr "Soittoarvio"
+
+msgid "当前演奏评分"
+msgstr "Tämänhetkinen soittoarvio"
+
+msgid "截至暂停位置，按已到达的音符和延音计算。"
+msgstr "Mukana ovat taukokohtaan mennessä saavutetut nuotit ja niiden kestot."
+
+msgid "全 Good、延音完整且技巧全部完成 = 100%；Perfect 可超过 100%。"
+msgstr "Kaikki Good, täydet kestot ja kaikki tekniikat = 100 %. Perfect-osumilla tulos voi ylittää 100 %."
+
+msgid "错音"
+msgstr "WRONG"
+
+msgid "音高不符"
+msgstr "Väärä sävelkorkeus"
+
+msgid "尚未读取设备采样率，请刷新设备。"
+msgstr "Näytteenottotaajuutta ei ole saatu laitteelta. Päivitä laitelista."
+
+msgid "%d 采样点"
+msgstr "%d näytettä"
+
+msgid "声音输出设备"
+msgstr "Äänentoistolaite"
+
+msgid "刷新输出设备"
+msgstr "Päivitä toistolaitteet"
+
+msgid "系统默认输出"
+msgstr "Järjestelmän oletuslähtö"
+
+msgid "输出设备已切换，但设置保存失败。"
+msgstr "Toistolaite vaihtui, mutta asetusta ei voitu tallentaa."
+
+msgid "无法读取输出设备设置，暂用系统默认。"
+msgstr "Toistolaitteen asetuksia ei voitu lukea. Käytössä on järjestelmän oletus."
+
+msgid "所选输出设备不可用，暂用系统默认：%s"
+msgstr "Valittu toistolaite ei ole käytettävissä. Käytössä on oletuslaite: %s"
+
+msgid "无法使用所选输出设备，暂用系统默认：%s"
+msgstr "Valittua toistolaitetta ei saatu auki. Käytössä on oletuslaite: %s"
+
+msgid "校准完成"
+msgstr "Kalibrointi valmis"
+
+msgid "建议总补偿"
+msgstr "Suositeltu viivekorjaus"
+
+msgid "原补偿 %+.1f ms · 剩余偏差 %+.1f ms"
+msgstr "Aiempi korjaus %+.1f ms · Jäljellä oleva poikkeama %+.1f ms"
+
+msgid "原补偿 %+.1f ms · 剩余偏差 — ms"
+msgstr "Aiempi korjaus %+.1f ms · Jäljellä oleva poikkeama — ms"
+
+msgid "最近未补偿偏差 %+.1f ms"
+msgstr "Viimeisin poikkeama ennen korjausta %+.1f ms"
+
+msgid "最近未补偿偏差 — ms"
+msgstr "Viimeisin poikkeama ennen korjausta — ms"
+
+msgid "本音剩余 %+.1f ms"
+msgstr "Sävelen poikkeama korjauksen jälkeen %+.1f ms"
+
+msgid "本音剩余 — ms"
+msgstr "Sävelen poikkeama korjauksen jälkeen — ms"
+
+msgid "总补偿 %+.1f ms"
+msgstr "Kokonaiskorjaus %+.1f ms"
+
+msgid "总补偿 — ms"
+msgstr "Kokonaiskorjaus — ms"
+
+msgid "平均跟拍偏差 %+.1f ms"
+msgstr "Ajoituspoikkeaman keskiarvo %+.1f ms"
+
+msgid "平均跟拍偏差 — ms"
+msgstr "Ajoituspoikkeaman keskiarvo — ms"
+
+msgid "最近有效偏差 %+.1f ms"
+msgstr "Viimeisin kelvollinen poikkeama %+.1f ms"
+
+msgid "最近有效偏差 — ms"
+msgstr "Viimeisin kelvollinen poikkeama — ms"
+
+msgid "识别耗时中位数 %.1f ms"
+msgstr "Tunnistusajan mediaani %.1f ms"
+
+msgid "识别耗时中位数 — ms"
+msgstr "Tunnistusajan mediaani — ms"
+
+msgid "有效样本 %d / %d"
+msgstr "Kelvolliset mittaukset %d / %d"
+
+msgid "平均跟拍偏差"
+msgstr "Ajoituspoikkeaman keskiarvo"
+
+msgid "当前输入或分析模式参数无效。"
+msgstr "Tulo- tai analyysiasetukset ovat virheelliset."
+
+msgid "伴奏音轨"
+msgstr "Säestysraidat"
+
+msgid "小星星 · 多轨示例"
+msgstr "Tuiki, tuiki tähtönen · Moniraitaesimerkki"
+
+msgid "吉他旋律"
+msgstr "Kitaramelodia"
+
+msgid "和弦伴奏"
+msgstr "Sointusäestys"
+
+msgid "贝斯伴奏"
+msgstr "Bassosäestys"
+
+msgid "音轨音量"
+msgstr "Raidan voimakkuus"
+
+msgid "音频伴奏"
+msgstr "Äänitiedostosäestys"
+
+msgid "音频文件"
+msgstr "Äänitiedosto"
+
+msgid "无法保存伴奏关联。"
+msgstr "Säestystiedoston kytkentää ei voitu tallentaa."
+
+msgid "伴奏已就绪"
+msgstr "Säestys valmis"
+
+msgid "正在准备伴奏，首次可能需要一点时间…"
+msgstr "Valmistellaan säestystä. Ensimmäinen kerta voi kestää hetken…"
+
+msgid "无法启动伴奏准备程序，请检查 Python 和 C 编译器配置。"
+msgstr "Säestyksen valmistelu ei käynnistynyt. Tarkista Python ja C-kääntäjä."
+
+msgid "伴奏准备失败，请检查本地组件和曲谱文件。"
+msgstr "Säestyksen valmistelu epäonnistui. Tarkista asennus ja nuottitiedosto."
+
+msgid "把 MIDI 或 Guitar Pro 曲谱放进 songs 文件夹；也可以每首歌建一个子文件夹。选择曲目后查看信息，再开始。"
+msgstr "Lisää MIDI- tai Guitar Pro -tiedostot songs-kansioon. Voit käyttää alikansioita. Valitse kappale ja tarkista tiedot ennen soittoa."
+
+msgid "%d 首曲目%s"
+msgstr "Kappaleita: %d%s"
+
+msgid "目录层级过深："
+msgstr "Kansioita on liian monta sisäkkäin: "
+
+msgid "此音轨有多个谱表，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Raidalla on useita nuottiviivastoja. Voit kuunnella sen säestyksenä."
+
+msgid "打击乐音轨仅用于伴奏。"
+msgstr "Lyömäsoitinraita on käytettävissä säestyksenä."
+
+msgid "此音轨使用非标准六弦调弦、变调夹或移调，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Viritystä, capoa tai transponointia ei tueta tällä raidalla pelattaessa. Raita toimii säestyksenä."
+
+msgid "此音轨含重复小节记号，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Raita sisältää tahtien toistomerkkejä, joita peli ei voi arvioida. Raita toimii säestyksenä."
+
+msgid "此音轨没有可用的吉他弦品信息，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Raidalta puuttuvat kieli- ja nauhatiedot. Raita toimii säestyksenä."
+
+msgid "此音轨超出当前六弦、0–15 品范围，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Raita ylittää pelin kuuden kielen tai 0–15 nauhan alueen. Raita toimii säestyksenä."
+
+msgid "此音轨含尚未支持判定的吉他技巧；伴奏仍可播放。"
+msgstr "Raita sisältää soittotekniikoita, joita peli ei vielä arvioi. Raita toimii säestyksenä."
+
+msgid "此音轨使用变拍或非 3/4、4/4 拍，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Raita vaihtaa tahtilajia tai käyttää tahtilajia, jota peli ei tue. Raita toimii säestyksenä."
+
+msgid "此音轨包含和弦或重叠多音，暂不支持游戏判定；伴奏仍可播放。"
+msgstr "Tällä raidalla on sointuja tai päällekkäisiä nuotteja, joita peli ei voi arvioida. Raita toimii säestyksenä."
+
+msgid "此音轨没有可演奏的音符。"
+msgstr "Raidalla ei ole soitettavia nuotteja."
+
+msgid "不支持此 Guitar Pro 文件扩展名。"
+msgstr "Tätä Guitar Pro -tiedostopäätettä ei tueta."
+
+msgid "文件超过 16 MB，请拆分曲谱。"
+msgstr "Tiedosto on yli 16 Mt. Jaa nuotit pienempiin tiedostoihin."
+
+msgid "尚未安装 Guitar Pro 导入组件，请按项目说明安装本地依赖。"
+msgstr "Guitar Pro -tuonti puuttuu. Asenna riippuvuudet projektin ohjeen mukaan."
+
+msgid "未找到 Node.js，请安装 Node.js 或设置 GUGU_GROOVE_NODE。"
+msgstr "Node.js puuttuu. Asenna Node.js tai aseta GUGU_GROOVE_NODE."
+
+msgid "Guitar Pro 曲谱无法解析，文件可能损坏或版本不受支持。"
+msgstr "Guitar Pro -tiedostoa ei voitu lukea. Vie kappale uudelleen tuetussa muodossa."
+
+msgid "Guitar Pro 导入未生成有效曲谱。"
+msgstr "Guitar Pro -tuonnista ei saatu kelvollisia nuotteja."
+
+msgid "原声大钢琴"
+msgstr "Akustinen flyygeli"
+
+msgid "明亮钢琴"
+msgstr "Kirkas akustinen piano"
+
+msgid "电声大钢琴"
+msgstr "Sähköflyygeli"
+
+msgid "酒吧钢琴"
+msgstr "Honky tonk -piano"
+
+msgid "电钢琴一"
+msgstr "Sähköpiano 1"
+
+msgid "电钢琴二"
+msgstr "Sähköpiano 2"
+
+msgid "羽管键琴"
+msgstr "Cembalo"
+
+msgid "击弦古钢琴"
+msgstr "Klavinetti"
+
+msgid "钢片琴"
+msgstr "Celesta"
+
+msgid "钟琴"
+msgstr "Kellopeli"
+
+msgid "八音盒"
+msgstr "Soittorasia"
+
+msgid "颤音琴"
+msgstr "Vibrafoni"
+
+msgid "马林巴"
+msgstr "Marimba"
+
+msgid "木琴"
+msgstr "Ksylofoni"
+
+msgid "管钟"
+msgstr "Putkikellot"
+
+msgid "扬琴"
+msgstr "Dulcimer"
+
+msgid "拉杆风琴"
+msgstr "Vetoäänikerta-urut"
+
+msgid "打击式风琴"
+msgstr "Perkussiiviset urut"
+
+msgid "摇滚风琴"
+msgstr "Rock-urut"
+
+msgid "管风琴"
+msgstr "Kirkkourut"
+
+msgid "簧风琴"
+msgstr "Harmoni"
+
+msgid "手风琴"
+msgstr "Harmonikka"
+
+msgid "口琴"
+msgstr "Huuliharppu"
+
+msgid "探戈手风琴"
+msgstr "Tangoharmonikka"
+
+msgid "吉他"
+msgstr "Kitara"
+
+msgid "原声吉他"
+msgstr "Akustinen kitara"
+
+msgid "电吉他"
+msgstr "Sähkökitara"
+
+msgid "主奏吉他"
+msgstr "Soolokitara"
+
+msgid "节奏吉他"
+msgstr "Komppikitara"
+
+msgid "钢琴"
+msgstr "Piano"
+
+msgid "贝斯"
+msgstr "Basso"
+
+msgid "尼龙弦原声吉他"
+msgstr "Nailonkielinen akustinen kitara"
+
+msgid "钢弦原声吉他"
+msgstr "Teräskielinen akustinen kitara"
+
+msgid "爵士电吉他"
+msgstr "Jazzkitara"
+
+msgid "清音电吉他"
+msgstr "Puhdas sähkökitara"
+
+msgid "闷音电吉他"
+msgstr "Vaimennettu sähkökitara"
+
+msgid "过载电吉他"
+msgstr "Sähkökitara (overdrive)"
+
+msgid "失真电吉他"
+msgstr "Särökitara"
+
+msgid "吉他泛音"
+msgstr "Kitaran huiluäänet"
+
+msgid "原声贝斯"
+msgstr "Akustinen basso"
+
+msgid "指弹电贝斯"
+msgstr "Sormin soitettu sähköbasso"
+
+msgid "拨片电贝斯"
+msgstr "Plektralla soitettu sähköbasso"
+
+msgid "无品贝斯"
+msgstr "Nauhaton basso"
+
+msgid "击弦贝斯一"
+msgstr "Slap-basso 1"
+
+msgid "击弦贝斯二"
+msgstr "Slap-basso 2"
+
+msgid "合成贝斯一"
+msgstr "Syntikkabasso 1"
+
+msgid "合成贝斯二"
+msgstr "Syntikkabasso 2"
+
+msgid "小提琴"
+msgstr "Viulu"
+
+msgid "中提琴"
+msgstr "Alttoviulu"
+
+msgid "大提琴"
+msgstr "Sello"
+
+msgid "低音提琴"
+msgstr "Kontrabasso"
+
+msgid "颤音弦乐"
+msgstr "Tremolojouset"
+
+msgid "拨奏弦乐"
+msgstr "Pizzicatojouset"
+
+msgid "竖琴"
+msgstr "Orkesteriharppu"
+
+msgid "定音鼓"
+msgstr "Patarummut"
+
+msgid "弦乐合奏一"
+msgstr "Jousiyhtye 1"
+
+msgid "弦乐合奏二"
+msgstr "Jousiyhtye 2"
+
+msgid "合成弦乐一"
+msgstr "Syntikkajouset 1"
+
+msgid "合成弦乐二"
+msgstr "Syntikkajouset 2"
+
+msgid "合唱人声"
+msgstr "Kuoro (aa)"
+
+msgid "柔声人声"
+msgstr "Lauluääni (uu)"
+
+msgid "合成人声"
+msgstr "Syntetisoitu lauluääni"
+
+msgid "管弦乐打击"
+msgstr "Orkesteri-isku"
+
+msgid "小号"
+msgstr "Trumpetti"
+
+msgid "长号"
+msgstr "Pasuuna"
+
+msgid "大号"
+msgstr "Tuuba"
+
+msgid "弱音小号"
+msgstr "Sordiinotrumpetti"
+
+msgid "圆号"
+msgstr "Käyrätorvi"
+
+msgid "铜管合奏"
+msgstr "Vaskipuhaltimet"
+
+msgid "合成铜管一"
+msgstr "Syntikkavasket 1"
+
+msgid "合成铜管二"
+msgstr "Syntikkavasket 2"
+
+msgid "高音萨克斯"
+msgstr "Sopraanosaksofoni"
+
+msgid "中音萨克斯"
+msgstr "Alttosaksofoni"
+
+msgid "次中音萨克斯"
+msgstr "Tenorisaksofoni"
+
+msgid "上低音萨克斯"
+msgstr "Baritonisaksofoni"
+
+msgid "双簧管"
+msgstr "Oboe"
+
+msgid "英国管"
+msgstr "Englannintorvi"
+
+msgid "巴松管"
+msgstr "Fagotti"
+
+msgid "单簧管"
+msgstr "Klarinetti"
+
+msgid "短笛"
+msgstr "Pikkolohuilu"
+
+msgid "长笛"
+msgstr "Huilu"
+
+msgid "竖笛"
+msgstr "Nokkahuilu"
+
+msgid "排箫"
+msgstr "Panhuilu"
+
+msgid "吹瓶音"
+msgstr "Pullon puhallusääni"
+
+msgid "尺八"
+msgstr "Shakuhachi"
+
+msgid "哨笛"
+msgstr "Vihellys"
+
+msgid "陶笛"
+msgstr "Okariina"
+
+msgid "方波主奏合成器"
+msgstr "Kanttiaaltolead"
+
+msgid "锯齿波主奏合成器"
+msgstr "Sahalaitalead"
+
+msgid "汽笛主奏合成器"
+msgstr "Höyryurut (lead)"
+
+msgid "吹管主奏合成器"
+msgstr "Puhallusääni (lead)"
+
+msgid "弦乐主奏合成器"
+msgstr "Charang (lead)"
+
+msgid "人声主奏合成器"
+msgstr "Lauluääni (lead)"
+
+msgid "五度主奏合成器"
+msgstr "Kvintit (lead)"
+
+msgid "低音与主奏合成器"
+msgstr "Basso ja lead"
+
+msgid "新时代铺底合成器"
+msgstr "New age (pad)"
+
+msgid "温暖铺底合成器"
+msgstr "Lämmin pad"
+
+msgid "复音铺底合成器"
+msgstr "Polyfoninen pad"
+
+msgid "合唱铺底合成器"
+msgstr "Kuoropad"
+
+msgid "弓弦铺底合成器"
+msgstr "Jousipad"
+
+msgid "金属铺底合成器"
+msgstr "Metallinen pad"
+
+msgid "光环铺底合成器"
+msgstr "Halo (pad)"
+
+msgid "扫频铺底合成器"
+msgstr "Pyyhkäisy (pad)"
+
+msgid "雨滴音效"
+msgstr "Sade (FX)"
+
+msgid "原声音效"
+msgstr "Elokuvamusiikki (FX)"
+
+msgid "水晶音效"
+msgstr "Kristalli (FX)"
+
+msgid "氛围音效"
+msgstr "Tunnelma (FX)"
+
+msgid "明亮音效"
+msgstr "Kirkkaus (FX)"
+
+msgid "精灵音效"
+msgstr "Menninkäiset (FX)"
+
+msgid "回声音效"
+msgstr "Kaiut (FX)"
+
+msgid "科幻音效"
+msgstr "Scifi (FX)"
+
+msgid "西塔琴"
+msgstr "Sitar"
+
+msgid "班卓琴"
+msgstr "Banjo"
+
+msgid "三味线"
+msgstr "Shamisen"
+
+msgid "日本筝"
+msgstr "Koto"
+
+msgid "卡林巴"
+msgstr "Kalimba"
+
+msgid "风笛"
+msgstr "Säkkipilli"
+
+msgid "民乐小提琴"
+msgstr "Kansanviulu"
+
+msgid "唢呐"
+msgstr "Shehnai"
+
+msgid "叮当铃"
+msgstr "Helisevä kello"
+
+msgid "阿果果钟"
+msgstr "Agogo"
+
+msgid "钢鼓"
+msgstr "Teräsrummut"
+
+msgid "木鱼"
+msgstr "Puupalikka"
+
+msgid "太鼓"
+msgstr "Taiko-rumpu"
+
+msgid "旋律通鼓"
+msgstr "Viritetty tomi"
+
+msgid "合成鼓"
+msgstr "Syntikkarumpu"
+
+msgid "反向镲"
+msgstr "Takaperin soiva symbaali"
+
+msgid "吉他品丝噪声"
+msgstr "Kitaran nauhaääni"
+
+msgid "呼吸音"
+msgstr "Hengitysääni"
+
+msgid "海浪声"
+msgstr "Meren aallot"
+
+msgid "鸟鸣声"
+msgstr "Linnun viserrys"
+
+msgid "电话铃声"
+msgstr "Puhelimen soitto"
+
+msgid "直升机声"
+msgstr "Helikopteri"
+
+msgid "掌声"
+msgstr "Aplodit"
+
+msgid "枪声"
+msgstr "Laukaus"
+
+msgid "打击乐"
+msgstr "Lyömäsoittimet"
+
+msgid "未指定乐器"
+msgstr "Määrittämätön soitin"
+
+msgid "打击乐伴奏音轨。"
+msgstr "Lyömäsoitinsäestys."
+
+msgid "此音轨没有吉他弦品信息，作为伴奏保留。"
+msgstr "Raidalla ei ole kieli- ja nauhatietoja. Voit käyttää sitä säestyksenä."
+
+msgid "此音轨没有可练习的弦品音符，完整伴奏仍保留。"
+msgstr "Raidalla ei ole harjoiteltavia kitaranuotteja. Koko säestys on käytettävissä."
+
+msgid "%s\n%d 条演奏轨"
+msgstr "%s\nHarjoiteltavia raitoja: %d"
+
+msgid "%s · %s"
+msgstr "%s · %s"
+
+msgid "这首曲目只有伴奏音轨。"
+msgstr "Tässä kappaleessa on vain säestysraitoja."
+
+msgid "%.1f BPM%s · %s 拍 · %d 个音符\n练习约 %d 秒"
+msgstr "%.1f BPM%s · %s · %d nuottia\nNoin %d s"
+
+msgid "调弦（低 → 高）：%s · 变调夹 %d 品 · 四拍预备"
+msgstr "Viritys (matalasta korkeaan): %s · Capo nauhalla %d · Neljän iskun alkulaskenta"
+
+msgid "伴奏时间配置无效。"
+msgstr "Säestyksen ajoitusasetukset ovat virheelliset."
+
+msgid "%s\n曲集 · %d 首曲目"
+msgstr "%s\nKokoelma · %d kappaletta"
+
+msgid "曲集 · %d 首曲目"
+msgstr "Kokoelma · %d kappaletta"
+
+msgid "曲集"
+msgstr "Kokoelma"
+
+msgid "放入曲谱后将自动显示。"
+msgstr "Lisää nuottitiedostoja kansioon, niin ne näkyvät tässä."
+
+msgid "读取曲谱…"
+msgstr "Luetaan nuotteja…"
+
+msgid "无法读取曲谱"
+msgstr "Nuotteja ei voitu lukea"
+
+msgid "%d 条音轨 · %d 个音符\n\n%s"
+msgstr "%d raitaa · %d nuottia\n\n%s"
+
+msgid "导入音频…"
+msgstr "Tuodaan ääntä…"
+
+msgid "%d 个项目%s"
+msgstr "Kohteita: %d%s"
+
+msgid "1 条音轨"
+msgstr "1 raita"
+
+msgid "%d 条音轨"
+msgstr "%d raitaa"
+
+msgid "乐谱"
+msgstr "Nuotit"
+
+msgid "混音"
+msgstr "Mikseri"
+
+msgid "歌曲信息"
+msgstr "Kappaleen tiedot"
+
+msgid "原谱"
+msgstr "Alkuperäiset nuotit"
+
+msgid "原谱 · %s"
+msgstr "Alkuperäiset nuotit · %s"
+
+msgid "时长"
+msgstr "Kesto"
+
+msgid "音符数"
+msgstr "Nuotteja"
+
+msgid "简介"
+msgstr "Kuvaus"
+
+msgid "艺人 · %s"
+msgstr "Artisti · %s"
+
+msgid "专辑 · %s"
+msgstr "Albumi · %s"
+
+msgid "风格 · %s"
+msgstr "Tyylilaji · %s"
+
+msgid "调弦（低 → 高） · %s"
+msgstr "Viritys (matalasta korkeaan) · %s"
+
+msgid "%s · %.0f BPM"
+msgstr "%s · %.0f BPM"
+
+msgid "文件已存在："
+msgstr "Samanniminen tiedosto on jo olemassa: "
+
+msgid "无法复制文件："
+msgstr "Tiedostoa ei voitu kopioida: "
+
+msgid "伴奏已就绪 · 无法确认录音起点"
+msgstr "Säestys valmis · Äänityksen alkua ei voitu vahvistaa"
+
+msgid "文字大小"
+msgstr "Tekstin koko"
+
+msgid "标准 · 100%"
+msgstr "Normaali · 100 %"
+
+msgid "大号 · 125%"
+msgstr "Suuri · 125 %"
+
+msgid "远距 · 150%"
+msgstr "Etäältä katseluun · 150 %"
+
+msgid "用于曲库与曲目详情；电视或较远观看时可调大。"
+msgstr "Suurentaa tekstiä kappalekirjastossa ja kappaleen tiedoissa. Hyödyllinen, jos käytät televisiota tai istut kaukana näytöstä."
+
+msgid "此 Windows 版本尚未接通吉他输入，暂时无法开始演奏。"
+msgstr "Tämän Windows-version kitaratulo ei ole käytettävissä. Soittoa ei voi vielä aloittaa."
+
+msgid "缺少 Windows 音频引擎。请先运行 scripts/build_native_windows.ps1，再重新打开项目。"
+msgstr "Windowsin äänimoottori puuttuu. Suorita scripts/build_native_windows.ps1 ja avaa projekti uudelleen."
+
+msgid "校准准备"
+msgstr "Kalibroinnin valmistelu"
+
+msgid "延迟校准"
+msgstr "Viiveen kalibrointi"
+
+msgid "一弦空弦 E4 · 24 个音符"
+msgstr "Avoin 1. kieli E4 · 24 nuottia"
+
+msgid "先 8 个四分音符，再 16 个八分音符 · 四拍预备"
+msgstr "Ensin 8 neljäsosanuottia, sitten 16 kahdeksasosanuottia · Neljän iskun alkulaskenta"
+
+msgid "玩家 1"
+msgstr "Pelaaja 1"
+
+msgid "选择玩家"
+msgstr "Valitse pelaaja"
+
+msgid "尚未创建玩家"
+msgstr "Ei pelaajaprofiileja"
+
+msgid "成绩记录"
+msgstr "Tuloshistoria"
+
+msgid "玩家名称"
+msgstr "Pelaajan nimi"
+
+msgid "输入玩家名称"
+msgstr "Kirjoita pelaajan nimi"
+
+msgid "新增玩家"
+msgstr "Uusi pelaaja"
+
+msgid "改名"
+msgstr "Muuta nimeä"
+
+msgid "删除玩家"
+msgstr "Poista pelaaja"
+
+msgid "导入存档"
+msgstr "Tuo tallennus"
+
+msgid "导出存档"
+msgstr "Vie tallennus"
+
+msgid "更换头像"
+msgstr "Vaihda profiilikuva"
+
+msgid "恢复默认头像"
+msgstr "Palauta oletuskuva"
+
+msgid "选择玩家头像"
+msgstr "Valitse profiilikuva"
+
+msgid "导入玩家存档"
+msgstr "Tuo pelaajan tallennus"
+
+msgid "导出玩家存档"
+msgstr "Vie pelaajan tallennus"
+
+msgid "玩家存档已存在"
+msgstr "Pelaajalla on jo tallennus"
+
+msgid "覆盖当前存档"
+msgstr "Korvaa nykyinen tallennus"
+
+msgid "另存新玩家"
+msgstr "Tallenna uutena pelaajana"
+
+msgid "已存在同一玩家的存档。覆盖会替换该玩家当前数据；另存会建立独立玩家。"
+msgstr "Tälle pelaajalle on jo tallennus. Korvaaminen vaihtaa nykyiset tiedot tuotuihin. Uutena pelaajana tallentaminen luo oman profiilin."
+
+msgid "得分 %d · 最长连击 %d · 演奏评分 %.1f%%"
+msgstr "Pisteet %d · Pisin putki %d · Soittoarvio %.1f%%"
+
+msgid "变速 %.1f → %.1f BPM"
+msgstr "Tempon muutos %.1f → %.1f BPM"
+
+msgid "普通演奏"
+msgstr "Tavallinen soitto"
+
+msgid "循环练习"
+msgstr "Toistoharjoitus"
+
+msgid "等待模式"
+msgstr "Odotustila"
+
+msgid "评分系统"
+msgstr "Pisteytys"
+
+msgid "模拟一局 · %d 个单音 · %d 处技巧机会"
+msgstr "Kokeile pisteytystä · %d säveltä · %d soittotekniikkamerkintää"
+
+msgid "四种判定合计 100%。调整一项时，其余判定自动补足。"
+msgstr "Neljän osuma-arvion summa on 100 %. Kun muutat yhtä arvoa, muut mukautuvat."
+
+msgid "跳过的音符"
+msgstr "Ohitetut nuotit"
+
+msgid "%.0f / %d"
+msgstr "%.0f / %d"
+
+msgid "流畅度 %.1f%% · %d 分"
+msgstr "Sujuvuus %.1f%% · %d p"
+
+msgid "起音 %d 分 · 延音 %d 分 · 技巧奖励 %d 分"
+msgstr "Alukkeet %d p · Kestot %d p · Tekniikat %d p"
+
+msgid "命中率 %.1f%% · 错音 %d 次"
+msgstr "Osumat %.1f%% · Väärät sävelet %d"
+
+msgid "正确率 %.1f%% · 错音 %d 次"
+msgstr "Tarkkuus %.1f%% · Väärät sävelet %d"
+
+msgid "错音影响"
+msgstr "Väärien sävelten vaikutus"
+
+msgid "错音会打断连击。等待模式下，错音也会降低流畅度。"
+msgstr "Väärä sävel katkaisee putken ja heikentää odotustilan sujuvuusarviota."
+
+msgid "技巧奖励"
+msgstr "Tekniikkabonus"
+
+msgid "十六分音符"
+msgstr "Kuudestoistaosanuotti"
+
+msgid "速度"
+msgstr "Tempo"
+
+msgid "正确延音"
+msgstr "Oikea kesto"
+
+msgid "额外等待时间"
+msgstr "Lisäodotus"
+
+msgid "错音次数"
+msgstr "Väärät sävelet"
+
+msgid "完成的技巧"
+msgstr "Onnistuneet tekniikat"
+
+msgid "%.1f 秒"
+msgstr "%.1f s"
+
+msgid "示例的起音判定"
+msgstr "Valitse esimerkin alukearvio"
+
+msgid "示例的音符时值"
+msgstr "Valitse esimerkin nuotin kesto"
+
+msgid "示例：连续四个相同时值的单音。起音间隔等于音符时值。"
+msgstr "Esimerkissä on neljä tasavälistä nuottia. Kukin soi seuraavan nuotin alkuun."
+
+msgid "%.1f%% · %d 分"
+msgstr "%.1f%% · %d p"
+
+msgid "当前得分"
+msgstr "Pisteesi"
+
+msgid "全 Good 基准"
+msgstr "Vertailutaso (kaikki Good)"
+
+msgid "理论最高分"
+msgstr "Enimmäispisteet"
+
+msgid "起音 %d 分 · 延音 %d 分 · 速度权重 ×%.2f"
+msgstr "Aluke %d p · Kesto %d p · Tempon kerroin ×%.2f"
+
+msgid "示例：原速 %.0f 秒、共 %d 个起音组的一段谱。"
+msgstr "Esimerkki: %.0f sekunnin jakso alkuperäisessä tempossa, %d alukeryhmää."
+
+msgid "流畅度 %.1f%%"
+msgstr "Sujuvuus %.1f%%"
+
+msgid "等待时间"
+msgstr "Odotusaika"
+
+msgid "延音"
+msgstr "Kesto"
+
+msgid "分项按比例相乘。每一项满分都是 100%。"
+msgstr "Kolme osatulosta kerrotaan keskenään. Kunkin lähtöarvo on 100 %."
+
+msgid "示例：%d 个独立的谱面标记，包含推弦、泛音、闷音和揉弦。"
+msgstr "Esimerkissä on %d erillistä tekniikkamerkintää: venytys, huiluääni, palm mute ja vibrato."
+
+msgid "技巧奖励 +%d 分"
+msgstr "Tekniikkabonus +%d p"
+
+msgid "已获得"
+msgstr "Ansaittu"
+
+msgid "技巧分上限"
+msgstr "Enimmäisbonus"
+
+msgid "已完成 %d / %d 个技巧。"
+msgstr "Onnistuneet tekniikat: %d / %d."
+
+msgid "相邻起音越密集，起音分的权重越高。总分由起音、延音和技巧奖励组成。"
+msgstr "Lähekkäiset alukkeet painavat arvioinnissa enemmän. Kokonaispisteet kertyvät alukkeista, kestosta ja soittotekniikoista."
+
+msgid "起音倍率：Perfect ×%.1f · Good ×%.1f · Early / Late ×%.1f · Miss / Wrong ×%.0f"
+msgstr "Alukkeen kertoimet: Perfect ×%.1f · Good ×%.1f · Early / Late ×%.1f · Miss / Wrong ×%.0f"
+
+msgid "正确延音每秒 %d 分，按谱面时值封顶。漏掉起音后，正确保持的部分仍可得分。"
+msgstr "Oikean sävelen pitämisestä saa %d pistettä sekunnissa nuotin keston loppuun asti. Saat pisteitä oikeasta kestosta silloinkin, kun aluke meni ohi."
+
+msgid "全 Good、延音完整、技巧全部完成时为 100%。Perfect 可以超过 100%。连击单独显示。"
+msgstr "Kaikki Good, täydet kestot ja kaikki tekniikkabonukset tuottavat 100 %. Perfect-osumilla voi päästä yli 100 %:n. Putki näytetään erikseen."
+
+msgid "等弹对当前音符组再继续。流畅度最高 100%，会随额外等待、错音或延音不足降低。没有延音要求时只看等待和错音。主动暂停和四拍预备不计入等待时间。"
+msgstr "Soita nykyinen nuottiryhmä oikein, niin kappale jatkuu. Sujuvuus alkaa 100 %:sta. Lisäodotus, väärät sävelet ja liian lyhyet kestot laskevat sitä. Jos nuottikestoja ei arvioida, vain odotus ja väärät sävelet lasketaan. Tauot ja alkulaskenta eivät kerrytä odotusaikaa."
+
+msgid "完成谱面标记的技巧时，每种奖励 %d 分。"
+msgstr "Saat %d pistettä kustakin onnistuneesta, nuotteihin merkitystä tekniikasta."
+
+msgid "例如谱面标记了推弦、泛音或滑弦，命中对应目标就能得分。连起来的滑弦两端都命中后只奖一次。等待模式把技巧分加到总分，主百分比仍是流畅度。"
+msgstr "Saat bonuksen, kun osut merkityn venytyksen, huiluäänen tai liu’un kohdesäveliin. Samaan liukuun kuuluvista nuoteista saa yhden bonuksen, kun molemmat osuvat. Odotustilassa bonus kerryttää pisteitä, ja pääprosentti kertoo soittosuorituksen sujuvuuden."
+
+msgid "删除玩家“%s”及其本地生涯记录？此操作不能撤销。"
+msgstr "Poistetaanko pelaaja ”%s” ja paikallinen soittohistoria? Poistoa ei voi perua."
+
+msgid "最长连击 %d"
+msgstr "Pisin putki: %d"
+
+msgid "请先创建或选择玩家。"
+msgstr "Luo tai valitse ensin pelaaja."
+
+msgid "上一轮成绩尚未保存，请先处理存档错误。"
+msgstr "Edellistä tulosta ei ole tallennettu. Selvitä tallennusvirhe ensin."
+
+msgid "无法保存当前玩家选择。"
+msgstr "Pelaajavalintaa ei voitu tallentaa."
+
+msgid "玩家存档已导入。"
+msgstr "Pelaajan tallennus tuotu."
+
+msgid "玩家存档已导出，可复制到其他电脑导入。"
+msgstr "Tallennus viety. Voit kopioida sen toiselle koneelle ja tuoda sen siellä."
+
+msgid "头像请选择 PNG、JPEG 或 WebP 图片。"
+msgstr "Valitse profiilikuvaksi PNG-, JPEG- tai WebP-kuva."
+
+msgid "头像图片无法读取或超过 16 MB。"
+msgstr "Kuvaa ei voitu lukea tai se on yli 16 Mt."
+
+msgid "头像图片无效或尺寸过大。"
+msgstr "Kuva on virheellinen tai liian suuri."
+
+msgid "玩家头像已更新。"
+msgstr "Profiilikuva vaihdettu."
+
+msgid "玩家存档：%s"
+msgstr "Pelaajan tallennus: %s"
+
+msgid "无法读取玩家存档文件夹。"
+msgstr "Pelaajien tallennuskansiota ei voitu lukea."
+
+msgid "部分玩家存档无法读取，请查看存档提示。"
+msgstr "Osaa tallennuksista ei voitu lukea. Katso tallennusilmoitukset."
+
+msgid "玩家名称须为 1–40 个字符，不能包含换行或控制字符。"
+msgstr "Nimessä on oltava 1–40 merkkiä. Rivinvaihdot ja ohjausmerkit eivät ole sallittuja."
+
+msgid "头像须为有效 PNG，最大 512×512 像素、1 MiB。"
+msgstr "Valitse ehjä PNG-kuva. Enintään 512 × 512 kuvapistettä ja 1 MiB."
+
+msgid "无法删除玩家存档，原有记录仍保留。"
+msgstr "Tallennusta ei voitu poistaa. Aiemmat tiedot säilyivät."
+
+msgid "演奏记录格式无效，未写入玩家存档。"
+msgstr "Tuloksen muoto on virheellinen. Tallennus säilyi ennallaan."
+
+msgid "请选择完整的存档导出路径。"
+msgstr "Valitse vietävälle tallennukselle tiedostonimi ja kansio."
+
+msgid "请导出到玩家存档文件夹以外的位置。"
+msgstr "Valitse vientikohde pelaajien tallennuskansion ulkopuolelta."
+
+msgid "未知的存档导入方式。"
+msgstr "Tuntematon tallennuksen tuontitapa."
+
+msgid "无法读取存档文件。"
+msgstr "Tallennustiedostoa ei voitu lukea."
+
+msgid "玩家存档文件夹路径无效。"
+msgstr "Pelaajien tallennuskansion polku on virheellinen."
+
+msgid "无法创建玩家存档文件夹。"
+msgstr "Pelaajien tallennuskansiota ei voitu luoda."
+
+msgid "无法创建玩家身份，请重试。"
+msgstr "Pelaajatunnistetta ei voitu luoda. Yritä uudelleen."
+
+msgid "玩家身份重复，请重试。"
+msgstr "Pelaajatunniste on jo käytössä. Yritä uudelleen."
+
+msgid "玩家档案不存在，请重新选择。"
+msgstr "Pelaajaprofiilia ei löydy. Valitse toinen pelaaja."
+
+msgid "现有存档无法读取，未覆盖原文件。"
+msgstr "Nykyistä tallennusta ei voitu lukea. Alkuperäinen tiedosto säilyi."
+
+msgid "无法写入存档，请检查目标位置是否可写。"
+msgstr "Tallennus ei onnistunut. Tarkista kohdekansion kirjoitusoikeus."
+
+msgid "存档保存失败，现有记录未被替换。"
+msgstr "Tallennus epäonnistui. Aiemmat tiedot säilyivät."
+
+msgid "无法保留损坏存档，未替换原文件。"
+msgstr "Vioittunutta tallennusta ei voitu kopioida turvaan. Alkuperäinen tiedosto säilyi."
+
+msgid "玩家存档格式无效，未保存。"
+msgstr "Tallennuksen muoto on virheellinen. Tietoja ei tallennettu."
+
+msgid "玩家存档超过当前版本支持的大小，未保存。"
+msgstr "Tallennus ylittää tämän version kokorajan. Tietoja ei tallennettu."
+
+msgid "无法加密玩家存档。"
+msgstr "Tallennusta ei voitu salata."
+
+msgid "存档大小无效或超过当前版本限制。"
+msgstr "Tallennustiedoston koko on virheellinen tai ylittää tämän version rajan."
+
+msgid "存档读取不完整。"
+msgstr "Tallennustiedoston lukeminen jäi kesken."
+
+msgid "存档版本不受当前游戏支持。"
+msgstr "Peli ei tue tätä tallennusversiota."
+
+msgid "这不是当前版本支持的玩家存档。"
+msgstr "Peli ei tunnista tiedostoa tuetuksi tallennukseksi."
+
+msgid "存档完整性检查失败，文件可能已损坏或被修改。"
+msgstr "Tallennuksen eheystarkistus epäonnistui. Tiedosto on saattanut vioittua tai muuttua."
+
+msgid "存档加密数据无效。"
+msgstr "Tallennuksen salattu osa on virheellinen."
+
+msgid "无法解密玩家存档。"
+msgstr "Tallennus on tyhjä."
+
+msgid "存档内容为空。"
+msgstr "Tallennuksen sisältöä ei voitu lukea."
+
+msgid "存档内容无法解析。"
+msgstr "Tallennuksen tietomuoto on virheellinen."
+
+msgid "玩家存档数据格式无效。"
+msgstr "Tallennuksen tietomuoto on virheellinen."
+
+msgid "存档头像无效，原文件未修改。"
+msgstr "Tallennuksen profiilikuva on virheellinen. Alkuperäinen tiedosto säilyi."
+
+msgid "已保留无法识别的存档文件：%s"
+msgstr "Tunnistamaton tallennus säilytettiin: %s"
+
+msgid "存档版本较新，已保留原文件：%s"
+msgstr "Uudemman version tallennus säilytettiin: %s"
+
+msgid "存档无法读取且没有有效备份，已保留原文件：%s"
+msgstr "Tallennusta ei voitu lukea eikä ehjää varmuuskopiota löytynyt. Alkuperäinen säilytettiin: %s"
+
+msgid "无法恢复存档备份，原文件仍保留：%s"
+msgstr "Varmuuskopiota ei voitu palauttaa. Alkuperäinen säilytettiin: %s"
+
+msgid "已恢复上一份有效备份；损坏原件已另存：%s"
+msgstr "Edellinen ehjä varmuuskopio palautettiin. Vioittunut tiedosto säilytettiin erikseen: %s"
+
+msgid "存档名称与玩家身份不一致，已保留原文件：%s"
+msgstr "Tiedostonimi ei vastaa pelaajatunnistetta. Alkuperäinen säilytettiin: %s"
+
+msgid "关闭"
+msgstr "Sulje"
+
+msgid "玩家生涯"
+msgstr "Soittohistoria"
+
+msgid "管理玩家"
+msgstr "Hallitse pelaajia"
+
+msgid "当前玩家"
+msgstr "Nykyinen pelaaja"
+
+msgid "切换到此玩家"
+msgstr "Valitse pelaaja"
+
+msgid "创建"
+msgstr "Luo"
+
+msgid "保存"
+msgstr "Tallenna"
+
+msgid "歌曲"
+msgstr "Kappaleet"
+
+msgid "最长连击"
+msgstr "Pisin putki"
+
+msgid "%d 首"
+msgstr "%d"
+
+msgid "%d 次"
+msgstr "%d"
+
+msgid "生涯歌曲 %d 首"
+msgstr "Soitettuja kappaleita %d"
+
+msgid "生涯演奏 %d 次"
+msgstr "Soittokertoja %d"
+
+msgid "最长连击 %d 次"
+msgstr "Pisin putki %d"
+
+msgid "暂无演奏记录"
+msgstr "Ei vielä soittokertoja"
+
+msgid "生涯歌曲"
+msgstr "Soitetut kappaleet"
+
+msgid "生涯演奏"
+msgstr "Soittokerrat"
+
+msgid "完成"
+msgstr "Valmis"
+
+msgid "未完成"
+msgstr "Kesken"
+
+msgid "生涯最高评分"
+msgstr "Paras soittoarvio"
+
+msgid "生涯最高评分 %.1f%%"
+msgstr "Paras soittoarvio %.1f%%"
+
+msgid "生涯最高评分 —"
+msgstr "Paras soittoarvio —"
+
+msgid "我的歌曲"
+msgstr "Omat kappaleet"
+
+msgid "返回生涯"
+msgstr "Takaisin soittohistoriaan"
+
+msgid "最高成绩 %.1f%%"
+msgstr "Paras tulos %.1f%%"
+
+msgid "最高成绩 —"
+msgstr "Paras tulos —"
+
+msgid "完整演奏 %d 次 · 最长连击 %d 次"
+msgstr "Loppuun asti soitettu %d kertaa · Pisin putki %d"
+
+msgid "创建玩家"
+msgstr "Luo pelaaja"
+
+msgid "调整头像"
+msgstr "Rajaa profiilikuva"
+
+msgid "缩放"
+msgstr "Zoomaus"
+
+msgid "重置"
+msgstr "Palauta"
+
+msgid "保存头像"
+msgstr "Tallenna profiilikuva"
+
+msgid "拖动图片调整位置，滚轮缩放"
+msgstr "Siirrä kuvaa vetämällä. Muuta kokoa hiiren rullalla."
+
+msgid "取消"
+msgstr "Peruuta"
+
+msgid "吉他声音"
+msgstr "Kitaran ääni"
+
+msgid "吉他音量"
+msgstr "Kitaran voimakkuus"
+
+msgid "正在等待吉他声音…"
+msgstr "Odotetaan kitaran ääntä…"
+
+msgid "没有收到吉他声音，请检查设备或重新构建音频引擎。"
+msgstr "Kitaran ääntä ei kuulu. Tarkista laite tai käännä äänimoottori uudelleen."
+
+msgid "吉他声音暂不可用，请检查声音输出设备。"
+msgstr "Kitaran ääntä ei voi toistaa. Tarkista äänentoistolaite."
+
+msgid "无法播放吉他声音，请重新构建音频引擎后再试。"
+msgstr "Kitaran ääntä ei saatu käyttöön. Käännä äänimoottori uudelleen ja yritä uudelleen."
+
+msgid "当前 Windows 音频引擎版本过旧，无法播放吉他声音。请运行 scripts/build_native_windows.ps1 后重新打开游戏。"
+msgstr "Windowsin äänimoottori on liian vanha kitaran äänen toistoon. Suorita scripts/build_native_windows.ps1 ja avaa peli uudelleen."
+
+msgid "吉他声音已断开，请检查声音输出设备。"
+msgstr "Kitaran ääni katkesi. Tarkista äänentoistolaite."
+
+msgid "没有收到吉他声音，请检查输入设备。"
+msgstr "Kitarasta ei tule signaalia. Tarkista äänitulolaite."
+
+msgid "正在恢复吉他声音…"
+msgstr "Palautetaan kitaran ääntä…"
+
+msgid "吉他声音断断续续"
+msgstr "Kitaran ääni pätkii"
+
+msgid "练习方式"
+msgstr "Harjoitustapa"
+
+msgid "共 %d 小节"
+msgstr "%d tahtia"
+
+msgid "逐音符"
+msgstr "Nuotti kerrallaan"
+
+msgid "逐音符模式会在当前音符停下，弹对后继续。"
+msgstr "Toisto pysähtyy kunkin nuotin kohdalla ja jatkuu, kun soitat sen oikein."
+
+msgid "practice.play_second_string"
+msgstr "Vaihda harjoitustapaa soittamalla vapaa toinen kieli."
+
+msgid "calibration.wait_mode_hint"
+msgstr "Mittaa viive valitsemalla tavallinen soitto."
+
+msgid "小节循环"
+msgstr "Toista tahdit"
+
+msgid "起始"
+msgstr "Alku"
+
+msgid "起始小节"
+msgstr "Ensimmäinen tahti"
+
+msgid "结束小节"
+msgstr "Viimeinen tahti"
+
+msgid "轮间预备四拍"
+msgstr "Neljän iskun alkulaskenta toistojen välissä"
+
+msgid "跳过当前音符"
+msgstr "Ohita nuotti"
+
+msgid "上一个音符"
+msgstr "Edellinen nuotti"
+
+msgid "第 %d 轮 · 演奏评分"
+msgstr "Kierros %d · Soittoarvio"
+
+msgid "第 %d 轮 · 流畅度"
+msgstr "Kierros %d · Sujuvuus"
+
+msgid "流畅度"
+msgstr "Sujuvuus"
+
+msgid "根据额外等待、错音与延音计算。"
+msgstr "Arvio perustuu lisäodotukseen, vääriin säveliin ja nuottien kestoihin."
+
+msgid "得分 %d · 最高连击 %d"
+msgstr "Pisteet %d · Pisin putki %d"
+
+msgid "得分 %d · 最高连击 %d\n额外等待 %.1f 秒 · 错音 %d · 跳过 %d"
+msgstr "Pisteet %d · Pisin putki %d\nOdotus %.1f s · Väärät %d · Ohitetut %d"
+
+msgid "正确率 %.1f%% · 延音不适用"
+msgstr "Tarkkuus %.1f%% · Kestoa ei arvioitu"
+
+msgid "正确率 %.1f%% · 延音正确率 %.1f%%"
+msgstr "Tarkkuus %.1f%% · Oikeat kestot %.1f%%"
+
+msgid "命中率 %.1f%% · 延音完成率 %.1f%%\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Osumat %.1f%% · Pidetyt sävelet %.1f%%\nTekniikat %d / %d · %d bonuspistettä"
+
+msgid "正确率 %.1f%% · 延音不适用\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Tarkkuus %.1f%% · Kestoa ei arvioitu\nTekniikat %d / %d · %d bonuspistettä"
+
+msgid "正确率 %.1f%% · 延音正确率 %.1f%%\n技巧 %d / %d · 奖励 %d 分"
+msgstr "Tarkkuus %.1f%% · Oikeat kestot %.1f%%\nTekniikat %d / %d · %d bonuspistettä"
+
+msgid "本轮练习结果"
+msgstr "Harjoituksen tulos"
+
+msgid "第 %d 轮 · 第 %d–%d 小节"
+msgstr "Kierros %d · Tahdit %d–%d"
+
+msgid "流畅度 %.1f%% · 正确率 %.1f%%"
+msgstr "Sujuvuus %.1f%% · Tarkkuus %.1f%%"
+
+msgid "%.1f BPM%s · %d/4 拍 · %d 个音符\n约 %d 秒 · %d 小节"
+msgstr "%.1f BPM%s · %d/4 · %d nuottia\nNoin %d s · %d tahtia"
+
+msgid "至"
+msgstr "Loppu"
+
+msgid "片段完成"
+msgstr "Jakso valmis"
+
+msgid "%d BPM · %s 拍 · %d 个音符\n时长 %s"
+msgstr "%d BPM · %s · %d nuottia\nKesto %s"
+
+msgid "%d BPM · %s 拍\n%d 个音符 · 时长 %s"
+msgstr "%d BPM · %s\n%d nuottia · Kesto %s"
+
+msgid "变调夹 · %d 品"
+msgstr "Capo · nauha %d"
+
+msgid "一弦空弦 E4"
+msgstr "Avoin 1. kieli E4"
+
+msgid "指法由游戏分配"
+msgstr "Peli valitsee sormituksen"
+
+msgid "%d 个音无法安排弦品，仅保留伴奏"
+msgstr "%d sävelelle ei löytynyt kieli- ja nauhapaikkaa. Ne soivat vain säestyksessä."
+
+msgid "此文件不是 MusicXML 曲谱。"
+msgstr "Tiedosto ei ole MusicXML-nuottitiedosto."
+
+msgid "伴奏已静音"
+msgstr "Säestys mykistetty"
+
+msgid "MIDI 拍号超出支持范围。"
+msgstr "MIDI-tiedoston tahtilajia ei tueta."
+
+msgid "此音轨包含无法在标准六弦吉他上同时演奏的音符，作为伴奏保留。"
+msgstr "Raidan säveliä ei voi soittaa yhtä aikaa tavallisella kuusikielisellä kitaralla. Voit käyttää raitaa säestyksenä."
+
+msgid "噪声门"
+msgstr "Kohinaportti"
+
+msgid "踏板板"
+msgstr "Pedaalilauta"
+
+msgid "音箱设计"
+msgstr "Vahvistin"
+
+msgid "通道均衡"
+msgstr "Kanavan EQ"
+
+msgid "效果器"
+msgstr "Efektit"
+
+msgid "音量"
+msgstr "Äänenvoimakkuus"
+
+msgid "压缩"
+msgstr "Kompressori"
+
+msgid "过载"
+msgstr "Overdrive"
+
+msgid "失真"
+msgstr "Distortion"
+
+msgid "法兹"
+msgstr "Fuzz"
+
+msgid "延迟"
+msgstr "Delay"
+
+msgid "混响"
+msgstr "Kaiku"
+
+msgid "合唱"
+msgstr "Chorus"
+
+msgid "门限"
+msgstr "Kynnys"
+
+msgid "开启时间"
+msgstr "Avausaika"
+
+msgid "释放时间"
+msgstr "Päästöaika"
+
+msgid "增益"
+msgstr "Vahvistus"
+
+msgid "阈值"
+msgstr "Kynnys"
+
+msgid "压缩比"
+msgstr "Kompressiosuhde"
+
+msgid "启动时间"
+msgstr "Nousuaika"
+
+msgid "补偿增益"
+msgstr "Jälkivahvistus"
+
+msgid "时间"
+msgstr "Aika"
+
+msgid "反馈"
+msgstr "Takaisinkytkentä"
+
+msgid "混合"
+msgstr "Sekoitus"
+
+msgid "空间"
+msgstr "Tila"
+
+msgid "阻尼"
+msgstr "Vaimennus"
+
+msgid "速率"
+msgstr "Nopeus"
+
+msgid "深度"
+msgstr "Syvyys"
+
+msgid "前级增益"
+msgstr "Esivahvistus"
+
+msgid "低音"
+msgstr "Basso"
+
+msgid "中音"
+msgstr "Keskiäänet"
+
+msgid "高音"
+msgstr "Diskantti"
+
+msgid "主音量"
+msgstr "Päävoimakkuus"
+
+msgid "箱体"
+msgstr "Kaiutinkaappi"
+
+msgid "开放式"
+msgstr "Avoin takaosa"
+
+msgid "封闭式"
+msgstr "Suljettu takaosa"
+
+msgid "低频"
+msgstr "Matalat"
+
+msgid "中频"
+msgstr "Keskialue"
+
+msgid "高频"
+msgstr "Korkeat"
+
+msgid "中频频率"
+msgstr "Keskitaajuus"
+
+msgid "低切"
+msgstr "Alaleikkaus"
+
+msgid "高切"
+msgstr "Yläleikkaus"
+
+msgid "驱动"
+msgstr "Särön määrä"
+
+msgid "音色"
+msgstr "Sävy"
+
+msgid "输出"
+msgstr "Lähtö"
+
+msgid "清音"
+msgstr "Puhdas"
+
+msgid "爵士清音"
+msgstr "Puhdas jazz"
+
+msgid "轻过载"
+msgstr "Kevyt särö"
+
+msgid "另存为"
+msgstr "Tallenna nimellä"
+
+msgid "导入"
+msgstr "Tuo"
+
+msgid "导出"
+msgstr "Vie"
+
+msgid "启用"
+msgstr "Käytössä"
+
+msgid "删除"
+msgstr "Poista"
+
+msgid "覆盖"
+msgstr "Korvaa"
+
+msgid "不保存"
+msgstr "Hylkää"
+
+msgid "旁通"
+msgstr "Ohitus"
+
+msgid "audio_lab.drop_effect"
+msgstr "Pudota efekti tähän"
+
+msgid "拖入踏板板，或双击添加"
+msgstr "Vedä pedaalilaudalle tai lisää kaksoisnapsauttamalla"
+
+msgid "效果器预设"
+msgstr "Efektien esiasetukset"
+
+msgid "预设名称"
+msgstr "Esiasetuksen nimi"
+
+msgid "另存为预设"
+msgstr "Tallenna uutena esiasetuksena"
+
+msgid "未保存的修改"
+msgstr "Tallentamattomat muutokset"
+
+msgid "要先保存当前效果器链吗？"
+msgstr "Tallennetaanko efektiketju ensin?"
+
+msgid "覆盖预设？"
+msgstr "Korvataanko esiasetus?"
+
+msgid "保存会覆盖这个预设。"
+msgstr "Tallennus korvaa tämän esiasetuksen."
+
+msgid "选择预设"
+msgstr "Valitse esiasetus"
+
+msgid "未保存预设"
+msgstr "Tallentamaton esiasetus"
+
+msgid "导入效果器预设"
+msgstr "Tuo efektien esiasetus"
+
+msgid "导出效果器预设"
+msgstr "Vie efektien esiasetus"
+
+msgid "前移效果器"
+msgstr "Siirrä vasemmalle"
+
+msgid "后移效果器"
+msgstr "Siirrä oikealle"
+
+msgid "最多添加 %d 个踏板"
+msgstr "Enintään %d pedaalia"
+
+msgid "跳过整条效果器链"
+msgstr "Ohita koko efektiketju"
+
+msgid "开关效果器"
+msgstr "Kytke efekti päälle tai pois"
+
+msgid "正在应用效果器…"
+msgstr "Otetaan efektejä käyttöön…"
+
+msgid "当前音频引擎不支持效果器，请重新构建音频引擎后重新打开游戏。"
+msgstr "Äänimoottori ei tue efektejä. Käännä se uudelleen ja avaa peli."
+
+msgid "效果器未能应用，请检查参数。"
+msgstr "Efektejä ei voitu ottaa käyttöön. Tarkista asetukset."
+
+msgid "效果器设置未收到确认，请重试。"
+msgstr "Efektiasetuksia ei vahvistettu. Yritä uudelleen."
+
+msgid "已保存的效果器预设文件无效，未覆盖原文件。"
+msgstr "Tallennettu esiasetus on virheellinen. Alkuperäinen tiedosto säilyi."
+
+msgid "已有同名预设，请确认是否覆盖。"
+msgstr "Samanniminen esiasetus on jo olemassa. Vahvista korvaaminen."
+
+msgid "找不到这个效果器预设。"
+msgstr "Esiasetusta ei löytynyt."
+
+msgid "效果器参数超出允许范围。"
+msgstr "Efektin asetus ylittää sallitun alueen."
+
+msgid "效果器预设中有重复模块。"
+msgstr "Esiasetuksessa on sama moduuli useita kertoja."
+
+msgid "效果器预设中的模块无效。"
+msgstr "Esiasetuksessa on virheellinen moduuli."
+
+msgid "效果器预设中的模块标识无效。"
+msgstr "Esiasetuksen moduulitunniste on virheellinen."
+
+msgid "效果器预设包含不支持的参数。"
+msgstr "Esiasetuksessa on asetus, jota peli ei tue."
+
+msgid "效果器预设包含不支持的效果类型。"
+msgstr "Esiasetuksessa on efektityyppi, jota peli ei tue."
+
+msgid "效果器预设文件不是有效的 JSON。"
+msgstr "Esiasetustiedosto ei ole kelvollista JSONia."
+
+msgid "效果器预设文件超过 1 MB。"
+msgstr "Esiasetustiedosto on yli 1 Mt."
+
+msgid "效果器预设最多允许 13 个踏板。"
+msgstr "Esiasetuksessa voi olla enintään 13 pedaalia."
+
+msgid "效果器预设版本或结构无效。"
+msgstr "Esiasetuksen versio tai rakenne on virheellinen."
+
+msgid "无法保存效果器预设。"
+msgstr "Esiasetusta ei voitu tallentaa."
+
+msgid "无法读取效果器预设文件。"
+msgstr "Esiasetustiedostoa ei voitu lukea."
+
+msgid "自带预设不可覆盖，请另存为。"
+msgstr "Sisäistä esiasetusta ei voi korvata. Tallenna toisella nimellä."
+
+msgid "这个文件不是受支持的效果器预设。"
+msgstr "Tiedostoa ei tunnistettu efektien esiasetukseksi."
+
+msgid "预设名称需为 1–80 个字符。"
+msgstr "Esiasetuksen nimessä on oltava 1–80 merkkiä."
+
+msgid "Gugu Groove 效果器预设"
+msgstr "Gugu Groove -efektien esiasetus"
+
+msgid "长指针旋钮"
+msgstr "Osoitinnuppi"
+
+msgid "横脊旋钮"
+msgstr "Harjallinen nuppi"
+
+msgid "指示灯"
+msgstr "Merkkivalot"
+
+msgid "拨杆开关"
+msgstr "Vipukytkin"
+
+msgid "滑动开关"
+msgstr "Liukukytkin"
+
+msgid "脚踏开关"
+msgstr "Jalkakytkin"
+
+msgid "决定多响的声音能通过。\n调高（靠近 0 dB）能挡住更多底噪，轻拨也可能被挡住。\n调低能保留更轻的音，底噪也更容易通过。"
+msgstr "Säätää signaalin tason, jolla portti aukeaa.\nKorkeampi arvo (lähempänä 0 dB:tä) torjuu enemmän kohinaa, mutta voi vaimentaa hiljaiset sävelet.\nAlempi arvo päästää läpi sekä hiljaisempia säveliä että enemmän kohinaa."
+
+msgid "琴声超过门限后，决定开门有多快。\n时间短，拨弦开头更清楚。\n时间长，起音更柔和，也可能削弱快速拨弦的开头。"
+msgstr "Määrää, kuinka nopeasti portti aukeaa kynnyksen ylittyessä.\nLyhyempi aika pitää näppäisyn alun selkeänä.\nPidempi aika pehmentää aluketta ja voi vaimentaa nopeiden nuottien alkuja."
+
+msgid "琴声降到门限以下后，决定关门有多快。\n时间短，停音干净，但尾音可能被截短。\n时间长，尾音更自然，底噪也会多留一会儿。"
+msgstr "Määrää, kuinka nopeasti portti sulkeutuu kynnyksen alittuessa.\nLyhyempi aika katkaisee kohinan nopeasti, mutta voi lyhentää sointia.\nPidempi aika säilyttää luonnollisen soinnin ja päästää kohinaa läpi hieman kauemmin."
+
+msgid "正在准备谱面…"
+msgstr "Valmistellaan nuotteja…"
+
+msgid "无法启动谱面加载。"
+msgstr "Nuottien latausta ei voitu aloittaa."
+
+msgid "无法加载谱面数据，请重新导入这首曲目。"
+msgstr "Nuotteja ei voitu ladata. Tuo kappale uudelleen."
+
+msgid "8-bit 合成"
+msgstr "8-bittinen syntikka"
+
+msgid "波形"
+msgstr "Aaltomuoto"
+
+msgid "八度"
+msgstr "Oktaavi"
+
+msgid "方波 50%"
+msgstr "Pulssi 50 %"
+
+msgid "方波 25%"
+msgstr "Pulssi 25 %"
+
+msgid "三角波"
+msgstr "Kolmioaalto"
+
+msgid "将吉他输入转换为芯片合成音色，可同时保留最多六个不同音高。\n选择 50% 方波、较细亮的 25% 方波或柔和的三角波。\n每个音独立合成；清晰琴声更利于分离和弦，较弱音和强泛音仍可能有歧义。"
+msgstr "Muuntaa kitarasignaalin pelimusiikkisyntikan soinniksi, enintään kuusi säveltä kerrallaan.\nValitse 50 %:n pulssi, ohuempi 25 %:n pulssi tai pehmeä kolmioaalto.\nSävelet syntetisoidaan erikseen. Selkeä soitto helpottaa soinnun erottelua. Hiljaiset sävelet ja voimakkaat yläsävelet voivat vaikeuttaa tunnistusta."
+
+msgid "改变合成音的音区。\n−1 比输入低一个八度，0 保持原音高，+1 高一个八度。"
+msgstr "Siirtää syntikan sävelkorkeutta.\n−1 laskee oktaavin, 0 säilyttää alkuperäisen korkeuden ja +1 nostaa oktaavin."
+
+msgid "调整原始琴声与芯片音的比例。\n0 只有原始琴声，1 只有芯片合成音。"
+msgstr "Sekoittaa kitaran alkuperäistä ääntä ja syntikkaa.\n0 antaa pelkän kitaran, 1 pelkän syntikan."
+
+msgid "设备已打开，正在等待输入音频…"
+msgstr "Äänilaite avattu. Odotetaan signaalia…"
+
+msgid "吉他输入设备已断开或不可用。请重新连接，在设置中刷新设备并重试采集。"
+msgstr "Kitaran äänitulo ei ole käytettävissä. Kytke laite uudelleen, päivitä laitelista asetuksista ja käynnistä tulo."
+
+msgid "吉他输入缓冲区溢出，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "Kitaratulon puskuri täyttyi ja tulo pysähtyi. Päivitä laitelista asetuksista ja käynnistä tulo uudelleen."
+
+msgid "吉他输入设备配置已改变。请在设置中刷新设备并重试采集。"
+msgstr "Kitaratulon asetukset muuttuivat. Päivitä laitelista asetuksista ja käynnistä tulo uudelleen."
+
+msgid "吉他输入读取失败，采集已停止。请检查设备连接或占用，在设置中刷新并重试。"
+msgstr "Kitaratulo pysähtyi lukuvirheeseen. Tarkista kytkentä ja sulje laitetta käyttävä sovellus. Päivitä laitelista asetuksista ja yritä uudelleen."
+
+msgid "吉他输入的样本或时间信息不连续，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "Kitaratulon signaalissa tai ajoituksessa havaittiin katkos. Päivitä laitelista asetuksista ja käynnistä tulo uudelleen."
+
+msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "Kitaratulon signaalin jatkuvuutta ei voitu varmistaa. Päivitä laitelista asetuksista ja käynnistä tulo uudelleen."
+
+msgid "吉他输入设备读取失败，采集已停止。请在设置中刷新设备并重试采集。"
+msgstr "Kitaratuloa ei voitu lukea. Päivitä laitelista asetuksista ja käynnistä tulo uudelleen."
+
+msgid "原吉他输入设备尚未找到。请重新连接后刷新；若设备标识已改变，请手动选择。"
+msgstr "Aiemmin valittu äänilaite puuttuu. Kytke se ja päivitä laitelista. Jos sen tunniste vaihtui, valitse laite uudelleen."
+
+msgid "重新连接"
+msgstr "Yhdistä uudelleen"
+
+msgid "伴奏文件配置无效，请将 backing_audio 设为曲包内的相对文件名。"
+msgstr "Säestyksen asetus on virheellinen. Aseta backing_audio-kenttään kappalekansion suhteellinen tiedostopolku."
+
+msgid "伴奏文件必须位于当前曲包内，请使用相对路径。"
+msgstr "Säestystiedoston on oltava kappalekansiossa. Käytä suhteellista tiedostopolkua."
+
+msgid "伴奏文件格式不受支持，请使用 WAV、OGG、MP3、FLAC 或 M4A。"
+msgstr "Säestysmuotoa ei tueta. Käytä WAV-, OGG-, MP3-, FLAC- tai M4A-tiedostoa."
+
+msgid "指定的伴奏文件不存在：%s"
+msgstr "Säestystiedostoa ei löydy: %s"
+
+msgid "当前输入配置无法播放吉他声音。"
+msgstr "Kitaran ääntä ei voi toistaa näillä tuloasetuksilla."
+
+msgid "请先开启输入，再打开吉他声音。"
+msgstr "Käynnistä äänitulo ennen kitaran äänen käyttöönottoa."
+
+msgid "吉他声音的输出配置无效。"
+msgstr "Kitaran äänen lähtöasetukset ovat virheelliset."
+
+msgid "吉他声音已中断，请检查声音输出设备。"
+msgstr "Kitaran ääni katkesi. Tarkista äänentoistolaite."
+
+msgid "无法播放吉他声音（%s），请检查声音输出设备。"
+msgstr "Kitaran ääntä ei voitu toistaa (%s). Tarkista äänentoistolaite."
+
+msgid "无法打开声音输出设备（Core Audio %s）。"
+msgstr "Äänentoistolaitetta ei saatu auki (Core Audio %s)."
+
+msgid "声音输出设备不可用。"
+msgstr "Äänentoistolaite ei ole käytettävissä."
+
+msgid "所选声音输出设备不可用。"
+msgstr "Valittu äänentoistolaite ei ole käytettävissä."
+
+msgid "无法准备吉他声音输出。"
+msgstr "Kitaran äänentoistoa ei saatu valmiiksi."
+
+msgid "请先开启输入，再检查输出设备和吉他音量。"
+msgstr "Käynnistä äänitulo ja tarkista äänentoistolaite sekä kitaran voimakkuus."
+
+msgid "恢复全部音轨的原谱音量，保留音轨开关"
+msgstr "Palauta kaikkien raitojen voimakkuudet nuottitiedostosta. Raitojen valinnat säilyvät."
+
+msgid "恢复原谱音量，保留音轨开关"
+msgstr "Palauta raidan voimakkuus nuottitiedostosta. Raidan valinta säilyy."
+
+msgid "启动采集"
+msgstr "Käynnistä tulo"
+
+msgid "采集底噪"
+msgstr "Mittaa pohjakohina"
+
+msgid "安静 2 秒，采集一次当前底噪并更新门限。"
+msgstr "Ole hiljaa 2 sekuntia. Peli mittaa pohjakohinan ja päivittää kynnyksen."
+
+msgid "自动跟踪底噪"
+msgstr "Seuraa pohjakohinaa"
+
+msgid "勾选后先安静采集 2 秒，随后持续跟踪底噪变化。"
+msgstr "Ole hiljaa 2 sekuntia, kun mittaus alkaa. Sen jälkeen peli seuraa pohjakohinan muutoksia."
+
+msgid "自动门限在底噪上增加的余量。调高会更严格，调低会保留轻拨和尾音。"
+msgstr "Mitattuun pohjakohinaan lisättävä marginaali. Suurempi arvo avaa portin vain voimakkaammalle signaalille. Pienempi arvo päästää hiljaiset alut ja loput läpi."
+
+msgid "底噪 — dBFS"
+msgstr "Pohjakohina — dBFS"
+
+msgid "实际门限 — dBFS"
+msgstr "Todellinen kynnys — dBFS"
+
+msgid "请安静 · 剩余 %.1f 秒"
+msgstr "Ole hiljaa · %.1f s jäljellä"
+
+msgid "底噪 %.1f dBFS"
+msgstr "Pohjakohina %.1f dBFS"
+
+msgid "实际门限 %.1f dBFS"
+msgstr "Todellinen kynnys %.1f dBFS"
+
+msgid "输入端音量"
+msgstr "Tulotaso"
+
+msgid "降噪"
+msgstr "Kohinanpoisto"
+
+msgid "降噪量"
+msgstr "Vaimennus"
+
+msgid "灵敏度"
+msgstr "Herkkyys"
+
+msgid "音色保护"
+msgstr "Soinnin säilytys"
+
+msgid "降低噪声样本中识别出的频率成分，弹奏期间也会处理。\n数值越大，底噪越低，但过高可能损失细节。\n此踏板增加约 11 毫秒算法延迟；旁通可跳过。"
+msgstr "Vaimenna kohinanäytteestä tunnistettuja taajuuksia myös soittaessa.\nSuuri arvo vaimentaa pohjakohinaa enemmän, mutta voi viedä yksityiskohtia.\nPedaali lisää noin 11 ms käsittelyviivettä. Ohitus poistaa lisäviiveen."
+
+msgid "调整采集噪声谱的判断门槛。\n调高会更积极降噪，也更容易影响轻音。\n调低更保守，保留较多原声细节。"
+msgstr "Asettaa kohinanäytteen taajuuksille tunnistuskynnyksen.\nSuuri arvo vaimentaa enemmän ja voi vaikuttaa hiljaisiin säveliin.\nPieni arvo säilyttää enemmän alkuperäisen äänen yksityiskohtia."
+
+msgid "保护拨弦开头和能够掩盖底噪的音乐成分。\n调高更偏向保留音色，可能留下较多噪声。\n调低会加强处理，但可能让声音不够自然。"
+msgstr "Säilyttää näppäisyjen alut ja pohjakohinaa peittävät soivat osat.\nSuuri arvo säilyttää soinnin paremmin, mutta voi jättää enemmän kohinaa.\nPieni arvo käsittelee signaalia voimakkaammin."
+
+msgid "采集底噪（2秒）"
+msgstr "Mittaa kohina (2 s)"
+
+msgid "保持安静 2 秒，采集噪声特征；采集时不要弹奏。"
+msgstr "Älä soita kahteen sekuntiin, jotta pedaali voi mitata pohjakohinan."
+
+msgid "只在接近已采底噪的安静片段更新。需要先采集底噪；突增的噪声请重新采集。"
+msgstr "Päivittää näytettä vain, kun signaali on lähellä mitattua pohjakohinaa. Mittaa ensin kohina. Jos kohina kasvaa äkillisesti, mittaa uudelleen."
+
+msgid "先采集底噪，再开始弹奏。"
+msgstr "Mittaa pohjakohina ennen soittamista."
+
+msgid "拍号"
+msgstr "Tahtilaji"
+
+msgid "细分"
+msgstr "Iskun jako"
+
+msgid "重音"
+msgstr "Korostukset"
+
+msgid "轻点测速"
+msgstr "Naputa tempo"
+
+msgid "每拍"
+msgstr "Kullakin iskulla"
+
+msgid "二等分"
+msgstr "Kaksi jako-osaa"
+
+msgid "三连音"
+msgstr "Triolit"
+
+msgid "四等分"
+msgstr "Neljä jako-osaa"
+
+msgid "摇摆 2:1"
+msgstr "Swing 2:1"
+
+msgid "静音"
+msgstr "Hiljainen"
+
+msgid "弱"
+msgstr "Kevyt"
+
+msgid "次强"
+msgstr "Välikorostus"
+
+msgid "强"
+msgstr "Voimakas"
+
+msgid "重置重音"
+msgstr "Palauta korostukset"
+
+msgid "速度按四分音符计"
+msgstr "Tempo ilmaistaan neljäsosanuotteina"
+
+msgid "试听"
+msgstr "Kuuntele"
+
+msgid "停止"
+msgstr "Pysäytä"
+
+msgid "按四分音符连续轻点至少五次，测得速度。"
+msgstr "Naputa neljäsosanuotteja vähintään viisi kertaa."
+
+msgid "恢复当前拍号的默认重音"
+msgstr "Palauta tämän tahtilajin oletuskorostukset"
+
+msgid "第 %d 拍：%s。点击切换重音。"
+msgstr "Isku %d: %s. Vaihda korostus napsauttamalla."
+
+msgid "开发版 · %s"
+msgstr "Kehitysversio · %s"
+
+msgid "识别引擎 %s"
+msgstr "Tunnistusmoottori %s"
+
+msgid "开发版"
+msgstr "Kehitysversio"
+
+msgid "谁在做这个游戏"
+msgstr "Pelin tekijä"
+
+msgid "需求、架构和功能设计、测试反馈，还有反复打磨细节，主要由我来做。代码和素材主要通过 AI 辅助开发完成，使用最多的是 ChatGPT，DeepSeek 也参与了极少量的轻量开发。现成素材和开源组件的来源列在下面。"
+msgstr "Vastaan pääosin vaatimuksista, arkkitehtuurista, toiminnallisuuksien suunnittelusta, testipalautteesta ja viimeistelystä. Koodin ja aineistojen tekemisessä on käytetty tekoälyä, enimmäkseen ChatGPT:tä ja pienessä osassa kevyitä kehitystehtäviä DeepSeekiä. Valmiit aineistot ja avoimen lähdekoodin osat luetellaan alla."
+
+msgid "以后怎么发布"
+msgstr "Julkaisusuunnitelma"
+
+msgid "我计划把整理好的、有权授权的项目代码以 MIT 许可证公开，并提供免费版本。目前游戏尚未开源；之后会从现在的私有开发仓库里分离出一个单独的公开仓库。"
+msgstr "Tarkoitukseni on julkaista MIT-lisenssillä se osa siivotusta koodista, jonka saan lisensoida, sekä tarjota ilmainen versio. Peli ei vielä ole avoimen lähdekoodin projekti. Julkaisu tulee omaan julkiseen repositorioonsa nykyisestä yksityisestä kehitysrepositoriosta erilleen."
+
+msgid "我也计划在 Steam 上销售这个游戏，支持我继续开发，也尽量分担一些开发成本。同一个版本在免费渠道和 Steam 上的游戏功能会完全相同。GitHub 会跟着平时的开发更新，可能更早，但不一定稳定；Steam 则会在我觉得适合发布时更新一个小版本，进度可能稍晚一些。"
+msgstr "Aion tarjota pelin myös maksullisena Steamissa, jotta voin jatkaa kehitystä ja kattaa osan kuluista. Saman version ominaisuudet ovat samat ilmaisessa julkaisussa ja Steamissa. GitHub seuraa kehitystä läheltä ja voi päivittyä aikaisemmin, joten siellä julkaistu versio voi olla epävakaa. Steamiin tuon pienempiä päivityksiä, kun ne ovat mielestäni valmiita."
+
+msgid "如果你用这个项目做出了商业产品，也欢迎自愿回馈，帮我分担一些开发成本。支持完全自愿，不影响你按许可证使用代码。第三方素材和组件仍按各自的许可使用。"
+msgstr "Jos teet projektin pohjalta kaupallisen tuotteen, voit halutessasi osallistua kehityskuluihin. Tuki on vapaaehtoista. Lisenssi määrää, miten koodia saa käyttää. Kolmansien osapuolten aineistoihin ja ohjelmistoihin sovelletaan niiden omia lisenssejä."
+
+msgid "问题反馈 · GitHub Issues"
+msgstr "Ilmoita ongelmasta · GitHub Issues"
+
+msgid "公开仓库准备中"
+msgstr "Julkista repoa valmistellaan"
+
+msgid "素材与开源致谢"
+msgstr "Aineistot ja avoin lähdekoodi"
+
+msgid "感谢这些作者与项目。第三方内容保留各自许可；来源与发行范围仍在逐步整理。"
+msgstr "Kiitos tekijöille ja projekteille. Kolmansien osapuolten sisältö noudattaa omia lisenssejään. Lähde- ja jakelutietoja täydennetään."
+
+msgid "引擎与组件"
+msgstr "Pelimoottori ja osat"
+
+msgid "声音与效果"
+msgstr "Äänet ja efektit"
+
+msgid "舞台与美术"
+msgstr "Näyttämö ja grafiikka"
+
+msgid "声音与设备"
+msgstr "Ääni"
+
+msgid "音频设备"
+msgstr "Äänilaitteet"
+
+msgid "总音量"
+msgstr "Päävoimakkuus"
+
+msgid "恢复默认音量"
+msgstr "Palauta oletusvoimakkuudet"
+
+msgid "恢复默认设置"
+msgstr "Palauta oletusasetukset"
+
+msgid "无法保存默认设置。"
+msgstr "Oletusasetuksia ei voitu tallentaa."
+
+msgid "已恢复默认设置。"
+msgstr "Oletusasetukset palautettu."
+
+msgid "伴奏"
+msgstr "Säestys"
+
+msgid "游戏"
+msgstr "Peli"
+
+msgid "界面"
+msgstr "Ulkoasu"
+
+msgid "高级"
+msgstr "Lisäasetukset"
+
+msgid "关于"
+msgstr "Tietoja"
+
+msgid "输入通道"
+msgstr "Tulokanava"
+
+msgid "输入格式"
+msgstr "Äänimuoto"
+
+msgid "输入校准"
+msgstr "Tulon kalibrointi"
+
+msgid "声音输出"
+msgstr "Äänentoisto"
+
+msgid "界面颜色"
+msgstr "Käyttöliittymän värit"
+
+msgid "输入分析"
+msgstr "Tulon analyysi"
+
+msgid "节拍器"
+msgstr "Metronomi"
+
+msgid "越大越宽松，重新开始后生效。\n近似窗口：PERFECT ±%.0f ms，GOOD ±%.0f ms，最外层接受 ±%.0f ms。不是 Rocksmith 官方判定数据。"
+msgstr "Suurempi arvo antaa enemmän ajoitusvaraa seuraavalla soittokerralla.\nArvioidut rajat: PERFECT ±%.0f ms, GOOD ±%.0f ms ja uloin raja ±%.0f ms. Arvot eivät perustu Rocksmithin julkaisemiin tietoihin."
+
+msgid "作者 · %s"
+msgstr "Tekijä · %s"
+
+msgid "制作人员"
+msgstr "Tekijät"
+
+msgid "游戏设计"
+msgstr "Pelisuunnittelu"
+
+msgid "程序"
+msgstr "Ohjelmointi"
+
+msgid "美术"
+msgstr "Grafiikka"
+
+msgid "音频引擎"
+msgstr "Äänimoottori"
+
+msgid "测试"
+msgstr "Testaus"
+
+msgid "%s（少量辅助）"
+msgstr "%s (pieni osuus)"
+
+msgid "素材来源"
+msgstr "Aineistojen lähteet"
+
+msgid "显示模式"
+msgstr "Näyttötila"
+
+msgid "窗口模式"
+msgstr "Ikkuna"
+
+msgid "全屏模式"
+msgstr "Koko näyttö"
+
+msgid "背景视频"
+msgstr "Taustavideo"
+
+msgid "爵士酒吧"
+msgstr "Jazzbaari"
+
+msgid "排练棚"
+msgstr "Harjoitusstudio"
+
+msgid "吉他1"
+msgstr "Kitara 1"
+
+msgid "吉他2"
+msgstr "Kitara 2"
+
+msgid "Windows 拒绝访问吉他输入。请在系统的麦克风隐私设置中允许桌面应用访问，再刷新设备并重试采集。"
+msgstr "Windows esti kitaratulon käytön. Salli mikrofonin käyttö työpöytäsovelluksille Windowsin tietosuoja-asetuksissa. Päivitä laitelista ja käynnistä tulo uudelleen."
+
+msgid "吉他输入设备正被其他应用独占。请关闭占用设备的应用，再刷新设备并重试采集。"
+msgstr "Toinen sovellus käyttää kitaratuloa yksinoikeudella. Sulje sovellus, päivitä laitelista ja käynnistä tulo uudelleen."
+
+msgid "Windows 不支持该输入设备的当前格式。请检查系统声音设置中的设备默认格式，再刷新设备并重试采集。"
+msgstr "Windows ei tue laitteen nykyistä tulomuotoa. Tarkista laitteen oletusmuoto Windowsin ääniasetuksista. Päivitä laitelista ja käynnistä tulo uudelleen."
+
+msgid "无法打开吉他输入。请检查设备连接、权限和占用，再刷新设备并重试采集。"
+msgstr "Kitaratuloa ei saatu auki. Tarkista kytkentä, käyttöoikeudet ja laitteen varaus. Päivitä laitelista ja yritä uudelleen."
+
+msgid "界面设计"
+msgstr "Käyttöliittymäsuunnittelu"
+
+msgid "不支持此 MusicXML 文件扩展名。"
+msgstr "Tätä MusicXML-tiedostopäätettä ei tueta."
+
+msgid "MusicXML 曲谱无法解析，文件可能损坏或包含暂不支持的记谱。"
+msgstr "MusicXML-nuotteja ei voitu lukea. Tiedosto voi olla rikki tai sisältää merkintöjä, joita peli ei tue."
+
+msgid "MusicXML 导入未生成有效曲谱。"
+msgstr "MusicXML-tiedostosta ei löytynyt käyttökelpoisia nuotteja."
+
+msgid "谱面数据未加载，请返回曲库重新选择这首曲目。"
+msgstr "Nuotit eivät latautuneet. Palaa kappalelistaan ja valitse kappale uudelleen."
+
+msgid "作者"
+msgstr "Tekijä"
+
+msgid "Gugu Groove 玩家存档"
+msgstr "Gugu Groove -pelaajatallennus"
+
+msgid "删除玩家及其本地生涯记录？"
+msgstr "Poistetaanko pelaaja ja paikallinen soittohistoria?"
+
+msgid "热身"
+msgstr "Lämmittely"
+
+msgid "图片"
+msgstr "Kuvat"
+
+msgctxt "home menu"
+msgid "开始游戏"
+msgstr "SOITA"
+
+msgid "确定退出"
+msgstr "Lopeta peli"
+
+msgctxt "home menu"
+msgid "音频实验室"
+msgstr "Työkalut"
+
+msgctxt "home menu"
+msgid "延迟校准"
+msgstr "KALIBROI"
+
+msgid "第 4 弦 · 上一步"
+msgstr "Kieli 4 · Edellinen"
+
+msgctxt "home menu"
+msgid "调音器"
+msgstr "VIRITYSMITTARI"
+
+msgctxt "home menu"
+msgid "设置"
+msgstr "ASETUKSET"
+
+msgid "第 6 弦 · %s"
+msgstr "Kieli 6 · %s"
+
+msgctxt "home menu"
+msgid "退出游戏"
+msgstr "LOPETA"
+
+msgid "上一个"
+msgstr "Edellinen"
+
+msgid "下一个"
+msgstr "Seuraava"
+
+msgid "再来一次"
+msgstr "Soita uudelleen"
+
+msgid "开始校准"
+msgstr "Aloita kalibrointi"
+
+msgid "开始跟弹"
+msgstr "Aloita soitto"
+
+msgid "恢复默认 BPM"
+msgstr "Palauta tempo"
+
+msgid "确定"
+msgstr "Vahvista"
+
+msgid "继续"
+msgstr "Jatka"
+
+msgid "返回校准"
+msgstr "Takaisin kalibrointiin"
+
+msgid "存档存在未处理的差异，两方数据均已保留，请在玩家页面选择。"
+msgstr "Tallennuksesta on kaksi erilaista versiota. Molemmat säilytettiin. Valitse pelaajasivulla, mitä tehdään."
+
+msgid "未保存版本无法读取，已保留原文件：%s"
+msgstr "Odottavaa versiota ei voitu lukea. Tiedosto säilytettiin: %s"
+
+msgid "没有可处理的存档差异。"
+msgstr "Tallennuseroja ei löytynyt."
+
+msgid "磁盘存档再次变化，两方均已保留，请重新确认。"
+msgstr "Levyn tallennus muuttui uudelleen. Molemmat versiot säilytettiin. Vahvista valinta uudelleen."
+
+msgid "已保存处理结果，待处理副本仍保留：%s"
+msgstr "Tulos tallennettiin. Odottava kopio on yhä täällä: %s"
+
+msgid "无法保留另一份存档，未替换原文件。"
+msgstr "Toista tallennusta ei voitu säilyttää. Alkuperäinen tiedosto säilyi."
+
+msgid "另一游戏正在保存该玩家，请稍后重试。"
+msgstr "Peli tallentaa tätä pelaajaa toisessa ikkunassa. Yritä hetken kuluttua."
+
+msgid "player.save_conflict.title"
+msgstr "Vahvista tallennus"
+
+msgid "player.save_conflict.archive"
+msgstr "Tallennus"
+
+msgid "player.save_conflict.time"
+msgstr "Tallennusaika"
+
+msgid "player.save_conflict.existing"
+msgstr "Tällä tietokoneella oleva tallennus"
+
+msgid "player.save_conflict.pending"
+msgstr "Nyt tallennettava versio"
+
+msgid "player.save_conflict.body"
+msgstr "Peli lisää uudet tulokset yleensä tallennukseen automaattisesti. Tällä kertaa aiemmissa tuloksissa tai pelaajatiedoissa on eroja. Valitse, miten jatkat. Molemmat versiot ovat tallessa."
+
+msgid "player.save_conflict.merge"
+msgstr "Yhdistä nykyiseen profiiliin"
+
+msgid "player.save_conflict.copy"
+msgstr "Tallenna uutena pelaajana"
+
+msgid "player.save_conflict.later"
+msgstr "Päätä myöhemmin"
+
+msgid "player.save_conflict.unknown_time"
+msgstr "Aika tuntematon"
+
+msgid "玩家存档发生变化"
+msgstr "Pelaajan tallennus muuttui"
+
+msgid "磁盘存档与待保存版本存在差异，两方均已保留。覆盖将采用待保存版本，并另存磁盘原件；另存新玩家将保留现有玩家，并保存待保存版本。取消后可稍后处理。"
+msgstr "Levyllä oleva tallennus eroaa odottavasta versiosta. Molemmat ovat tallessa. Korvaa ottaa käyttöön odottavan version ja säilyttää alkuperäisen erikseen. Tallenna uutena pelaajana säilyttää nykyisen pelaajan ja luo odottavasta versiosta uuden. Peruuta siirtää valinnan myöhemmäksi."
+
+msgid "同一演奏记录或玩家信息存在差异，无法直接合并。请选择覆盖或另存。"
+msgstr "Soittokerrassa tai pelaajatiedoissa on eroja, joten tietoja ei voi yhdistää. Korvaa tallennus tai luo uusi pelaaja."
+
+msgid "合并演奏记录"
+msgstr "Yhdistä soittokerrat"
+
+msgid "已存在同一玩家的存档。可合并互不冲突的演奏记录；覆盖将采用导入版本，另存将建立独立玩家。"
+msgstr "Pelaajalla on jo tallennus. Voit yhdistää soittokerrat, joissa ei ole ristiriitoja, korvata nykyisen tallennuksen tuodulla tai luoda uuden pelaajan."
+
+msgid "读懂特殊音符"
+msgstr "Kitaratekniikoiden merkinnät"
+
+msgid "这些是六线谱上的技巧提示。选择下方的技巧，看它在游戏里怎样出现。"
+msgstr "Valitse soittotekniikka ja katso, miten se näkyy pelin tabulatuurissa."
+
+msgid "滑弦"
+msgstr "Liuku"
+
+msgid "击弦"
+msgstr "Hammer-on"
+
+msgid "勾弦"
+msgstr "Pull-off"
+
+msgid "推弦"
+msgstr "Venytys"
+
+msgid "揉弦"
+msgstr "Vibrato"
+
+msgid "闷音"
+msgstr "Palm mute"
+
+msgid "泛音"
+msgstr "Huiluääni"
+
+msgid "死音"
+msgstr "Tukahtunut ääni"
+
+msgid "让音延续"
+msgstr "Anna soida"
+
+msgid "沿同一根弦滑到目标品，途中保持按弦。"
+msgstr "Liu’uta sormi kohdenauhalle samalla, kun painat kieltä."
+
+msgid "拨响第一个音，再用按弦手敲到较高品。"
+msgstr "Näppää ensimmäinen sävel. Napauta sitten samaa kieltä korkeammalta nauhalta otelautakäden sormella."
+
+msgid "先按住两个品，拨响后用按弦手勾离高品，让低品发声。"
+msgstr "Paina kieltä kahdelta nauhalta ja näppää. Nykäise ylemmän nauhan sormi sivuun, niin alempi sävel soi."
+
+msgid "拨响后把琴弦推向一侧，让音高升高。"
+msgstr "Näppää ja venytä kieltä sivusuunnassa, jotta sävel nousee."
+
+msgid "按住音符，轻轻来回摆动琴弦，让音高起伏。"
+msgstr "Pidä sävel soimassa ja liikuta kieltä kevyesti edestakaisin, niin sävelkorkeus vaihtelee."
+
+msgid "拨弦时用拨弦手掌根轻贴琴桥，让声音短而闷。"
+msgstr "Lepuuta näppäilykäden syrjää kevyesti kielillä tallan lähellä ja näppää. Tätä kutsutaan myös demppaukseksi."
+
+msgid "以自然泛音为例：轻触品丝正上方，拨弦后放开。"
+msgstr "Luonnollinen huiluääni: kosketa kieltä kevyesti nauhan kohdalta, näppää ja nosta sormi."
+
+msgid "用按弦手轻搭琴弦再拨，弹出没有固定音高的短音。"
+msgstr "Kosketa kieltä kevyesti otelautakädellä ja näppää. Kuuluu lyhyt, sävelkorkeudeton ääni."
+
+msgid "拨响后保持按弦，继续让琴弦振动。"
+msgstr "Näppää sävel ja pidä kieli painettuna, jotta se jää soimaan."
+
+#. An explicit setting. Resolve the OS language at startup and fall back to English.
+msgid "locale.follow_system"
+msgstr "Järjestelmän kieli"
+
+msgid "notation.note_names"
+msgstr "Sävelnimet"
+
+msgid "notation.letter_names"
+msgstr "Kirjainnimet (C D E)"
+
+msgid "notation.fixed_do"
+msgstr "Kiinteä do (Do Re Mi)"
+
+msgid "notation.finnish_names"
+msgstr "Suomalainen (H / B)"
+
+msgid "notation.accidentals"
+msgstr "Etumerkit"
+
+msgid "notation.accidentals_music"
+msgstr "Nuottimerkit (♯ ♭)"
+
+msgid "notation.accidentals_ascii"
+msgstr "Tavalliset merkit (# b)"
+
+#. Display only. Written score and saved MIDI values are unaffected.
+msgid "notation.display_hint"
+msgstr "Koskee viritysmittaria, työkaluja ja viritystietoja. Nuoteissa käytetään alkuperäisiä merkintöjä."
+
+#. {pitch} is the localized name of MIDI 69, never the text of an imported score.
+msgid "tuner.reference_pitch"
+msgstr "Vertailusävel {pitch} = 440 Hz"
+
+#. Open first (thinnest) string. {pitch} is the localized name of MIDI 64.
+msgid "calibration.open_first"
+msgstr "Avoin 1. kieli ({pitch})"
+
+#. Chord search. {major} and {minor} use the selected note-name system; case distinguishes the qualities.
+msgid "chords.search_syntax"
+msgstr "Kirjainkoolla on väliä, esim. {major} tai {minor}."
+
+msgid "library.items"
+msgid_plural "library.items.other"
+msgstr[0] "{count} kohde"
+msgstr[1] "{count} kohdetta"
+
+msgid "library.songs"
+msgid_plural "library.songs.other"
+msgstr[0] "{count} kappale"
+msgstr[1] "{count} kappaletta"
+
+msgid "library.collection_tracks"
+msgid_plural "library.collection_tracks.other"
+msgstr[0] "Kokoelma · {count} kappale"
+msgstr[1] "Kokoelma · {count} kappaletta"
+
+msgid "library.unreadable"
+msgid_plural "library.unreadable.other"
+msgstr[0] "{count} tiedostoa ei voitu lukea"
+msgstr[1] "{count} tiedostoa ei voitu lukea"
+
+#. {code} is an invariant English issue identifier, for example MIDI_HEADER.
+msgid "issue.with_code"
+msgstr "{message} ({code})"
+
+#. {file} is an original path or filename. Never alter its punctuation.
+msgid "library.issue_file"
+msgstr "{file}: {message}"
+
+msgid "audio.capture.retry"
+msgstr "Kitaratulo pysähtyi. Tarkista kytkentä, päivitä laitelista asetuksista ja yritä uudelleen."
+
+msgid "audio.engine.retry"
+msgstr "Äänimoottorissa tapahtui virhe. Avaa peli uudelleen."
+
+msgid "score.unsupported_format"
+msgstr "Nuottitiedoston muotoa ei tueta. Vie tiedosto MIDI-, Guitar Pro- tai MusicXML-muodossa."
+
+msgid "library.folder_unreadable"
+msgstr "Nuottikansiota ei saatu auki. Tarkista käyttöoikeudet."
+
+msgid "library.file_exists"
+msgstr "Samanniminen tiedosto on jo olemassa. Nimeä tuotava tiedosto uudelleen ja yritä uudelleen."
+
+msgid "library.copy_failed"
+msgstr "Tiedostoa ei voitu kopioida. Tarkista kohdekansion kirjoitusoikeus."
+
+msgid "library.add_scores"
+msgstr "Lisää nuottitiedostoja"
+
+msgid "library.score_filter"
+msgstr "Tuetut nuottitiedostot"
+
+msgid "library.import_hint"
+msgstr "Valitse Lisää nuottitiedostoja tai pudota MIDI-, Guitar Pro- tai MusicXML-tiedostot tähän."
+
+msgid "exercise.open_strings.description"
+msgstr "Soita jokaista avointa kieltä neljä iskua, ohuimmasta paksuimpaan. Kuuntele, miten sävelkorkeus muuttuu kieltä vaihtaessa."
+
+msgid "exercise.chromatic.description"
+msgstr "Soita neljä vierekkäistä nauhaa kullakin kielellä. Nouse asema kerrallaan ja vaihda kielten järjestys joka asemassa. Palaa samaa reittiä nauhoilta 12–15."
+
+msgid "exercise.finger_patterns.description"
+msgstr "Soita jokaisella kielellä 1234, 4321, 1434 ja 2434. Nouse asema kerrallaan ja vaihda kielten järjestys joka asemassa. Päätä nauhoille 12–15."
+
+msgid "exercise.twinkle.description"
+msgstr "Harjoittele yksittäisiä säveliä laululla Tuiki, tuiki tähtönen. Huomaa toistuvat fraasit ja niiden lopussa soivat pitkät sävelet."
+
+msgid "exercise.ode.description"
+msgstr "Harjoittele asemanvaihtoja Oodi ilolle -teemalla C-, F- ja A-duurissa. Siirrä otelautakättä osioiden välisillä tauoilla."
+
+msgid "上一步"
+msgstr "Edellinen vaihe"
+
+msgid "主题"
+msgstr "Teema"
+
+msgid "导入主题包"
+msgstr "Tuo teemapaketti"
+
+msgid "背景播放"
+msgstr "Taustan toisto"
+
+msgid "随机播放"
+msgstr "Satunnaisjärjestys"
+
+msgid "按顺序播放"
+msgstr "Järjestyksessä"
+
+#, c-format
+msgid "视频 %d"
+msgstr "Video %d"
+
+msgid "正在导入主题包…"
+msgstr "Tuodaan teemapakettia…"
+
+#, c-format
+msgid "已导入：%s"
+msgstr "Tuotu: %s"
+
+msgid "无法读取主题包。"
+msgstr "Teemapakettia ei voitu lukea."
+
+msgid "主题包包含不支持的文件或路径。"
+msgstr "Teemapaketti sisältää tiedoston tai polun, jota ei tueta."
+
+msgid "主题包清单无效。"
+msgstr "Teemapaketin luettelo ei kelpaa."
+
+msgid "主题包的界面风格无效。"
+msgstr "Teemapaketin käyttöliittymätyyli ei kelpaa."
+
+msgid "主题包背景视频无效或包含音轨。"
+msgstr "Taustavideo ei kelpaa tai sisältää ääniraidan."
+
+msgid "无法安装主题包。"
+msgstr "Teemapakettia ei voitu asentaa."
+
+msgid "主题包的界面配置无效。"
+msgstr "Teemapaketin käyttöliittymän määritykset eivät kelpaa."
+
+msgid "主题包的界面图片无法读取。"
+msgstr "Teemapaketin käyttöliittymän kuvaa ei voitu lukea."
+
+msgid "主题包的界面布局无效。"
+msgstr "Teemapaketin käyttöliittymän asettelu ei kelpaa."
+
+#. Hover hint for the Import theme pack button in Settings.
+msgid "theme_pack.import_hint"
+msgstr "Valitse ZIP-muotoinen teemapaketti.\nPaketissa on oltava vähintään yksi käyttöliittymätyyli ja yksi äänetön OGV-taustavideo.\nTeema otetaan käyttöön heti tuonnin jälkeen."
+
+msgid "recording.once"
+msgstr "Tallenna tämä soittokerta"
+
+msgid "recording.once.prep_hint"
+msgstr "Tallentaa vain WAV-äänen\nTallentaa vain tämän soittokerran. Voit poistaa valinnan ennen aloittamista.\nTallenteet tallennetaan kansioon {folder}"
+
+msgid "recording.once.game_hint"
+msgstr "Tallentaa vain WAV-äänen\nPoista valinta, niin tallennus päättyy ja otos tallentuu. Tauolla valittu tallennus alkaa, kun jatkat soittoa.\nTallenteet tallennetaan kansioon {folder}"
+
+msgid "recording.once.replay_hint"
+msgstr "Tallentaa vain WAV-äänen\nValitse ruutu, jos haluat tallentaa seuraavan soittokerran, kun soitat uudelleen.\nTallenteet tallennetaan kansioon {folder}"
+
+msgid "recording.folder_hint"
+msgstr "Tallennuskansio\n{folder}"
+
+msgid "judgment.style.label"
+msgstr "Arviotekstin tyyli"
+
+msgid "judgment.style.a"
+msgstr "Ohut ääriviiva"
+
+msgid "judgment.style.b"
+msgstr "Paksu ääriviiva"
+
+msgid "judgment.style.c"
+msgstr "Pehmeä hohde"
+
+msgid "recording.developer.locked_hint"
+msgstr "Kehittäjätallennus on käytössä. Poista se käytöstä kohdassa Asetukset → Lisäasetukset → Kehittäjätallennus.\nTallenteet tallennetaan kansioon {folder}"
+
+msgid "recording.engine_update"
+msgstr "Äänimoottori ei tue pelkän äänen tallentamista. Päivitä äänimoottori ja avaa peli uudelleen."
+
+msgid "midi.fingering.edit"
+msgstr "Muokkaa sormitusta"
+
+msgid "midi.fingering.help"
+msgstr "Valitse nuotti ja vaihda kieltä napsauttamalla harmaata nauhan numeroa."
+
+msgid "midi.fingering.position"
+msgstr "{current} / {total}"
+
+msgid "midi.fingering.current"
+msgstr "{note} · Kieli {string}, nauha {fret}"
+
+msgid "midi.fingering.saved"
+msgstr "Sormitus tallennettu"
+
+msgid "midi.fingering.unsaved"
+msgstr "Sormitusmuutoksia ei ole tallennettu."
+
+msgid "midi.fingering.discard"
+msgstr "Hylkää muutokset"
+
+msgid "midi.fingering.next"
+msgstr "Seuraava nuotti"
+
+msgid "midi.fingering.reload_failed"
+msgstr "Sormitus tallennettu. Lataa se avaamalla nuotit uudelleen kappalekirjastosta."
+
+msgid "曲谱文件已更改，请重新打开后再保存。"
+msgstr "Nuottitiedosto on muuttunut. Avaa se uudelleen ennen tallennusta."
+
+msgid "此弦品无法用于所选音符。"
+msgstr "Tämä kieli ja nauha eivät sovi valittuun nuottiin."
+
+msgid "无法保存弦品，请确认曲谱文件可写。"
+msgstr "Sormitusta ei voitu tallentaa. Tarkista nuottitiedoston kirjoitusoikeus."
+
+msgid "editor.title"
+msgstr "Nuottieditori"
+
+msgid "editor.open_error"
+msgstr "Nuotteja ei voitu avata."
+
+msgid "score_editor_open"
+msgstr "Avaa nuotit"
+
+msgid "score_editor_trial"
+msgstr "Koessoitto"
+
+msgid "score_editor_empty"
+msgstr "Avaa nuotit tai luo uudet."
+
+msgid "score_editor_export"
+msgstr "Vie kappale"
+
+msgid "score_editor.export_collection"
+msgstr "Vie kokoelma"
+
+msgid "score_editor.collection_import"
+msgstr "Tuo kokoelma"
+
+msgid "score_editor.collection_invalid"
+msgstr "Kokoelmapaketti on virheellinen tai sitä ei tueta."
+
+msgid "score_editor.collection_conflict"
+msgstr "”{name}” on jo kappalekirjastossa."
+
+msgid "score_editor.collection_overwrite"
+msgstr "Korvaa kokoelma"
+
+msgid "score_editor.collection_save_as"
+msgstr "Tallenna uutena kokoelmana"
+
+msgid "score_editor.collection_name"
+msgstr "Uuden kokoelman nimi"
+
+msgid "editor.archive.zip_filter"
+msgstr "Kokoelmapaketit (ZIP)"
+
+msgid "editor.archive.exported"
+msgstr "Kokoelmapaketti vietiin."
+
+msgid "editor.metadata.default"
+msgstr "Oletustiedot"
+
+msgid "editor.metadata.language"
+msgstr "Tietojen kieli"
+
+msgid "editor.metadata.title"
+msgstr "Nimi"
+
+msgid "editor.metadata.artist"
+msgstr "Artisti"
+
+msgid "editor.metadata.album"
+msgstr "Albumi"
+
+msgid "editor.metadata.genre"
+msgstr "Tyylilaji"
+
+msgid "editor.metadata.saved"
+msgstr "Kappaleen tiedot tallennettiin."
+
+msgid "editor.metadata.unsaved"
+msgstr "Hylätäänkö tallentamattomat kappaletiedot?"
+
+msgid "editor.metadata.read_error"
+msgstr "Kappaletietotiedostoa ei voitu lukea. Tarkista sisältö ja yritä uudelleen."
+
+msgid "editor.metadata.write_error"
+msgstr "Muutoksia ei voitu tallentaa. Tarkista kansion kirjoitusoikeudet."
+
+msgid "editor.metadata.changed"
+msgstr "Tiedosto on muuttunut. Avaa se uudelleen ennen tallennusta."
+
+msgid "editor.notes.title"
+msgstr "Muokkaa nuotteja"
+
+msgid "editor.notes.new"
+msgstr "Uudet nuotit"
+
+msgid "editor.notes.insert"
+msgstr "Lisää nuotti"
+
+msgid "editor.notes.remove"
+msgstr "Poista nuotti"
+
+msgid "editor.notes.rest"
+msgstr "Tauko"
+
+msgid "editor.notes.quarter"
+msgstr "Neljäsosanuotti"
+
+msgid "editor.notes.eighth"
+msgstr "Kahdeksasosanuotti"
+
+msgid "editor.notes.sixteenth"
+msgstr "Kuudestoistaosanuotti"
+
+msgid "editor.notes.half"
+msgstr "Puolinuotti"
+
+msgid "editor.notes.whole"
+msgstr "Kokonuotti"
+
+msgid "editor.notes.pitch"
+msgstr "Sävelkorkeus"
+
+msgid "editor.notes.length"
+msgstr "Kesto"
+
+msgid "editor.notes.format"
+msgstr "Tiedostomuoto"
+
+msgid "editor.notes.discard"
+msgstr "Hylätäänkö nuottien tallentamattomat muutokset?"
+
+msgid "editor.notes.saved"
+msgstr "Nuotit tallennettiin."
+
+msgid "editor.notes.new_record_warning"
+msgstr "Alkuperäisistä {total} nuotista {changed} muuttui. Tallennus luo uuden tulosversion. Varmasti ennallaan säilyneet raidat pitävät ennätyksensä."
+
+msgid "editor.musicxml.unsupported"
+msgstr "Näitä nuotteja ei voi muokata turvallisesti suoraan."
+
+msgid "editor.musicxml.read_error"
+msgstr "MusicXML-tiedostoa ei voitu lukea."
+
+msgid "editor.musicxml.pitch_error"
+msgstr "Nuottia ei voi muuttaa valittuun sävelkorkeuteen."
+
+msgid "editor.musicxml.record_confirmation"
+msgstr "Tallenna uutena ennätysversiona"
+
+msgid "editor.gp.unsupported"
+msgstr "Näitä Guitar Pro -nuotteja ei voi muokata suoraan."
+
+msgid "editor.gp.read_error"
+msgstr "Guitar Pro -nuotteja ei voitu lukea."
+
+msgid "editor.gp.pitch_error"
+msgstr "Valittua sävelkorkeutta ei voi käyttää turvallisesti tällä kielellä."
+
+msgid "score_editor.draft_invalid"
+msgstr "Syötä kelvollinen nimi, tempo ja nuotit."
+
+msgid "score_editor.draft_write_failed"
+msgstr "Uusia nuotteja ei voitu tallentaa."
+
+msgid "score_editor.midi_pitch_overlap"
+msgstr "Valittu sävelkorkeus on päällekkäinen samalla MIDI-kanavalla soivan nuotin kanssa."
+
+msgid "score_editor.midi_pitch_readonly"
+msgstr "Tämän MIDI-nuotin sävelkorkeutta ei voi muuttaa turvallisesti."
+
+msgid "editor.notes.bass"
+msgstr "Basso"
+
+msgid "editor.notes.keyboard"
+msgstr "Koskettimet"
+
+msgid "editor.notes.drums"
+msgstr "Rummut"
+
+msgid "editor.notes.add_track"
+msgstr "Lisää raita"
+
+msgid "editor.notes.remove_track"
+msgstr "Poista raita"
+
+msgid "editor.legacy.convert"
+msgstr "Tallenna Guitar Pro 7 -muodossa"
+
+msgid "editor.legacy.warning"
+msgstr "Uusi muokattava Guitar Pro 7 -kopio luodaan. Muunnos voi muuttaa joitakin asettelu-, nuotinnus- tai ääniasetuksia. Alkuperäiset nuotit säilytetään."
+
+msgid "score_editor.draft_fingering_unsupported"
+msgstr "Valittu tiedostomuoto ei säilytä tätä viritystä tai sormitusta."
+
+msgid "editor.legacy.loss_title"
+msgstr "Muunnos muuttaa seuraavat kohdat"
+
+msgid "editor.legacy.loss_layout"
+msgstr "Asettelu ja raitakohtaiset viritysmerkinnät tai sointukaaviot"
+
+msgid "editor.legacy.loss_credits"
+msgstr "Nimi, tekijätiedot tai tekijänoikeustiedot"
+
+msgid "editor.legacy.loss_tracks"
+msgstr "Raitojen nimet"
+
+msgid "editor.legacy.loss_written_marks"
+msgstr "Nuottien merkinnät tai sanoitukset"
+
+msgid "editor.legacy.loss_techniques"
+msgstr "Soittotekniikkamerkinnät"
+
+msgid "editor.legacy.loss_mix"
+msgstr "Sointi, äänenvoimakkuus, panorointi tai muut miksausasetukset"
+
+msgid "editor.legacy.loss_embedded_audio"
+msgstr "Upotettu ääni tai sen synkronointipisteet"
+
+msgid "editor.legacy.saved"
+msgstr "Guitar Pro 7 -kopio tallennettiin."
+
+msgid "editor.notes.add_tone"
+msgstr "Lisää samanaikainen nuotti"
+
+msgid "editor.notes.remove_tone"
+msgstr "Poista valittu sävel"
+
+msgid "editor.notes.select_tone"
+msgstr "Valitse samanaikainen nuotti"
+
+msgid "editor.notes.chord_unplayable"
+msgstr "Näitä säveliä ei voi soittaa yhtä aikaa tällä soittimella."
+
+msgid "editor.notes.duration_warning"
+msgstr "Tämä muokkaus muuttaa kappaleen kestoa. Tallennettu versio saa omat ennätyksensä."
+
+msgid "score_editor.midi_tempo_error"
+msgstr "Tämä tempo ei säilytä alkuperäisiä temponvaihteluita."
+
+msgid "editor.notes.tuning"
+msgstr "Viritys"
+
+msgid "editor.notes.tuning_hint"
+msgstr "Syötä kielten sävelet ja oktaavit matalasta korkeaan välilyönnein erotettuna. Esimerkki: D2 A2 D3 G3 A3 D4."
+
+msgid "editor.notes.tuning_invalid"
+msgstr "Syötä jokaiselle kielelle kelvollinen sävel ja oktaavi."
+
+msgid "score_editor.draft_tuning_unsupported"
+msgstr "Tallenna mukautettu viritys Guitar Pro- tai MusicXML-muodossa."
+
+msgid "editor.technique.help"
+msgstr "Valitse tai poista valitun sävelen tekniikoita. Poista kaikki valitsemalla Tavallinen sävel."
+
+msgid "editor.technique.none"
+msgstr "Perusnuotti"
+
+msgid "editor.technique.palm_mute"
+msgstr "Kämmenvaimennus"
+
+msgid "editor.technique.let_ring"
+msgstr "Anna soida"
+
+msgid "editor.technique.vibrato"
+msgstr "Vibrato"
+
+msgid "editor.technique.bend_half"
+msgstr "Puolisävelaskelen venytys"
+
+msgid "editor.technique.bend_full"
+msgstr "Kokosävelaskelen venytys"
+
+msgid "editor.technique.natural_harmonic"
+msgstr "Luonnollinen huiluääni"
+
+msgid "editor.technique.harmonic_frets"
+msgstr "Sijoita nuotti ensin tabulatuurissa nauhalle 5, 7 tai 12."
+
+msgid "editor.technique.midi_unsupported"
+msgstr "Tallenna kitaratekniikat valitsemalla Guitar Pro tai MusicXML."
+
+msgid "editor.notes.meter"
+msgstr "Tahtilaji"
+
+msgid "editor.archive.destination"
+msgstr "Vie nuotisto"
+
+msgid "editor.archive.export_zip"
+msgstr "Vie ZIP"
+
+msgid "editor.archive.copy_to_library"
+msgstr "Kopioi kappalekirjastoon"
+
+msgid "editor.archive.replace_folder"
+msgstr "Korvaa kansio"
+
+msgid "editor.archive.save_folder_as"
+msgstr "Tallenna uutena kansiona"
+
+msgid "editor.archive.folder_name"
+msgstr "Uuden kansion nimi"
+
+msgid "editor.archive.copied_to_library"
+msgstr "Kopioitu kappalekirjastoon."
+
+msgid "editor.notes.tempo_recorded_backing"
+msgstr "Nuotilla on tallennettu säestys. Säädä harjoitusnopeutta pelin valmistelusivulla, jotta säestys pysyy tahdissa."
+
+msgid "editor.notes.dotted_quarter"
+msgstr "Pisteellinen neljäsosanuotti"
+
+msgid "editor.notes.dotted_eighth"
+msgstr "Pisteellinen kahdeksasosanuotti"
+
+msgid "editor.notes.dotted_sixteenth"
+msgstr "Pisteellinen kuudestoistaosanuotti"
+
+msgid "editor.notes.dotted_half"
+msgstr "Pisteellinen puolinuotti"
+
+msgid "editor.notes.dotted_whole"
+msgstr "Pisteellinen kokonuotti"
+
+msgid "editor.technique.hammer_on"
+msgstr "Hammer-on"
+
+msgid "editor.technique.pull_off"
+msgstr "Pull-off"
+
+msgid "editor.technique.shift_slide"
+msgstr "Asemaliuku (näppää kohdesävel)"
+
+msgid "editor.technique.connection_invalid"
+msgstr "Seuraavan sävelen on oltava samalla kielellä. Hammer-on nousee, pull-off laskee ja liuku vaihtaa nauhaa."
+
+msgid "editor.track.rename"
+msgstr "Nimeä raita uudelleen"
+
+msgid "editor.track.delete"
+msgstr "Poista raita"
+
+msgid "editor.track.confirm_delete"
+msgstr "Poistetaanko ”{name}” ja sen nuotit?"
+
+msgid "editor.notes.track_name"
+msgstr "Raidan nimi"
+
+msgid "editor.layout.tools"
+msgstr "Muokkaustyökalut"
+
+msgid "editor.layout.undo"
+msgstr "Kumoa"
+
+msgid "editor.layout.redo"
+msgstr "Tee uudelleen"
+
+msgid "editor.layout.track"
+msgstr "Raita"
+
+msgid "editor.layout.technique"
+msgstr "Tekniikka"
+
+msgid "editor.layout.note_list"
+msgstr "Nuottiluettelo"
+
+msgid "editor.layout.insert_rest"
+msgstr "Lisää tauko valinnan jälkeen"
+
+msgid "editor.layout.tab"
+msgstr "Tabulatuuri"
+
+msgid "editor.layout.staff"
+msgstr "Nuottiviivasto"
+
+msgid "editor.layout.both"
+msgstr "Molemmat"
+
+msgid "editor.layout.chord_tones"
+msgstr "Sointu"
+
+msgid "editor.layout.add_note"
+msgstr "Lisää nuotti"
+
+msgid "editor.open_external"
+msgstr "Avaa ulkoinen nuotti"
+
+msgid "editor.audition.play"
+msgstr "Kuuntele"
+
+msgid "editor.audition.stop"
+msgstr "Lopeta kuuntelu"
+
+msgid "editor.audition.preparing"
+msgstr "Valmistellaan ääntä…"
+
+msgid "editor.audition.none"
+msgstr "Avaa nuotti tai lisää nuotteja ensin."
+
+msgid "editor.audition.retry"
+msgstr "Odota hetki ja yritä uudelleen."
+
+msgid "editor.audition.error"
+msgstr "Nuottia ei voitu toistaa. Yritä uudelleen."
+
+msgid "editor.audition.original"
+msgstr "Toistetaan tallennettua versiota"
+
+msgid "editor.audition.space"
+msgstr "Välilyönti"
+
+msgid "editor.audition.from_start"
+msgstr "Kuuntele alusta"
+
+msgid "editor.audition.pause"
+msgstr "Tauko"
+
+msgid "editor.audition.pause_resume"
+msgstr "Keskeytä tai jatka kuuntelua"
+
+msgid "editor.audition.paused"
+msgstr "Kuuntelu keskeytetty"
+
+msgid "editor.shortcuts.adjacent_notes"
+msgstr "Valitse edellinen tai seuraava aluke"
+
+msgid "editor.shortcuts.chord_tones"
+msgstr "Siirry saman iskun nuottien välillä"
+
+msgid "editor.shortcuts.adjacent_measures"
+msgstr "Siirry edelliseen tai seuraavaan tahtiin"
+
+msgid "editor.goto_measure"
+msgstr "Siirry tahtiin"
+
+msgid "editor.notes.note_entry"
+msgstr "Nuottisyöttö"
+
+msgid "editor.notes.note_entry_help"
+msgstr "Kirjoita viivastolle sävellajin mukaisia nuotteja näppäimillä A–G. Valitse seuraavan nuotin kesto. N tai Esc päättää syötön. Anna nauha napsauttamalla tabulatuurin kieltä."
+
+msgid "editor.notes.fret"
+msgstr "Nauha"
+
+msgid "editor.notes.place_pitch"
+msgstr "Siirrä nuottia viivastolla askel nuolilla ↑ / ↓ tai aseta se napsauttamalla. Enter tai Esc päättää siirron."
+
+msgid "editor.notes.occupied"
+msgstr "Tällä iskulla ei ole tarpeeksi tilaa. Vapauta tilaa ja yritä uudelleen."
+
+msgid "editor.notes.structure_unavailable"
+msgstr "Tämä muokkaus ei ole käytettävissä tämän kohdan nuotinnukselle."
+
+msgid "editor.notes.preview_unavailable"
+msgstr "Nuottikuvaa ei voitu päivittää. Kumoa muutos tai tallenna ja avaa nuotti uudelleen."
+
+msgid "editor.audition.all_tracks"
+msgstr "Kaikki raidat"
+
+msgid "editor.musicxml.rhythm_error"
+msgstr "Tämän kohdan nuotinnusta ei voi muokata tai tauko on liian lyhyt."
+
+msgid "editor.notes.save_before_export"
+msgstr "Tallenna nuotti ennen vientiä."
+
+msgid "editor.notes.dotted"
+msgstr "Pisteellinen aika-arvo"
+
+msgid "editor.workbench.file"
+msgstr "Tiedosto"
+
+msgid "editor.workbench.score"
+msgstr "Nuotti"
+
+msgid "editor.workbench.track"
+msgstr "Raita"
+
+msgid "editor.workbench.enter_title"
+msgstr "Anna nuotille nimi ennen tallentamista."
+
+msgid "editor.repeat.title"
+msgstr "Kertausmerkit"
+
+msgid "editor.repeat.measure"
+msgstr "Tahdit"
+
+msgid "editor.repeat.start"
+msgstr "Aloita kertaus ensimmäisestä tahdista"
+
+msgid "editor.repeat.end"
+msgstr "Päätä kertaus viimeiseen tahtiin"
+
+msgid "editor.repeat.ending"
+msgstr "Maali"
+
+msgid "editor.repeat.keep"
+msgstr "Säilytä nykyiset maalit"
+
+msgid "editor.repeat.none"
+msgstr "Ei maalia"
+
+msgid "editor.repeat.midi"
+msgstr "Tallenna Guitar Pro- tai MusicXML-muodossa, jotta kertaukset ja maalit säilyvät."
+
+msgid "editor.workbench.open_library"
+msgstr "Avaa kirjastosta"
+
+msgid "editor.workbench.untitled"
+msgstr "Nimetön nuotti"
+
+msgid "editor.workbench.trial_save_first"
+msgstr "Tallenna nuotti ennen kokeilusoittoa."
+
+msgid "editor.notes.key"
+msgstr "Sävellaji"
+
+msgid "editor.notes.key_major"
+msgstr "{note}-duuri"
+
+msgid "editor.notes.key_minor"
+msgstr "{note}-molli"
+
+msgid "editor.notes.standard_tuning"
+msgstr "Vakioviritys"
+
+msgid "editor.notes.thirty_second"
+msgstr "Kolmaskymmeneskahdesosanuotti"
+
+msgid "editor.notes.dotted_thirty_second"
+msgstr "Pisteellinen kolmaskymmeneskahdesosanuotti"
+
+msgid "editor.notes.strum_midi_unsupported"
+msgstr "Säilytä pyyhkäisysuunta valitsemalla Guitar Pro tai MusicXML."
+
+msgid "editor.chord.entry"
+msgstr "Sointu"
+
+msgid "editor.chord.frets"
+msgstr "Soinnun nauhat · Matalasta korkeaan"
+
+msgid "editor.chord.apply"
+msgstr "Käytä sointua"
+
+msgid "editor.chord.strum"
+msgstr "Pyyhkäisysuunta"
+
+msgid "editor.chord.simultaneous"
+msgstr "Yhtä aikaa"
+
+msgid "editor.chord.down"
+msgstr "Alaslyönti"
+
+msgid "editor.chord.up"
+msgstr "Ylöslyönti"
+
+msgid "editor.chord.string"
+msgstr "Kieli {string}"
+
+msgid "editor.chord.invalid"
+msgstr "Syötä kelvolliset nauhat vähintään kahdelle kielelle."
+
+msgid "editor.chord.symbol"
+msgstr "Sointumerkki"
+
+msgid "editor.chord.select_beat"
+msgstr "Valitse nuotti tai tauko ja lisää sointumerkki sen kohdalle."
+
+msgid "editor.chord.symbol_invalid"
+msgstr "Anna sointumerkki, esimerkiksi E♭maj7, B♭-7 tai C/G."
+
+msgid "editor.chord.symbol_midi"
+msgstr "Tallenna sointumerkit Guitar Pro- tai MusicXML-muodossa."
+
+msgid "editor.chord.symbol_example"
+msgstr "Esim. E♭maj7"
+
+msgid "editor.notes.triplet"
+msgstr "Trioli"
+
+msgid "editor.notes.eighth_triplet"
+msgstr "Kahdeksasosatrioli · kolme neljäsosanuotin ajassa"
+
+msgid "editor.notes.triplet_incomplete"
+msgstr "Täydennä kahdeksasosatrioli kolmella nuotilla tai tauolla samassa tahdissa."
+
+msgid "editor.notes.entry_active"
+msgstr "● Syöttö päällä"
+
+msgid "editor.shortcuts.shift_octave"
+msgstr "Nosta / laske valittua nuottia oktaavilla"
+
+msgid "editor.notes.octave_range"
+msgstr "Tämä oktaavi on soittimen äänialan ulkopuolella."
+
+msgid "editor.notes.first_note_hint %s"
+msgstr "Valitse aika-arvo ja napsauta painiketta %s, niin voit kirjoittaa viivastolle. Tabulatuurissa napsauta kieltä ja kirjoita nauhan numero."
+
+msgid "editor.lines.tie"
+msgstr "Yhdyskaari"
+
+msgid "editor.lines.slur"
+msgstr "Kaaritus"
+
+msgid "editor.lines.tie_hint"
+msgstr "Yhdistä seuraavaan samankorkuiseen säveleen tai pidennä luonnoksen viimeistä nuottia"
+
+msgid "editor.lines.slur_hint"
+msgstr "Valitse fraasin ensimmäinen ja viimeinen nuotti. Poista kaari toistamalla."
+
+msgid "editor.lines.same_pitch"
+msgstr "Seuraavassa soinnissa pitää olla samankorkuinen sävel."
+
+msgid "editor.lines.choose_first"
+msgstr "Valitse kaaren ensimmäinen nuotti."
+
+msgid "editor.lines.choose_last"
+msgstr "Valitse kaaren viimeinen nuotti. Esc peruuttaa."
+
+msgid "editor.lines.musicxml"
+msgstr "Säilytä kaaret valitsemalla MusicXML."
+
+msgid "editor.accidental.sharp"
+msgstr "Ylennys: korota valittua kantasäveltä"
+
+msgid "editor.accidental.flat"
+msgstr "Alennus: alenna valittua kantasäveltä"
+
+msgid "editor.accidental.natural"
+msgstr "Palautus: palauta nuotti kantasäveleksi"
+
+msgid "editor.accidental.musicxml"
+msgstr "Valitse MusicXML säilyttääksesi kirjoitetut etumerkit."
+
+msgid "editor.marks.position"
+msgstr "Asema"
+
+msgid "editor.marks.auto"
+msgstr "Automaattinen"
+
+msgid "editor.marks.left_hand"
+msgstr "Vasen sormi"
+
+msgid "editor.marks.circle"
+msgstr "Kielinumero"
+
+msgid "editor.marks.position_hint"
+msgstr "Sijoita seuraavat nuotit tähän asemaan. Kappaleen alussa syöttö alkaa aseman alarekisteristä."
+
+msgid "editor.marks.finger_hint"
+msgstr "Merkitse valittuun nuottiin vasemman käden sormi. 0 on vapaa kieli, T peukalo."
+
+msgid "editor.marks.circle_hint"
+msgstr "Näytä nuotin alla sen soitettava kieli. Numero seuraa sormitusta."
+
+msgid "editor.marks.fine_hint"
+msgstr "Merkitse Fine valitun nuotin tai tauon loppuun."
+
+msgid "editor.marks.musicxml"
+msgstr "Tallenna MusicXML-muodossa, jotta asemat, sormitukset, ympyröidyt kielinumerot ja Fine säilyvät."
+
+msgid "editor.marks.fine"
+msgstr "Fine"
+
+msgid "editor.marks.courtesy_hint"
+msgstr "Näytä tai poista muistutusetumerkin sulkeet. Sävelkorkeus säilyy."
+
+msgid "editor.setup.print_tempo"
+msgstr "Näytä tempomerkintä"
+
+msgid "editor.setup.beams_one"
+msgstr "Palkitus iskuittain"
+
+msgid "editor.setup.beams_two"
+msgstr "Palkitus kahden iskun välein"
+
+msgid "editor.setup.print_layout_format"
+msgstr "Tallenna MusicXML-muodossa, jotta tempomerkinnän näkyvyys ja kahden iskun palkitus säilyvät."
+
+msgid "editor.notes.break_beam"
+msgstr "Katkaise palkki"
+
+msgid "editor.notes.break_beam_hint"
+msgstr "Aloita uusi palkkiryhmä valitusta kahdeksasosanuotista. Yhdistä se edelliseen nuottiin painamalla uudelleen."
+
+msgid "editor.rhythm.normal"
+msgstr "Tavallinen nuotinpää"
+
+msgid "editor.rhythm.slash"
+msgstr "Rytmiviiva"
+
+msgid "editor.rhythm.slash_stem"
+msgstr "Varrellinen rytmiviiva"
+
+msgid "editor.rhythm.diamond"
+msgstr "Vinoneliöpää"
+
+msgid "editor.rhythm.head_hint"
+msgstr "Vaihda valitun iskun nuotinpää. Sointu soi myös viivalla ja vinoneliöllä."
+
+msgid "editor.rhythm.blank"
+msgstr "Tyhjä kitararaita"
+
+msgid "editor.rhythm.accompaniment"
+msgstr "Sointusäestys"
+
+msgid "editor.rhythm.source"
+msgstr "Sointumerkkien lähde"
+
+msgid "editor.rhythm.pattern"
+msgstr "Säestyksen rytmi"
+
+msgid "editor.rhythm.written"
+msgstr "Seuraa nuotin rytmimerkintöjä"
+
+msgid "editor.rhythm.each_beat"
+msgstr "Soita jokaisella iskulla"
+
+msgid "editor.rhythm.copy_part"
+msgstr "Käytä raidan {name} rytmiä ja otteita"
+
+msgid "editor.rhythm.repeat"
+msgstr "Toista sointu seuraavalla iskulla"
+
+msgid "editor.rhythm.musicxml"
+msgstr "Tallenna MusicXML-muodossa säilyttääksesi sointujen rytmiset nuotinpäät."
+
+msgid "editor.track.no_harmony"
+msgstr "Valitulla raidalla ei ole sointumerkkejä. Lisää ensin sointujen nimet nuottiin."
+
+msgid "editor.track.unsupported_voicing"
+msgstr "Tälle soinnulle ei löytynyt kitaraotetta. Valitse säestysraita ja käytä sen otteita."
+
+msgid "library.search"
+msgstr "Hae nimellä"
+
+msgid "editor.library.search"
+msgstr "Etsi nimellä tai sivunumerolla"
+
+msgid "editor.library.no_match"
+msgstr "Vastaavia nuotteja ei löytynyt"
+
+msgid "editor.metadata.subtitle"
+msgstr "Alaotsikko"
+
+msgid "editor.metadata.score_text"
+msgstr "Nuottitekstit ja kaavioiden nimet"
+
+msgid "editor.metadata.translation"
+msgstr "Käännös"
+
+msgid "editor.metadata.above"
+msgstr "Viivaston yllä"
+
+msgid "editor.metadata.below"
+msgstr "Viivaston alla"
+
+msgid "editor.metadata.mark_position"
+msgstr "Tahti {bar} · Isku {beat} · {position} · {text}"
+
+msgid "open_strings.heading"
+msgstr "Ohjaus vapailla kielillä"
+
+msgid "open_strings.select_all"
+msgstr "Valitse kaikki"
+
+#. Tooltip for the dash in Select all when only some page checkboxes are enabled.
+msgid "open_strings.mixed"
+msgstr "Osassa näkymistä ohjaus on käytössä"
+
+msgid "open_strings.home"
+msgstr "Päävalikko"
+
+msgid "open_strings.songs"
+msgstr "Kappalekirjasto"
+
+msgid "open_strings.song_detail"
+msgstr "Soiton valmistelu"
+
+msgid "open_strings.pause"
+msgstr "Taukovalikko"
+
+msgid "open_strings.results"
+msgstr "Tulokset"
+
+msgid "open_strings.exit_confirmation"
+msgstr "Poistumisen vahvistus"
+
+msgid "open_strings.onboarding"
+msgstr "Opastus"
+
+msgid "editor.technique.prebend_half"
+msgstr "Puolisävelaskeleen esivenytys"
+
+msgid "editor.technique.prebend_full"
+msgstr "Kokoaskeleen esivenytys"
+
+msgid "editor.technique.bend_release_half"
+msgstr "Puolisävelaskeleen venytys ja vapautus"
+
+msgid "editor.technique.bend_release_full"
+msgstr "Kokoaskeleen venytys ja vapautus"
+
+msgid "editor.technique.prebend_release_half"
+msgstr "Puolisävelaskeleen esivenytys ja vapautus"
+
+msgid "editor.technique.prebend_release_full"
+msgstr "Kokoaskeleen esivenytys ja vapautus"
+
+msgid "editor.technique.slide_in_from_below"
+msgstr "Liu’uta säveleen alhaalta"
+
+msgid "editor.technique.slide_in_from_above"
+msgstr "Liu’uta säveleen ylhäältä"
+
+msgid "editor.technique.slide_out_up"
+msgstr "Liu’uta sävelestä ylöspäin"
+
+msgid "editor.technique.slide_out_down"
+msgstr "Liu’uta sävelestä alaspäin"
+
+msgid "editor.technique.multiple"
+msgid_plural "editor.technique.multiple.other"
+msgstr[0] "{count} soittotekniikka"
+msgstr[1] "{count} soittotekniikkaa"
+
+msgid "editor.technique.slide_lower_fret"
+msgstr "Tämä liuku tarvitsee matalamman nauhavälin. Valitse painettu sävel tabulatuurista."
+
+msgid "editor.audition.options"
+msgstr "Toistoasetukset"
+
+msgid "editor.audition.rate"
+msgstr "Toistonopeus"
+
+msgid "editor.audition.first_measure"
+msgstr "Silmukan ensimmäinen tahti"
+
+msgid "editor.audition.last_measure"
+msgstr "Silmukan viimeinen tahti"
+
+msgid "editor.audition.solo"
+msgstr "Soolo"
+
+msgid "editor.audition.solo_help"
+msgstr "Kuuntele vain tätä raitaa"
+
+msgid "editor.measure.title"
+msgstr "Tahti"
+
+msgid "editor.measure.select"
+msgstr "Valitse nykyinen tahti"
+
+msgid "editor.measure.insert"
+msgstr "Lisää tyhjä tahti ennen nykyistä"
+
+msgid "editor.measure.delete"
+msgstr "Poista nykyinen tahti"
+
+msgid "editor.measure.settings"
+msgstr "Tahdin asetukset"
+
+msgid "editor.measure.inherit"
+msgstr "Käytä edellisen tahdin asetusta"
+
+msgid "editor.measure.copy"
+msgstr "Kopioi valitut tahdit"
+
+msgid "editor.measure.cut"
+msgstr "Leikkaa valitut tahdit"
+
+msgid "editor.clipboard.cut"
+msgstr "Leikkaa"
+
+msgid "editor.clipboard.copy"
+msgstr "Kopioi"
+
+msgid "editor.clipboard.paste"
+msgstr "Liitä"
+
+msgid "editor.measure.paste"
+msgstr "Liitä nykyiseen tyhjään tahtiin"
+
+msgid "editor.notes.quarter_triplet"
+msgstr "Neljäsosatrioli"
+
+msgid "editor.notes.sixteenth_triplet"
+msgstr "Kuudestoistaosatrioli"
+
+msgid "editor.notes.triplet_tooltip"
+msgstr "Vaihda neljäsosa-, kahdeksasosa- tai kuudestoistaosanuotin triolitila"
+
+msgid "editor.technique.source_unavailable"
+msgstr "Valitse sävel, jonka kieli ja nauhaväli on merkitty. Yhdistetyt ja mukautetut soittotekniikat säilytetään."
+
+msgid "editor.print.export"
+msgstr "Vie nykyinen stemma PDF-tiedostoon…"
+
+msgid "editor.print.exporting"
+msgstr "Viedään stemmaa…"
+
+msgid "editor.print.saved"
+msgstr "Stemma vietiin PDF-tiedostoon."
+
+msgid "editor.print.failed"
+msgstr "Stemman vienti PDF-tiedostoon epäonnistui. Tarkista tallennuskohde ja yritä uudelleen."
+
+msgid "editor.print.settings"
+msgstr "Stemman tulostusasetukset"
+
+msgid "editor.print.continue"
+msgstr "Valitse tallennuskohde"
+
+msgid "editor.print.paper_size"
+msgstr "Paperikoko"
+
+msgid "editor.print.letter"
+msgstr "US Letter"
+
+msgid "editor.print.breaks_before"
+msgstr "Uusi sivu ennen näitä tahteja"
+
+msgid "editor.print.breaks_placeholder"
+msgstr "Tyhjä kenttä käyttää automaattista sivutusta, esim. 8, 17, 26"
+
+msgid "editor.print.invalid_breaks"
+msgstr "Syötä tahtinumerot väliltä 2–{last} pilkuilla eroteltuina."
+
+msgid "editor.print.a4"
+msgstr "A4"
+
+msgid "editor.voices.number %d"
+msgstr "Ääni %d"
+
+msgid "editor.voices.choose"
+msgstr "Valitse muokattava ääni. Äänet alkavat samalta iskulta ja voivat soida eri rytmeissä yhtä aikaa."
+
+msgid "editor.voices.midi_overlap"
+msgstr "Tällä MIDI-raidalla sama sävel on päällekkäin eri äänissä. Säilytä erilliset äänet käyttämällä MusicXML-muotoa."
+
+msgid "editor.tuplets.ratio"
+msgstr "n:m"
+
+msgid "editor.tuplets.title"
+msgstr "Poikkeusjako"
+
+msgid "editor.tuplets.tooltip"
+msgstr "Aseta valittujen nuottien tai taukojen poikkeusjaon suhde."
+
+msgid "editor.tuplets.actual"
+msgstr "Nuottien määrä poikkeusjaossa"
+
+msgid "editor.tuplets.normal"
+msgstr "Saman ajan täyttävien tavallisten nuottien määrä"
+
+msgid "editor.tuplets.remove"
+msgstr "Poista poikkeusjako"
+
+msgid "editor.tuplets.invalid"
+msgstr "Valitse samankestoiset nuotit yhdestä tahdista tai jaa yksi sopiva nuotti."
+
+msgid "editor.tuplets.duration"
+msgstr "Muuta jaon suhdetta tai poista jako ennen aika-arvojen muuttamista."
+
+msgid "editor.tuplets.selection"
+msgstr "Valitse koko ryhmä, kun leikkaat, kopioit tai lisäät sen viereen."
+
+msgid "editor.tuplets.musicxml"
+msgstr "Säilytä hakaset ja tarkat kestot käyttämällä MusicXML- tai MXL-muotoa."
+
+msgid "editor.print.rendering"
+msgstr "Grafiikka"
+
+msgid "editor.print.vector"
+msgstr "Vektori"
+
+msgid "editor.print.bitmap"
+msgstr "Bittikartta · 300 dpi"
+
+msgid "editor.print.margins"
+msgstr "Vähimmäismarginaalit (mm)"
+
+msgid "editor.print.left"
+msgstr "Vasen"
+
+msgid "editor.print.right"
+msgstr "Oikea"
+
+msgid "editor.print.top"
+msgstr "Ylä"
+
+msgid "editor.print.bottom"
+msgstr "Ala"
+
+msgid "editor.print.raster_fallback"
+msgstr "PDF tallennettiin 300 dpi:n tarkkuudella, koska yhdeltä merkiltä puuttuu vektoriääriviiva."
+
+msgid "editor.technique.bend_curve"
+msgstr "Venytystä kuvaava käyrä"
+
+msgid "editor.technique.bend_positions"
+msgstr "Alku, huipun alku ja loppu sekä päätös (%)"
+
+msgid "editor.technique.bend_values"
+msgstr "Alun, huipun ja lopun sävelkorkeus (puolisävelaskelina)"
+
+msgid "editor.technique.point_position"
+msgstr "Sijainti (%)"
+
+msgid "editor.technique.point_pitch"
+msgstr "Sävelkorkeus (puolisävelaskelta)"
+
+msgid "editor.technique.add_bend_point"
+msgstr "Lisää venytyspiste"
+
+msgid "editor.technique.native_harmonic"
+msgstr "Huiluäänen tyyppi"
+
+msgid "editor.technique.harmonic_node"
+msgstr "Huiluäänen kohta (nauha)"
+
+msgid "editor.technique.harmonic_natural"
+msgstr "Luonnollinen huiluääni"
+
+msgid "editor.technique.harmonic_artificial"
+msgstr "Keinotekoinen huiluääni"
+
+msgid "editor.technique.harmonic_pinch"
+msgstr "Plektrasivallushuiluääni"
+
+msgid "editor.technique.harmonic_tap"
+msgstr "Napautushuiluääni"
+
+msgid "editor.technique.harmonic_semi"
+msgstr "Puolihuiluääni"
+
+msgid "editor.technique.harmonic_feedback"
+msgstr "Kiertohuiluääni"
+
+msgid "editor.technique.legato_slide"
+msgstr "Legatoliuku"

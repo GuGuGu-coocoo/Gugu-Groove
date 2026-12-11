@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/stable_readout.gd" id="readout"]
 [ext_resource type="Script" path="res://scripts/bpm_spin_box.gd" id="bpm_field"]
 [ext_resource type="PackedScene" path="res://scenes/lab_side_tab.tscn" id="side_tab"]
+[ext_resource type="Script" path="res://scripts/song_detail_layout.gd" id="layout"]
 
 [sub_resource type="ButtonGroup" id="score_tab_group"]
 
@@ -23,43 +24,62 @@ size_flags_vertical = 3
 size_flags_stretch_ratio = 0.9
 metadata/ui_panel = true
 
-[node name="Body" type="VBoxContainer" parent="Panel"]
+[node name="LeftLayout" type="Control" parent="Panel"]
 layout_mode = 2
-theme_override_constants/separation = 16
+mouse_filter = 2
+script = ExtResource("layout")
 
-[node name="InfoScroll" type="ScrollContainer" parent="Panel/Body"]
-layout_mode = 2
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-follow_focus = true
+[node name="Body" type="VBoxContainer" parent="Panel/LeftLayout"]
+layout_mode = 0
+theme_override_constants/separation = 12
 
-[node name="Info" type="VBoxContainer" parent="Panel/Body/InfoScroll"]
+[node name="Info" type="VBoxContainer" parent="Panel/LeftLayout/Body"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 16
+size_flags_vertical = 3
+theme_override_constants/separation = 12
 
-[node name="Title" type="Label" parent="Panel/Body/InfoScroll/Info"]
+[node name="TitleRow" type="HBoxContainer" parent="Panel/LeftLayout/Body/Info"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Panel/LeftLayout/Body/Info/TitleRow"]
 metadata/font_role = "title"
 theme_override_font_sizes/font_size = 34
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Guitar Pro"
 mouse_filter = 1
 script = ExtResource("readout")
+reserved_lines = 2
 metadata/ui_color_role = "accent"
 
-[node name="TrackRow" type="VBoxContainer" parent="Panel/Body/InfoScroll/Info"]
+[node name="BestResult" type="Label" parent="Panel/LeftLayout/Body/Info/TitleRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 0
+mouse_filter = 1
+theme_override_font_sizes/font_size = 26
+text = "—"
+horizontal_alignment = 2
+vertical_alignment = 1
+metadata/font_role = "list"
+metadata/ui_color_role = "accent"
+
+[node name="TrackRow" type="VBoxContainer" parent="Panel/LeftLayout/Body/Info"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TrackCaption" type="Label" parent="Panel/Body/InfoScroll/Info/TrackRow"]
+[node name="TrackCaption" type="Label" parent="Panel/LeftLayout/Body/Info/TrackRow"]
 metadata/font_role = "caption"
 theme_override_font_sizes/font_size = 20
 unique_name_in_owner = true
 layout_mode = 2
 text = "演奏轨道"
 
-[node name="PracticeTrack" type="OptionButton" parent="Panel/Body/InfoScroll/Info/TrackRow"]
+[node name="PracticeTrack" type="OptionButton" parent="Panel/LeftLayout/Body/Info/TrackRow"]
 theme_type_variation = &"PreparationOption"
 metadata/font_role = "body"
 theme_override_font_sizes/font_size = 24
@@ -72,7 +92,7 @@ fit_to_longest_item = false
 auto_translate_mode = 2
 metadata/layout_owned_width = true
 
-[node name="TrackInfo" type="Label" parent="Panel/Body/InfoScroll/Info"]
+[node name="TrackInfo" type="Label" parent="Panel/LeftLayout/Body/Info"]
 metadata/font_role = "body"
 theme_override_font_sizes/font_size = 24
 unique_name_in_owner = true
@@ -81,7 +101,7 @@ mouse_filter = 1
 script = ExtResource("readout")
 reserved_lines = 3
 
-[node name="Tuning" type="Label" parent="Panel/Body/InfoScroll/Info"]
+[node name="Tuning" type="Label" parent="Panel/LeftLayout/Body/Info"]
 visible = false
 metadata/font_role = "caption"
 theme_override_font_sizes/font_size = 20
@@ -89,24 +109,24 @@ unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3
 
-[node name="BpmRow" type="HBoxContainer" parent="Panel/Body/InfoScroll/Info"]
+[node name="BpmRow" type="HBoxContainer" parent="Panel/LeftLayout/Body/Info"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
-[node name="Caption" type="Label" parent="Panel/Body/InfoScroll/Info/BpmRow"]
+[node name="Caption" type="Label" parent="Panel/LeftLayout/Body/Info/BpmRow"]
 metadata/font_role = "body"
 theme_override_font_sizes/font_size = 24
 layout_mode = 2
 text = "BPM"
 
-[node name="BpmMinus" type="Button" parent="Panel/Body/InfoScroll/Info/BpmRow"]
+[node name="BpmMinus" type="Button" parent="Panel/LeftLayout/Body/Info/BpmRow"]
 metadata/font_role = "button"
 theme_override_font_sizes/font_size = 24
 unique_name_in_owner = true
 layout_mode = 2
 text = "−"
 
-[node name="Bpm" type="SpinBox" parent="Panel/Body/InfoScroll/Info/BpmRow"]
+[node name="Bpm" type="SpinBox" parent="Panel/LeftLayout/Body/Info/BpmRow"]
 metadata/font_role = "body"
 theme_override_font_sizes/font_size = 24
 unique_name_in_owner = true
@@ -117,27 +137,30 @@ max_value = 999.0
 value = 60.0
 script = ExtResource("bpm_field")
 
-[node name="BpmPlus" type="Button" parent="Panel/Body/InfoScroll/Info/BpmRow"]
+[node name="BpmPlus" type="Button" parent="Panel/LeftLayout/Body/Info/BpmRow"]
 metadata/font_role = "button"
 theme_override_font_sizes/font_size = 24
 unique_name_in_owner = true
 layout_mode = 2
 text = "+"
 
-[node name="RestoreBpm" type="Button" parent="Panel/Body/InfoScroll/Info"]
+[node name="RestoreBpm" type="Button" parent="Panel/LeftLayout/Body/Info/BpmRow"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 56)
-size_flags_horizontal = 0
-metadata/font_role = "button"
-theme_override_font_sizes/font_size = 24
-text = "恢复默认 BPM · 1弦"
+size_flags_horizontal = 10
+metadata/font_role = "compact_button"
+theme_override_font_sizes/font_size = 16
+text = "恢复默认 BPM"
+metadata/compact_shortcut_padding = true
+metadata/menu_string = 1
 
-[node name="PracticeControls" parent="Panel/Body/InfoScroll/Info" instance=ExtResource("practice")]
+[node name="PracticeControls" parent="Panel/LeftLayout/Body/Info" instance=ExtResource("practice")]
 unique_name_in_owner = true
 layout_mode = 2
+show_mode_shortcut = true
 
-[node name="BackingStatus" type="Label" parent="Panel/Body"]
+[node name="BackingStatus" type="Label" parent="Panel/LeftLayout/Body"]
 metadata/font_role = "caption"
 theme_override_font_sizes/font_size = 20
 unique_name_in_owner = true
@@ -148,14 +171,30 @@ script = ExtResource("readout")
 reserved_lines = 2
 metadata/ui_color_role = "muted"
 
-[node name="Start" type="Button" parent="Panel/Body"]
+[node name="RecordSong" type="CheckBox" parent="Panel/LeftLayout/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"MonitorCheckBox"
+text = "recording.once"
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/i18n_text = {"source": "recording.once", "values": null}
+
+[node name="StartRow" type="HBoxContainer" parent="Panel/LeftLayout/Body"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Start" type="Button" parent="Panel/LeftLayout/Body/StartRow"]
 metadata/font_role = "button"
 theme_override_font_sizes/font_size = 24
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 64)
 size_flags_horizontal = 0
-text = "开始跟弹 · 3弦"
+text = "开始跟弹"
+metadata/menu_string = 3
 
 [node name="BackingPanel" type="PanelContainer" parent="."]
 layout_mode = 2
@@ -184,6 +223,7 @@ theme_override_constants/separation = 10
 [node name="乐谱预览" parent="BackingPanel/Body/ScoreTabs/乐谱预览" instance=ExtResource("preview")]
 unique_name_in_owner = true
 layout_mode = 2
+allow_fullscreen = true
 
 [node name="歌曲信息" type="ScrollContainer" parent="BackingPanel/Body/ScoreTabs"]
 visible = false

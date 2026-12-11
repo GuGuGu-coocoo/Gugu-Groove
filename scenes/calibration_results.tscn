@@ -92,8 +92,9 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 size_flags_horizontal = 4
-text = "应用延迟补偿 · 3弦"
-metadata/layout_caption_variants = ["应用延迟补偿 · 3弦", "已应用延迟补偿 · 3弦"]
+text = "应用延迟补偿"
+metadata/menu_string = 3
+metadata/layout_caption_variants = ["应用延迟补偿", "已应用延迟补偿"]
 metadata/compact_shortcut_padding = true
 
 [node name="Retry" type="Button" parent="Center/Panel/Content"]
@@ -101,25 +102,29 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 size_flags_horizontal = 4
-text = "重新校准 · 2弦"
+text = "重新校准"
+metadata/menu_string = 2
 
 [node name="Settings" parent="Center/Panel/Content" instance=ExtResource("1_navigation")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-text = "设置 · 5弦"
+text = "设置"
+metadata/menu_string = 5
 metadata/navigation_action = "settings"
 
 [node name="Back" parent="Center/Panel/Content" instance=ExtResource("1_navigation")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-text = "返回上一页 · 4弦"
+text = "返回上一页"
+metadata/menu_string = 4
 metadata/navigation_action = "back"
 
 [node name="Home" parent="Center/Panel/Content" instance=ExtResource("1_navigation")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-text = "返回主菜单 · 6弦"
+text = "返回主菜单"
+metadata/menu_string = 6
 metadata/navigation_action = "home"
