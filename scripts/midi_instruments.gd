@@ -214,7 +214,7 @@ static func preferred_track_index(tracks: Array, manual_id := "", saved_id := ""
 		if preferred.is_empty(): continue
 		for index in range(tracks.size()):
 			var track: Dictionary = tracks[index]
-			if bool(track.get("playable", false)) and str(track.get("id", "")) == preferred:
+			if str(track.get("id", "")) == preferred:
 				return index
 	var fallback := -1
 	for index in range(tracks.size()):

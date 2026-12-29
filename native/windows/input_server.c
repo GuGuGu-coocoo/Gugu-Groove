@@ -80,7 +80,7 @@ struct Server {
     int recording_discontinuities;
     bool recording_failure_pending;
     int quit, send_error, simulation, lane_count, chords, tuning, extended;
-    bool compact_pitch;
+    bool compact_pitch, input_waveform;
     // The alternate range profile needs seconds of scalar Gram preparation.
     // Build it off the control/consumer thread so capture keeps draining.
     HANDLE prepare_thread;
@@ -124,6 +124,8 @@ static void capture_health_json(cJSON *object, Server *s) {
     num(health, "queued_packets", stats.queued_packets);
     num(health, "queued_frames", (double)stats.queued_frames);
     num(health, "high_water_packets", stats.high_water_packets);
+    num(health, "clock_wait_packets", stats.clock_wait_packets);
+    num(health, "max_clock_wait_packets", stats.max_clock_wait_packets);
     num(health, "reserve_ms", 1000 * stats.reserve_seconds);
     num(health, "overflow_frames", stats.overflow_frames);
     json_bool(health, "consumer_mmcss_audio", s->capture_consumer_mmcss != NULL);
@@ -618,6 +620,18 @@ static cJSON *pitch_json(const StreamingPitch *p, const char *session, bool incl
     num(o, "frequency", p->frequency); num(o, "midi", p->midi); num(o, "cents", p->cents);
     num(o, "raw_frequency", p->raw_frequency); num(o, "raw_midi", p->raw_midi); num(o, "raw_cents", p->raw_cents);
     num(o, "motion_prediction_cents", p->motion_prediction_cents);
+    if (p->slide_pair_end_frame && !p->attack_revision_only) {
+        cJSON *pair = cJSON_AddObjectToObject(o, "ridge_pair");
+        if (!pair) { cJSON_Delete(o); return NULL; }
+        cJSON_AddItemToObject(pair, "midi", cJSON_CreateDoubleArray(p->slide_pair.midi, 2));
+        cJSON_AddItemToObject(pair, "support", cJSON_CreateIntArray(p->slide_pair.support, 2));
+        num(pair, "rival", p->slide_pair.rival);
+        num(pair, "rival_midi", p->slide_pair.rival_midi);
+        num(pair, "phase", p->slide_pair.phase);
+        num(pair, "phase_voice", p->slide_pair.phase_voice);
+        num(pair, "window_ms", p->slide_pair_window_ms);
+        num(pair, "end_frame", (double)p->slide_pair_end_frame);
+    }
     text(o, "pitch_estimation_method", p->pitch_estimation_method ? p->pitch_estimation_method : "none");
     cJSON *lead = cJSON_AddObjectToObject(o, "lead_observation");
     if (!lead) { cJSON_Delete(o); return NULL; }
@@ -827,6 +841,29 @@ static int query_integer(const cJSON *value) {
     return cJSON_IsNumber(value) && value->valuedouble == value->valueint;
 }
 
+static cJSON *set_bend_pair(Server *s, const cJSON *message) {
+    const cJSON *session = cJSON_GetObjectItemCaseSensitive(message, "session_id");
+    const cJSON *revision = cJSON_GetObjectItemCaseSensitive(message, "revision");
+    const cJSON *list = cJSON_GetObjectItemCaseSensitive(message, "bases");
+    cJSON *ack = reply("bend_pair_updated");
+    if (!ack) return NULL;
+    bool applied = false;
+    if (s->lanes[0] && s->session[0] && cJSON_IsString(session) && !strcmp(session->valuestring, s->session) &&
+        query_integer(revision) && revision->valueint > 0 && cJSON_IsArray(list)) {
+        int count = cJSON_GetArraySize(list);
+        const cJSON *lower = cJSON_GetArrayItem(list, 0), *upper = cJSON_GetArrayItem(list, 1);
+        if (count == 0) {
+            applied = streaming_analyzer_set_bend_pair(s->lanes[0], revision->valueint, NULL, 0);
+        } else if (count == 2 && query_integer(lower) && query_integer(upper)) {
+            int bases[] = {lower->valueint, upper->valueint};
+            applied = streaming_analyzer_set_bend_pair(s->lanes[0], revision->valueint, bases, count);
+        }
+        if (count == 0 || count == 2) num(ack, "revision", revision->valueint);
+    }
+    json_bool(ack, "applied", applied);
+    return ack;
+}
+
 static cJSON *set_group_queries(Server *s, const cJSON *message) {
     const cJSON *session = cJSON_GetObjectItemCaseSensitive(message, "session_id");
     const cJSON *revision = cJSON_GetObjectItemCaseSensitive(message, "revision");
@@ -865,7 +902,7 @@ static void poll_polyphonic_witness(Server *s) {
     PolyphonicWitnessEvent event;
     for (int i = 0; i < 16 && polyphonic_witness_poll(s->polyphonic_witness, clock_now(NULL), &event); ++i) {
         const char *kind = "polyphonic_witness";
-        if (event.joint_pitch_mask) kind = "joint_pitch_set";
+        if (event.presence_snapshot || event.joint_pitch_mask) kind = "joint_pitch_set";
         else if (event.roll_count > 0) kind = "slow_roll_witness";
         else if (event.is_group) kind = "group_query_witness";
         cJSON *msg = reply(kind);
@@ -873,12 +910,24 @@ static void poll_polyphonic_witness(Server *s) {
         text(msg, "session_id", s->session); num(msg, "lane", 0);
         num(msg, "discontinuities", event.epoch); json_bool(msg, "gate_open", 1);
         num(msg, "source_host_seconds", event.sample_host_seconds);
+        if (event.wave_midi) {
+            num(msg, "wave_midi", event.wave_midi);
+            num(msg, "wave_pick", event.wave_pick);
+            if (event.wave_repeat) json_bool(msg, "wave_repeat", 1);
+            event.available_host_seconds = clock_now(NULL);
+        }
         num(msg, "available_host_seconds", event.available_host_seconds); num(msg, "decision_host_seconds", event.available_host_seconds);
-        if (event.joint_pitch_mask) {
-            int midis[6], count = 0;
+        if (event.presence_snapshot || event.joint_pitch_mask) {
+            if (event.presence_snapshot) {
+                json_bool(msg, "presence_snapshot", 1);
+                if (event.corroborated_midi) cJSON_AddNumberToObject(msg, "corroborated_midi", event.corroborated_midi);
+            }
+            if (event.stream_expert) json_bool(msg, "stream_expert", 1);
+            if (event.rival_inside) num(msg, "rival_inside", event.rival_inside);
+            int midis[54], count = 0;
             for (int i = 0; i < 54; ++i)
                 if (event.joint_pitch_mask & (UINT64_C(1) << i)) midis[count++] = 35+i;
-            cJSON_AddItemToObject(msg, "onset_notes", cJSON_CreateIntArray(midis, count));
+            cJSON_AddItemToObject(msg, event.presence_snapshot ? "present_midis" : "onset_notes", cJSON_CreateIntArray(midis, count));
             num(msg, "onset_host_seconds", event.estimated_host_seconds);
             num(msg, "sample_host_seconds", event.sample_host_seconds);
             num(msg, "pcm_available_host_seconds", event.pcm_available_host_seconds);
@@ -921,6 +970,44 @@ static void emit_pitch(void *ctx, const StreamingPitch *pitch) {
     bool include_logits = !s->compact_pitch || (lane->lane == 0 && s->events_path);
     cJSON *msg = cJSON_CreateObject(), *p = pitch_json(pitch, s->session, include_logits);
     if (!msg || !p) { cJSON_Delete(msg); cJSON_Delete(p); s->send_error = 1; return; }
+    if (!pitch->attack_revision_only && pitch->bend_pair_revision > 0) {
+        const BendPairObservation *row = &pitch->bend_pair;
+        cJSON *pair = cJSON_AddObjectToObject(p, "bend_pair");
+        cJSON *linked = pair && row->linked_count ? cJSON_AddObjectToObject(pair, "linked") : NULL;
+        if (!pair || (row->linked_count && !linked)) { cJSON_Delete(msg); cJSON_Delete(p); s->send_error = 1; return; }
+        cJSON *bases = cJSON_CreateIntArray(row->bases, 2), *pitches = cJSON_CreateDoubleArray(row->pitches, 2);
+        if (!cJSON_AddItemToObject(pair, "bases", bases)) cJSON_Delete(bases);
+        if (!cJSON_AddItemToObject(pair, "pitches", pitches)) cJSON_Delete(pitches);
+        if (row->explained_count > 0 && row->explained_count <= BEND_PAIR_EXPLAINED_LIMIT) {
+            cJSON *explained = cJSON_CreateIntArray(row->explained_midis, (int)row->explained_count);
+            if (!cJSON_AddItemToObject(pair, "explained_midis", explained)) cJSON_Delete(explained);
+        }
+        num(pair, "revision", pitch->bend_pair_revision);
+        num(pair, "onset_id", pitch->onset_id);
+        if (linked && row->linked_count <= BEND_PAIR_EXPLAINED_LIMIT) {
+            if (row->linked_only) json_bool(pair, "linked_only", 1);
+            num(linked, "prior_onset_id", row->linked_prior);
+            num(linked, "prior_base", row->linked_base);
+            cJSON *midis = cJSON_CreateIntArray(row->linked_midis, (int)row->linked_count);
+            if (!cJSON_AddItemToObject(linked, "explained_midis", midis)) cJSON_Delete(midis);
+        }
+        if (row->moving_sideband) {
+            num(pair, "moving_sideband", row->moving_sideband);
+            if (row->moving_octave) num(pair, "moving_octave", row->moving_octave);
+            if (row->sideband_only) json_bool(pair, "sideband_only", 1);
+        }
+        if (row->quick_rise) json_bool(pair, "quick_rise", 1);
+        if (row->base_attack) json_bool(pair, "base_attack", 1);
+        if (row->paired_octave) num(pair, "paired_octave", row->paired_octave);
+        if (row->difference_midi) num(pair, "difference_midi", row->difference_midi);
+        if (row->prior_onset_id > 0) {
+            num(pair, "prior_onset_id", row->prior_onset_id);
+            num(pair, "prior_base", row->prior_base);
+            if (row->delayed_lead) json_bool(pair, "delayed_lead", 1);
+            if (row->isolated_split) json_bool(pair, "isolated_split", 1);
+        }
+        num(pair, "sample_host_seconds", pitch->bend_pair_sample_host_seconds);
+    }
     if (!pitch->attack_revision_only && pitch->phase_legato_available) {
         cJSON *phase = cJSON_AddObjectToObject(p, "phase_legato");
         if (!phase) { cJSON_Delete(msg); cJSON_Delete(p); s->send_error = 1; return; }
@@ -1036,6 +1123,17 @@ static cJSON *lane_json(Server *s, int i) {
     cJSON *lane = pitch_json(p, s->session, true); if (!lane) return NULL;
     StreamingFrame frame;
     json_bool(lane, "simulation", s->simulation); num(lane, "channel", s->channel + 1);
+    if (i == 0 && s->events_path && !s->simulation) {
+        const PolyphonicWitnessStats stats = polyphonic_witness_stats(s->polyphonic_witness);
+        cJSON *link = cJSON_AddObjectToObject(lane, "witness_link_v1");
+        if (link) {
+            json_bool(link, "receiver", s->polyphonic_witness != NULL);
+            num(link, "open_frames", (double)stats.open_frames);
+            num(link, "sent_frames", (double)stats.sent_frames);
+            num(link, "replies", (double)stats.replies);
+            num(link, "snapshots", (double)stats.snapshots);
+        }
+    }
     if (streaming_analyzer_low_legato_witness_enabled(s->lanes[i])) json_bool(lane, "low_legato_witness", 1);
     if (streaming_analyzer_phase_legato_witness_enabled(s->lanes[i])) json_bool(lane, "phase_legato_witness", 1);
     if (!s->simulation) text(lane, "uid", s->device_uid);
@@ -1070,6 +1168,22 @@ static cJSON *lane_json(Server *s, int i) {
     cJSON *stats = cJSON_AddObjectToObject(lane, "recognition_stats");
     if (stats) { num(stats, "count", p->recognition_count); nullable_num(stats, "median_ms", p->recognition_count ? p->recognition_median_ms : NAN); nullable_num(stats, "p95_ms", p->recognition_count ? p->recognition_p95_ms : NAN); }
     if (streaming_analyzer_frame(s->lanes[i], &frame)) {
+        if (frame.has_input_spectrum) {
+            if (frame.input_bin_count > 0) {
+                num(lane, "input_fft_size", PROBE_LINE_FFT);
+                cJSON_AddItemToObject(lane, "input_bins", cJSON_CreateIntArray(frame.input_bins, frame.input_bin_count));
+            }
+            cJSON_AddItemToObject(lane, "input_spectrum", cJSON_CreateDoubleArray(frame.input_spectrum, PROBE_INPUT_BANDS));
+            char name[32] = "";
+            if (frame.gate->is_open && !frame.gate->calibrating && p->active_count >= 2) {
+                uint16_t mask = 0;
+                for (int n = 0; n < p->active_count; ++n) mask |= 1u << (p->active_midis[n] % 12);
+                int root;
+                const char *quality = probe_input_chord(mask, &root);
+                if (quality) snprintf(name, sizeof(name), "%s%s", pitch_names[root], quality);
+            }
+            text(lane, "input_chord", name);
+        }
         cJSON_ReplaceItemInObjectCaseSensitive(lane, "chord", chord_json(frame.chords_enabled, &frame.chord));
         cJSON *poly = cJSON_AddObjectToObject(lane, "polyphony");
         if (poly) {
@@ -1092,8 +1206,14 @@ static cJSON *lane_json(Server *s, int i) {
             num(onset, "refractory_bins", (double)d->suppressed_bins); num(onset, "invalid_bins", (double)d->invalid_bins);
             text(onset, "method", "shared_gate_multiband_periodic");
         }
-        cJSON *wave = cJSON_AddArrayToObject(lane, "waveform");
-        if (wave) for (size_t j = 0; j < frame.waveform_count; ++j) cJSON_AddItemToArray(wave, cJSON_CreateNumber(frame.waveform[j]));
+        if (s->input_waveform && frame.has_input_spectrum) {
+            int points[PROBE_SCOPE_POINTS];
+            streaming_analyzer_scope(s->lanes[i], points);
+            cJSON_AddItemToObject(lane, "waveform_pcm16", cJSON_CreateIntArray(points, PROBE_SCOPE_POINTS));
+        } else {
+            cJSON *wave = cJSON_AddArrayToObject(lane, "waveform");
+            if (wave) for (size_t j = 0; j < frame.waveform_count; ++j) cJSON_AddItemToArray(wave, cJSON_CreateNumber(frame.waveform[j]));
+        }
     }
     return lane;
 }
@@ -1195,6 +1315,7 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
             !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, uid->valuestring, -1, endpoint, 2048)) return fail("Input device ID is invalid.");
         stop_demo(s);
         s->compact_pitch = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "compact_pitch"));
+        s->input_waveform = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "input_waveform"));
         strcpy(s->device_uid, uid->valuestring);
         strcpy(s->device_name, "Windows input"); DeviceName device = {endpoint, s->device_name, sizeof(s->device_name)};
         win_capture_enumerate(find_device_name, &device);
@@ -1221,6 +1342,8 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         s->capture_samples = calloc(s->format.buffer_frames, sizeof(float));
         s->sample_times = calloc(s->format.buffer_frames, sizeof(double)); s->available_times = calloc(s->format.buffer_frames, sizeof(double));
         if (!s->lanes[0] || !s->capture_samples || !s->sample_times || !s->available_times) { stop_demo(s); return fail("Unable to prepare input analysis."); }
+        streaming_analyzer_set_input_display(s->lanes[0], cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "input_display")),
+                cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "input_bins")));
         bool wants_low_legato = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "low_legato_witness"));
         bool wants_phase_legato = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "phase_legato_witness"));
         bool low_legato_unavailable = wants_low_legato && !streaming_analyzer_set_low_legato_witness(s->lanes[0], true);
@@ -1271,6 +1394,7 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
     if (!strcmp(command, "demo")) {
         stop_demo(s);
         s->compact_pitch = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "compact_pitch"));
+        s->input_waveform = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "input_waveform"));
         const cJSON *rate = cJSON_GetObjectItemCaseSensitive(message, "rate"), *tuning = cJSON_GetObjectItemCaseSensitive(message, "tuning");
         bool wants_low_legato = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "low_legato_witness"));
         bool wants_phase_legato = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "phase_legato_witness"));
@@ -1281,6 +1405,8 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
             s->lanes[i] = streaming_analyzer_create(s->rate, 2048, -48, false, 10, false,
                                                     cJSON_IsTrue(tuning), false, clock_now, NULL);
             if (!s->lanes[i]) { stop_demo(s); return fail("Synthetic analyzer initialization failed."); }
+            streaming_analyzer_set_input_display(s->lanes[i], cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "input_display")),
+                cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "input_bins")));
             if (wants_low_legato && !streaming_analyzer_set_low_legato_witness(s->lanes[i], true)) low_legato_unavailable = true;
             if (wants_phase_legato && !streaming_analyzer_set_phase_legato_witness(s->lanes[i], true)) phase_legato_unavailable = true;
         }
@@ -1298,6 +1424,7 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         return o;
     }
     if (!strcmp(command, "set_group_queries")) return set_group_queries(s, message);
+    if (!strcmp(command, "set_bend_pair")) return set_bend_pair(s, message);
     if (!strcmp(command, "set_score_points")) {
         cJSON *session = cJSON_GetObjectItemCaseSensitive(message, "session_id");
         if (!s->lanes[0] || !s->session[0] || !cJSON_IsString(session) || strcmp(s->session, session->valuestring))
@@ -1323,6 +1450,10 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         cJSON *upper = cJSON_GetObjectItemCaseSensitive(message, "upper_string_expert");
         if (upper && (!cJSON_IsBool(upper) || (cJSON_IsTrue(upper) && count != 1)))
             return fail("Invalid upper-string expert selection.");
+        const cJSON *slide = cJSON_GetObjectItemCaseSensitive(message, "slide_pair_span");
+        if (slide && (!cJSON_IsNumber(slide) || slide->valuedouble != slide->valueint ||
+                      (slide->valueint && (slide->valueint < 3 || slide->valueint > 12 || slide->valueint == 11))))
+            return fail("Invalid slide pair selection.");
         for (int lane = 0; lane < s->lane_count; ++lane) {
             if (!streaming_analyzer_set_score_points(s->lanes[lane], rev->valueint, midis, strict_count,
                                                      emit_score_points, &s->contexts[lane]) ||
@@ -1330,6 +1461,7 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
                 !streaming_analyzer_set_upper_string_expert(s->lanes[lane], midis, count, cJSON_IsTrue(upper)))
                 return fail("Score point tracker is unavailable.");
             streaming_analyzer_set_joint_dyad(s->lanes[lane], midis, count, emit_joint_dyad);
+            streaming_analyzer_set_slide_pair_span(s->lanes[lane], slide ? slide->valueint : 0);
         }
         s->score_point_revision = rev->valueint;
         return points_ack(1);
@@ -1364,6 +1496,12 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         for (int i = 0; i < s->lane_count; ++i)
             if (!streaming_analyzer_set_modes(s->lanes[i], want_chords, want_tuning, s->extended)) return fail("Mode allocation failed.");
         s->chords = want_chords; s->tuning = want_tuning;
+        const cJSON *display = cJSON_GetObjectItemCaseSensitive(message, "input_display");
+        const cJSON *scope = cJSON_GetObjectItemCaseSensitive(message, "input_waveform");
+        if (cJSON_IsBool(scope)) s->input_waveform = cJSON_IsTrue(scope);
+        if (cJSON_IsBool(display)) for (int i = 0; i < s->lane_count; ++i)
+            streaming_analyzer_set_input_display(s->lanes[i], cJSON_IsTrue(display),
+                cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "input_bins")));
         if (ext != s->extended) {
             int ok = 0;
             if (modes_prepared(s)) {

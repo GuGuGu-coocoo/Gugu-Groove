@@ -1,6 +1,8 @@
 extends RefCounted
 ## Serialize the score editor's parallel tracks on a common timeline.
 
+const DrumNotation := preload("res://scripts/drum_notation.gd")
+const DIATONIC_NAMES := DrumNotation.DIATONIC_NAMES
 const RhythmHeads := preload("res://scripts/score_editor_rhythm_heads.gd")
 const MusicXMLWriter := preload("res://scripts/score_editor_musicxml.gd")
 const Beaming := preload("res://scripts/score_editor_beaming.gd")
@@ -25,8 +27,8 @@ const TRIPLET_TYPES := {8: "16th", 16: "eighth", 32: "quarter"}
 const NOTE_BEATS := [1.0 / 6.0, 1.0 / 3.0, 2.0 / 3.0, 0.125, 0.1875, 0.25, 0.375, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0]
 const PITCH_NAMES := ["C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"]
 const SHARPS := [1, 3, 6, 8, 10]
-const DIATONIC_NAMES := ["C", "D", "E", "F", "G", "A", "B"]
 const ChordSymbol := preload("res://scripts/score_editor_chord_symbol.gd")
+const ChordShapes := preload("res://scripts/score_editor_chord_shapes.gd")
 const UNITS_PER_QUARTER := 48
 const UNITS_PER_WHOLE := 4 * UNITS_PER_QUARTER
 const MIDI_DENOMINATOR_POWER := {2: 1, 4: 2, 8: 3, 16: 4}
@@ -37,30 +39,6 @@ const INSTRUMENTS := {
 	"keyboard": {"name": "Acoustic Grand Piano", "program": 0, "tuning": [], "clef": "G", "line": 2},
 	"drums": {"name": "Drum Kit", "program": 0, "tuning": [], "clef": "percussion", "line": 2},
 }
-const DRUM_STEPS := {35: ["D", 4], 36: ["F", 4], 37: ["C", 5], 38: ["C", 5], 40: ["C", 5],
-	41: ["G", 4], 42: ["G", 5], 43: ["A", 4], 44: ["D", 4], 45: ["A", 4], 46: ["G", 5],
-	47: ["D", 5], 48: ["E", 5], 49: ["A", 5], 50: ["F", 5], 51: ["F", 5], 52: ["B", 5],
-	53: ["F", 5], 55: ["B", 5], 57: ["A", 5], 59: ["F", 5]}
-const DRUM_CYMBALS := [42, 44, 46, 49, 51, 52, 53, 55, 57, 59]
-const DRUM_PRIMARY := [36, 38, 42] # Prefer kick, snare, and closed hi-hat on shared lines.
-
-
-static func drum_staff_step(midi: int) -> int:
-	var position: Array = DRUM_STEPS.get(midi, ["B", 4])
-	return (int(position[1]) + 1) * 7 + DIATONIC_NAMES.find(position[0])
-
-
-static func drum_at_staff_step(step: int, preferred: int = -1) -> int:
-	var closest := DRUM_PRIMARY[0]
-	var distance := 999
-	for midi: int in [preferred] + DRUM_PRIMARY + DRUM_STEPS.keys():
-		if midi < 0: continue
-		var candidate := absi(drum_staff_step(midi) - step)
-		if candidate >= distance: continue
-		closest = midi
-		distance = candidate
-		if distance == 0: break
-	return closest
 
 
 static func create_file(path: String, draft: Dictionary, replace_confirmed := false) -> Dictionary:
@@ -337,6 +315,8 @@ static func _validate_notes(rows: Variant, instrument: String, tuning: Array) ->
 		if not GuitarMarks.apply(item, note, tuning): return null
 		notes.append(note)
 	if not NotationLines.apply_to_voices(rows, notes): return null
+	var symbols := ChordShapes.spelling_symbols(rows)
+	for i: int in symbols: notes[i].spelling_symbol = symbols[i]
 	return notes
 
 
@@ -554,7 +534,7 @@ static func _midi_polyphonic_track(header: PackedByteArray, track: Dictionary, d
 	return Midi._track_chunk_bytes(data + end)
 
 
-static func _bars(track: Dictionary, draft: Dictionary, notes: Array) -> Array[Array]:
+static func _bars(track: Dictionary, draft: Dictionary, notes: Array, spell_chords := false) -> Array[Array]:
 	var bars: Array[Array] = [[]]
 	var bar_units := int(draft.measures[0].width_units)
 	var uses_dots: bool = draft.uses_dots
@@ -589,6 +569,11 @@ static func _bars(track: Dictionary, draft: Dictionary, notes: Array) -> Array[A
 			if first_segment and note.has("hand_position"): event.hand_position = note.hand_position
 			if last_segment and note.get("fine", false): event.fine = true
 			if first_segment and note.has("harmony"): event["harmony"] = note.harmony
+			if spell_chords and pitched and note.has("spelling_symbol") and voices.size() > 1:
+				# Carry the spelling, not a second chord label, across a barline.
+				var pitches := voices.map(func(voice: Dictionary) -> int: return voice.midi)
+				event.chord_signs = ChordShapes.written_spellings(note.spelling_symbol, pitches, {},
+					int(draft.measures[bars.size() - 1].key_fifths))
 			if first_segment and note.has("strum"): event["strum"] = note.strum
 			bars[-1].append(event)
 			used += segment
@@ -660,7 +645,7 @@ static func _musicxml(draft: Dictionary) -> String:
 		var track: Dictionary = draft.tracks[track_index]
 		var part := "P%d" % (track_index + 1)
 		var lanes: Array[Array] = []
-		for lane: Array in track.lanes: lanes.append(_bars(track, draft, lane))
+		for lane: Array in track.lanes: lanes.append(_bars(track, draft, lane, true))
 		var written_octave: int = 1 if not draft.legacy and not track.tuning.is_empty() else 0
 		parts.append('<part id="%s">' % part)
 		for index in int(draft.measure_count):
@@ -735,7 +720,7 @@ static func _xml_attributes(track: Dictionary, written_octave: int, draft: Dicti
 			var alter := '<tuning-alter>1</tuning-alter>' if pitch_class in SHARPS else ""
 			value += '<staff-tuning line="%d"><tuning-step>%s</tuning-step>%s<tuning-octave>%d</tuning-octave></staff-tuning>' % [index + 1, PITCH_NAMES[pitch_class], alter, floori(float(midi) / 12.0) - 1]
 		value += "</staff-details>"
-	if written_octave: value += '<transpose><chromatic>0</chromatic><octave-change>%d</octave-change></transpose>' % -written_octave
+	if written_octave: value += '<transpose><diatonic>0</diatonic><chromatic>0</chromatic><octave-change>%d</octave-change></transpose>' % -written_octave
 	return value + "</attributes>"
 
 
@@ -780,11 +765,12 @@ static func _xml_beat(beat: Dictionary, track: Dictionary, part: String, written
 static func _xml_note(note: Dictionary, beat: Dictionary, track: Dictionary, part: String, written_octave: int,
 		duration: String, value: String, pitches: Array[Vector2i], bracket: String, beam: String) -> String:
 	if track.instrument == "drums":
-		var step: Array = DRUM_STEPS.get(note.midi, ["B", 4])
-		var head := "<notehead>x</notehead>" if note.midi in DRUM_CYMBALS else ""
+		var step: Array = DrumNotation.DRUM_STEPS.get(note.midi, ["B", 4])
+		var head := "<notehead>x</notehead>" if note.midi in DrumNotation.DRUM_CYMBALS else ""
 		return "<unpitched><display-step>%s</display-step><display-octave>%d</display-octave></unpitched>" % [step[0], step[1]] \
 			+ duration + '<instrument id="%s-D%d"/>' % [part, note.midi] + value + head + beam + ("<notations>" + bracket + "</notations>" if not bracket.is_empty() else "")
-	var spelling: Vector2i = Vector2i(note.written_step, note.written_alter) if note.has("written_step") else pitches[int(note.midi) % 12]
+	var spelling: Vector2i = beat.get("chord_signs", {}).get(note.midi, pitches[int(note.midi) % 12])
+	if note.has("written_step"): spelling = Vector2i(note.written_step, note.written_alter)
 	var octave := PitchSpelling.octave(int(note.midi), spelling) + written_octave
 	var alter := "<alter>%d</alter>" % spelling.y if spelling.y != 0 else ""
 	var pitch := "<pitch><step>%s</step>%s<octave>%d</octave></pitch>" % [DIATONIC_NAMES[spelling.x], alter, octave]

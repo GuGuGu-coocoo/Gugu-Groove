@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<score-partwise version="4.0">
+<movement-title>Open-string practice</movement-title>
+<identification><creator type="composer">Gugu Groove</creator><rights>Original exercise • Gugu Groove</rights></identification>
+<part-list>
+  <score-part id="P1"><part-name>空弦练习</part-name><part-abbreviation>Gtr.</part-abbreviation><score-instrument id="P1-I1"><instrument-name>Clean Electric Guitar</instrument-name><instrument-sound>pluck.guitar.electric</instrument-sound></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>28</midi-program><volume>84</volume></midi-instrument></score-part>
+  </part-list>
+<part id="P1">
+  <measure number="1">
+    <attributes><divisions>48</divisions><key><fifths>0</fifths><mode>major</mode></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef><staff-details><staff-lines>6</staff-lines><staff-tuning line="1"><tuning-step>E</tuning-step><tuning-octave>2</tuning-octave></staff-tuning><staff-tuning line="2"><tuning-step>A</tuning-step><tuning-octave>2</tuning-octave></staff-tuning><staff-tuning line="3"><tuning-step>D</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="4"><tuning-step>G</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="5"><tuning-step>B</tuning-step><tuning-octave>3</tuning-octave></staff-tuning><staff-tuning line="6"><tuning-step>E</tuning-step><tuning-octave>4</tuning-octave></staff-tuning></staff-details><transpose><diatonic>0</diatonic><chromatic>0</chromatic><octave-change>-1</octave-change></transpose></attributes>
+    <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome></direction-type><sound tempo="60" /></direction>
+    <note dynamics="96"><pitch><step>E</step><octave>5</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>E</step><octave>5</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>E</step><octave>5</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>E</step><octave>5</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>
+  </measure>
+  <measure number="2">
+    <note dynamics="96"><pitch><step>B</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>B</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>B</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>B</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>
+  </measure>
+  <measure number="3">
+    <note dynamics="96"><pitch><step>G</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>G</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>G</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>G</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>
+  </measure>
+  <measure number="4">
+    <note dynamics="96"><pitch><step>D</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>D</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>D</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>D</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>
+  </measure>
+  <measure number="5">
+    <note dynamics="96"><pitch><step>A</step><octave>3</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>A</step><octave>3</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>A</step><octave>3</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>A</step><octave>3</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>
+  </measure>
+  <measure number="6">
+    <note dynamics="96"><pitch><step>E</step><octave>3</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>6</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>E</step><octave>3</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>6</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>E</step><octave>3</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>6</string><fret>0</fret></technical></notations></note>
+    <note dynamics="96"><pitch><step>E</step><octave>3</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type><notations><technical><string>6</string><fret>0</fret></technical></notations></note>
+    <barline location="right"><bar-style>light-heavy</bar-style></barline>
+  </measure>
+</part>
+</score-partwise>
+
+<?gugu-groove-record eyJpZCI6InNjb3JlOjc5ODUzMmU4ZTkxYTYwM2U0MTBjMmUwZmY2NjMwNjJlZmUxZDVlMTVkOWQxODJjOTBmNTQxMzQ5NWVlZDY3ZGYiLCJub3RlcyI6MjQsInBpdGNoZXMiOltdLCJzaGEyNTYiOiIxMDc3M2I4ZTFiOTdiZDk3MDAyM2QxNzExMzU1NjNjODhiMWY4ZDg0MjQxMjI4ZGMwYzYxNTg2MmNiMmEyMWI2In0=?>

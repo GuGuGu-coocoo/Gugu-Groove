@@ -118,11 +118,14 @@ static func valid_record(record: Dictionary) -> bool:
 	for change: Variant in changes:
 		if not change is Dictionary or not _finite_number(change.get("beat")) \
 				or not _finite_number(change.get("bpm")) or float(change["bpm"]) <= 0: return false
-	for key in ["session_id", "player_id", "track_id", "track_name", "track_song_id", "started_at", "ended_at", "reason", "score_version"]:
+	for key in ["session_id", "player_id", "song_author", "track_id", "track_name", "track_song_id", "started_at", "ended_at", "reason", "score_version"]:
 		if record.has(key) and not record[key] is String: return false
 	for key in ["score_max", "score_exact", "score_good_reference", "performance_percent", "hit_percent", "held_seconds", "required_seconds", "technique_points"]:
 		if record.has(key) and (not _finite_number(record[key]) or float(record[key]) < 0): return false
-	for key in ["technique_completed", "technique_opportunities"]:
+	if record.has("played_seconds") and (not _finite_number(record.played_seconds) or record.played_seconds < 0): return false
+	if record.has("round_bpm_start") and (not _finite_number(record.round_bpm_start) or record.round_bpm_start <= 0): return false
+	if record.has("round_tempo_changed") and not record.round_tempo_changed is bool: return false
+	for key in ["technique_completed", "technique_opportunities", "track_note_count"]:
 		if record.has(key) and (not _finite_number(record[key]) or int(record[key]) != record[key] or record[key] < 0): return false
 	if record.has("sustain_percent"):
 		if not _finite_number(record["sustain_percent"]): return false
@@ -132,7 +135,7 @@ static func valid_record(record: Dictionary) -> bool:
 		if record.has(key) and (not _finite_number(record[key]) or not (0 <= record[key] and record[key] <= 100)): return false
 	for key in ["loop_enabled", "partial_song"]:
 		if record.has(key) and not record[key] is bool: return false
-	for key in ["loop_round", "start_bar", "end_bar"]:
+	for key in ["loop_round", "start_bar", "end_bar", "track_number", "track_channel"]:
 		if record.has(key) and (not _finite_number(record[key]) or int(record[key]) != record[key] or record[key] < 1): return false
 	if record.has("start_bar") and record.has("end_bar") and record["start_bar"] > record["end_bar"]: return false
 	if record.has("timing_scale") and (not _finite_number(record["timing_scale"]) or float(record["timing_scale"]) <= 0): return false

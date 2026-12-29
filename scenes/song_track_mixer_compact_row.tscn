@@ -1,16 +1,18 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/mixer_fader.gd" id="1_fader"]
+
 [node name="CompactTrackMixerRow" type="HFlowContainer"]
 offset_right = 420.0
 offset_bottom = 46.0
 size_flags_horizontal = 3
-theme_override_constants/h_separation = 8
+theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 5
 
 [node name="Track" type="HBoxContainer" parent="."]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 4
+size_flags_horizontal = 1
+theme_override_constants/separation = 8
 
 [node name="Identity" type="VBoxContainer" parent="Track"]
 layout_mode = 2
@@ -20,10 +22,11 @@ theme_override_constants/separation = 0
 [node name="Enabled" type="CheckBox" parent="Track/Identity"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(160, 24)
+custom_minimum_size = Vector2(148, 24)
 text = "吉他1"
 button_pressed = true
 clip_text = true
+text_overrun_behavior = 3
 metadata/font_role = "caption"
 metadata/layout_owned_width = true
 metadata/layout_owned_height = true
@@ -40,22 +43,25 @@ metadata/ui_color_role = "muted"
 [node name="Controls" type="HBoxContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_override_constants/separation = 11
 
 [node name="Volume" type="HSlider" parent="Controls"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(54, 0)
+custom_minimum_size = Vector2(80, 26)
 size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 100.0
-step = 0.1
+step = 0.01
 editable = false
+value = 75.0
+script = ExtResource("1_fader")
 
 [node name="Value" type="Label" parent="Controls"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(54, 0)
-text = "—"
+custom_minimum_size = Vector2(88, 0)
+mouse_filter = 0
+clip_text = true
 horizontal_alignment = 2
 metadata/font_role = "caption"

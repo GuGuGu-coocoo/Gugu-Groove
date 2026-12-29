@@ -1,7 +1,6 @@
 extends RefCounted
-## One input's shared recognition gate; the editor supplies the learning target.
+## Monitor pedal only. Sample the input meter without configuring the native recognizer.
 signal changed
-signal configuration_changed(recalibrate: bool)
 
 var automatic := false
 var manual_db := -48.0
@@ -14,9 +13,10 @@ var effective_db := -48.0
 var remaining_s := 0.0
 var _chain: RefCounted
 var _target_id := ""
-var _awaiting_sample := false
-var _last_calibration_id := 0
-var _requested_after_id := 0
+var _levels: Array[float] = []
+var _last_time := -1.0
+var _stable_seconds := 0.0
+var _last_level := INF
 var _last_threshold_update := 0
 
 
@@ -37,9 +37,7 @@ func set_capture_active(active: bool) -> void:
 		calibrating = false
 		noise_floor_measured = false
 		remaining_s = 0
-		_awaiting_sample = false
-		_last_calibration_id = 0
-		_requested_after_id = 0
+		_levels.clear()
 		_target_id = ""
 	changed.emit()
 
@@ -58,8 +56,6 @@ func set_automatic(enabled: bool, id: String) -> void:
 		manual_db = effective_db
 		calibrating = false
 		remaining_s = 0
-		_awaiting_sample = false
-		configuration_changed.emit(false)
 		changed.emit()
 
 
@@ -70,9 +66,10 @@ func _start_learning(id: String, tracking: bool) -> void:
 	automatic = tracking
 	calibrating = true
 	remaining_s = 2
-	_awaiting_sample = true
-	_requested_after_id = _last_calibration_id
-	configuration_changed.emit(true)
+	_levels.clear()
+	_last_time = -1.0
+	_stable_seconds = 0.0
+	_last_level = INF
 	changed.emit()
 
 
@@ -92,31 +89,41 @@ func set_margin(value: float) -> void:
 		manual_db = clampf(noise_floor_db + margin_db, -80, -12)
 		effective_db = manual_db
 		_apply_threshold(true)
-	configuration_changed.emit(false)
 	changed.emit()
 
 
-func update_lane(lane: Dictionary) -> void:
-	var gate: Dictionary = lane.get("noise_gate", {})
-	if gate.is_empty() or bool(gate.get("automatic", false)) != automatic: return
-	var calibration_id := int(gate.get("calibration_id", 0))
-	var sampling := bool(gate.get("calibrating", false))
-	# The client keeps only the newest telemetry frame. A completed newer
-	# generation is sufficient even if every in-progress frame was coalesced.
-	if _awaiting_sample and calibration_id <= _requested_after_id: return
-	_last_calibration_id = calibration_id
-	calibrating = sampling
-	remaining_s = float(gate.get("calibration_remaining_s", 0)) if sampling else 0.0
-	noise_floor_measured = bool(gate.get("noise_floor_measured", false))
-	effective_db = float(gate.get("effective_db", manual_db))
-	var completed := _awaiting_sample and not sampling and noise_floor_measured
-	if completed: _awaiting_sample = false
-	if noise_floor_measured:
-		noise_floor_db = float(gate.get("noise_floor_db", -80))
-		# Native one-shot learning owns the exact fixed threshold after completion.
-		if automatic: manual_db = effective_db
-		elif completed: manual_db = float(gate.get("manual_db", effective_db))
-		if completed or automatic: _apply_threshold(completed)
+func update_monitor(lane: Dictionary, now: float) -> void:
+	if not capture_active or not (calibrating or automatic): return
+	var db := float(lane.get("rms_db", NAN))
+	if not is_finite(db) or now <= _last_time: return
+	var dt := clampf(now - _last_time, 0, .15) if _last_time >= 0 else 0.0
+	_last_time = now
+	var completed := false
+	if calibrating:
+		_levels.append(db)
+		remaining_s = maxf(0, remaining_s - dt)
+		if remaining_s > .00001:
+			changed.emit()
+			return
+		_levels.sort()
+		noise_floor_db = _levels[int((_levels.size() - 1) * .2)]
+		_levels.clear()
+		remaining_s = 0
+		calibrating = false
+		completed = true
+		noise_floor_measured = true
+	else:
+		if lane.get("pitch_stable", false) or float(lane.get("frequency", 0)) > 0 or not lane.get("active_midis", []).is_empty():
+			_last_level = INF
+			_stable_seconds = 0
+			return
+		_stable_seconds = _stable_seconds + dt if absf(db - _last_level) <= 3 else 0.0
+		_last_level = db
+		if db > noise_floor_db and _stable_seconds < .5: return
+		noise_floor_db = lerpf(noise_floor_db, db, 1.0 - exp(-dt / (3.0 if db <= noise_floor_db else .8)))
+	effective_db = clampf(noise_floor_db + margin_db, -80, -12)
+	manual_db = effective_db
+	_apply_threshold(completed)
 	changed.emit()
 
 

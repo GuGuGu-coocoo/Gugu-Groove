@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/effect_hardware_face.tscn" id="face"]
+[ext_resource type="Texture2D" path="res://assets/effects/denoise/enclosure.png" id="enclosure"]
+[ext_resource type="Texture2D" path="res://assets/effects/denoise/wordmark.png" id="wordmark"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/knob_chrome.png" id="chrome"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/knob_cream.png" id="cream"]
+[ext_resource type="Texture2D" path="res://assets/effects/common/footswitch_black.png" id="footswitch"]
+
+[node name="DenoiseHardwareFace" instance=ExtResource("face")]
+effect_type = "denoise"
+
+[node name="Enclosure" parent="Assembly" index="0"]
+texture = ExtResource("enclosure")
+
+[node name="Knob0" parent="Assembly/Triple" index="0"]
+min_value = 0.0
+max_value = 36.0
+step = 1.0
+value = 18.0
+handle = null
+cap_texture = ExtResource("chrome")
+pointer_color = Color(0.14, 0.19, 0.23, 1)
+
+[node name="Caption0" parent="Assembly/Triple" index="1"]
+text = "降噪量"
+
+[node name="Knob1" parent="Assembly/Triple" index="2"]
+min_value = -12.0
+max_value = 12.0
+step = 0.5
+value = 0.0
+cap_texture = ExtResource("cream")
+pointer_color = Color(0.14, 0.19, 0.23, 1)
+
+[node name="Caption1" parent="Assembly/Triple" index="3"]
+text = "灵敏度"
+
+[node name="Knob2" parent="Assembly/Triple" index="4"]
+min_value = 0.0
+max_value = 1.0
+step = 0.01
+value = 0.75
+cap_texture = ExtResource("chrome")
+pointer_color = Color(0.14, 0.19, 0.23, 1)
+
+[node name="Caption2" parent="Assembly/Triple" index="5"]
+text = "音色保护"
+
+[node name="Title" parent="Assembly" index="5"]
+text = "降噪"
+
+[node name="Switch" parent="Assembly" index="7"]
+housing_texture = ExtResource("footswitch")
+
+[node name="Wordmark" parent="Assembly" index="9"]
+texture = ExtResource("wordmark")

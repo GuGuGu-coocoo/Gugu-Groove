@@ -9,12 +9,14 @@ signal draft_document_changed
 signal active_source_track_changed(track: Dictionary)
 signal notation_preference_changed(mode: String)
 
+const SongMetadata := preload("res://scripts/song_metadata.gd")
 const Midi := preload("res://scripts/midi_chart.gd")
 const MusicDisplay := preload("res://scripts/music_display.gd")
 const Issue := preload("res://scripts/score_issue.gd")
 const Locale := preload("res://scripts/ui_locale.gd")
 const MusicXMLWriter := preload("res://scripts/score_editor_musicxml.gd")
 const ExtParts := preload("res://scripts/score_editor_extract_parts.gd")
+const AudioTimeline := preload("res://scripts/score_audio_timeline.gd")
 const GuitarProWriter := preload("res://scripts/score_editor_gp.gd")
 const GuitarProBendDialog := preload("res://scripts/score_editor_gp_bend_dialog.gd")
 const LegacyBendDialog := preload("res://scripts/score_editor_legacy_bend_dialog.gd")
@@ -23,6 +25,7 @@ const LegacyGuitarProWriter := preload("res://scripts/score_editor_legacy_gp_bin
 const MidiWriter := preload("res://scripts/score_editor_midi.gd")
 const VoicePaper := preload("res://scripts/score_editor_voice_paper.gd")
 const DraftTimeline := preload("res://scripts/score_editor_draft_timeline.gd")
+const EditHistory := preload("res://scripts/score_editor_history.gd")
 const Tuplets := preload("res://scripts/score_editor_tuplets.gd")
 const TupletDialog := preload("res://scripts/score_editor_tuplet_dialog.gd")
 const MeasureMap := preload("res://scripts/score_editor_measure_map.gd")
@@ -30,8 +33,9 @@ const MeasureDialog := preload("res://scripts/score_editor_measure_dialog.gd")
 const Repeats := preload("res://scripts/score_editor_repeats.gd")
 const GuitarMarks := preload("res://scripts/score_editor_guitar_marks.gd")
 const RHYTHM_HEADS := ["", "slash", "slash_stem", "diamond"]
-const ChordFingerings := preload("res://scripts/chord_fingerings.gd")
+const MidiPhrase := preload("res://scripts/score_editor_midi_phrase.gd")
 const GeneratedAccompaniment := preload("res://scripts/score_editor_generated_accompaniment.gd")
+const ChordShapes := preload("res://scripts/score_editor_chord_shapes.gd")
 const ChordSymbol := preload("res://scripts/score_editor_chord_symbol.gd")
 const NotationLines := preload("res://scripts/score_editor_notation_lines.gd")
 const Phrase := preload("res://scripts/score_editor_phrase.gd")
@@ -58,7 +62,6 @@ const BASS_TUNING := [28, 33, 38, 43]
 const TUNING_LETTERS := {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 const METERS := [Vector2i(4, 4), Vector2i(2, 4), Vector2i(3, 4), Vector2i(5, 4), Vector2i(2, 2),
 	Vector2i(3, 8), Vector2i(6, 8), Vector2i(7, 8), Vector2i(9, 8), Vector2i(12, 8)]
-const EVENT_HISTORY_LIMIT := 32
 const MEASURE_COMMANDS := ["editor.measure.select", "editor.measure.insert", "editor.measure.delete", "editor.measure.settings",
 	"editor.measure.copy", "editor.measure.cut", "editor.measure.paste"]
 const DURATION_TOOLS := [4, 3, 0, 1, 2, 10]
@@ -82,6 +85,7 @@ var _source_paper := {"heads": {}, "rows": {}, "beats": {}}
 var _audition_source_paper: Dictionary
 var _edited_paper: Dictionary
 var _paper_pending := false
+var _pending_repeat_bars := Vector2i(-1, -1)
 var _writer: GDScript
 var _draft: Array[Dictionary] = []
 var _draft_metadata := {}
@@ -90,7 +94,7 @@ var _draft_paper_heads: Array[Vector2i] = []
 var _draft_generation := 0
 var _revision_serial := 0
 var _preferred_notation := "both"
-var _draft_history: Array[Dictionary] = []
+var _draft_history: Array[EditHistory.Stack] = []
 var _typing_track_name := false
 var _repeat_marks: Dictionary = {}
 var _measure_changes: Dictionary = {}
@@ -99,13 +103,14 @@ var _tuplet_dialog := TupletDialog.new()
 var _measure_being_edited := -1
 var _draft_clipboard: Array[Dictionary] = []
 var _range_anchor := -1
-var _source_undo: Array[Dictionary] = []
-var _source_redo: Array[Dictionary] = []
+var _whole_bar_selection := false
+var _source_history := EditHistory.Stack.new()
 var _draft_track_index := 0
 var _draft_voice := 0
 var _library_root := ""
 var _display := MusicDisplay.new()
 var _creating := false
+var _authored_path := ""
 var _browsing := true
 var _document_loading := false
 var _discarded_edits := false
@@ -113,7 +118,11 @@ var _dirty := false
 var _save_path := ""
 var _history_id := ""
 var _base_hash := ""
-var _selected := -1
+var _bar_pivot := -1
+var _selected := -1:
+	set(value):
+		_clear_marked_bars()
+		_selected = value
 var _tone_index := 0
 var _worker: Thread
 var _job := ""
@@ -208,7 +217,7 @@ func _ready() -> void:
 	_format.item_selected.connect(_draft_format_changed.unbind(1))
 	%ApplyChord.pressed.connect(_apply_chord)
 	%SetHarmony.pressed.connect(_set_harmony)
-	%HarmonyName.text_submitted.connect(_set_harmony.unbind(1))
+	%HarmonyName.text_submitted.connect(_submit_harmony)
 	for field: LineEdit in %ChordFrets.get_children(): field.text_submitted.connect(_apply_chord.unbind(1))
 	_pitch.item_selected.connect(_change_note.unbind(1))
 	_length.item_selected.connect(_choose_duration)
@@ -267,6 +276,7 @@ func _ready() -> void:
 		%Durations.add_child(button)
 		_duration_buttons.append(button)
 	%Save.pressed.connect(_save)
+	closed.connect(func() -> void: _authored_path = "")
 	_picker.file_selected.connect(_save_as)
 	_discard.confirmed.connect(func() -> void:
 		_discarded_edits = true
@@ -278,8 +288,18 @@ func _ready() -> void:
 	_preview.editor_note_selected.connect(_select_paper_note)
 	_preview.editor_staff_note_selected.connect(_select_staff_note)
 	_preview.editor_selection_extended.connect(_extend_paper_selection)
+	_preview.editor_drag_selected.connect(_select_drag_range)
+	_preview.editor_measure_selected.connect(select_measures)
+	_preview.editor_selection_loop_requested.connect(toggle_selection_loop)
+	_preview.editor_rest_selected.connect(_select_written_rest)
+	_preview.editor_step_to_rest = _step_to_rest
 	_preview.editor_fingering_selected.connect(_apply_draft_fingering)
 	_preview.editor_pitch_step_requested.connect(_step_selected_pitch)
+	_preview.editor_hear_note_requested.connect(audition_pitch.bind(false))
+	_preview.preview_requested.connect(%PitchPreview.stop.unbind(1))
+	_preview.editor_play_from_start_requested.connect(%PitchPreview.stop)
+	visibility_changed.connect(func() -> void:
+		if not is_visible_in_tree(): %PitchPreview.stop())
 	_preview.editor_lifted_step_requested.connect(_step_lifted_pitch)
 	_preview.editor_release_lift_requested.connect(cancel_surface_action)
 	_preview.editor_duration_step_requested.connect(_step_draft_duration)
@@ -304,6 +324,7 @@ func open_draft(library_root: String, display: MusicDisplay, notation := "both")
 	_display = display
 	_library_root = library_root
 	_creating = true
+	_authored_path = ""
 	_browsing = false
 	_draft_generation += 1
 	_next_rhythm_head = ""
@@ -352,6 +373,7 @@ func open_score(song: Dictionary, track: Dictionary, display: MusicDisplay, hist
 	_track = track
 	_source = {}
 	_save_path = str(song.get("path", ""))
+	if ProjectSettings.globalize_path(_save_path).simplify_path() != _authored_path: _authored_path = ""
 	_history_id = history_id
 	_preferred_notation = notation
 	match str(song.get("format", "")):
@@ -389,8 +411,7 @@ func _open_document() -> void:
 	_source_rows.clear()
 	_source_paper = {"heads": {}, "rows": {}, "beats": {}}
 	_editor_paper.restrict_selection_to({}, not _creating and not _edits_midi_paper())
-	_source_undo.clear()
-	_source_redo.clear()
+	_source_history.clear()
 	%NoteActions.visible = _creating
 	if not _creating: _refresh_loaded_score_setup()
 	%Tracks.visible = _creating
@@ -489,18 +510,69 @@ func can_add_track() -> bool:
 	return _source.get("ok", false) and _song.get("format", "") == "musicxml" and _save_path.get_extension().to_lower() in ["xml", "musicxml", "mxl"]
 
 
-func can_manage_track(remove: bool) -> bool:
+func can_manage_track(remove: bool, track: Dictionary = {}) -> bool:
 	if _browsing or _document_loading or _worker != null: return false
 	var required_count := 2 if remove else 1
 	if _creating: return _draft_tracks.size() >= required_count
+	var id := _source_track_id(track)
 	if _writer == MidiWriter:
-		return MidiWriter.can_remove_track(_source, _source_track_id()) if remove else MidiWriter.can_rename_track(_source, _source_track_id())
+		return MidiWriter.can_remove_track(_source, id) if remove else MidiWriter.can_rename_track(_source, id)
 	if _writer == GuitarProWriter:
-		return GuitarProWriter.can_remove_track(_source, _source_track_id()) if remove else GuitarProWriter.can_rename_track(_source, _source_track_id())
+		return GuitarProWriter.can_remove_track(_source, id) if remove else GuitarProWriter.can_rename_track(_source, id)
 	if _writer == LegacyGuitarProWriter:
-		return LegacyGuitarProWriter.can_remove_track(_source, _source_track_id()) if remove else LegacyGuitarProWriter.can_rename_track(_source, _source_track_id())
+		return LegacyGuitarProWriter.can_remove_track(_source, id) if remove else LegacyGuitarProWriter.can_rename_track(_source, id)
 	return _writer == MusicXMLWriter and _source.get("ok", false) \
-		and _source.parts.size() >= required_count and _source.parts.has(_source_track_id())
+		and _source.parts.size() >= required_count and _source.parts.has(id)
+
+
+func can_duplicate_track(track: Dictionary = {}) -> bool:
+	if _browsing or _document_loading or _worker != null: return false
+	if _creating: return can_add_track()
+	var writer := ExtParts if _writer == MusicXMLWriter else _writer
+	return writer != null and writer.has_method("can_duplicate_track") and writer.can_duplicate_track(_source, _source_track_id(track))
+
+
+func duplicate_track(index: int, track: Dictionary = {}) -> void:
+	if not can_duplicate_track(track): return
+	if _creating and index not in range(_draft_tracks.size()): return
+	var title := _draft_track_title(_draft_tracks[index]) if _creating else _source_track_name(track)
+	if title.is_empty(): title = tr("editor.workbench.track")
+	var suffix_length := Locale.message("editor.track.copy_name", {"name": ""}).length()
+	title = title.left(%TrackNameEdit.max_length - suffix_length)
+	var name := Locale.message("editor.track.copy_name", {"name": title})
+	if _writer == LegacyGuitarProWriter and _save_path.get_extension().to_lower() in ["gp3", "gp4", "gp5"]:
+		while not title.is_empty() and name.to_utf8_buffer().size() > 40:
+			title = title.left(-1)
+			name = Locale.message("editor.track.copy_name", {"name": title})
+	if _creating:
+		var copied := _draft_tracks[index].duplicate(true)
+		copied["name"] = name
+		var history := EditHistory.Stack.new()
+		history.record({"copied_track": true})
+		_append_draft_copy(copied, history)
+		manage_track(false)
+		return
+	var writer := ExtParts if _writer == MusicXMLWriter else _writer
+	_start_job("duplicate_track", _stage_track_copy.bind(writer, _source.duplicate(true), _source_track_id(track), name))
+
+
+static func _stage_track_copy(writer: GDScript, document: Dictionary, id: String, name: String) -> Dictionary:
+	var result: Dictionary = writer.duplicate_track(document, id, name)
+	if result.ok: result.document = document
+	return result
+
+
+func _apply_track_copy(result: Dictionary) -> void:
+	var after: Dictionary = result.document
+	var by_part := result.has("part_id")
+	var id := str(result.get("part_id", result.get("track_id", "")))
+	for track: Dictionary in working_tracks(after):
+		if str(track.get("editor_source_part_id" if by_part else "id", "")) != id: continue
+		if _commit_source_edit({"field": "document", "before": {"data": _source, "selection": _selected, "track": _track},
+				"after": {"data": after, "selection": -1, "track": track}}):
+			manage_track(false)
+		return
+	_set_status("editor.notes.structure_unavailable")
 
 
 func manage_track(remove: bool) -> void:
@@ -670,7 +742,8 @@ func working_tracks(document: Dictionary = {}) -> Array:
 	for index in document.parts.size():
 		var id: String = document.parts[index]
 		var name := str(document.part_names.get(id, id))
-		var track: Dictionary = by_part[id].duplicate() if by_part.has(id) else _guitar_part_summary(index, id, name)
+		var original := str(document.get("_duplicated_parts", {}).get(id, id))
+		var track: Dictionary = by_part[original].duplicate() if by_part.has(original) else _guitar_part_summary(index, id, name)
 		track.merge({"name": name, "editor_source_part_id": id, "source_track_index": index, "id": "gp-track-%d" % index}, true)
 		tracks.append(track)
 	return tracks
@@ -722,6 +795,7 @@ func refresh_saved_paper(song: Dictionary, track: Dictionary) -> void:
 	_track = track
 	if not _dirty:
 		_source.erase("_new_guitar_parts")
+		_source.erase("_duplicated_parts")
 		_source.erase("_track_list_edited")
 		_source.erase("_working_metadata")
 		_source.erase("_metadata_snapshot")
@@ -804,7 +878,7 @@ func editor_audition_request() -> Dictionary:
 	if _worker != null or _document_loading: return {}
 	if _browsing:
 		return {"song": _song, "track": _track} if not _song.is_empty() else {}
-	var beat := maxf(0.0, editor_audition_selection_beat())
+	var beat := maxf(0.0, audition_start_beat())
 	if _edits_midi_paper():
 		var bytes := MidiWriter.preview_input(_source)
 		if bytes.is_empty(): return {}
@@ -813,7 +887,8 @@ func editor_audition_request() -> Dictionary:
 		if not _source.get("ok", false):
 			return {} if _song.is_empty() else {"kind": "saved", "song": _song, "track": _track, "original_only": true, "beat": 0.0}
 		var track_id := str(_track.get("id", ""))
-		var version := JSON.stringify([_save_path, _base_hash, track_id, _source_undo.size(), _source_redo.size(), _revision_serial]).sha256_text()
+		var version := JSON.stringify([_save_path, _base_hash, track_id,
+			_source_history.undo_count(), _source_history.redo_count(), _revision_serial]).sha256_text()
 		return {"kind": "revision", "writer": _writer, "document": _source,
 			"extension": _save_path.get_extension().to_lower(), "track_id": track_id,
 			"fingerprint": version, "beat": beat}
@@ -823,16 +898,29 @@ func editor_audition_request() -> Dictionary:
 	return {"kind": "draft", "draft": draft, "audition_track_name": _draft_track_title(_draft_tracks[_draft_track_index]), "beat": beat}
 
 
+## The edit head can be at either end of a drag. Listen from the beginning
+## of the phrase without moving that head or reversing its keyboard direction.
+func audition_start_beat() -> float:
+	var current := editor_audition_selection_beat()
+	if not _creating and not _edits_midi_paper() and current >= 0.0 and (_selected < 0 or _harmony_mark.x >= 0):
+		var played: float = _preview.editor_played_beat(current)
+		return played if played >= 0.0 else current
+	if _range_anchor not in range(_rows().size()) or _range_anchor == _selected: return current
+	var anchor := -1.0
+	if _creating: anchor = _draft_beat(_range_anchor)
+	elif _edits_midi_paper(): anchor = _source_row_beat(_range_anchor)
+	else: anchor = float(_visible_source_paper().beats.get(_range_anchor, -1.0))
+	return minf(current, anchor) if anchor >= 0.0 and current >= 0.0 else maxf(current, anchor)
+
+
 func editor_audition_selection_beat() -> float:
 	if _editing_xml_harmony() and _harmony_mark.x in range(_editor_paper.bars.size()):
 		return _editor_paper.bar_start_beat(_harmony_mark.x) + float(_harmony_mark.y) / 960.0
 	if _editing_xml_harmony() and _harmony_rest.x in range(_editor_paper.bars.size()):
 		return _editor_paper.bar_start_beat(_harmony_rest.x) + float(_harmony_rest.y) / 960.0
-	if _selected < 0 or _selected >= _rows().size(): return -1.0
-	if _creating:
-		var beat := 0.0
-		for index in _selected: beat += float(_draft[index].beats)
-		return beat
+	if _selected < 0 or _selected >= _rows().size():
+		return _insert_at_beat
+	if _creating: return _draft_beat(_selected)
 	if _edits_midi_paper(): return float(_source_rows[_selected].beat)
 	return float(_visible_source_paper().beats.get(_selected, -1.0))
 
@@ -853,7 +941,7 @@ func _shortcut_input(event: InputEvent) -> void:
 	var command: bool = event.is_command_or_control_pressed()
 	var key: Key = event.keycode if event.keycode != KEY_NONE else event.physical_keycode
 	if command and key == KEY_S:
-		_save()
+		if can_save_document(event.shift_pressed): save_document(event.shift_pressed)
 		get_viewport().set_input_as_handled()
 		return
 	if _worker != null: return
@@ -861,6 +949,11 @@ func _shortcut_input(event: InputEvent) -> void:
 	if focus != null and (not is_ancestor_of(focus) or focus is LineEdit or focus is TextEdit): return
 	if command:
 		match key:
+			KEY_A: select_all_notes()
+			KEY_D: repeat_selection()
+			KEY_K:
+				if %ChordEntry.disabled: return
+				_focus_chord()
 			KEY_C, KEY_X: copy_selection(key == KEY_X)
 			KEY_V: paste_selection()
 			KEY_Z: _step_history(event.shift_pressed)
@@ -905,6 +998,7 @@ func _translate() -> void:
 	%DraftVoice.select(_draft_voice)
 	%DraftVoice.tooltip_text = tr("editor.voices.choose")
 	%MeasureEdit.text = tr("editor.measure.title")
+	%MeasureEdit.tooltip_text = tr("editor.measure.selection_hint %s") % ("Command" if OS.has_feature("macos") else "Ctrl")
 	var length_index := _length.selected
 	_length.clear()
 	for key: String in NOTE_LENGTHS: _length.add_item(tr(key))
@@ -956,6 +1050,7 @@ func _translate() -> void:
 	%RhythmHead.tooltip_text = tr("editor.rhythm.head_hint")
 	_fill_translated_options(%PartKind, ["editor.rhythm.blank", "editor.rhythm.accompaniment"])
 	%RepeatChord.text = tr("editor.rhythm.repeat")
+	%RepeatChord.tooltip_text = tr("editor.chord.append_help")
 	%BreakBeam.text = tr("editor.notes.break_beam")
 	%BreakBeam.tooltip_text = tr("editor.notes.break_beam_hint")
 	var beam_index := maxi(%BeamGrouping.selected, 0)
@@ -979,6 +1074,7 @@ func _translate() -> void:
 	%SlurQuick.text = tr("editor.lines.slur")
 	%SlurQuick.tooltip_text = "%s (S)" % tr("editor.lines.slur_hint")
 	%ChordEntry.text = tr("editor.chord.entry")
+	%ChordEntry.tooltip_text = "%s (%sK)" % [%ChordEntry.text, "⌘" if OS.has_feature("macos") else "Ctrl+"]
 	%ChangeString.text = tr("editor.fingering.change_string")
 	%ChangeString.tooltip_text = tr("editor.fingering.change_string_hint")
 	%RepeatEntry.text = tr("editor.repeat.title")
@@ -987,9 +1083,10 @@ func _translate() -> void:
 	%TupletGroup.tooltip_text = tr("editor.tuplets.tooltip")
 	%HarmonyHeading.text = tr("editor.chord.symbol")
 	%HarmonyName.placeholder_text = tr("editor.chord.symbol_example")
-	%SetHarmony.text = tr("确定")
+	%SetHarmony.text = tr("editor.chord.label_only")
 	%ChordEditorHeading.text = tr("editor.chord.frets")
 	%ApplyChord.text = tr("editor.chord.apply")
+	%ApplyChord.tooltip_text = tr("editor.chord.apply_help")
 	_track_title.placeholder_text = tr("editor.workbench.untitled") if _creating else ""
 	_refresh_title_tooltip()
 	_refresh_key_choices()
@@ -1063,7 +1160,7 @@ func _append_empty_track() -> void:
 		var rows: Array[Dictionary] = []
 		extra.append(rows)
 	_draft_tracks.append({"instrument": "guitar", "notes": notes, "extra_voices": extra})
-	_draft_history.append({"undo": [], "redo": []})
+	_draft_history.append(EditHistory.Stack.new())
 
 
 func _refresh_draft_tracks() -> void:
@@ -1091,6 +1188,7 @@ func _choose_draft_voice(index: int) -> void:
 	_draft_voice = index
 	%DraftVoice.select(index)
 	_draft = VoicePaper.lanes(_draft_tracks[_draft_track_index])[index]
+	_refresh_chord_editor()
 	_pitch_choices(DEFAULT_PITCHES[_instrument.selected])
 	_refresh_preview()
 	_refresh_actions()
@@ -1115,8 +1213,9 @@ func _select_draft_track(index: int) -> void:
 	var instrument_index := INSTRUMENTS.find(track.instrument)
 	_instrument.select(instrument_index)
 	_draft_track_name.text = str(track.get("name", ""))
-	_refresh_tuning()
 	_selected = -1
+	_tone_index = 0
+	_refresh_tuning()
 	_pitch_choices(DEFAULT_PITCHES[instrument_index])
 	_refresh_preview()
 	_refresh_actions()
@@ -1133,14 +1232,8 @@ func _rename_draft_track(value: String) -> void:
 	if not _creating or _draft_tracks.is_empty(): return
 	var before := str(_draft_tracks[_draft_track_index].get("name", ""))
 	if before == value: return
-	var history := _draft_history[_draft_track_index]
-	if _typing_track_name and not history.undo.is_empty() and history.undo[-1].has("track_name"):
-		history.undo[-1].after = value
-	else:
-		history.undo.append({"track_name": true, "before": before, "after": value})
-		if history.undo.size() > EVENT_HISTORY_LIMIT: history.undo.pop_front()
+	_draft_history[_draft_track_index].record_name(before, value, _typing_track_name)
 	_typing_track_name = _draft_track_name.has_focus()
-	history.redo.clear()
 	_apply_draft_track_name(value)
 
 
@@ -1161,6 +1254,15 @@ func _add_draft_track() -> void:
 	_select_draft_track(_draft_track_index)
 
 
+func _append_draft_copy(track: Dictionary, history: EditHistory.Stack) -> void:
+	_draft_tracks.append(track)
+	_draft_history.append(history)
+	_dirty = true
+	_draft_track_index = _draft_tracks.size() - 1
+	_refresh_draft_tracks()
+	_select_draft_track(_draft_track_index)
+
+
 func _delete_draft_track() -> void:
 	if _draft_tracks.size() < 2: return
 	var index := _draft_track_index
@@ -1170,10 +1272,7 @@ func _delete_draft_track() -> void:
 	for field: String in ["track_translations", "notation_occurrences"]:
 		if _draft_metadata.get(field, {}).has(key): action.labels[field] = _draft_metadata[field][key]
 	_remove_draft_track()
-	var history := _draft_history[_draft_track_index]
-	history.undo.append(action)
-	if history.undo.size() > EVENT_HISTORY_LIMIT: history.undo.pop_front()
-	history.redo.clear()
+	_draft_history[_draft_track_index].record(action)
 	_refresh_history_controls()
 
 
@@ -1322,6 +1421,7 @@ func _focus_chord() -> void:
 	_refresh_chord_editor()
 	_refresh_actions()
 	_focus_inspector(%HarmonyHeading, %HarmonyName if %HarmonyName.editable else %ChordEntry)
+	if %ChordEditor.visible: %ChordVoicings.reveal.call_deferred()
 
 
 func _choose_harmony(index: int) -> void:
@@ -1347,6 +1447,14 @@ func _select_harmony_mark(key: String) -> void:
 	_focus_chord()
 
 
+func _submit_harmony(text: String) -> void:
+	# Enter on a blank guitar beat keeps the direct chord-entry shortcut.
+	if _creating and _selected < 0 and not _current_tuning().is_empty() and not text.strip_edges().is_empty():
+		_apply_chord()
+	else:
+		_set_harmony()
+
+
 func _set_harmony() -> void:
 	if _worker != null or not %HarmonyName.editable: return
 	var name_value := (%HarmonyName as LineEdit).text.strip_edges()
@@ -1361,7 +1469,12 @@ func _set_harmony() -> void:
 		_refresh_actions()
 		return
 	if _selected not in range(_draft.size()):
-		if not name_value.is_empty(): _apply_chord()
+		if name_value.is_empty(): return
+		# An empty slot needs a silent rhythmic anchor. The draft timeline
+		# carries its label onto a note later written at that exact beat.
+		var rest := {"midi": -1, "harmony": name_value, "beats": _current_duration()}
+		if _insert_at_beat >= 0.0: _place_draft_event(rest, _insert_at_beat)
+		else: _insert_event(rest)
 		return
 	var previous := _draft[_selected]
 	var event := previous.duplicate(true)
@@ -1409,6 +1522,7 @@ func _refresh_chord_editor() -> void:
 				break
 	var stroke := str(event.get("strum", ""))
 	_strum.select(1 if stroke == "down" else (2 if stroke == "up" else 0))
+	%ChordVoicings.refresh(tuning)
 
 
 func _choose_rhythm_head(index: int) -> void:
@@ -1464,19 +1578,18 @@ func _apply_chord(append := false) -> void:
 		return
 	var previous: Dictionary = _draft[_selected] if _selected in range(_draft.size()) else {}
 	# Typing a new chord name and appending should not replay the old voicing.
-	if append and not symbol.is_empty() and symbol != str(previous.get("harmony", "")) and positions == previous.get("positions", {}):
+	if append and not symbol.is_empty() and symbol != str(previous.get("harmony", "")) \
+			and positions == previous.get("positions", {}) and not %ChordVoicings.has_explicit_grip():
 		pitches.clear()
 		positions.clear()
-	if pitches.is_empty() and tuning == Midi.OPEN_STRINGS:
-		var chord := ChordFingerings.lookup(symbol)
-		if not chord.is_empty():
-			var frets: PackedInt32Array = ChordFingerings.voicings(chord.root, chord.quality)[0].frets
-			for string: int in frets.size():
-				var fret := frets[string]
-				var pitch := int(tuning[string]) + fret
-				if fret < 0 or positions.has(pitch): continue
-				pitches.append(pitch)
-				positions[pitch] = Vector2i(string, fret)
+	if pitches.is_empty() and tuning == Midi.OPEN_STRINGS and not %ChordVoicings.has_explicit_grip():
+		var frets: PackedInt32Array = %ChordVoicings.first_frets(symbol)
+		for string: int in frets.size():
+			var fret := frets[string]
+			var pitch := int(tuning[string]) + fret
+			if fret < 0 or positions.has(pitch): continue
+			pitches.append(pitch)
+			positions[pitch] = Vector2i(string, fret)
 	if pitches.size() < 2 or not _usable_chord(pitches, positions):
 		_set_status("editor.chord.invalid")
 		return
@@ -1484,6 +1597,9 @@ func _apply_chord(append := false) -> void:
 		"beats": _current_duration() if append or previous.is_empty() else previous.beats}
 	if not symbol.is_empty() and (not append or symbol != str(previous.get("harmony", ""))): event.harmony = symbol
 	if not append:
+		for field in ["notation_id", "written_lines", "written_beats", "tuplet_stack", "beam_break"]:
+			if previous.has(field): event[field] = previous[field]
+		event.accidentals = _filter_tone_values(previous.get("accidentals", {}), pitches)
 		event.techniques = _filter_tone_values(previous.get("techniques", {}), pitches)
 		_keep_guitar_marks(previous, event, pitches)
 	var head := str(previous.get("rhythm_head", _next_rhythm_head))
@@ -1491,7 +1607,9 @@ func _apply_chord(append := false) -> void:
 	var stroke := str(_strum.get_selected_metadata())
 	if not stroke.is_empty(): event["strum"] = stroke
 	_tone_index = 0
-	if previous.is_empty() or append:
+	if previous.is_empty() and _insert_at_beat >= 0.0:
+		_place_draft_event(event, _insert_at_beat)
+	elif previous.is_empty() or append:
 		_insert_event(event)
 		if _insert_mode: _insert_at_beat = _next_note_beat()
 	else: _commit_draft_event(_selected, previous, event, _selected)
@@ -1520,6 +1638,7 @@ func _refresh_tuning() -> void:
 
 
 func _apply_tuning() -> bool:
+	if not is_inside_tree() or is_queued_for_deletion(): return true
 	var tuning := _current_tuning()
 	if tuning.is_empty() or _worker != null: return true
 	var entered: Array[int] = []
@@ -1532,9 +1651,7 @@ func _apply_tuning() -> bool:
 		_set_status("editor.notes.tuning_invalid")
 		_refresh_tuning()
 		return false
-	if entered == tuning:
-		_refresh_tuning()
-		return true
+	if entered == tuning: return true
 	for lane: Array in VoicePaper.lanes(_draft_tracks[_draft_track_index]):
 		for row: Dictionary in lane:
 			var pitches := _draft_pitches(row)
@@ -1577,8 +1694,12 @@ func _selection_spellings() -> Array[Vector2i]:
 		fifths = int(_source_rows[_selected].get("_key_fifths", _editor_paper.key_fifths_at(editor_audition_selection_beat())))
 	var spellings := PitchSpelling.pitch_classes(fifths)
 	if _creating and _selected in range(_draft.size()):
-		for pitch: int in _draft[_selected].get("accidentals", {}):
-			spellings[posmod(pitch, 12)] = _draft[_selected].accidentals[pitch]
+		var row: Dictionary = _draft[_selected]
+		var symbol := str(row.get("harmony", ""))
+		if symbol.is_empty() and row.get("pitches", []).size() > 1:
+			symbol = ChordShapes.spelling_symbols(_draft).get(_selected, "")
+		var signs := ChordShapes.written_spellings(symbol, _draft_pitches(row), row.get("accidentals", {}), fifths)
+		for pitch: int in signs: spellings[posmod(pitch, 12)] = signs[pitch]
 	return spellings
 
 
@@ -1630,9 +1751,10 @@ func _rebuild_source_paper() -> void:
 	_refresh_source_paper_selection()
 
 
-func _select_note(index: int, tone_index := 0, extend := false) -> void:
+func _select_note(index: int, tone_index := 0, extend := false, whole_bars := false) -> void:
 	var rows := _rows()
 	if index < 0 or index >= rows.size(): return
+	_whole_bar_selection = whole_bars
 	if extend and _range_anchor < 0: _range_anchor = _selected
 	if not extend: _range_anchor = -1
 	%ChangeString.set_pressed_no_signal(false)
@@ -1722,14 +1844,14 @@ func _apply_tuplet(actual: int, normal: int) -> void:
 		return
 	var bounds := _draft_selection()
 	if not _creating or bounds.x < 0: return
-	if bounds.x == bounds.y and (Phrase.links_next(_draft, bounds.x) or Phrase.links_next(_draft, bounds.x + 1)):
-		_set_status("editor.tuplets.invalid")
-		return
 	var id := Time.get_ticks_usec()
 	var changes_ratio := Tuplets.selected_ratio(_draft, bounds) != Vector2i.ZERO
 	var rows: Array[Dictionary]
 	if changes_ratio: rows = Tuplets.change_ratio(_draft, bounds, actual, normal)
-	elif bounds.x == bounds.y: rows = Tuplets.subdivide(_draft, bounds.x, actual, normal, id)
+	elif bounds.x == bounds.y:
+		var source := _draft.duplicate(true)
+		Phrase.split_boundary(source, bounds.x + 1)
+		rows = Tuplets.subdivide(source, bounds.x, actual, normal, id)
 	else: rows = Tuplets.group(_draft, bounds, actual, normal, id)
 	if rows.is_empty() or not _tuplets_fit_measures(rows):
 		_set_status("editor.tuplets.invalid")
@@ -1758,7 +1880,7 @@ func _remove_tuplet() -> void:
 	if not rows.is_empty(): _commit_draft_rows(rows, _selected)
 
 
-func _tuplets_fit_measures(rows: Array[Dictionary]) -> bool:
+func _tuplets_fit_measures(rows: Array[Dictionary], check_quick_groups := false) -> bool:
 	var total := 0.0
 	var scale := 1
 	for row: Dictionary in rows:
@@ -1770,12 +1892,19 @@ func _tuplets_fit_measures(rows: Array[Dictionary]) -> bool:
 		if scale > Tuplets.MAX_SCALE: return false
 	var division := Tuplets.GRID * scale
 	var measures := _draft_measures(total)
+	if measures.is_empty(): return false
 	for measure: Dictionary in measures:
 		measure.start_units = roundi(float(measure.start) * division)
 		measure.width_units = roundi(float(measure.width) * division)
 	var timed := rows.duplicate(true)
 	for row: Dictionary in timed: row.units = roundi(float(row.beats) * division)
-	return Tuplets.mark_lane(timed, measures, scale)
+	if not Tuplets.mark_lane(timed, measures, scale): return false
+	# An unfinished quick triplet may still be completed by duplicating its first note.
+	if check_quick_groups and not DraftWriter._group_triplets(timed, {"measures": measures, "scale": scale}):
+		var previous := _draft.duplicate(true)
+		for row: Dictionary in previous: row.units = roundi(float(row.beats) * division)
+		return not DraftWriter._group_triplets(previous, {"measures": measures, "scale": scale})
+	return true
 
 
 static func _is_dotted(duration: float) -> bool:
@@ -1785,13 +1914,19 @@ static func _is_dotted(duration: float) -> bool:
 func _current_duration() -> float:
 	if _selected < 0 or _insert_mode: return float(BEATS[maxi(0, _length.selected)])
 	if _creating and _draft[_selected].has("written_beats"): return float(_draft[_selected].written_beats)
+	if not _creating and _writer == GuitarProWriter and _source_rows[_selected].has("written_beats"):
+		return float(_source_rows[_selected].written_beats)
 	return _selected_duration()
 
 
 func _selected_duration() -> float:
-	if _creating: return float(_draft[_selected].beats)
-	var row: Dictionary = _source_rows[_selected]
-	var index := int(_visible_source_paper().rows.get(_selected, -1))
+	return _row_duration(_selected)
+
+
+func _row_duration(row_index: int) -> float:
+	if _creating: return float(_draft[row_index].beats)
+	var row: Dictionary = _source_rows[row_index]
+	var index := int(_visible_source_paper().rows.get(row_index, -1))
 	var paper_track: Dictionary = _edited_paper.get("track", _track)
 	if _edits_midi_paper():
 		index = int(_midi_paper_indices.get(int(row.source_note_id), -1))
@@ -1808,7 +1943,10 @@ func _refresh_duration_buttons() -> void:
 		# imported scores whose editable row has no standalone duration.
 		duration = float(_lifted_note.get("duration_beats", duration))
 	var entering := (_insert_mode or not _lifted_note.is_empty()) and not _document_loading and _worker == null
-	_editor_paper.set_entry_voice(_draft_voice if _creating else -1)
+	var voice := _draft_voice if _creating else -1
+	if entering and not _creating and _writer == GuitarProWriter:
+		voice = _source_rows[_selected].paper_address.z if _selected in range(_source_rows.size()) else 0
+	_editor_paper.set_entry_voice(voice)
 	_editor_paper.set_entry_cursor(duration if entering else 0.0, _lifted_note)
 	var triplet := BEATS.find(duration) in TRIPLET_DURATION.values()
 	%EighthTriplet.set_pressed_no_signal(triplet)
@@ -1843,9 +1981,12 @@ func _set_note_entry(entering: bool) -> void:
 		var length_index := BEATS.find(_selected_duration())
 		if length_index >= 0: _length.select(length_index)
 	if entering and not _insert_mode:
-		# A toolbar or popup action cannot plant a fractional keyboard-entry cursor.
-		# A subsequent click in note-entry mode can still deliberately place a note anywhere.
-		if _creating: _insert_at_beat = _next_note_beat()
+		_clear_marked_bars()
+		# A written rest is a slot to fill. A pitched event advances to its end.
+		# A blank-paper click already chose the position, so retain it on entry.
+		if _creating and _selected in range(_draft.size()):
+			_insert_at_beat = _draft_beat(_selected) if _draft[_selected].midi < 0 else _next_note_beat()
+		elif _creating and _insert_at_beat < 0.0: _insert_at_beat = 0.0
 		_cancel_slur()
 		%ChangeString.button_pressed = false
 	_insert_mode = entering
@@ -1864,6 +2005,11 @@ func _refresh_entry_button() -> void:
 	var active := tr("editor.notes.entry_active")
 	button.text = active if _insert_mode else idle
 	button.tooltip_text = "%s (N)\n%s\n%s" % [button.text, tr("editor.notes.note_entry_help"), _octave_shortcut_hint()]
+	if _creating and _instrument.selected != 3: button.tooltip_text += "\n" + tr("editor.chord.stack_hint")
+	_reserve_button_text(button, idle, active)
+
+
+func _reserve_button_text(button: Button, idle: String, active: String) -> void:
 	var font := button.get_theme_font("font")
 	var font_size := button.get_theme_font_size("font_size")
 	var text_width := maxf(font.get_string_size(idle, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x,
@@ -1877,6 +2023,10 @@ func _octave_shortcut_hint() -> String:
 
 
 func cancel_surface_action() -> bool:
+	if _preview.cancel_loop_drag(): return true
+	if _bar_pivot >= 0:
+		_select_blank_beat(_bar_pivot, 0.0)
+		return true
 	if %SlurQuick.button_pressed:
 		_cancel_slur()
 		_set_status("")
@@ -1921,53 +2071,73 @@ func _on_surface_action(action: String, target: Dictionary) -> void:
 		"place_staff":
 			if not _lifted_note.is_empty(): _place_lifted_note(target)
 			elif _insert_mode: _insert_at(int(target.midi), _surface_beat(target))
-			elif _creating: _select_draft_rest(target)
+			elif _creating and _select_written_rest(target.bar, target.beat): return
 			elif _editing_xml_harmony(): _select_harmony_rest(target)
-			elif _writer == GuitarProWriter: _select_gp_measure(target)
+			else: _select_blank_beat(target.bar, target.beat)
 		"place_tab":
-			_insert_at_beat = _surface_beat(target)
 			if _writer == GuitarProWriter and not _creating and not _insert_mode and not _gp_measures.is_empty():
-				_select_gp_measure(target)
+				_select_blank_beat(target.bar, target.beat)
 				return
 			if _lifted_note.is_empty(): _open_fret_entry(target)
-
-
-func _select_gp_measure(target: Dictionary) -> void:
-	_selected = -1
-	_range_anchor = -1
-	_insert_at_beat = _surface_beat(target)
-	_harmony_rest = Vector2i(int(target.bar), roundi(float(target.beat) * 960.0))
-	_refresh_source_paper_selection()
-	_preview.grab_focus()
 
 
 func _editing_xml_harmony() -> bool:
 	return not _creating and _song.get("format") == "musicxml" and _source.get("ok", false)
 
 
-func _select_draft_rest(target: Dictionary) -> void:
-	var at := _surface_beat(target)
+func _draft_beat(index: int) -> float:
 	var beat := 0.0
+	for i in index: beat += float(_draft[i].beats)
+	return beat
+
+
+func _draft_rest_index(bar: int, local_beat: float) -> int:
+	if not _creating: return -1
+	var at: float = _editor_paper.bar_start_beat(bar) + local_beat
+	var end := 0.0
 	for i in _draft.size():
-		var end := beat + float(_draft[i].beats)
-		if at < end - 0.00001:
-			if int(_draft[i].midi) < 0: _select_note(i)
-			return
-		beat = end
+		end += float(_draft[i].beats)
+		if at < end - 0.00001: return i if int(_draft[i].midi) < 0 else -1
+	return -1
+
+
+func _select_written_rest(bar: int, local_beat: float, extend := false, preserve_range := false) -> bool:
+	if _paper_pending or _worker != null or %SlurQuick.button_pressed: return false
+	var index := _draft_rest_index(bar, local_beat)
+	if index < 0: return false
+	var bounds := _draft_selection()
+	if preserve_range and index >= bounds.x and index <= bounds.y: return true
+	if _insert_mode: _set_note_entry(false)
+	_select_note(index, 0, extend)
+	_preview.grab_focus()
+	return true
+
+
+func _step_to_rest(direction: int, extend: bool) -> bool:
+	if not _creating or _selected < 0 or _worker != null or %SlurQuick.button_pressed: return false
+	var next := _selected + direction
+	if next not in range(_draft.size()) or int(_draft[next].midi) >= 0: return false
+	if _insert_mode: _set_note_entry(false)
+	_select_note(next, 0, extend)
+	_preview.reveal_editor_entry(editor_audition_selection_beat())
+	return true
 
 
 func _select_harmony_rest(target: Dictionary) -> void:
 	_selected = -1
+	_range_anchor = -1
 	_harmony_rest = Vector2i(-1, -1)
 	_harmony_mark = Vector3i(-1, -1, -1)
 	_harmony_choice = -1
 	_source_harmony.clear()
+	_insert_at_beat = -1.0
 	var bar: Dictionary = _editor_paper.bars[int(target.bar)]
 	# Clicks are continuous paper positions; a rest occupies its full written duration.
 	for event: Dictionary in bar.events:
 		var local := float(target.beat) - float(event.beat)
 		if event.notes.is_empty() and local >= -0.03125 and local < float(event.duration_beats):
 			_harmony_rest = Vector2i(int(target.bar), roundi(float(event.beat) * 960))
+			_insert_at_beat = _editor_paper.bar_start_beat(target.bar) + float(event.beat)
 			break
 	_refresh_source_paper_selection()
 	if %Inspector.visible: _refresh_chord_editor()
@@ -2026,15 +2196,12 @@ func _place_lifted_note(target: Dictionary) -> void:
 	var spelling := Vector2i(int(target.get("written_step", -1)), int(target.get("written_alter", 0)))
 	var respell := spelling.x >= 0 and spelling.x != int(origin.get("written_step", spelling.x))
 	if not is_equal_approx(beat, _surface_beat(origin)):
-		if _creating and _draft_pitches(_draft[_selected]).size() == 1:
+		if _creating:
 			_move_draft_note(pitch, beat, _staff_spelling_override(pitch, beat, spelling), respell)
 			return
-		if not _creating:
-			var args := [int(_source_rows[_selected].index), beat, pitch]
-			if _writer == MusicXMLWriter: args.append(spelling)
-			_edit_structure("move_note", args)
-			return
-		_set_status("editor.notes.structure_unavailable")
+		var args := [int(_source_rows[_selected].index), beat, pitch]
+		if _writer == MusicXMLWriter: args.append(spelling)
+		_edit_structure("move_note", args)
 		return
 	if pitch != int(origin.midi) or respell:
 		_replace_selected_pitch(pitch, int(origin.midi), Vector2i(-1, -1), _staff_spelling_override(pitch, beat, spelling), false)
@@ -2078,6 +2245,7 @@ func _replace_selected_pitch(midi: int, previous_sounding: int, fingering := Vec
 		if fingering.x >= 0 and _writer.has_method("set_fingering"):
 			var args := [int(note.index), fingering.x, fingering.y]
 			if _song.get("format") == "musicxml": args.append_array([midi, _editing_tuning().size(), spelling])
+			elif _writer == LegacyGuitarProWriter: args.append(midi)
 			return _edit_structure("set_fingering", args)
 		var target := int(note.midi) + midi - previous_sounding
 		if _writer == MusicXMLWriter and spelling.x >= 0 and not MusicXMLWriter.matches_staff_spelling(note, target, spelling):
@@ -2109,11 +2277,10 @@ func _replace_selected_pitch(midi: int, previous_sounding: int, fingering := Vec
 			_show_technique_position_issue(marks)
 			return false
 		var connection := Techniques.connection(marks)
-		if not connection.is_empty() and not _can_connect_to_next(connection, assigned[_tone_index]):
-			_set_status("editor.technique.connection_invalid")
-			return false
+		if not connection.is_empty() and (old_pitch != midi or not _can_connect_to_next(connection, assigned[_tone_index])):
+			marks = Techniques.toggle(marks, connection)
 		techniques.erase(old_pitch)
-		techniques[midi] = marks
+		if not Techniques.keys(marks).is_empty(): techniques[midi] = marks
 	event["midi"] = pitches[0]
 	event["pitches"] = pitches
 	event["positions"] = positions
@@ -2136,7 +2303,37 @@ func _surface_beat(target: Dictionary) -> float:
 	return _editor_paper.bar_start_beat(bar) + float(target.beat) if bar >= 0 and bar < bars.size() else 0.0
 
 
+func can_audition_pitch(whole_chord: bool) -> bool:
+	if not can_select_notes() or not has_event_selection() or not _lifted_note.is_empty(): return false
+	return _editor_paper.selected_pitches(whole_chord).size() >= (2 if whole_chord else 1)
+
+
+func audition_pitch(whole_chord: bool) -> void:
+	if not can_audition_pitch(whole_chord): return
+	_preview.grab_focus()
+	%PitchPreview.play_pitches(_editor_paper.selected_pitches(whole_chord))
+
+
 func _note_input_key(key: Key, shifted: bool) -> bool:
+	if has_marked_bars() and key in [KEY_DELETE, KEY_BACKSPACE]:
+		var actions := measure_actions()
+		var index := actions.get_item_index(2)
+		if index >= 0 and not actions.is_item_disabled(index): _measure_command(2)
+		return true
+	if key in [KEY_HOME, KEY_END] and _preview.has_focus() and can_select_notes():
+		var edges := _interval_edges(0, _rows().size() - 1)
+		var index := edges.x if key == KEY_HOME else edges.y
+		if index < 0: return false
+		_cancel_slur()
+		_set_note_entry(false)
+		_select_note(index, 0, shifted)
+		_preview.reveal_editor_entry(_draft_beat(index) if _creating else _source_row_beat(index))
+		return true
+	if key == KEY_Q:
+		audition_pitch(shifted)
+		return true
+	if not shifted and key in [KEY_L, KEY_F9]:
+		return toggle_selection_loop()
 	if not shifted and key == KEY_T and not %TieQuick.disabled:
 		_quick_tie()
 		return true
@@ -2166,6 +2363,9 @@ func _note_input_key(key: Key, shifted: bool) -> bool:
 		_fret_entry.caret_column = 1
 		return true
 	if _insert_mode and editing_notation_mode() != "tab" and key in LETTER_KEYS:
+		if shifted and _creating and _instrument.selected != 3:
+			_stack_pitch(LETTER_KEYS.find(key))
+			return true
 		var beat := _insert_at_beat if _insert_at_beat >= 0.0 else _next_note_beat()
 		var letter := LETTER_KEYS.find(key)
 		var pitch_class: int = _editor_paper.diatonic_pitch_class_at(letter, beat)
@@ -2184,6 +2384,23 @@ func _note_input_key(key: Key, shifted: bool) -> bool:
 		_preview.grab_focus()
 		return true
 	return false
+
+
+## Extend the current chord upwards without advancing the note input cursor.
+func _stack_pitch(letter: int) -> void:
+	if _selected not in range(_draft.size()) or int(_draft[_selected].midi) < 0:
+		_set_status("editor.chord.stack_first")
+		return
+	var pitches := _draft_pitches(_draft[_selected])
+	var top := int(pitches.max())
+	var pitch_class: int = _editor_paper.diatonic_pitch_class_at(letter, editor_audition_selection_beat())
+	var added := top + 1 + posmod(pitch_class - top - 1, 12)
+	if added > _draft_pitch_range().y or pitches.size() >= 6 or not _usable_chord(pitches + [added], _selected_positions(pitches)):
+		_set_status("editor.notes.chord_unplayable")
+		return
+	_tone_index = pitches.size()
+	_set_draft_event(pitches + [added])
+	_preview.grab_focus()
 
 
 func _entry_reference_pitch() -> int:
@@ -2242,13 +2459,331 @@ func _tab_target_for_selected_note() -> Dictionary:
 		"midi": midi, "position": _preview.get_global_transform().affine_inverse() * anchor}
 
 
-func can_copy_selection(cut: bool) -> bool:
+func _drag_address(hit: Dictionary) -> Vector2i:
+	if hit.head >= 0: return _paper_address(hit.head)
+	return Vector2i(_draft_rest_index(hit.bar, hit.beat), 0)
+
+
+func _select_drag_range(first: Dictionary, last: Dictionary) -> void:
+	if _paper_pending or _worker != null or not _lifted_note.is_empty() or %SlurQuick.button_pressed: return
+	var origin := _drag_address(first)
+	var target := _drag_address(last)
+	if origin.x < 0 or target.x < 0: return
+	if _insert_mode: _set_note_entry(false)
+	_range_anchor = origin.x
+	_select_note(target.x, target.y, true)
+	_preview.grab_focus()
+
+
+func selected_rest() -> bool:
+	return has_event_selection() and int(_rows()[_selected].get("midi", -1)) < 0
+
+
+func single_note_selected() -> bool:
+	return has_event_selection() and not selected_rest() and not has_marked_bars() and (_range_anchor < 0 or _range_anchor == _selected)
+
+
+func has_event_selection() -> bool:
+	return _selected in range(_rows().size())
+
+
+func _clear_marked_bars() -> void:
+	if _bar_pivot < 0: return
+	_bar_pivot = -1
+	_editor_paper.marked_bars.clear()
+	_editor_paper.queue_redraw()
+
+
+func select_measures(bar: int, extend := false, additive := false) -> void:
+	if _document_loading or _browsing or _paper_pending or _worker != null: return
+	if not _lifted_note.is_empty() or bar not in range(_editor_paper.bars.size()): return
+	var pivot := _bar_pivot if extend and _bar_pivot >= 0 else bar
+	var marked: Array[int] = []
+	if additive: marked.assign(_editor_paper.marked_bars)
+	if not extend and marked.has(bar):
+		marked.erase(bar)
+		if not marked.is_empty(): pivot = marked.back()
+	else:
+		for i in range(mini(pivot, bar), maxi(pivot, bar) + 1):
+			if not marked.has(i): marked.append(i)
+	marked.sort()
+	_cancel_slur()
+	_set_note_entry(false)
+	# Only map adjacent bars to a phrase. Gaps must never silently become
+	# editable notes when acting on a non-contiguous selection.
+	var edges := Vector2i(-1, -1)
+	if not marked.is_empty() and marked[-1] - marked[0] + 1 == marked.size():
+		if _creating:
+			var begin: float = _editor_paper.bar_start_beat(marked[0])
+			var end: float = _editor_paper.bar_start_beat(marked[-1]) + _editor_paper.bars[marked[-1]].length_beats
+			edges = DraftTimeline.event_range(_draft, begin, end)
+		else:
+			edges = _interval_edges(0, _source_rows.size() - 1, Vector2i(marked[0], marked[-1]))
+	if edges.x >= 0:
+		_range_anchor = edges.x
+		_select_note(edges.y, 0, true, true)
+	else:
+		_select_blank_beat(pivot, 0.0)
+	if not marked.is_empty():
+		_bar_pivot = pivot
+		_editor_paper.marked_bars = marked
+		_editor_paper.queue_redraw()
+		_refresh_actions()
+	_preview.grab_focus()
+
+
+func has_marked_bars() -> bool:
+	return _bar_pivot >= 0
+
+
+func marked_bar_count() -> int:
+	return _editor_paper.marked_bars.size()
+
+
+func uses_measure_clipboard() -> bool:
+	return has_marked_bars() and _source_measure_clipboard()
+
+
+func _separate_bars() -> bool:
+	var bars: Array[int] = _editor_paper.marked_bars
+	return not bars.is_empty() and bars[-1] - bars[0] + 1 != bars.size()
+
+
+func select_context_target(head: int, bar: int, local_beat: float) -> bool:
+	if _browsing or _paper_pending or _worker != null or _document_loading: return false
+	if not _lifted_note.is_empty() or bar not in range(_editor_paper.bars.size()): return false
+	_cancel_slur()
+	if _insert_mode: _set_note_entry(false)
+	_preview.grab_focus()
+	if _editor_paper.marked_bars.has(bar): return true
+	if has_marked_bars(): _select_blank_beat(bar, local_beat)
+	if head >= 0:
+		return _editor_paper.contains_selected_head(head) or _select_paper_note(head)
+	if _editor_paper.selection_contains_beat(_editor_paper.bar_start_beat(bar) + local_beat): return true
+	if _select_written_rest(bar, local_beat, false, true): return true
+	_select_blank_beat(bar, local_beat)
+	return true
+
+
+func _select_blank_beat(bar: int, local_beat: float) -> void:
+	# Empty paper addresses a written beat, never a stale note from another bar.
+	var duration := float(BEATS[maxi(0, _length.selected)])
+	var width := float(_editor_paper.bars[bar].length_beats)
+	var last := maxi(0, ceili(width / duration - 0.000001) - 1)
+	var beat := clampi(roundi(local_beat / duration), 0, last) * duration
+	_selected = -1
+	_whole_bar_selection = false
+	_range_anchor = -1
+	_insert_at_beat = _editor_paper.bar_start_beat(bar) + beat
+	_harmony_rest = Vector2i(bar, roundi(beat * 960.0))
+	_harmony_mark = Vector3i(-1, -1, -1)
+	_harmony_choice = -1
+	_source_harmony.clear()
+	%ChangeString.set_pressed_no_signal(false)
+	if _creating:
+		_refresh_tones()
+		_refresh_draft_paper_selection()
+	else:
+		_refresh_source_paper_selection()
+		if %Inspector.visible: _refresh_chord_editor()
+	_refresh_actions()
+	_preview.grab_focus()
+
+
+func can_select_notes() -> bool:
+	return not (_document_loading or _browsing or _paper_pending) and _worker == null and not _rows().is_empty()
+
+
+func can_remove_selection() -> bool:
+	if not can_select_notes() or _selected < 0: return false
+	if _creating: return true
+	if not _writer.has_method("remove_note"): return false
+	var note: Dictionary = _source_rows[_selected]
+	return note.get("structural_editable", note.get("editable", false))
+
+
+func measure_actions() -> PopupMenu:
+	_refresh_measure_commands()
+	return %MeasureEdit.get_popup()
+
+
+func append_note_commands(items: Array[Dictionary]) -> void:
+	for index in _duration_buttons.size():
+		var button := _duration_buttons[index]
+		items.append({"group": "duration", "name": button.accessibility_name, "key": "Shift+%d" % (index + 1),
+			"enabled": not button.disabled, "action": _choose_duration.bind(DURATION_TOOLS[index])})
+	if _technique.visible:
+		for index in _technique.item_count:
+			items.append({"group": "technique", "name": _technique.get_item_text(index), "checked": _technique.get_popup().is_item_checked(index), "key": "",
+				"enabled": not _technique.disabled and not _technique.is_item_disabled(index),
+				"action": _select_technique.bind(index)})
+	for item in [["editor.selection.up", 1, KEY_UP], ["editor.selection.down", -1, KEY_DOWN],
+			["editor.selection.octave_up", 12, KEY_UP], ["editor.selection.octave_down", -12, KEY_DOWN]]:
+		var modifier := KEY_MASK_CMD_OR_CTRL if absi(item[1]) == 12 else KEY_MASK_ALT
+		items.append({"group": "pitch", "name": tr(item[0]), "key": OS.get_keycode_string(modifier | item[2]),
+			"enabled": not _pitch.disabled and _selected >= 0 and _selected_pitch() >= 0,
+			"action": _step_selected_pitch.bind(item[1])})
+	for index in _notation_picker.item_count:
+		items.append({"group": "notation", "name": _notation_picker.get_item_text(index), "key": "",
+			"enabled": not _notation_picker.disabled and not _notation_picker.is_item_disabled(index),
+			"action": _select_notation.bind(index)})
+
+
+func select_all_notes() -> void:
+	if not can_select_notes(): return
+	_select_interval(0, _rows().size() - 1)
+
+
+func _interval_edges(first: int, last: int, bars := Vector2i(-1, -1)) -> Vector2i:
+	# Native polyphonic sources can store voices sequentially instead of chronologically.
+	if not _creating:
+		var start := INF
+		var end := -INF
+		for index in range(first, last + 1):
+			if bars.x >= 0:
+				var measure := _source_written_measure(index)
+				if measure < bars.x or measure > bars.y: continue
+			var beat := _source_row_beat(index)
+			if beat < 0.0: continue
+			if beat < start:
+				first = index
+				start = beat
+			if beat >= end:
+				last = index
+				end = beat
+		if end < 0.0: return Vector2i(-1, -1)
+	return Vector2i(first, last)
+
+
+func _select_interval(first: int, last: int, bars := Vector2i(-1, -1)) -> void:
+	var edges := _interval_edges(first, last, bars)
+	if edges.x < 0: return
+	_cancel_slur()
+	_set_note_entry(false)
+	_range_anchor = edges.x
+	_select_note(edges.y, 0, true, true)
+	_preview.grab_focus()
+
+
+func selection_measures() -> Vector2i:
+	if has_marked_bars() and _worker == null and not _paper_pending:
+		if _separate_bars(): return Vector2i(-1, -1)
+		return Vector2i(_editor_paper.marked_bars[0], _editor_paper.marked_bars[-1])
+	if _document_loading or _browsing or _paper_pending or _worker != null or _editor_paper.bars.is_empty():
+		return Vector2i(-1, -1)
+	if not _creating: return _source_measure_bounds()
+	if _selected < 0:
+		var bar := _editing_measure()
+		if bar < 0 or _editor_paper.bar_start_beat(bar) >= VoicePaper.duration(_draft_tracks[_draft_track_index]) - 0.00001:
+			return Vector2i(-1, -1)
+		return Vector2i(bar, bar)
+	var bounds := _draft_selection()
+	var onset := _draft_beat(bounds.x)
+	var end := onset
+	for i in range(bounds.x, bounds.y + 1): end += float(_draft[i].beats)
+	return Vector2i(_editor_paper.written_bar_at_beat(onset), _editor_paper.written_bar_at_beat(end - 0.00001))
+
+
+## A drag loops the written phrase, including rests. A click or an explicit
+## measure selection keeps the full bar available, including its pickup silence.
+func _selection_span(rows: Array[int] = []) -> Vector2:
+	if _whole_bar_selection:
+		var bars := selection_measures()
+		if bars.x >= 0 and bars.y < _editor_paper.bars.size():
+			return Vector2(_editor_paper.bar_start_beat(bars.x),
+				_editor_paper.bar_start_beat(bars.y) + float(_editor_paper.bars[bars.y].length_beats))
+	if _creating:
+		var bounds := _draft_selection()
+		return Vector2(_draft_beat(bounds.x), _draft_beat(bounds.y + 1))
+	if rows.is_empty(): rows = _source_range_rows()
+	var start := INF
+	var end := -INF
+	for row in rows:
+		var beat := _source_row_beat(row)
+		var duration := _row_duration(row)
+		if beat < 0.0 or duration <= 0.0: return Vector2(-1.0, -1.0)
+		start = minf(start, beat)
+		end = maxf(end, beat + duration)
+	return Vector2(start, end) if start < end else Vector2(-1.0, -1.0)
+
+
+func _loop_selection() -> Dictionary:
+	var bars := selection_measures()
+	var whole := {"bars": bars, "trim": Vector2.ZERO}
+	if bars.x < 0 or _whole_bar_selection or _range_anchor < 0 or _selected == _range_anchor: return whole
+	var span := _selection_span()
+	var start := span.x
+	var end := span.y
+	if start >= end: return whole
+	bars.y = _editor_paper.written_bar_at_beat(end - 0.00001)
+	if bars.y < bars.x or bars.y >= _editor_paper.bars.size(): return whole
+	var trim_left := maxf(0.0, start - _editor_paper.bar_start_beat(bars.x))
+	var trim_right := maxf(0.0, _editor_paper.bar_start_beat(bars.y) + float(_editor_paper.bars[bars.y].length_beats) - end)
+	return {"bars": bars, "trim": Vector2(trim_left, trim_right)}
+
+
+func is_selection_looping() -> bool:
+	var loop: Vector2i = _preview.editor_loop_measures()
+	if loop.x < 0: return false
+	var selected := _loop_selection()
+	return loop == selected.bars and _preview.editor_loop_trim().is_equal_approx(selected.trim)
+
+
+func toggle_selection_loop() -> bool:
+	var selected := _loop_selection()
+	if selected.bars.x < 0: return false
+	_preview.grab_focus()
+	return _preview.toggle_editor_loop(selected.bars, selected.trim)
+
+
+func can_repeat_selection() -> bool:
 	if _browsing or _document_loading or _worker != null or _selected not in range(_rows().size()): return false
+	if _creating: return Phrase.can_repeat(_draft, _draft_selection())
+	if _edits_midi_paper(): return MidiPhrase.can_repeat(_source_rows, _source_range_rows())
+	if _paper_pending or not _source_measure_clipboard() or not _source_range_covers_measures(): return false
+	var span := _source_measure_bounds()
+	return span.y + (span.y - span.x + 1) < _editor_paper.bars.size()
+
+
+func repeat_selection() -> void:
+	if not can_repeat_selection():
+		_set_status("editor.notes.structure_unavailable")
+		return
+	_preview.grab_focus()
+	if _creating:
+		var bounds := _draft_selection()
+		var changed := Phrase.repeat_selection(_draft, bounds)
+		_accept_phrase(changed, bounds.y + 1, bounds.y - bounds.x + 1)
+	elif _edits_midi_paper():
+		_start_job("repeat_phrase", MidiPhrase.repeat_selection.bind(_source, _source_rows, _source_range_rows()))
+	else:
+		_start_job("repeat_phrase", _repeat_measures.bind(_writer, _source, _source_track_id(), _source_measure_bounds()))
+
+
+static func _repeat_measures(writer: GDScript, source: Dictionary, part: String, span: Vector2i) -> Dictionary:
+	var clip: Variant = writer.call("copy_measures", source, part, span.x, span.y)
+	if clip.is_empty(): return {"ok": false, "error": "editor.notes.structure_unavailable"}
+	var after := source.duplicate(true)
+	var result: Dictionary = writer.call("paste_measures", after, part, span.y + 1, clip)
+	if not result.ok: return result
+	return {"ok": true, "after": {"data": after, "source_index": result.index,
+		"repeat_bars": Vector2i(span.y + 1, span.y + 1 + span.y - span.x)}}
+
+
+func _uses_range_clipboard() -> bool:
+	# A whole measure can contain a single note and its original notation.
+	return _range_anchor >= 0 and (_range_anchor != _selected or (_whole_bar_selection and _source_measure_clipboard()))
+
+
+func can_copy_selection(cut: bool) -> bool:
+	if _browsing or _document_loading or _worker != null: return false
+	if uses_measure_clipboard(): return not _paper_pending and not _separate_bars()
+	if _selected not in range(_rows().size()): return false
 	if _creating:
 		var bounds := _draft_selection()
 		return not Tuplets.crosses(_draft, bounds.x) and not Tuplets.crosses(_draft, bounds.y + 1)
 	if not _source.get("ok", false): return false
-	if _range_anchor >= 0 and _range_anchor != _selected:
+	if _uses_range_clipboard():
 		if not _edits_midi_paper(): return _source_measure_clipboard() and _source_range_covers_measures()
 		var rows := _source_range_rows()
 		return not rows.is_empty() and rows.all(func(index: int) -> bool: return _source_rows[index].get("structural_editable", false))
@@ -2259,6 +2794,9 @@ func can_copy_selection(cut: bool) -> bool:
 
 
 func copy_selection(cut: bool) -> void:
+	if uses_measure_clipboard():
+		if can_copy_selection(cut): _copy_source_measures(cut)
+		return
 	if _selected < 0: return
 	if _creating:
 		_midi_phrase.clear()
@@ -2271,7 +2809,7 @@ func copy_selection(cut: bool) -> void:
 		_draft_clipboard = Phrase.copy(_draft, bounds)
 		_source_clipboard = _draft_clipboard[0].duplicate(true) if _draft_clipboard.size() == 1 else {}
 	else:
-		if _range_anchor >= 0 and _range_anchor != _selected:
+		if _uses_range_clipboard():
 			if _edits_midi_paper(): _copy_midi_phrase(cut)
 			elif _source_measure_clipboard() and _source_range_covers_measures(): _copy_source_measures(cut)
 			else: _set_status("editor.notes.structure_unavailable")
@@ -2287,23 +2825,18 @@ func copy_selection(cut: bool) -> void:
 		_gp_measures.clear()
 		_source_clipboard = {"midi": midi, "beats": beats}
 		_draft_clipboard.assign([_source_clipboard.duplicate()])
-	if cut: _remove_selected()
+		if _edits_midi_paper() and _source_rows[_selected].get("structural_editable", false):
+			_midi_phrase = MidiPhrase.capture(_source_rows, [_selected])
+	if cut: _remove_selected(true)
 
 
 func _copy_midi_phrase(cut: bool) -> void:
 	var rows := _source_range_rows()
 	if rows.is_empty(): return
-	var origin := float(_source_rows[rows[0]].beat)
-	for index: int in rows: origin = minf(origin, float(_source_rows[index].beat))
-	var phrase: Array[Dictionary] = []
-	for index: int in rows:
-		var note: Dictionary = _source_rows[index]
-		if not note.get("structural_editable", false):
-			_set_status("editor.notes.structure_unavailable")
-			return
-		phrase.append({"midi": note.midi, "start": float(note.beat) - origin, "beats": note.duration_beats,
-			"position": note.get("_position", {}), "velocity": note.get("_velocity", 90)})
-	_midi_phrase = phrase
+	if not rows.all(func(i: int) -> bool: return _source_rows[i].get("structural_editable", false)):
+		_set_status("editor.notes.structure_unavailable")
+		return
+	_midi_phrase = MidiPhrase.capture(_source_rows, rows)
 	_xml_measures.clear()
 	_gp_measures.clear()
 	_source_clipboard.clear()
@@ -2319,10 +2852,7 @@ func _draft_selection() -> Vector2i:
 
 func _transpose_draft_range(semitones: int) -> void:
 	var bounds := _draft_selection()
-	if Phrase.links_next(_draft, bounds.x) or Phrase.links_next(_draft, bounds.y + 1):
-		_set_status("editor.notes.structure_unavailable")
-		return
-	var changed := Phrase.transpose(_draft, bounds, semitones, Midi.MAX_FRET)
+	var changed := Phrase.transpose(_draft, bounds, semitones, Midi.MAX_FRET, INSTRUMENTS[_instrument.selected], _current_tuning())
 	if changed.is_empty() or not changed.all(_event_fits_track):
 		_set_status("editor.notes.chord_unplayable")
 		return
@@ -2330,9 +2860,12 @@ func _transpose_draft_range(semitones: int) -> void:
 
 
 func can_paste_selection() -> bool:
-	if _browsing or _document_loading or _worker != null: return false
+	if _browsing or _document_loading or _worker != null or _separate_bars(): return false
 	if _creating: return not _draft_clipboard.is_empty()
 	if not _source.get("ok", false) or _writer == null: return false
+	if uses_measure_clipboard() and marked_bar_count() > 1:
+		var copied: int = _gp_measures.get("measures", []).size() if _writer == GuitarProWriter else _xml_measures.size()
+		return not _paper_pending and copied == marked_bar_count()
 	if (_writer == MusicXMLWriter and not _xml_measures.is_empty()) or (_writer == GuitarProWriter and not _gp_measures.is_empty()):
 		return _editing_measure() >= 0
 	return _writer.has_method("insert_note") and (int(_source_clipboard.get("midi", -1)) >= 0
@@ -2340,43 +2873,50 @@ func can_paste_selection() -> bool:
 
 
 func paste_selection() -> void:
+	if _separate_bars(): return
+	if uses_measure_clipboard() and not can_paste_selection(): return
 	if _creating:
 		_paste_event()
 	elif _edits_midi_paper() and not _midi_phrase.is_empty():
 		_paste_midi_phrase()
 	elif _writer == MusicXMLWriter and not _xml_measures.is_empty():
-		_edit_structure("paste_measures", [_source_track_id(), _editing_measure(), _xml_measures])
+		_edit_structure("paste_measures", [_source_track_id(), _paste_measure_start(), _xml_measures])
 	elif _writer == GuitarProWriter and not _gp_measures.is_empty():
-		_edit_structure("paste_measures", [_source_track_id(), _editing_measure(), _gp_measures])
+		_edit_structure("paste_measures", [_source_track_id(), _paste_measure_start(), _gp_measures])
 	elif int(_source_clipboard.get("midi", -1)) >= 0:
 		_insert_at(int(_source_clipboard.midi), _insert_at_beat if _insert_at_beat >= 0.0 else _next_note_beat(),
 			Vector2i(-1, -1), float(_source_clipboard.beats))
 
 
+func _paste_measure_start() -> int:
+	return _editor_paper.marked_bars[0] if has_marked_bars() else _editing_measure()
+
+
 func _paste_midi_phrase() -> void:
 	var after := _source.duplicate(true)
 	var beat := _insert_at_beat if _insert_at_beat >= 0.0 else _next_note_beat()
-	var selected := -1
-	for note: Dictionary in _midi_phrase:
-		var result := MidiWriter.insert_note(after, _source_track_id(), beat + float(note.start), int(note.midi),
-			float(note.beats), int(note.position.get("string", -1)), int(note.position.get("fret", -1)), int(note.velocity))
-		if not result.ok:
-			_set_status(result.error)
-			return
-		selected = int(result.note_index)
-	_commit_source_edit({"field": "document", "before": {"data": _source, "selection": _selected},
-		"after": {"data": after, "source_index": selected}})
+	var result := MidiWriter.insert_phrase(after, _source_track_id(), beat, _midi_phrase)
+	if not result.ok:
+		_set_status(result.error)
+		return
+	_commit_source_edit({"field": "document", "before": {"data": _source, "selection": _selected, "anchor": _range_anchor},
+		"after": {"data": after, "source_index": result.note_index}})
 
 
-func _remove_selected() -> void:
+func _remove_selected(keep_time := false) -> void:
+	if has_marked_bars() and not keep_time:
+		_measure_command(2)
+		return
 	if _selected < 0: return
 	if _creating:
 		var bounds := _draft_selection()
-		if bounds.x == bounds.y:
-			_remove()
+		if bounds.x == bounds.y and not keep_time:
+			if not _whole_bar_selection and _draft_pitches(_draft[_selected]).size() > 1:
+				_delete_tone()
+			else: _remove()
 		else:
 			var changed := _draft.duplicate(true)
-			if bounds.x > 0: Phrase.remove_departing_connections(changed[bounds.x - 1])
+			Phrase.detach_range(changed, bounds.x, bounds.y + 1)
 			for index in range(bounds.x, bounds.y + 1):
 				changed[index] = {"midi": -1, "beats": _draft[index].beats}
 				Tuplets.copy_rhythm(_draft[index], changed[index])
@@ -2392,6 +2932,7 @@ func _next_note_beat() -> float:
 
 
 func _editing_measure() -> int:
+	if has_marked_bars(): return _bar_pivot
 	if _editor_paper.bars.is_empty(): return -1
 	if _insert_at_beat >= 0.0 and not _insert_mode:
 		return _editor_paper.written_bar_at_beat(_insert_at_beat)
@@ -2415,15 +2956,22 @@ func _refresh_measure_commands() -> void:
 	menu.clear()
 	var commands := [0, 1, 2, 3] if _creating else ([0, 4, 5, 6, 3] if _source_measure_clipboard() else [0])
 	if not _creating and _writer != null and _writer.has_method("edit_measure"): commands.append_array([1, 2])
+	var count := marked_bar_count()
 	for id: int in commands:
-		menu.add_item(tr(MEASURE_COMMANDS[id]), id)
+		var caption := tr(MEASURE_COMMANDS[id])
+		if count > 1 and id == 1: caption = tr("editor.measure.insert_each %d") % count
+		if count > 1 and id == 2: caption = tr("editor.measure.delete_selected %d") % count
+		menu.add_item(caption, id)
 		var clip_empty := _gp_measures.is_empty() if _writer == GuitarProWriter else _xml_measures.is_empty()
 		var disabled := (id == 3 and _editing_measure() < 1) or (id == 6 and clip_empty) \
-			or (not _creating and id in [1, 2] and (_has_recorded_backing() or not _writer.has_method("edit_measure")))
+			or (not _creating and id in [1, 2] and not _writer.has_method("edit_measure"))
+		if count > 1 and (id == 3 or (id == 6 and not can_paste_selection()) or (id in [4, 5] and _separate_bars())): disabled = true
+		if id == 2 and maxi(count, 1) >= _editor_paper.bars.size(): disabled = true
 		menu.set_item_disabled(menu.item_count - 1, disabled)
 
 
 func _source_measure_bounds() -> Vector2i:
+	if has_marked_bars(): return selection_measures()
 	var current := _editing_measure()
 	if _range_anchor not in range(_source_rows.size()): return Vector2i(current, current)
 	var anchor := _source_written_measure(_range_anchor)
@@ -2434,9 +2982,12 @@ func _source_range_covers_measures() -> bool:
 	var bounds := _source_measure_bounds()
 	var rows := _source_range_rows()
 	if rows.is_empty() or bounds.x < 0: return false
+	var selected := {}
+	for index in rows: selected[index] = true
 	for index in _source_rows.size():
+		if selected.has(index): continue
 		var bar := _source_written_measure(index)
-		if bar >= bounds.x and bar <= bounds.y and index not in rows: return false
+		if bar >= bounds.x and bar <= bounds.y: return false
 	return true
 
 
@@ -2464,78 +3015,71 @@ func _copy_source_measures(cut: bool) -> void:
 
 
 func _measure_command(index: int) -> void:
-	if _worker != null: return
+	if _worker != null or _paper_pending: return
 	var bar := _editing_measure()
 	if bar < 0: return
-	if not _creating:
-		if not _source_measure_clipboard() and index not in [0, 1, 2]: return
-		match index:
-			0:
-				var rows: Array[int] = []
-				for row in _source_rows.size():
-					if _source_written_measure(row) == bar: rows.append(row)
-				if not rows.is_empty():
-					_select_note(rows[0])
-					_select_note(rows[-1], 0, true)
-					_preview.grab_focus()
-			4, 5: _copy_source_measures(index == 5)
-			6: paste_selection()
-			3: _open_measure_settings(bar)
-			1, 2:
-				if _writer != null and _writer.has_method("edit_measure"):
-					_start_job("source_timeline", _stage_source_measure.bind(_writer, _source.duplicate(true), bar,
-						index == 1, _song.get("backing", {})))
-		return
-	var measure: Dictionary = _editor_paper.bars[bar]
-	var begin := float(measure.beat)
-	var width := float(measure.length_beats)
+	match index:
+		0: select_measures(bar)
+		3: _open_measure_settings(bar)
+		4, 5:
+			if _source_measure_clipboard() and not _separate_bars(): _copy_source_measures(index == 5)
+		6: paste_selection()
+		1, 2:
+			var targets: Array[int] = [bar]
+			if has_marked_bars(): targets.assign(_editor_paper.marked_bars)
+			# Work backwards on a copy so all original addresses stay valid.
+			# Commit once, or discard the entire batch on any writer error.
+			targets.reverse()
+			if index == 2 and targets.size() >= _editor_paper.bars.size(): return
+			if _creating:
+				_edit_draft_measures(targets, index == 1)
+			elif _writer != null and _writer.has_method("edit_measure"):
+				_start_job("source_timeline", _stage_source_measures.bind(_writer, _source.duplicate(true),
+					targets, index == 1, _song.get("backing", {})))
+
+
+func _edit_draft_measures(targets: Array[int], insert: bool) -> void:
 	_set_note_entry(false)
-	if index == 0:
-		var bounds := DraftTimeline.event_range(_draft, begin, begin + width)
-		if bounds.x >= 0:
-			_select_note(bounds.x)
-			_select_note(bounds.y, 0, true)
-			_preview.grab_focus()
-		return
-	if index == 3:
-		_open_measure_settings(bar)
-		return
-	if measure.get("pickup", false) or (index == 2 and _editor_paper.bars.size() == 1):
-		_set_status("editor.notes.structure_unavailable")
-		return
-	var insert := index == 1
-	if insert and bar > 0:
-		var previous: Dictionary = _editor_paper.bars[bar - 1]
-		width = 4.0 * int(previous.numerator) / int(previous.denominator)
-	if not insert and bar == 0 and _measure_changes.has(1):
-		_set_status("editor.notes.structure_unavailable")
-		return
 	var prior := _measure_state()
 	var following := prior.duplicate(true)
-	for track in _draft_tracks.size():
-		var lanes := VoicePaper.lanes(_draft_tracks[track])
-		for voice in lanes.size():
-			if voice > 0 and lanes[voice].is_empty(): continue
-			var edited: Variant = DraftTimeline.edit_measure(lanes[voice], begin, width, insert)
-			if edited == null:
-				_set_status("editor.notes.structure_unavailable")
-				return
-			following.notes[track][voice] = edited
-	following.repeats = _shift_measure_marks(_repeat_marks, bar, insert)
-	following.changes = _shift_measure_marks(_measure_changes, bar, insert)
-	if not insert and bar + 1 < _editor_paper.bars.size() and _measure_changes.has(bar):
-		following.changes[bar] = _measure_changes[bar].merged(following.changes.get(bar, {}), true)
-	following.metadata = MusicXMLWriter.shift_measure_occurrences(following.metadata, bar, insert)
+	var begin: float = _editor_paper.bar_start_beat(targets[-1])
+	for bar in targets:
+		if not _stage_draft_measure(following, bar, insert):
+			_set_status("editor.notes.structure_unavailable")
+			return
 	_commit_measure_state(prior, following)
 	_preview.reveal_editor_entry(begin)
 	_preview.grab_focus()
+
+
+func _stage_draft_measure(state: Dictionary, bar: int, insert: bool) -> bool:
+	var measure: Dictionary = _editor_paper.bars[bar]
+	if measure.get("pickup", false) or (not insert and bar == 0 and state.changes.has(1)): return false
+	var begin: float = _editor_paper.bar_start_beat(bar)
+	var width := float(measure.length_beats)
+	if insert and bar > 0:
+		var previous: Dictionary = _editor_paper.bars[bar - 1]
+		width = 4.0 * int(previous.numerator) / int(previous.denominator)
+	for lanes: Array in state.notes:
+		for voice in lanes.size():
+			if voice > 0 and lanes[voice].is_empty(): continue
+			var edited: Variant = DraftTimeline.edit_measure(lanes[voice], begin, width, insert)
+			if edited == null: return false
+			lanes[voice] = edited
+	state.repeats = _shift_measure_marks(state.repeats, bar, insert)
+	var changes := _shift_measure_marks(state.changes, bar, insert)
+	if not insert and bar + 1 < _editor_paper.bars.size() and state.changes.has(bar):
+		changes[bar] = state.changes[bar].merged(changes.get(bar, {}), true)
+	state.changes = changes
+	state.metadata = MusicXMLWriter.shift_measure_occurrences(state.metadata, bar, insert)
+	return true
 
 
 func _open_measure_settings(bar: int) -> void:
 	if bar < 1: return
 	var context := {}
 	if _creating:
-		var begin := float(_editor_paper.bars[bar].beat)
+		var begin: float = _editor_paper.bar_start_beat(bar)
 		context = {"change": _measure_changes.get(bar, {}), "display": _draft_measures(begin + 0.001)[bar],
 			"options": {"key": true, "meter": true, "bpm": true}}
 	elif _writer != null and _writer.has_method("measure_settings"):
@@ -2578,24 +3122,18 @@ static func _stage_source_measure_settings(writer: GDScript, document: Dictionar
 	return result
 
 
-static func _stage_source_measure(writer: GDScript, document: Dictionary, bar: int, insert: bool, backing: Dictionary) -> Dictionary:
-	var result: Dictionary = writer.edit_measure(document, bar, insert, backing)
-	if not result.ok: return result
-	if writer == MusicXMLWriter:
-		var metadata := ExtParts.stage_measure_metadata(document, bar, insert)
-		if not metadata.ok: return metadata
-	result.document = document
-	return result
+static func _stage_source_measures(writer: GDScript, document: Dictionary, targets: Array[int], insert: bool, backing: Dictionary) -> Dictionary:
+	for bar in targets:
+		var result: Dictionary = writer.edit_measure(document, bar, insert, backing)
+		if not result.ok: return result
+		if writer == MusicXMLWriter:
+			var metadata := ExtParts.stage_measure_metadata(document, bar, insert)
+			if not metadata.ok: return metadata
+	return {"ok": true, "document": document}
 
 
 func _commit_measure_state(prior: Dictionary, following: Dictionary) -> void:
-	var action := {"measure_before": prior, "measure_after": following}
-	# Each track shares the same structural boundary. Its earlier note indices
-	# become usable again only when the measure edit is undone for every track.
-	for history: Dictionary in _draft_history:
-		history.undo.append(action)
-		if history.undo.size() > EVENT_HISTORY_LIMIT: history.undo.pop_front()
-		history.redo.clear()
+	EditHistory.record_measure(_draft_history, prior, following)
 	_apply_measure_state(following)
 
 
@@ -2643,23 +3181,9 @@ func _change_repeats(marks: Dictionary) -> void:
 			_start_job("repeats", _stage_source_repeats.bind(_writer, _source.duplicate(true), marks, _song.get("backing", {})))
 		return
 	if marks == _repeat_marks: return
-	var edits: Array[Dictionary] = []
-	var indices := _repeat_marks.duplicate()
-	indices.merge(marks)
-	for index: int in indices:
-		var previous: Dictionary = _repeat_marks.get(index, {})
-		var next: Dictionary = marks.get(index, {})
-		for field: String in ["start", "end", "ending"]:
-			var fallback: Variant = 0 if field == "ending" else false
-			var before: Variant = previous.get(field, fallback)
-			var after: Variant = next.get(field, fallback)
-			if before != after:
-				edits.append({"bar": index, "field": field, "before": before, "after": after})
+	var edits := Repeats.changes(_repeat_marks, marks)
 	if edits.is_empty(): return
-	var history: Dictionary = _draft_history[_draft_track_index]
-	history.undo.append({"repeat_edits": edits})
-	if history.undo.size() > EVENT_HISTORY_LIMIT: history.undo.pop_front()
-	history.redo.clear()
+	_draft_history[_draft_track_index].record({"repeat_edits": edits})
 	_repeat_marks = marks
 	_draft_header_changed()
 	if _format.get_selected_metadata() in ["mid", "midi"] and not marks.is_empty():
@@ -2688,9 +3212,6 @@ func _draft_header_changed() -> void:
 	if _document_loading or _browsing: return
 	if not _creating:
 		if not _source.get("tempo_editable", false) or _worker != null: return
-		if _has_recorded_backing():
-			_tempo.set_value_no_signal(float(_source.bpm))
-			return
 		var previous := float(_source.bpm)
 		if not is_equal_approx(previous, _tempo.value):
 			_commit_source_edit({"field": "tempo", "before": previous, "after": _tempo.value})
@@ -2702,11 +3223,6 @@ func _draft_header_changed() -> void:
 	_refresh_actions()
 
 
-func _has_recorded_backing() -> bool:
-	var backing: Array = _song.get("backing", {}).get("tracks", [])
-	return backing.any(func(track: Dictionary) -> bool: return track.get("kind", "") == "audio_file")
-
-
 func _insert() -> void:
 	var event := {"midi": _selected_pitch(), "beats": BEATS[_length.selected]}
 	if _event_fits_track(event): _insert_event(event)
@@ -2715,7 +3231,7 @@ func _insert() -> void:
 
 func _insert_rest() -> void:
 	if _creating and _worker == null:
-		if _insert_mode and _insert_at_beat >= 0.0: _insert_at(-1, _insert_at_beat)
+		if (_insert_mode or _selected < 0) and _insert_at_beat >= 0.0: _insert_at(-1, _insert_at_beat)
 		else: _insert_event({"midi": -1, "beats": BEATS[_length.selected]})
 
 
@@ -2730,7 +3246,7 @@ func _insert_at(midi: int, beat: float, fingering := Vector2i(-1, -1), duration 
 		elif _writer == GuitarProWriter and _selected in range(_source_rows.size()):
 			args.append(int(_source_rows[_selected]._route[1]))
 		if midi >= 0 and _edit_structure("insert_note", args):
-			_insert_at_beat = beat + beats
+			_insert_at_beat = beat + (_selected_duration() if _writer == GuitarProWriter and _selected >= 0 else beats)
 			_preview.reveal_editor_entry(beat)
 		return
 	var event := {"midi": midi, "beats": beats}
@@ -2743,8 +3259,12 @@ func _insert_at(midi: int, beat: float, fingering := Vector2i(-1, -1), duration 
 	if not _event_fits_track(event):
 		_set_status("editor.notes.chord_unplayable")
 		return
-	var next: Array[Dictionary] = _draft.duplicate(true)
 	if explicit_string and _add_draft_tone_at(beat, midi, fingering): return
+	_place_draft_event(event, beat)
+
+
+func _place_draft_event(event: Dictionary, beat: float) -> void:
+	var next: Array[Dictionary] = _draft.duplicate(true)
 	var selected := DraftTimeline.place(next, event, beat)
 	if selected < 0:
 		_set_status("editor.notes.occupied")
@@ -2801,53 +3321,50 @@ static func _remap_guitar_marks(event: Dictionary, old_pitch: int, new_pitch: in
 
 
 func _move_draft_note(midi: int, beat: float, spelling: Vector2i, respell: bool) -> void:
-	var previous: Dictionary = _draft[_selected]
-	var old_pitch := int(previous.midi)
-	var marks: Variant = previous.get("techniques", {}).get(old_pitch, "")
-	var prior: Dictionary = _draft[_selected - 1].get("techniques", {}) if _selected > 0 else {}
-	if not Techniques.connection(marks).is_empty() or prior.values().any(
-			func(value: Variant) -> bool: return not Techniques.connection(value).is_empty()):
-		_set_status("editor.notes.structure_unavailable")
-		return
-	var event := previous.duplicate(true)
+	var next: Array[Dictionary] = _draft.duplicate(true)
+	var previous: Dictionary = next[_selected]
+	var old_pitch := _selected_line_head().y
+	if old_pitch < 0: return
+	Phrase.detach_head(next, _selected, old_pitch, INSTRUMENTS[_instrument.selected], _current_tuning())
+	var event := Phrase.take_tone(previous, old_pitch)
 	if midi != old_pitch:
-		event["midi"] = midi
-		event.erase("pitches")
+		event.midi = midi
 		event.erase("positions")
 		_remap_guitar_marks(event, old_pitch, midi)
-		if not Techniques.keys(marks).is_empty(): event.techniques = {midi: marks}
+		if event.has("techniques"): event.techniques = {midi: event.techniques[old_pitch]}
 	if midi != old_pitch or respell:
 		event.erase("accidentals")
 		if spelling.x >= 0: event.accidentals = {midi: spelling}
-	if not _event_fits_track(event):
-		_set_status("editor.notes.chord_unplayable")
-		return
-	var next: Array[Dictionary] = _draft.duplicate(true)
-	next[_selected] = {"midi": -1, "beats": previous.beats}
-	Tuplets.copy_rhythm(previous, next[_selected])
-	var destination := DraftTimeline.place(next, event, beat)
+	var destination := DraftTimeline.place(next, event, beat, true)
 	if destination < 0:
 		_set_status("editor.notes.occupied")
 		return
-	_commit_draft_rows(next, destination)
+	var landed := next[destination]
+	# Preserve existing chord fingerings. Only the incoming tone may need a free string.
+	if not _event_fits_track(landed) and landed.get("positions", {}).has(midi):
+		landed.positions.erase(midi)
+	if not _event_fits_track(landed):
+		_set_status("editor.notes.chord_unplayable")
+		return
+	_commit_draft_rows(next, destination, -1, _draft_pitches(landed).find(midi))
 
 
-func _commit_draft_rows(rows: Array[Dictionary], selected_after: int, anchor_after := -1) -> void:
+func _commit_draft_rows(rows: Array[Dictionary], selected_after: int, anchor_after := -1, tone_after := 0) -> void:
 	if rows == _draft: return
-	var history: Dictionary = _draft_history[_draft_track_index]
-	history.undo.append({"voice": _draft_voice, "rows_before": _draft.duplicate(true), "rows_after": rows.duplicate(true),
+	_draft_history[_draft_track_index].record({"voice": _draft_voice,
+		"rows_before": _draft.duplicate(true), "rows_after": rows.duplicate(true),
 		"selected_before": _selected, "selected_after": selected_after,
-		"anchor_before": _range_anchor, "anchor_after": anchor_after})
-	if history.undo.size() > EVENT_HISTORY_LIMIT: history.undo.pop_front()
-	history.redo.clear()
-	_apply_draft_rows(rows, selected_after, anchor_after)
+		"anchor_before": _range_anchor, "anchor_after": anchor_after,
+		"tone_before": _tone_index, "tone_after": tone_after})
+	_apply_draft_rows(rows, selected_after, anchor_after, tone_after)
 
 
-func _apply_draft_rows(rows: Array, selection: int, anchor := -1) -> void:
+func _apply_draft_rows(rows: Array, selection: int, anchor := -1, tone := 0) -> void:
 	_draft.assign(rows.duplicate(true))
 	_selected = selection
 	_range_anchor = anchor
-	_tone_index = 0
+	_whole_bar_selection = false
+	_tone_index = tone
 	if _selected >= 0 and not _insert_mode: _length.select(maxi(0, BEATS.find(_current_duration())))
 	_after_edit()
 
@@ -2885,24 +3402,42 @@ func _paste_event() -> void:
 	if not _draft_clipboard.all(_event_fits_track):
 		_set_status("editor.notes.chord_unplayable")
 		return
-	if _draft_clipboard.size() == 1:
-		_insert_event(_draft_clipboard[0])
-		return
 	var bounds := _draft_selection()
+	var destination := -1.0
+	if bounds.x < 0:
+		destination = _insert_at_beat
+	elif _draft[bounds.x].midi < 0 and _draft.slice(bounds.x, bounds.y + 1).all(func(row: Dictionary) -> bool: return row.midi < 0):
+		destination = _draft_beat(bounds.x)
+	if destination >= 0.0:
+		var filled := DraftTimeline.fill_rests(_draft, _draft_clipboard, destination)
+		if filled.is_empty():
+			_set_status("editor.notes.occupied")
+			return
+		_accept_phrase(filled.events, filled.first, _draft_clipboard.size())
+		return
 	var start := bounds.y + 1 if bounds.y >= 0 else _draft.size()
-	if Phrase.links_next(_draft, start) or Tuplets.crosses(_draft, start):
+	var changed := Phrase.insert_phrase(_draft, start, _draft_clipboard)
+	_accept_phrase(changed, start, _draft_clipboard.size())
+
+
+func _accept_phrase(changed: Array[Dictionary], start: int, count: int) -> void:
+	if changed.is_empty():
 		_set_status("editor.notes.structure_unavailable")
 		return
-	var inserted := Phrase.for_insertion(_draft_clipboard, _draft)
-	Tuplets.remap_for_insertion(inserted, _draft)
-	var changed: Array[Dictionary] = []
-	changed.append_array(_draft.slice(0, start))
-	changed.append_array(inserted)
-	changed.append_array(_draft.slice(start))
-	if inserted.any(func(event: Dictionary) -> bool: return event.has("tuplet_stack")) and not _tuplets_fit_measures(changed):
+	var total := 0
+	for track in _draft_tracks:
+		for lane: Array in VoicePaper.lanes(track):
+			for event: Dictionary in (changed if is_same(_draft, lane) else lane):
+				total += maxi(1, event.get("pitches", []).size())
+	if total > DraftWriter.MAX_NOTES:
+		_set_status("editor.notes.score_limit")
+		return
+	if not _tuplets_fit_measures(changed, true):
 		_set_status("editor.tuplets.invalid")
 		return
-	_commit_draft_rows(changed, start + inserted.size() - 1, start)
+	_insert_at_beat = -1.0
+	_commit_draft_rows(changed, start + count - 1, start if count > 1 else -1)
+	_preview.reveal_editor_entry(editor_audition_selection_beat())
 
 
 func _event_fits_track(event: Dictionary) -> bool:
@@ -2923,39 +3458,81 @@ func _event_fits_track(event: Dictionary) -> bool:
 
 func _commit_draft_event(index: int, before: Dictionary, after: Dictionary, selected_after: int) -> void:
 	if before == after: return
-	var history: Dictionary = _draft_history[_draft_track_index]
-	var undo: Array = history.undo
-	undo.append({"voice": _draft_voice, "index": index, "before": before.duplicate(true), "after": after.duplicate(true),
-		"selected_before": _selected, "selected_after": selected_after})
-	if undo.size() > EVENT_HISTORY_LIMIT: undo.pop_front()
-	history.redo.clear()
+	if before.is_empty() and Phrase.links_next(_draft, index):
+		var inserted := _draft.duplicate(true)
+		Phrase.split_boundary(inserted, index)
+		inserted.insert(index, after)
+		_commit_draft_rows(inserted, selected_after)
+		return
+	if not before.is_empty() and (before.has("written_lines") or before.has("notation_id") \
+			or before.has("techniques") or (index > 0 and _draft[index - 1].has("techniques"))):
+		var removed: Array = []
+		var remaining := [] if after.is_empty() else _draft_pitches(after)
+		for pitch: int in _draft_pitches(before):
+			if pitch not in remaining or _changed_string(before, after, pitch): removed.append(pitch)
+		if not removed.is_empty():
+			var edited := _draft.duplicate(true)
+			for pitch: int in removed:
+				Phrase.detach_head(edited, index, pitch, INSTRUMENTS[_instrument.selected], _current_tuning())
+			if after.is_empty():
+				edited.remove_at(index)
+			else:
+				var replacement := after.duplicate(true)
+				replacement.erase("written_lines")
+				if edited[index].has("written_lines"): replacement.written_lines = edited[index].written_lines
+				for pitch: int in removed: Phrase.remove_departing_connections(replacement, pitch)
+				edited[index] = replacement
+			var selected_tone := clampi(_tone_index, 0, maxi(0, remaining.size() - 1))
+			_commit_draft_rows(edited, selected_after, -1, selected_tone)
+			return
+	_draft_history[_draft_track_index].record({"voice": _draft_voice, "index": index,
+		"before": before.duplicate(true), "after": after.duplicate(true),
+		"selected_before": _selected, "selected_after": selected_after,
+		"tone_before": _tone_index, "tone_after": _tone_index})
 	_apply_draft_event(index, before, after, selected_after)
 
 
+func _changed_string(before: Dictionary, after: Dictionary, pitch: int) -> bool:
+	if not after.get("positions", {}).has(pitch): return false
+	var pitches := _draft_pitches(before)
+	var origin := DraftWriter.draft_fingering(pitches, INSTRUMENTS[_instrument.selected], _current_tuning(), before.get("positions", {}))
+	var slot := pitches.find(pitch)
+	return slot in range(origin.size()) and origin[slot].x != after.positions[pitch].x
+
+
+func _detach_draft_track(redo: bool) -> void:
+	var action := _draft_history[_draft_track_index].detach(redo)
+	_remove_draft_track()
+	_draft_history[_draft_track_index].receive(action, redo)
+
+
 func _step_draft_history(redo: bool) -> void:
-	var history: Dictionary = _draft_history[_draft_track_index]
-	var origin: Array = history.redo if redo else history.undo
-	if origin.is_empty(): return
-	var destination: Array = history.undo if redo else history.redo
-	var action: Dictionary = origin[-1]
+	var history := _draft_history[_draft_track_index]
+	var action := history.peek(redo)
+	if action.is_empty(): return
 	if action.has("measure_before"):
-		var from := "redo" if redo else "undo"
-		var to := "undo" if redo else "redo"
 		var expected: Dictionary = action.measure_before if redo else action.measure_after
-		if _measure_state() != expected or _draft_history.any(func(track_history: Dictionary) -> bool:
-			return track_history[from].is_empty() or not is_same(track_history[from][-1], action)):
+		if _measure_state() != expected or not EditHistory.advance_measure(_draft_history, action, redo):
 			_set_status("editor.notes.structure_unavailable")
 			return
-		for track_history: Dictionary in _draft_history:
-			track_history[to].append(track_history[from].pop_back())
 		_apply_measure_state(action.measure_after if redo else action.measure_before)
 		return
-	if action.has("deleted_track"):
-		origin.pop_back()
+	if action.has("copied_track"):
+		if redo and not can_add_track(): return
+		if not redo and _draft_tracks.size() < 2: return
 		if redo:
-			action.detached_history = history
-			_remove_draft_track()
-			_draft_history[_draft_track_index].undo.append(action)
+			var restored_history := history.restore(redo)
+			var restored_track: Dictionary = action.track
+			action.erase("track")
+			_append_draft_copy(restored_track, restored_history)
+		else:
+			action.track = _draft_tracks[_draft_track_index]
+			_detach_draft_track(redo)
+		_refresh_history_controls()
+		return
+	if action.has("deleted_track"):
+		if redo:
+			_detach_draft_track(redo)
 		else:
 			var index := _draft_track_index + int(action.after_neighbor)
 			var previous := range(_draft_tracks.size())
@@ -2967,30 +3544,19 @@ func _step_draft_history(redo: bool) -> void:
 				labels["gp-track-%d" % index] = action.labels[field]
 				_draft_metadata[field] = labels
 			_draft_tracks.insert(index, action.deleted_track)
-			var restored_history: Dictionary = action.detached_history
-			action.erase("detached_history")
-			_draft_history.insert(index, restored_history)
-			restored_history.redo.append(action)
+			_draft_history.insert(index, history.restore(redo))
 			_draft_track_index = index
 			_refresh_draft_tracks()
 			_select_draft_track(index)
 		_refresh_history_controls()
 		return
 	if action.has("track_name"):
-		destination.append(origin.pop_back())
+		history.advance(redo)
 		_apply_draft_track_name(str(action.after if redo else action.before))
 		return
 	if action.has("repeat_edits"):
-		for edit: Dictionary in action.repeat_edits:
-			var mark: Dictionary = _repeat_marks.get(edit.bar, {}).duplicate()
-			var value: Variant = edit.after if redo else edit.before
-			var expected: Variant = edit.before if redo else edit.after
-			if mark.get(edit.field, 0 if edit.field == "ending" else false) != expected: continue
-			if value: mark[edit.field] = value
-			else: mark.erase(edit.field)
-			if mark.get("start", false) or mark.get("end", false) or mark.get("ending", 0): _repeat_marks[edit.bar] = mark
-			else: _repeat_marks.erase(edit.bar)
-		destination.append(origin.pop_back())
+		Repeats.apply_changes(_repeat_marks, action.repeat_edits, redo)
+		history.advance(redo)
 		_draft_header_changed()
 		return
 	_choose_draft_voice(int(action.get("voice", 0)))
@@ -2999,17 +3565,17 @@ func _step_draft_history(redo: bool) -> void:
 		if not rows.all(_event_fits_track):
 			_set_status("editor.notes.chord_unplayable")
 			return
-		destination.append(origin.pop_back())
+		history.advance(redo)
 		_apply_draft_rows(rows, action.selected_after if redo else action.selected_before,
-			int(action.get("anchor_after" if redo else "anchor_before", -1)))
+			int(action.get("anchor_after" if redo else "anchor_before", -1)),
+			int(action.get("tone_after" if redo else "tone_before", 0)))
 		return
 	var restored: Dictionary = action.after if redo else action.before
 	if not restored.is_empty() and not _event_fits_track(restored):
 		_set_status("editor.notes.chord_unplayable")
 		return
-	origin.pop_back()
-	destination.append(action)
-	_tone_index = 0
+	history.advance(redo)
+	_tone_index = int(action.get("tone_after" if redo else "tone_before", 0))
 	if redo:
 		_apply_draft_event(action.index, action.before, action.after, action.selected_after)
 	else:
@@ -3041,7 +3607,9 @@ func _change_note() -> void:
 		var pitch := _selected_pitch()
 		if pitch < 0: pitches.clear()
 		elif pitches.is_empty(): pitches.append(pitch)
-		else: pitches[mini(_tone_index, pitches.size() - 1)] = pitch
+		else:
+			if not _replace_selected_pitch(pitch, _selected_line_head().y): _refresh_tones()
+			return
 		if not _usable_chord(pitches, _selected_positions(pitches)):
 			_set_status("editor.notes.chord_unplayable")
 			_refresh_tones()
@@ -3050,7 +3618,10 @@ func _change_note() -> void:
 	else:
 		var note: Dictionary = _rows()[_selected]
 		if int(note.midi) == _selected_pitch(): return
-		_commit_source_edit({"field": "pitch", "row": _selected, "before": int(note.midi), "after": _selected_pitch()})
+		var position := _tab_target_for_selected_note()
+		var sounding := int(position.get("midi", note.midi))
+		if not _replace_selected_pitch(sounding + _selected_pitch() - int(note.midi), sounding):
+			_pitch_choices(int(note.midi))
 
 
 func _step_selected_pitch(semitones: int) -> void:
@@ -3094,22 +3665,29 @@ func _step_draft_duration(factor: float) -> void:
 	if target >= 0: _choose_duration(target)
 
 
-func _source_track_id() -> String:
-	if _song.get("format") != "musicxml": return str(_track.get("id", ""))
+func _source_track_id(track: Dictionary = {}) -> String:
+	if track.is_empty(): track = _track
+	if _song.get("format") != "musicxml": return str(track.get("id", ""))
 	var parts: PackedStringArray = _source.get("parts", PackedStringArray())
-	var index := int(_track.get("source_track_index", -1))
-	var part_id := str(_track.get("editor_source_part_id", ""))
+	var index := int(track.get("source_track_index", -1))
+	var part_id := str(track.get("editor_source_part_id", ""))
 	return parts[index] if part_id.is_empty() and index in range(parts.size()) else part_id
 
 
-func _source_track_name() -> String:
-	var name := str(_track.get("name", ""))
-	return str(_source.get("part_names", {}).get(_source_track_id(), name)) if _writer == MusicXMLWriter else name
+func _source_track_name(track: Dictionary = {}) -> String:
+	if track.is_empty(): track = _track
+	var name := str(track.get("name", ""))
+	return str(_source.get("part_names", {}).get(_source_track_id(track), name)) if _writer == MusicXMLWriter else name
 
 
 func _source_range_rows() -> Array[int]:
 	var selected: Array[int] = []
-	if _selected not in range(_source_rows.size()) or _range_anchor not in range(_source_rows.size()): return selected
+	if _selected not in range(_source_rows.size()): return selected
+	# Single selection targets just one note, not every note in its chord.
+	if _range_anchor < 0 or _range_anchor == _selected:
+		selected.append(_selected)
+		return selected
+	if _range_anchor >= _source_rows.size(): return selected
 	var first := _source_row_beat(_range_anchor)
 	var last := _source_row_beat(_selected)
 	if first < 0.0 or last < 0.0: return selected
@@ -3125,31 +3703,44 @@ func _source_row_beat(index: int) -> float:
 
 
 func _edit_source_range(method: StringName, value: Variant = null) -> void:
+	if _worker != null: return
 	if _writer == null or not _writer.has_method(method):
 		_set_status("editor.notes.structure_unavailable")
 		return
-	var rows := _source_range_rows()
-	if rows.is_empty(): return
-	# Remove or resize from right to left so an earlier document index is still valid.
-	# On transposition vacate the highest (or lowest) pitches first for simultaneous notes.
-	if method == &"set_pitch":
-		rows.sort_custom(func(a: int, b: int) -> bool:
-			return (int(_source_rows[a].midi) - int(_source_rows[b].midi)) * int(value) > 0)
+	var indices: Array[int] = []
+	for row in _source_range_rows(): indices.append(_source_rows[row].index)
+	if indices.is_empty(): return
+	_start_job("edit_range", _stage_range_change.bind(_writer, _source, indices, method, value, _selected, _range_anchor))
+
+
+## Resolve indices before dispatch. Keep a failed operation off the live document,
+## and preserve both ends so another keystroke still edits the whole selection.
+static func _stage_range_change(writer: GDScript, source: Dictionary, indices: Array[int],
+		method: StringName, value: Variant, selected: int, anchor: int) -> Dictionary:
+	var changed := source.duplicate(true)
+	if writer == MidiWriter:
+		var result := MidiWriter.edit_range(changed, indices, method, value)
+		if not result.ok or result.get("unchanged", false): return result
 	else:
-		rows.sort_custom(func(a: int, b: int) -> bool: return int(_source_rows[a].index) > int(_source_rows[b].index))
-	var changed := _source.duplicate(true)
-	for index: int in rows:
-		var note: Dictionary = _source_rows[index]
-		var args := [changed, int(note.index)]
-		if method == &"set_pitch": args.append(int(note.midi) + int(value))
-		elif method == &"set_duration": args.append(float(value))
-		var result: Dictionary = _writer.callv(method, args)
-		if not result.get("ok", false):
-			_set_status(str(result.get("error", "editor.notes.structure_unavailable")))
-			return
-	_commit_source_edit({"field": "document",
-		"before": {"data": _source, "selection": _selected},
-		"after": {"data": changed, "source_index": -1 if method == &"remove_note" else _source_rows[_selected].index}})
+		# Native writers use document ordinals. Remove from the right, or
+		# vacate the outermost pitch first when transposing simultaneous notes.
+		if method == &"set_pitch":
+			indices.sort_custom(func(a: int, b: int) -> bool:
+				return (int(source.notes[a].midi) - int(source.notes[b].midi)) * int(value) > 0)
+		else:
+			indices.sort()
+			indices.reverse()
+		for index in indices:
+			var args := [changed, index]
+			if method == &"set_pitch": args.append(int(source.notes[index].midi) + int(value))
+			elif method == &"set_duration": args.append(float(value))
+			var result: Dictionary = writer.callv(method, args)
+			if not result.get("ok", false): return result
+	var after := {"data": changed}
+	if method != &"remove_note":
+		after.selection = selected
+		after.anchor = anchor
+	return {"ok": true, "after": after}
 
 
 func _edit_structure(method: StringName, args: Array) -> bool:
@@ -3176,28 +3767,26 @@ func _edit_structure(method: StringName, args: Array) -> bool:
 func _commit_source_edit(action: Dictionary) -> bool:
 	action["track"] = _track
 	if not _apply_source_edit(action, action.after): return false
-	_source_undo.append(action)
-	if _source_undo.size() > EVENT_HISTORY_LIMIT: _source_undo.pop_front()
-	_source_redo.clear()
+	_source_history.record(action)
 	_refresh_history_controls()
 	return true
 
 
 func _step_source_history(redo: bool) -> void:
-	var from := _source_redo if redo else _source_undo
-	var to := _source_undo if redo else _source_redo
-	if from.is_empty(): return
-	var action: Dictionary = from[-1]
+	var action := _source_history.peek(redo)
+	if action.is_empty(): return
 	if not _apply_source_edit(action, action.after if redo else action.before): return
-	to.append(from.pop_back())
+	_source_history.advance(redo)
 	_refresh_history_controls()
 
 
 func _apply_source_edit(action: Dictionary, value: Variant) -> bool:
+	_edited_paper.erase("written")
 	var result: Dictionary
 	var target: Dictionary = value.get("track", action.track) if value is Dictionary else action.track
 	if not is_same(target, _track): _set_source_track(target)
 	if action.field == "document":
+		_pending_repeat_bars = value.get("repeat_bars", Vector2i(-1, -1))
 		_source = value.data.duplicate(true)
 		_range_anchor = -1
 		_select_source_rows()
@@ -3207,7 +3796,9 @@ func _apply_source_edit(action: Dictionary, value: Variant) -> bool:
 				if int(_source_rows[index].index) != int(value.source_index): continue
 				_selected = index
 				break
-		if _selected >= 0: _select_note(_selected)
+		if _selected >= 0:
+			_range_anchor = int(value.get("anchor", -1))
+			_select_note(_selected, 0, _range_anchor >= 0)
 		else:
 			_harmony_rest = value.get("harmony_rest", Vector2i(-1, -1))
 		_harmony_mark = value.get("harmony_mark", Vector3i(-1, -1, -1))
@@ -3217,6 +3808,7 @@ func _apply_source_edit(action: Dictionary, value: Variant) -> bool:
 		result = {"ok": true}
 	elif action.field == "tempo":
 		result = _writer.set_bpm(_source, float(value))
+		if result.ok: AudioTimeline.stage(_source, _song.get("backing", {}))
 		_tempo.set_value_no_signal(float(_source.bpm))
 	else:
 		var index: int = action.row
@@ -3255,7 +3847,7 @@ func _set_draft_event(pitches: Array) -> void:
 	if pitches.size() > 1:
 		event["pitches"] = pitches
 		if _draft[_selected].has("strum"): event["strum"] = _draft[_selected].strum
-	for field in ["notation_id", "written_lines", "written_beats", "tuplet_stack"]:
+	for field in ["notation_id", "written_lines", "written_beats", "tuplet_stack", "beam_break"]:
 		if _draft[_selected].has(field): event[field] = _draft[_selected][field]
 	if _draft[_selected].has("harmony"): event["harmony"] = _draft[_selected].harmony
 	var positions := _selected_positions(pitches)
@@ -3357,7 +3949,8 @@ func _refresh_technique_selection() -> void:
 
 func _source_technique_context() -> Dictionary:
 	if _writer not in [MusicXMLWriter, GuitarProWriter, LegacyGuitarProWriter] or _selected not in range(_source_rows.size()): return {}
-	return _writer.guitar_technique_context(_source, int(_source_rows[_selected].index))
+	var current: Dictionary = _edited_paper.get("written", _source)
+	return _writer.guitar_technique_context(current, int(_source_rows[_selected].index))
 
 
 func _edit_gp_bend(curve: Dictionary) -> void:
@@ -3560,7 +4153,7 @@ func _delete_tone() -> void:
 	var pitches := _draft_pitches(_draft[_selected])
 	if pitches.size() < 2: return
 	pitches.remove_at(_tone_index)
-	_tone_index = mini(_tone_index, pitches.size() - 1)
+	# Keep the original selection for undo. _refresh_tones clamps it after deletion.
 	_set_draft_event(pitches)
 
 
@@ -3640,6 +4233,11 @@ func _show_revision_paper(track: Dictionary) -> void:
 	var info: Dictionary = _song.get("metadata", {})
 	if not metadata_working_document().is_empty():
 		info = ExtParts.working_metadata(_source, info)
+	elif _writer == GuitarProWriter and _source.has("_original_track_refs"):
+		info = GuitarProWriter.working_metadata(_source, info)
+	elif _writer == LegacyGuitarProWriter and _source.has("_source_slots"):
+		info = LegacyGuitarProWriter.remap_track_metadata(info, _source._source_slots, _source._source_track_count,
+			_source.get("_measure_labels", {}))
 	if info.is_empty() and not _editing_xml_harmony():
 		_preview.set_score(_song, track)
 		return
@@ -3687,8 +4285,8 @@ func _select_staff_note(head_index: int) -> void:
 		%ChangeString.button_pressed = true
 
 
-func _select_paper_note(head_index: int, extend := false) -> bool:
-	if _document_loading or _worker != null or _paper_pending or head_index < 0: return false
+func _paper_address(head_index: int) -> Vector2i:
+	if head_index < 0: return Vector2i(-1, 0)
 	var selected := Vector2i(-1, 0)
 	if _creating and head_index < _draft_paper_heads.size():
 		selected = _draft_paper_heads[head_index]
@@ -3697,6 +4295,12 @@ func _select_paper_note(head_index: int, extend := false) -> bool:
 		if head_index < notes.size():
 			selected.x = int(_midi_rows_by_id.get(int(notes[head_index].midi_source_note_id), -1))
 	else: selected.x = int(_visible_source_paper().heads.get(head_index, -1))
+	return selected
+
+
+func _select_paper_note(head_index: int, extend := false) -> bool:
+	if _document_loading or _worker != null or _paper_pending: return false
+	var selected := _paper_address(head_index)
 	if selected.x < 0: return false
 	_preview.grab_focus()
 	_select_note(selected.x, selected.y, extend)
@@ -3712,6 +4316,7 @@ func _edits_midi_paper() -> bool:
 func _reset_midi_preview() -> void:
 	_midi_projection.cancel()
 	_paper_pending = false
+	_pending_repeat_bars = Vector2i(-1, -1)
 	_set_midi_preview(_track if _edits_midi_paper() else {})
 
 
@@ -3842,7 +4447,7 @@ func _refresh_guitar_marks(busy: bool) -> void:
 		event = MusicXMLWriter.rest_print_context(_source, _source_track_id(), _harmony_rest)
 	var available := _creating or (_writer != null and _writer.has_method("set_guitar_mark") and not event.is_empty())
 	var fretted := available and not _editing_tuning().is_empty()
-	var finger: String = event.get("fingers", {}).get(head.y, "")
+	var finger := str(event.get("fingers", {}).get(head.y, ""))
 	var circle: bool = head.y in event.get("circle_strings", [])
 	var fine: bool = event.get("fine", false)
 	var courtesy: bool = head.y in event.get("courtesy", [])
@@ -3883,8 +4488,10 @@ func _refresh_source_paper_selection() -> void:
 			choices = _source_fingering_choices(index)
 	_preview.set_editor_note_selection(index, choices)
 	var range_heads := {}
-	if _range_anchor >= 0 and _range_anchor != _selected:
-		for row: int in _source_range_rows():
+	if _range_anchor >= 0 and (_range_anchor != _selected or _whole_bar_selection):
+		var rows := _source_range_rows()
+		_editor_paper.set_selection_span(_selection_span(rows))
+		for row: int in rows:
 			var head: int = int(_midi_paper_indices.get(int(_source_rows[row].source_note_id), -1)) if _edits_midi_paper() \
 				else int(_visible_source_paper().rows.get(row, -1))
 			if head >= 0: range_heads[head] = true
@@ -3898,11 +4505,10 @@ func _source_fingering_choices(index: int, target_midi := -1) -> Array[Dictionar
 	var played: Dictionary = _editor_paper.editor_fingering_context(index)
 	if played.is_empty() or tuning.is_empty(): return choices
 	var midi := int(played.midi) if target_midi < 0 else target_midi
-	if _writer == LegacyGuitarProWriter and _selected in range(_source_rows.size()) and midi == int(played.midi):
-		return LegacyGuitarProWriter.fingering_options(_source_rows[_selected]).filter(func(option: Dictionary) -> bool:
+	if _writer == LegacyGuitarProWriter and _selected in range(_source_rows.size()):
+		return LegacyGuitarProWriter.fingering_options(_source_rows[_selected], midi).filter(func(option: Dictionary) -> bool:
 			return not played.blocked.has(int(option.string)))
 	for string: int in tuning.size():
-		if _writer == LegacyGuitarProWriter and string != int(played.get("string", -1)): continue
 		var fret := midi - int(tuning[string])
 		if fret in range(Midi.MAX_FRET + 1) and not played.blocked.has(string):
 			choices.append({"string": string, "fret": fret})
@@ -3931,6 +4537,8 @@ func _closest_source_fingering(midi: int, paper_index: int, origin: Vector2i) ->
 
 func _apply_midi_preview(track: Dictionary) -> void:
 	_paper_pending = false
+	var repeated := _pending_repeat_bars
+	_pending_repeat_bars = Vector2i(-1, -1)
 	if _creating or not is_visible_in_tree(): return
 	if track.is_empty():
 		_set_status("editor.notes.preview_unavailable")
@@ -3939,11 +4547,16 @@ func _apply_midi_preview(track: Dictionary) -> void:
 	else:
 		_edited_paper = track
 		_editor_paper.restrict_selection_to(_visible_source_paper().heads, true)
+		_refresh_technique_selection()
 	_refresh_preview()
+	# The writer's row IDs have changed. Re-select the complete copy using the
+	# newly projected written beats, including any secondary voices.
+	if repeated.x >= 0: _select_interval(0, _source_rows.size() - 1, repeated)
 
 
 func _request_midi_preview(mapping_changed := false) -> void:
 	if not _creating and _source.get("ok", false):
+		_edited_paper.erase("written")
 		_paper_pending = _paper_pending or mapping_changed
 		_midi_projection.request(_capture_projection)
 
@@ -4004,15 +4617,18 @@ func _refresh_draft_paper_selection() -> void:
 	_preview.set_editor_note_selection(index, choices)
 	var range_heads := {}
 	var bounds := _draft_selection()
-	if bounds.x != bounds.y:
+	if bounds.x != bounds.y or (_whole_bar_selection and _range_anchor >= 0):
 		for head in _draft_paper_heads.size():
 			var row := _draft_paper_heads[head].x
 			if row >= bounds.x and row <= bounds.y: range_heads[head] = true
+		_editor_paper.set_selection_span(_selection_span())
 	_editor_paper.set_selected_heads(range_heads)
+	if _selected < 0 and _insert_at_beat >= 0.0 and _harmony_rest.x >= 0:
+		_editor_paper.set_rest_selection(_harmony_rest, _draft_voice)
 	if _selected in range(_draft.size()) and int(_draft[_selected].midi) < 0:
 		var beat := editor_audition_selection_beat()
 		for bar in _editor_paper.bars.size():
-			var start := float(_editor_paper.bars[bar].beat)
+			var start: float = _editor_paper.bar_start_beat(bar)
 			if beat < start or beat >= start + float(_editor_paper.bars[bar].length_beats): continue
 			for event: Dictionary in _editor_paper.bars[bar].events:
 				if event.voice == _draft_voice and event.notes.is_empty() and beat - start >= float(event.beat) and beat - start < float(event.beat) + float(event.duration_beats):
@@ -4030,9 +4646,9 @@ func _refresh_actions() -> void:
 	%BreakBeam.disabled = not beam.get("available", false)
 	%BreakBeam.set_pressed_no_signal(beam.get("broken", false))
 	%RepeatEntry.disabled = busy or (not _creating and (_writer not in [MusicXMLWriter, GuitarProWriter]
-		or not _source.get("ok", false) or _has_recorded_backing()))
+		or not _source.get("ok", false)))
 	var can_edit_measures: bool = _writer != null and _writer.has_method("edit_measure") and _source.get("ok", false)
-	%MeasureEdit.disabled = busy or (not _creating and not _source_measure_clipboard() and not can_edit_measures) or _editor_paper.bars.is_empty()
+	%MeasureEdit.disabled = busy or (not _creating and not _source_measure_clipboard() and not can_edit_measures and _source_rows.is_empty()) or _editor_paper.bars.is_empty()
 	var selected := _selected >= 0 and _selected < _rows().size()
 	_refresh_rhythm_head(busy, selected)
 	var lines_available := _creating and _instrument.selected != 3
@@ -4077,18 +4693,23 @@ func _refresh_actions() -> void:
 	%HarmonyEditor.visible = _creating or xml_harmony
 	%HarmonyName.editable = not busy and (_creating or (xml_harmony and not _source_harmony.is_empty()))
 	%SetHarmony.disabled = not %HarmonyName.editable
+	%SetHarmony.tooltip_text = tr("editor.chord.blank_label" if _creating and not selected else "editor.chord.label_help")
+	if %SetHarmony.disabled: %SetHarmony.tooltip_text = tr("editor.chord.select_beat")
 	%HarmonyName.tooltip_text = tr("editor.chord.symbol") if %HarmonyName.editable else tr("editor.chord.select_beat")
 	if xml_harmony and not %HarmonyName.editable and (selected or _harmony_rest.x >= 0 or _harmony_mark.x >= 0):
 		%HarmonyName.tooltip_text = tr("editor.notes.structure_unavailable")
 	%ChordEditor.visible = fretted
 	%ApplyChord.disabled = busy or not fretted
-	%RepeatChord.disabled = busy or not fretted or not selected or _draft_pitches(_draft[_selected]).size() < 2
-	var recorded_backing := not _creating and _has_recorded_backing()
-	_tempo.editable = not busy and (_creating or (_source.get("tempo_editable", false) and not recorded_backing))
-	_tempo.get_line_edit().tooltip_text = tr("editor.notes.tempo_recorded_backing") if recorded_backing else ""
+	%ChordVoicings.set_busy(busy)
+	%RepeatChord.disabled = busy or not fretted or not selected
+	_tempo.editable = not busy and (_creating or _source.get("tempo_editable", false))
 	%Add.disabled = busy
 	%AddRest.disabled = busy
 	%Delete.disabled = busy or not selected
+	if has_marked_bars():
+		var actions := measure_actions()
+		var remove := actions.get_item_index(2)
+		%Delete.disabled = busy or remove < 0 or actions.is_item_disabled(remove)
 	%Selection.text = "%d / %d" % [_selected + 1, _rows().size()] if selected else ""
 	var tone_count := _draft_pitches(_draft[_selected]).size() if _creating and selected else 0
 	_tone.disabled = busy or tone_count < 2
@@ -4113,9 +4734,9 @@ func _refresh_title_tooltip() -> void:
 
 
 func _refresh_history_controls() -> void:
-	var history: Dictionary = _draft_history[_draft_track_index] if _creating else {"undo": _source_undo, "redo": _source_redo}
-	%Undo.disabled = _document_loading or _worker != null or history.undo.is_empty()
-	%Redo.disabled = _document_loading or _worker != null or history.redo.is_empty()
+	var history := _draft_history[_draft_track_index] if _creating else _source_history
+	%Undo.disabled = _document_loading or _worker != null or history.undo_count() == 0
+	%Redo.disabled = _document_loading or _worker != null or history.redo_count() == 0
 
 
 func _draft_can_write() -> bool:
@@ -4141,6 +4762,9 @@ func _save() -> void:
 
 
 func _write_existing(copy_path := "", confirmed := false) -> void:
+	# Saving a draft reloads it in the same workspace. Keep writing silently
+	# until that creation session closes, without bypassing record accounting.
+	if not _authored_path.is_empty(): confirmed = true
 	if not confirmed:
 		var outcome: Dictionary = _writer.record_change(_source)
 		if not outcome.get("will_inherit", true):
@@ -4194,9 +4818,6 @@ static func _write_new_score(path: String, draft: Dictionary, info: Dictionary) 
 					var track_id := "midi-track-%d-channel-%d" % [index + 1, encoded.tracks[index].channel]
 					by_id[track_id] = metadata[field][draft_id]
 			metadata[field] = by_id
-	# The native score already contains the canonical title.
-	metadata.erase("title")
-	if metadata.is_empty(): return DraftWriter.create_file(path, draft)
 	metadata["title"] = draft.title
 	var sidecar := ProjectSettings.globalize_path(path) + ".json"
 	var directory := DirAccess.open(sidecar.get_base_dir())
@@ -4204,7 +4825,7 @@ static func _write_new_score(path: String, draft: Dictionary, info: Dictionary) 
 	if _copy_target_exists(directory, sidecar.get_file()):
 		return Issue.failure("DRAFT_METADATA_EXISTS", "library.file_exists")
 	var temporary := sidecar + ".%d.tmp" % Time.get_ticks_usec()
-	var text := JSON.stringify(metadata, "\t", false) + "\n"
+	var text := SongMetadata.encode(metadata)
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null: return Issue.failure("DRAFT_METADATA_WRITE", "editor.metadata.write_error")
 	file.store_string(text)
@@ -4288,7 +4909,7 @@ static func _write_copy(writer: GDScript, source: Dictionary, scratch: String, e
 		var info: Dictionary = JSON.parse_string(prior.get_string_from_utf8()) if not prior.is_empty() else {}
 		info = LegacyGuitarProWriter.remap_track_metadata(info, saved.get("track_slots", []), int(saved.get("source_track_count", 0)))
 		info[LegacyGuitarProWriter.METADATA_FIELD] = saved.history_receipt
-		companions[sidecar] = (JSON.stringify(info, "\t", false) + "\n").to_utf8_buffer()
+		companions[sidecar] = SongMetadata.encode(info).to_utf8_buffer()
 	if _copy_target_exists(directory, output.get_file()):
 		return Issue.failure("EDITOR_COPY_EXISTS", "library.file_exists")
 	var error := CompanionCopy.publish(companions, scratch, output)
@@ -4335,6 +4956,11 @@ func _process(_delta: float) -> void:
 		if result.document != _source:
 			_commit_source_edit({"field": "document", "before": {"data": _source, "selection": _selected},
 				"after": {"data": result.document, "selection": -1 if _job == "source_timeline" else _selected}})
+	elif _job in ["repeat_phrase", "edit_range"]:
+		if not result.get("unchanged", false):
+			_commit_source_edit({"field": "document", "before": {"data": _source, "selection": _selected,
+				"anchor": _range_anchor}, "after": result.after})
+	elif _job == "duplicate_track": _apply_track_copy(result)
 	elif _job == "copy":
 		_dirty = false
 		_set_status("editor.notes.saved")
@@ -4342,14 +4968,14 @@ func _process(_delta: float) -> void:
 		saved.emit(str(result.path))
 	elif _creating:
 		_dirty = false
+		_authored_path = ProjectSettings.globalize_path(_save_path).simplify_path()
 		_preview.retain_next_editor_view()
 		saved.emit(_save_path)
 	else:
 		_dirty = false
 		_history_id = str(result.get("history_id", _history_id))
 		_base_hash = FileAccess.get_sha256(_save_path)
-		_source_undo.clear()
-		_source_redo.clear()
+		_source_history.clear()
 		_select_source_rows()
 		_set_status("editor.notes.saved")
 		saved.emit(_save_path)

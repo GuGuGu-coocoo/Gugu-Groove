@@ -378,6 +378,46 @@ static func _lane(note: Dictionary) -> String:
 	return "%s:%s" % [note.get("staff", "1"), note.get("voice", "1")]
 
 
+## Use the same endpoint matching as measure cuts, but work in original byte offsets.
+## Equal transpositions keep a pair. A time/string move severs only incident edges.
+static func note_link_patches(notes: Array, offsets: Dictionary, relocate := false, outgoing_only := false) -> Array[Dictionary]:
+	var parts := {}
+	for index: int in offsets:
+		var row: Dictionary = notes[index]
+		if row.has("_line_marks"): parts[row.part_id] = {}
+	if parts.is_empty(): return []
+	var groups: Array[Dictionary] = []
+	for row: Dictionary in notes:
+		if not row.has("_line_marks") or not parts.has(row.part_id): continue
+		var fields: Dictionary = row._elements
+		var note := {"voice": row.get("_voice", "1"), "staff": row.get("_staff", "1"),
+			"string": fields.get("string", {}).get("text", ""), "marks": [], "pitch": {}}
+		for field: String in ["step", "alter", "octave"]:
+			if fields.has(field): note.pitch[field] = fields[field].text
+		for mark: Dictionary in row._line_marks:
+			if mark.type not in ["start", "stop", "continue"] or mark.to <= mark.from: continue
+			note.marks.append({"name": mark.tag, "number": str(mark.number), "kind": mark.type,
+				"index": row.index, "from": mark.from, "to": mark.to})
+		_pair_links(note, groups, parts[row.part_id])
+	var patches: Array[Dictionary] = []
+	for group: Dictionary in groups:
+		# Shortening a head leaves its attack in place. Its incoming tie
+		# and phrase slurs still apply, but a tie cannot cross the new rest.
+		if outgoing_only:
+			var origin: Dictionary = group.marks[0]
+			if origin.name == "slur" or origin.kind != "start" or not offsets.has(origin.index): continue
+		var delta: int = offsets.get(group.marks[0].index, 0)
+		var touched := false
+		var mixed := false
+		for mark: Dictionary in group.marks:
+			touched = touched or offsets.has(mark.index)
+			mixed = mixed or int(offsets.get(mark.index, 0)) != delta
+		if touched and (relocate or mixed or not group.closed):
+			for mark: Dictionary in group.marks:
+				patches.append({"from": mark.from, "to": mark.to, "text": ""})
+	return patches
+
+
 static func _pair_links(note: Dictionary, groups: Array[Dictionary], opened: Dictionary) -> void:
 	for mark: Dictionary in note.marks:
 		var name: String = mark.name

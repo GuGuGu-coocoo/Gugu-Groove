@@ -1,16 +1,12 @@
-extends RefCounted
+extends "res://scripts/legacy_gp_record_reader.gd"
 ## Same-format edits for verified GP3–6 note and measure structures.
 
+const SongMetadata := preload("res://scripts/song_metadata.gd")
 const Runtime := preload("res://scripts/node_score_import.gd")
-const Revision := preload("res://scripts/score_editor_musicxml_revision.gd")
-const TrackRevision := preload("res://scripts/score_track_revision.gd")
+const AudioTimeline := preload("res://scripts/score_audio_timeline.gd")
 const SourceTrackMetadata := preload("res://scripts/score_editor_track_metadata.gd")
 const XML := preload("res://scripts/score_editor_musicxml.gd")
 const TOOL := "res://tools/guitar_pro/edit_legacy_frets.mjs"
-const EXTENSIONS := ["gp3", "gp4", "gp5", "gpx"]
-const METADATA_FIELD := "legacy_gp_history"
-const MAX_NOTE_ROWS := 150000
-const MAX_METADATA_BYTES := 1024 * 1024
 const MAX_FRET := 36
 const PITCHES := ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
 const UNSUPPORTED := "editor.gp.unsupported"
@@ -34,6 +30,7 @@ static func open_score(path: String) -> Dictionary:
 	var receipt := _receipt(absolute, probe.hash, document.notes.size(), document._total)
 	_stamp_track_keys(document, receipt.get("track_keys", {}))
 	document["_track_record_ledger"] = TrackRevision.open(receipt.get("track_ledger", {}), document.notes, {}, 0, document._track_keys)
+	TrackRevision.begin(document)
 	if not receipt.is_empty(): _apply_receipt(document, receipt)
 	return document
 
@@ -52,21 +49,26 @@ static func set_pitch(document: Dictionary, index: int, midi: int) -> Dictionary
 	return {"ok": true}
 
 
-static func set_fingering(document: Dictionary, index: int, string_index: int, fret: int) -> Dictionary:
+static func set_fingering(document: Dictionary, index: int, string_index: int, fret: int, target_midi := -1) -> Dictionary:
 	var notes: Array = document.get("notes", [])
 	if index not in range(notes.size()) or fret not in range(MAX_FRET + 1): return _failure(PITCH_ERROR)
 	var note: Dictionary = notes[index]
 	if string_index == int(note.paper_string):
+		if target_midi >= 0 and target_midi != int(note._original_midi) + fret - int(note._fret): return _failure(PITCH_ERROR)
 		if fret == int(note._fret) + int(note.midi) - int(note._original_midi): return {"ok": true, "note_index": index}
-		return set_pitch(document, index, int(note._original_midi) + fret - int(note._fret))
-	if not fingering_options(note).has({"string": string_index, "fret": fret}): return _failure(PITCH_ERROR)
+		var pitched := set_pitch(document, index, int(note._original_midi) + fret - int(note._fret))
+		if pitched.ok: pitched["note_index"] = index
+		return pitched
+	if not fingering_options(note, target_midi).has({"string": string_index, "fret": fret}): return _failure(PITCH_ERROR)
 	var temporary := _temporary_for(document.path)
-	var staged := _compile(document, temporary, [], {"action": "fingering", "index": index, "string": string_index, "fret": fret})
+	var midi := int(note.midi) if target_midi < 0 else target_midi
+	var staged := _compile(document, temporary, [], {"action": "fingering", "index": index, "string": string_index, "fret": fret, "midi": midi})
 	if not staged.ok: return staged
 	DirAccess.remove_absolute(temporary)
 	var changed: Dictionary = _written_changes(document)
 	var selected := int(staged._inserted_index)
 	if selected not in range(staged.notes.size()): return _failure(PITCH_ERROR)
+	if midi != note.midi and not changed.has(_row_identity(note)): changed[_row_identity(note)] = _row_signature(note)
 	var remapped := {}
 	for movement: Array in staged._fingering_moves:
 		var original := _row_identity(notes[int(movement[0])])
@@ -76,13 +78,22 @@ static func set_fingering(document: Dictionary, index: int, string_index: int, f
 	for destination: String in remapped:
 		if changed.has(destination): return _failure(PITCH_ERROR)
 	changed.merge(remapped)
+	_trim_history(changed, staged.notes)
 	_install_staged(document, staged, record_change(document).duration_changed, changed)
 	return {"ok": true, "note_index": selected}
 
 
-static func fingering_options(note: Dictionary) -> Array[Dictionary]:
+static func fingering_options(note: Dictionary, target_midi := -1) -> Array[Dictionary]:
 	var options: Array[Dictionary] = []
-	var offset := int(note.midi) - int(note._original_midi)
+	var midi := int(note.midi) if target_midi < 0 else target_midi
+	var bases: Array = note.get("_pitch_bases", [])
+	if midi != int(note._original_midi) and not bases.is_empty():
+		for string_index in bases.size():
+			var fret := midi - int(bases[string_index])
+			if int(bases[string_index]) >= 0 and fret in range(MAX_FRET + 1):
+				options.append({"string": string_index, "fret": fret})
+		return options
+	var offset := midi - int(note._original_midi)
 	for choice: Dictionary in note.get("fingering", []):
 		var fret := int(choice.fret) + offset
 		if fret in range(MAX_FRET + 1): options.append({"string": int(choice.string), "fret": fret})
@@ -182,6 +193,16 @@ static func remove_track(document: Dictionary, track_id: String) -> Dictionary:
 	return _edit_track(document, {"action": "remove", "track": _track_index(track_id)})
 
 
+static func can_duplicate_track(document: Dictionary, track_id: String) -> bool:
+	return can_add_track(document) and can_rename_track(document, track_id)
+
+
+static func duplicate_track(document: Dictionary, track_id: String, name: String) -> Dictionary:
+	name = name.strip_edges()
+	if name.is_empty() or not can_duplicate_track(document, track_id): return _failure(RHYTHM_ERROR)
+	return _edit_track(document, {"action": "duplicate", "track": _track_index(track_id), "name": name})
+
+
 static func _edit_track(document: Dictionary, edit: Dictionary) -> Dictionary:
 	var temporary := _temporary_for(document.path)
 	var staged := _compile(document, temporary, [], {}, edit)
@@ -190,24 +211,36 @@ static func _edit_track(document: Dictionary, edit: Dictionary) -> Dictionary:
 	var changes := _written_changes(document)
 	var slots: Array = document._source_slots.duplicate()
 	var keys: Array = document._track_keys.values()
-	var removed := int(edit.get("track", -1))
+	var copied_slots: Dictionary = document.get("_copied_source_slots", {}).duplicate()
+	var removed := int(edit.track) if edit.action == "remove" else -1
 	if removed < 0:
+		var new_key := "legacy-track:" + Revision.digest(staged._source)
+		if edit.action == "duplicate":
+			var source := int(edit.track)
+			var original_slot: int = slots[source]
+			copied_slots[new_key] = copied_slots.get(keys[source], original_slot)
 		slots.append(-1)
-		keys.append("legacy-track:" + Revision.digest(staged._source))
+		keys.append(new_key)
 	else:
 		for row: Dictionary in document.notes:
 			if _track_index(row.part_id) != removed: continue
 			var key := _row_identity(row)
 			if not changes.has(key): changes[key] = _row_signature(row)
 		slots.remove_at(removed)
+		copied_slots.erase(keys[removed])
 		keys.remove_at(removed)
 	var next_keys := {}
 	for i in keys.size(): next_keys["gp-track-%d" % i] = keys[i]
 	_stamp_track_keys(staged, next_keys)
+	if edit.action == "duplicate":
+		var copied_id := "gp-track-%d" % (slots.size() - 1)
+		for row: Dictionary in staged.notes:
+			if row.part_id == copied_id: changes[_row_identity(row)] = []
 	_trim_history(changes, staged.notes)
 	var timing_changed: bool = record_change(document).duration_changed
 	_install_staged(document, staged, timing_changed, changes)
 	document["_source_slots"] = slots
+	document["_copied_source_slots"] = copied_slots
 	document["_staged_track_edit"] = document.dirty
 	document["_track_list_edited"] = document.dirty
 	var selected := mini(removed, slots.size() - 1) if removed >= 0 else slots.size() - 1
@@ -239,13 +272,15 @@ static func working_tracks(document: Dictionary, source_tracks: Array) -> Array:
 		source_by_slot[_track_index(track.get("id", ""))] = track
 	var tracks := []
 	for slot in document._source_slots.size():
+		var id := "gp-track-%d" % slot
 		var original := int(document._source_slots[slot])
+		if original < 0: original = int(document.get("_copied_source_slots", {}).get(document._track_keys[id], -1))
 		var track: Dictionary = source_by_slot.get(original, {})
 		if track.is_empty():
 			if original >= 0: continue
 			track = {"notes": [], "string_count": 6, "tuning": [40, 45, 50, 55, 59, 64], "playable": false}
 		var name: String = document._renamed_tracks.get(slot, document.track_names[slot])
-		tracks.append(track.merged({"id": "gp-track-%d" % slot, "source_track_index": slot, "name": name}, true))
+		tracks.append(track.merged({"id": id, "source_track_index": slot, "name": name}, true))
 	return tracks
 
 
@@ -257,12 +292,6 @@ static func _stamp_track_keys(document: Dictionary, keys: Dictionary) -> void:
 	document["_track_keys"] = mapped
 	for row: Dictionary in document.notes:
 		row["_history_part"] = mapped[row.part_id]
-
-
-static func _track_index(track_id: String) -> int:
-	if not track_id.begins_with("gp-track-"): return -1
-	var value := track_id.substr(9)
-	return value.to_int() if value.is_valid_int() else -1
 
 
 static func _same_attack(left: Dictionary, right: Dictionary) -> bool:
@@ -278,7 +307,7 @@ static func _refresh_dirty(document: Dictionary) -> void:
 static func record_change(document: Dictionary) -> Dictionary:
 	var changed := _written_changes(document).size()
 	var total := int(document.get("_history_total", document.get("_total", 0)))
-	var timing: bool = document.get("_timing_edit", false) or not is_equal_approx(float(document.bpm), float(document._source_bpm))
+	var timing := TrackRevision.duration_changed(document, document.get("_timing_edit", false))
 	return {"changed": changed, "total": total, "duration_changed": timing,
 		"will_inherit": not timing and Revision.inherits(changed, total)}
 
@@ -299,6 +328,21 @@ static func remove_note(document: Dictionary, index: int) -> Dictionary:
 	return _edit_note_structure(document, {"action": "remove", "index": index})
 
 
+static func move_note(document: Dictionary, index: int, beat: float, midi: int) -> Dictionary:
+	var row := _note(document, index)
+	if row.is_empty() or not is_finite(beat) or beat < 0.0 or midi not in range(128): return _failure(RHYTHM_ERROR)
+	if is_equal_approx(beat, float(row.beat)):
+		var edit := set_pitch(document, index, midi)
+		if not edit.ok:
+			for choice: Dictionary in fingering_options(row, midi):
+				if choice.string != row.paper_string: return set_fingering(document, index, choice.string, choice.fret, midi)
+		if edit.ok: edit["note_index"] = index
+		return edit
+	# Resolve a playable string at the destination, which can be a chord.
+	# _compile edits a private copy and installs it only on successful reread.
+	return _edit_note_structure(document, {"action": "move", "index": index, "beat": beat, "midi": midi})
+
+
 static func _edit_note_structure(document: Dictionary, edit: Dictionary) -> Dictionary:
 	var path: String = document.path
 	var temporary := _temporary_for(path)
@@ -306,12 +350,21 @@ static func _edit_note_structure(document: Dictionary, edit: Dictionary) -> Dict
 	if not staged.ok: return staged
 	DirAccess.remove_absolute(temporary)
 	var changes := _written_changes(document)
+	var original: Array = []
+	if edit.action == "move":
+		var source: Dictionary = document.notes[edit.index]
+		var key := _row_identity(source)
+		original = changes.get(key, _row_signature(source))
+		changes.erase(key)
+		# A relocation is one edited note, including after save and reopen.
+		if original.size() == 2: original.append(_technique_signature(source))
+		if original.size() == 3: original.append(float(source.beat))
 	if not staged._moved_beats.is_empty():
 		changes = _shift_note_history(changes, staged._moved_beats, document._track_keys)
 	var inserted := int(staged.get("_inserted_index", -1))
 	if inserted >= 0:
 		var key := _row_identity(staged.notes[inserted])
-		if not changes.has(key): changes[key] = []
+		if not changes.has(key): changes[key] = original
 	else:
 		var note: Dictionary = document.notes[int(edit.index)]
 		var key := _row_identity(note)
@@ -323,27 +376,43 @@ static func _edit_note_structure(document: Dictionary, edit: Dictionary) -> Dict
 
 
 static func edit_measure(document: Dictionary, bar: int, insert: bool, backing: Dictionary) -> Dictionary:
-	if not document.get("ok", false) or bar < 1 or bar >= int(document.get("measures", 0)) \
-			or backing.has("external_audio") or backing.get("tracks", []).any(func(track: Dictionary) -> bool:
-				return track.get("kind", "") == "audio_file"):
+	var count := int(document.get("measures", 0))
+	if not document.get("ok", false) or bar < 0 or bar >= count or (not insert and count < 2):
 		return _failure(RHYTHM_ERROR)
 	var location: String = document.path
-	if _has_anchored_notation(location, bar): return _failure(RHYTHM_ERROR)
+	var labels := SourceTrackMetadata.measure_labels(document, bar, insert)
+	if labels.is_empty(): return _failure(RHYTHM_ERROR)
 	var temporary := _temporary_for(location)
 	var staged := _compile(document, temporary, [bar, insert])
 	if not staged.ok: return staged
 	DirAccess.remove_absolute(temporary)
-	_install_staged(document, staged, true, {})
+	# Rows are addressed by written bar, voice, beat and string. Preserve
+	# previous changes and compare the shifted suffix at its original slots.
+	var changes := _written_changes(document)
+	for row: Dictionary in document.notes:
+		if row.paper_address.x < bar: continue
+		var key := _row_identity(row)
+		if not changes.has(key): changes[key] = _row_signature(row)
+	for row: Dictionary in staged.notes:
+		if row.paper_address.x < bar: continue
+		var key := _row_identity(row)
+		if not changes.has(key): changes[key] = []
+	_trim_history(changes, staged.notes)
+	_install_staged(document, staged, true, changes)
+	document["_measure_labels"] = labels
+	AudioTimeline.stage(document, backing, bar, insert, count)
 	return {"ok": true, "index": -1}
 
 
 static func _install_staged(document: Dictionary, staged: Dictionary, timing_changed: bool, changes: Dictionary) -> void:
 	var location: String = document.path
 	staged.path = location
+	var previous_timeline: Dictionary = document._track_record_ledger.get("audio_timeline", {})
 	if staged._source == document._source:
 		var receipt := _receipt(location, Revision.digest(document._source), staged.notes.size(), staged._total)
 		_stamp_track_keys(staged, receipt.get("track_keys", {}))
 		staged["_track_record_ledger"] = TrackRevision.open(receipt.get("track_ledger", {}), staged.notes, {}, 0, staged._track_keys)
+		TrackRevision.begin(staged)
 		if not receipt.is_empty(): _apply_receipt(staged, receipt)
 	else:
 		staged["_working_source"] = staged._source
@@ -355,10 +424,13 @@ static func _install_staged(document: Dictionary, staged: Dictionary, timing_cha
 		staged["_note_structure"] = changes
 		if not staged.has("_track_keys"): _stamp_track_keys(staged, document._track_keys)
 		staged["_source_slots"] = document._source_slots.duplicate()
+		if document.has("_copied_source_slots"): staged["_copied_source_slots"] = document._copied_source_slots
 		staged["_source_track_count"] = document._source_track_count
 		staged["_staged_track_edit"] = document.get("_track_list_edited", false)
 		staged["_track_list_edited"] = staged._staged_track_edit
 		staged.dirty = true
+	if document.has("_measure_labels"): staged["_measure_labels"] = document._measure_labels
+	if not previous_timeline.is_empty(): staged._track_record_ledger["audio_timeline"] = previous_timeline
 	document.clear()
 	document.merge(staged)
 
@@ -375,22 +447,6 @@ static func _shift_note_history(changes: Dictionary, positions: Array, track_key
 			address[4] = str(int(address[4]) + moved)
 		updated["/".join(address)] = changes[key]
 	return updated
-
-
-static func _has_anchored_notation(path: String, measure: int) -> bool:
-	var metadata := Runtime.ExternalBacking.metadata_path(path)
-	if metadata.is_empty(): return false
-	var info: Variant = JSON.parse_string(_read_file(metadata, MAX_METADATA_BYTES).get_string_from_utf8())
-	if not info is Dictionary: return true
-	var tracks: Variant = info.get("notation_occurrences", {})
-	if not tracks is Dictionary: return true
-	for occurrences: Variant in tracks.values():
-		if not occurrences is Dictionary: return true
-		for key: String in occurrences:
-			var address: Variant = JSON.parse_string(key)
-			if not address is Array or address.is_empty() or not Revision._integer(address[0]) or int(address[0]) >= measure:
-				return true
-	return false
 
 
 static func write_audition_copy(document: Dictionary, path: String) -> Dictionary:
@@ -447,21 +503,19 @@ static func save(document: Dictionary, history_id := "", confirm_new_record := f
 	for row: Dictionary in (saved.notes if shifted_beats else document.notes):
 		if changes.has(_row_identity(row)): active[int(row.index)] = true
 	var ledger := TrackRevision.for_save(document, active, id, not inherited, outcome.duration_changed, document._track_keys)
-	if not inherited:
-		id = "score:" + ("gugu-groove-legacy-gp\n" + id + "\n" + next_hash).sha256_text()
-		changes.clear()
+	id = TrackRevision.record_id(ledger, inherited, next_hash)
 	var structural: bool = shifted_beats or document.has("_working_source") or not document.get("_note_structure", {}).is_empty()
 	var current := {"sha256": next_hash, "id": id, "total": saved._total, "track_ledger": ledger, "track_keys": document._track_keys,
-		"pitches": _pairs(_revision(document)) if inherited and not structural else [],
-		"rhythms": _pairs(_rhythm_revision(document)) if inherited and not structural else [],
-		"baseline_total": outcome.total if inherited else saved._total,
+		"pitches": _pairs(_revision(document)) if not structural else [],
+		"rhythms": _pairs(_rhythm_revision(document)) if not structural else [],
+		"baseline_total": outcome.total,
 		"note_structure": changes if structural else {}}
 	var metadata := {"format": 1, "revisions": [current]}
 	var publication := {}
 	if not pin_history:
 		var prior := _receipt(path, current_hash, document.notes.size(), document._total)
 		if not prior.is_empty() and prior.get("sha256", "") != next_hash: metadata.revisions.append(prior)
-		publication = _publish_receipt(path, metadata, current_hash, slots, source_tracks)
+		publication = _publish_receipt(path, metadata, current_hash, slots, source_tracks, document.get("_measure_labels", {}))
 		if not publication.ok:
 			DirAccess.remove_absolute(scratch)
 			return publication
@@ -480,14 +534,6 @@ static func save(document: Dictionary, history_id := "", confirm_new_record := f
 
 static func read_history_id(path: String) -> String:
 	return str(read_record_identity(path).get("id", ""))
-
-
-static func read_record_identity(path: String) -> Dictionary:
-	if path.get_extension().to_lower() not in EXTENSIONS: return {}
-	var receipt := _receipt(path)
-	var identity := TrackRevision.identity(receipt)
-	if not identity.is_empty(): identity["track_keys"] = receipt.get("track_keys", {})
-	return identity
 
 
 static func _same_extension(document: Dictionary, path: String) -> bool:
@@ -548,8 +594,8 @@ static func _document(path: String, source: PackedByteArray, probe: Dictionary) 
 			"paper_string": int(raw.string), "paper_fret": fret, "_fret": fret, "_original_midi": midi,
 			"measure": str(int(address[0]) + 1), "duration_beats": float(raw.duration), "midi": midi, "beat": float(raw.beat),
 			"_source_duration": float(raw.duration), "duration_values": raw.get("durationValues", []),
-			"_technique": raw.get("technique", {}),
-			"fingering": raw.get("fingering", []),
+			"_technique": raw.get("technique", {}), "_linked": raw.get("linked", false),
+			"fingering": raw.get("fingering", []), "_pitch_bases": raw.get("pitchBases", []),
 			"fingering_group_size": int(raw.get("fingeringGroupSize", 1)),
 			"pitch": _pitch_name(midi), "editable": bool(raw.editable), "structural_editable": bool(raw.structuralEditable)})
 	var names := PackedStringArray(probe.get("trackNames", []))
@@ -562,10 +608,11 @@ static func _document(path: String, source: PackedByteArray, probe: Dictionary) 
 		"track_names": names, "_source_slots": range(names.size()), "_source_track_count": names.size(),
 		"can_add_track": bool(probe.get("canAddTrack", false)),
 		"_source_bpm": float(probe.bpm), "bpm": float(probe.bpm),
+		"_length_beats": float(probe.lengthBeats),
 		"measures": int(probe.get("measures", 0)), "tempo_editable": bool(probe.get("tempoEditable", false)), "dirty": false}
 
 
-static func _publish_receipt(path: String, metadata: Dictionary, source_hash: String, track_slots: Array, source_tracks: int) -> Dictionary:
+static func _publish_receipt(path: String, metadata: Dictionary, source_hash: String, track_slots: Array, source_tracks: int, measures: Dictionary) -> Dictionary:
 	var sidecar := path + ".json"
 	var directory := DirAccess.open(sidecar.get_base_dir())
 	if directory == null or directory.is_link(sidecar.get_file()) or directory.dir_exists(sidecar.get_file()): return _failure(WRITE_ERROR)
@@ -580,9 +627,10 @@ static func _publish_receipt(path: String, metadata: Dictionary, source_hash: St
 		if not inherited.is_empty():
 			decoded = JSON.parse_string(_read_file(inherited, MAX_METADATA_BYTES).get_string_from_utf8())
 			if not decoded is Dictionary: return _failure("editor.metadata.read_error")
-	decoded = remap_track_metadata(decoded, track_slots, source_tracks)
+	if not measures.is_empty() and measures.before != decoded.get("notation_occurrences"): return _failure(CHANGED)
+	decoded = remap_track_metadata(decoded, track_slots, source_tracks, measures)
 	decoded[METADATA_FIELD] = metadata
-	var contents := (JSON.stringify(decoded, "\t", false) + "\n").to_utf8_buffer()
+	var contents := SongMetadata.encode(decoded).to_utf8_buffer()
 	if contents.size() > MAX_METADATA_BYTES: return _failure(WRITE_ERROR)
 	var temporary := _temporary_for(sidecar)
 	var error := XML._write_bytes(temporary, contents)
@@ -608,66 +656,14 @@ static func _restore_receipt(publication: Dictionary) -> void:
 	if FileAccess.file_exists(temporary): DirAccess.remove_absolute(temporary)
 
 
-static func remap_track_metadata(data: Dictionary, source_slots: Array, source_tracks: int) -> Dictionary:
-	if source_slots.is_empty(): return data
+static func remap_track_metadata(data: Dictionary, source_slots: Array, source_tracks: int, measures := {}) -> Dictionary:
+	if source_slots.is_empty(): return SourceTrackMetadata.remap_parts(data, [], {}, measures)
 	var labels := {}
 	for slot in source_slots.size():
 		var old := int(source_slots[slot])
 		if old >= 0: labels["gp-track-%d" % old] = "gp-track-%d" % slot
 	var original_ids := range(source_tracks).map(func(slot: int) -> String: return "gp-track-%d" % slot)
-	return SourceTrackMetadata.remap_parts(data, original_ids, labels)
-
-
-static func _valid_track_keys(keys: Variant) -> bool:
-	if not keys is Dictionary: return false
-	var seen := {}
-	var identity := RegEx.create_from_string("^(?:gp-track-[0-9]{1,3}|legacy-track:[0-9a-f]{64})$")
-	for id: String in keys:
-		var key: Variant = keys[id]
-		if _track_index(id) < 0 or not key is String or identity.search(key) == null or seen.has(key): return false
-		seen[key] = true
-	return true
-
-
-static func _receipt(path: String, sha256 := "", notes := MAX_NOTE_ROWS, expected_total := -1) -> Dictionary:
-	var bytes := _read_file(path + ".json", MAX_METADATA_BYTES)
-	if bytes.is_empty(): return {}
-	var disk: Variant = JSON.parse_string(bytes.get_string_from_utf8())
-	if not disk is Dictionary: return {}
-	var metadata: Variant = disk.get(METADATA_FIELD)
-	if not metadata is Dictionary or metadata.get("format") != 1 or not metadata.get("revisions") is Array: return {}
-	if sha256.is_empty(): sha256 = FileAccess.get_sha256(path)
-	if sha256.is_empty(): return {}
-	for row: Variant in metadata.revisions:
-		if not row is Dictionary or row.get("sha256") != sha256 or not Revision.valid_id(str(row.get("id", ""))) \
-				or not Revision._integer(row.get("total")) or not row.get("pitches") is Array: continue
-		var total := int(row.total)
-		var rhythms: Variant = row.get("rhythms", [])
-		if total < 0 or total > MAX_NOTE_ROWS or (expected_total >= 0 and total != expected_total) \
-				or not rhythms is Array: continue
-		var seen := {}
-		for item: Variant in row.pitches:
-			if not item is Array or item.size() != 2 or not Revision._integer(item[0]) or not Revision._integer(item[1]):
-				return {}
-			var index := int(item[0])
-			if index not in range(notes) or int(item[1]) not in range(128) or seen.has(index): return {}
-			seen[index] = true
-		var seen_rhythms := {}
-		for item: Variant in rhythms:
-			if not item is Array or item.size() != 2 or not Revision._integer(item[0]) or not (item[1] is int or item[1] is float):
-				return {}
-			var index := int(item[0])
-			var beats := float(item[1])
-			if index not in range(notes) or beats <= 0.0 or beats > 8.0 or not is_finite(beats) or seen_rhythms.has(index): return {}
-			seen_rhythms[index] = true
-		var changes: Variant = row.get("note_structure", {})
-		var baseline: Variant = row.get("baseline_total", total)
-		if not Revision._integer(baseline) or int(baseline) < 0 or int(baseline) > MAX_NOTE_ROWS or not changes is Dictionary: continue
-		if not Revision.inherits(seen.merged(seen_rhythms).size() + changes.size(), int(baseline)): continue
-		if not _valid_stable_changes(changes): continue
-		if not _valid_track_keys(row.get("track_keys", {})): continue
-		return row
-	return {}
+	return SourceTrackMetadata.remap_parts(data, original_ids, labels, measures)
 
 
 static func _apply_receipt(document: Dictionary, receipt: Dictionary) -> void:
@@ -676,21 +672,6 @@ static func _apply_receipt(document: Dictionary, receipt: Dictionary) -> void:
 	document["_history_total"] = int(receipt.get("baseline_total", receipt.total))
 	for pair: Array in receipt.pitches: document._revision[int(pair[0])] = int(pair[1])
 	for pair: Array in receipt.get("rhythms", []): document._revision_rhythms[int(pair[0])] = float(pair[1])
-
-
-static func _valid_stable_changes(changes: Dictionary) -> bool:
-	var identities := RegEx.create_from_string("^(?:gp-track-[0-9]{1,3}|legacy-track:[0-9a-f]{64})(/[0-9]{1,4}){5}$")
-	for key: String in changes:
-		if identities.search(key) == null: return false
-		var signature: Variant = changes[key]
-		if not signature is Array: return false
-		if signature.is_empty(): continue
-		if signature.size() not in [2, 3] or not Revision._integer(signature[0]) or int(signature[0]) not in range(128) \
-				or not (signature[1] is float or signature[1] is int) or not is_finite(signature[1]) \
-				or float(signature[1]) <= 0.0 or float(signature[1]) > 8.0:
-			return false
-		if signature.size() == 3 and (not signature[2] is String or str(signature[2]).length() != 64): return false
-	return true
 
 
 static func _row_identity(row: Dictionary) -> String:
@@ -731,7 +712,8 @@ static func _trim_history(changes: Dictionary, notes: Array) -> void:
 		var signature: Array = changes[key]
 		if not signature.is_empty() and int(signature[0]) == int(row.midi) \
 				and is_equal_approx(float(signature[1]), float(row.duration_beats)) \
-				and (signature.size() < 3 or str(signature[2]) == _technique_signature(row)):
+				and (signature.size() < 3 or str(signature[2]) == _technique_signature(row)) \
+				and (signature.size() < 4 or is_equal_approx(float(signature[3]), float(row.beat))):
 			changes.erase(key)
 	for key: String in changes.keys():
 		if changes[key].is_empty() and not found.has(key): changes.erase(key)
@@ -787,11 +769,6 @@ static func _run_node(args: PackedStringArray) -> Dictionary:
 			"LEGACY_GP_UNSUPPORTED": return _failure(UNSUPPORTED)
 			"EEXIST": return _failure("library.file_exists")
 	return _failure(READ_ERROR if args[0] == "inspect" else WRITE_ERROR)
-
-
-static func _read_file(path: String, limit: int) -> PackedByteArray:
-	var file := FileAccess.open(path, FileAccess.READ)
-	return PackedByteArray() if file == null or file.get_length() > limit else file.get_buffer(file.get_length())
 
 
 static func _temporary_for(path: String) -> String:

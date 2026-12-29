@@ -1,6 +1,6 @@
 extends Control
 ## Flat tablature with duration-sized bricks and a fixed timing line.
-const COLORS := [Color("f18b9c"), Color("e4ca77"), Color("88b9f0"), Color("efb681"), Color("75d4b7"), Color("bba4ef"), Color("77d9e5"), Color("e7a6d6")]
+const ThemeLibrary = preload("res://scripts/ui_theme_library.gd")
 const BLUE := Color("bee3fa")
 const MUTED := Color("a2b1bf")
 const DEAD_NOTE_INK := Color("ed7d89")
@@ -26,6 +26,7 @@ const Spacing = preload("res://scripts/performance_spacing.gd")
 const FretboardWindow = preload("res://scripts/fretboard_window.gd")
 const RetainedGlass = preload("res://scripts/retained_tab_glass.gd")
 const JudgmentText = preload("res://scripts/judgment_text.gd")
+const Score = preload("res://scripts/performance_score.gd")
 
 class GlassMaterial extends ShaderMaterial:
 	var applied := {}
@@ -136,6 +137,7 @@ var _tab_fret_font: FontVariation
 var _feedback: Dictionary = {}
 var _pending_feedback: Dictionary = {}
 var _chord_feedback: Dictionary = {}
+var _latest_string_feedback: Dictionary = {}
 var _active_chart := -1
 var _active_chart_revision := -1
 var _slide_states: Array[Dictionary] = []
@@ -245,6 +247,11 @@ func _notification(what: int) -> void:
 func _invalidate_paused_frame() -> void:
 	_paused_frame_ready = false
 	if _staff != null: _staff.queue_redraw()
+
+
+func set_staff_colors(lines: Color, ink: Color, auxiliary: Color) -> void:
+	_staff.set_colors(lines, ink, auxiliary)
+	_invalidate_paused_frame()
 
 
 func set_score_track(track: Dictionary, prepared_staff: Dictionary = {}) -> void:
@@ -433,8 +440,7 @@ func _process(delta: float) -> void:
 		var wall := int(controller.clock_usec.call())
 		for string_index in _pending_feedback.keys():
 			if now >= int(_pending_feedback[string_index]["visible_usec"]):
-				_feedback[string_index] = _pending_feedback[string_index]
-				_feedback[string_index]["visible_wall"] = wall
+				_display_note_feedback(string_index, _pending_feedback[string_index], wall)
 				_pending_feedback.erase(string_index)
 		if not _chord_feedback.is_empty() and wall - int(_chord_feedback.visible_wall) >= FEEDBACK_USEC:
 			_chord_feedback = {}
@@ -484,6 +490,7 @@ func _sync_feedback_chart() -> void:
 	if not controller.follow_active or _active_chart != controller.chart_start_usec or _active_chart_revision != controller.chart_revision:
 		_feedback.clear()
 		_pending_feedback.clear()
+		_latest_string_feedback.clear()
 		_chord_feedback = {}
 		_past_score_notes.clear()
 		_active_chart = controller.chart_start_usec
@@ -491,6 +498,7 @@ func _sync_feedback_chart() -> void:
 
 
 func _on_judged(event: Dictionary) -> void:
+	if event.get("sustain_only", false): return
 	_paused_frame_ready = false
 	if controller == null or not controller.follow_active: return
 	_sync_feedback_chart()
@@ -505,30 +513,67 @@ func _on_judged(event: Dictionary) -> void:
 				if str(event.grade) in ["PERFECT", "GOOD", "EARLY", "LATE"]:
 					feedback["gesture"] = _legato_destinations.get(int(note.score_index), "")
 				break
-	feedback["visible_usec"] = maxi(controller._now(), int(event.get("due_usec", controller._now())))
-	if int(feedback["visible_usec"]) > controller._now():
-		_pending_feedback[string_index] = feedback
+	var now := controller._now()
+	var due := int(event.get("due_usec", now))
+	feedback["due_usec"] = due
+	feedback["visible_usec"] = maxi(now, due)
+	var pending: Dictionary = _pending_feedback.get(string_index, {})
+	if due > now:
+		if _note_feedback_may_follow(pending, feedback): _pending_feedback[string_index] = feedback
 	else:
-		feedback["visible_wall"] = int(controller.clock_usec.call())
-		_feedback[string_index] = feedback
-		_pending_feedback.erase(string_index)
+		var displayed := _display_note_feedback(string_index, feedback, int(controller.clock_usec.call()))
+		if displayed and not pending.is_empty() and int(pending.due_usec) <= due:
+			_pending_feedback.erase(string_index)
 	queue_redraw()
+
+
+func _same_note_feedback_attempt(previous: Dictionary, next: Dictionary) -> bool:
+	if previous.is_empty() or int(previous.get("id", -1)) != int(next.get("id", -1)): return false
+	var previous_onset := int(previous.get("onset_id", 0))
+	var next_onset := int(next.get("onset_id", 0))
+	if previous_onset <= 0 and previous.get("grade", "") == "MISS": return true
+	if next_onset <= 0 and next.get("grade", "") == "MISS": return true
+	return previous_onset == next_onset and previous.get("session_id", "") == next.get("session_id", "")
+
+
+func _note_feedback_may_follow(previous: Dictionary, next: Dictionary) -> bool:
+	if previous.is_empty(): return true
+	if int(next.due_usec) < int(previous.due_usec): return false
+	var previous_grade := Score.grade_multiplier(str(previous.grade))
+	var same_slot := int(previous.get("id", -1)) >= 0 and int(previous.id) == int(next.get("id", -1))
+	if _same_note_feedback_attempt(previous, next) or (same_slot and previous_grade > 0.0):
+		return Score.grade_multiplier(str(next.grade)) > previous_grade
+	return true
+
+
+func _display_note_feedback(string_index: int, feedback: Dictionary, wall: int) -> bool:
+	var previous: Dictionary = _latest_string_feedback.get(string_index, {})
+	if not _note_feedback_may_follow(previous, feedback): return false
+	var visible: Dictionary = _feedback.get(string_index, {})
+	feedback["visible_wall"] = int(visible.visible_wall) if _same_note_feedback_attempt(visible, feedback) else wall
+	_feedback[string_index] = feedback
+	_latest_string_feedback[string_index] = feedback
+	return true
 
 
 func _on_chord_judged(event: Dictionary) -> void:
 	if controller == null or not controller.follow_active: return
 	_paused_frame_ready = false
 	_sync_feedback_chart()
+	if int(event.get("chart_revision", controller.chart_revision)) != controller.chart_revision: return
 	var wall := int(controller.clock_usec.call())
+	var display_at := wall
 	if event.get("revision", false):
 		if _chord_feedback.is_empty() or event.due_usec != _chord_feedback.due_usec \
-				or event.get("onset_key", "") != _chord_feedback.get("onset_key", "") \
+				or int(event.get("group_id", -1)) != int(_chord_feedback.get("group_id", -1)) \
+				or event.get("previous_onset_key", event.get("onset_key", "")) != _chord_feedback.get("onset_key", "") \
 				or wall - int(_chord_feedback.visible_wall) >= FEEDBACK_USEC: return
-		_chord_feedback["grade"] = event.grade
-	else:
-		if not _chord_feedback.is_empty() and int(event.due_usec) < int(_chord_feedback.due_usec): return
-		_chord_feedback = event.duplicate()
-		_chord_feedback["visible_wall"] = wall
+		if Score.grade_multiplier(str(event.grade)) <= Score.grade_multiplier(str(_chord_feedback.grade)): return
+		display_at = int(_chord_feedback.visible_wall)
+	elif not _chord_feedback.is_empty() and int(event.due_usec) < int(_chord_feedback.due_usec):
+		return
+	_chord_feedback = event.duplicate()
+	_chord_feedback["visible_wall"] = display_at
 	if _judgment_line != null: _judgment_line.queue_redraw()
 
 
@@ -571,7 +616,7 @@ func _visible_string(index: int) -> bool:
 
 
 func _string_color(index: int) -> Color:
-	return COLORS[clampi(index, 0, COLORS.size() - 1)]
+	return ThemeLibrary.string_color(index)
 
 
 func _hit_x() -> float:
@@ -645,7 +690,7 @@ func _draw_judgment_line(canvas: Control) -> void:
 			var staff_on_top := notation_mode == "staff" or (notation_mode == "both" and notation_order == "staff_top")
 			var y := staff_rules().x - 26.0 if staff_on_top else _string_y(_string_count() - 1) - 42.0
 			var grade := str(_chord_feedback.grade)
-			var color := _grade_color(grade, float(_chord_feedback.timing_ms))
+			var color := JudgmentText.grade_color(grade, float(_chord_feedback.timing_ms))
 			_draw_judgment_caption(canvas, Vector2(hit_x + 38.0, y), grade, color, 32, age)
 
 
@@ -2055,7 +2100,7 @@ func _draw_feedback(canvas: Control, hit_x: float, _end_x: float) -> void:
 		if age_usec < 0 or age_usec >= FEEDBACK_USEC: continue
 		var grade := str(feedback["grade"])
 		var timing := float(feedback.get("timing_ms", 0))
-		var color := _grade_color(grade, timing)
+		var color := JudgmentText.grade_color(grade, timing)
 		# Pop around one fixed anchor: text only, with no panel behind the grade.
 		var font_size := 32
 		var above_string := 42.0
@@ -2128,13 +2173,9 @@ func _draw_hit_flashes(canvas: Control, hit_x: float) -> void:
 		var strength := 1.0 - progress
 		var contact: Dictionary = _line_contacts.get(feedback.get("id", -1), {})
 		var point: Vector2 = contact.get("point", Vector2(hit_x, _string_y(string_index)))
-		var color := _grade_color(grade, float(feedback.get("timing_ms", 0)))
+		var color := JudgmentText.grade_color(grade, float(feedback.get("timing_ms", 0)))
 		canvas.draw_circle(point, 12, Color(color, strength * 0.14))
 		canvas.draw_circle(point, 4, Color(1, 1, 1, strength))
-
-
-func _grade_color(grade: String, timing: float) -> Color:
-	return JudgmentText.grade_color(grade, timing)
 
 
 func _box(color: Color) -> StyleBoxFlat:

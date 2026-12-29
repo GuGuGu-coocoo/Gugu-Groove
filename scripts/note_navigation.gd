@@ -9,6 +9,17 @@ const OPEN_STRING_MIDI := {64: 1, 59: 2, 55: 3, 50: 4, 45: 5, 40: 6}
 const MAX_ONSET_AGE_MS := 300.0
 const MAX_CENTS := 35.0
 const MENU_START_MARGIN_DB := 6.0
+const EXIT_MIN_MARGIN_DB := 12.0
+const EXIT_BELOW_MEAN_DB := 10.0
+# First stable RMS per played attack, not an average over silence and tails.
+# The two Spark capture paths have different input gains.
+const PLAYING_MEAN_DBFS := {
+	"Line (Spark MINI USB)": -20.01,
+	"Spark MINI USB": -25.48,
+	"AB13X USB Audio": -17.53,
+	"MacBook Pro Microphone": -31.02,
+}
+const INTERFACE_MEAN_DBFS := -19.75
 const UISelection = preload("res://scripts/ui_selection.gd")
 
 var enabled := true:
@@ -16,12 +27,13 @@ var enabled := true:
 		if not value: _clear_hold()
 		enabled = value
 var direct_only := false
+var input_device := ""
 var clock_usec: Callable = Time.get_ticks_usec
 var _root: Control
 var _primary: Control
 var _back: Callable
 var _direct_actions: Dictionary = {}
-var _extra_start_margin_db: Dictionary = {}
+var _sixth_string_exits := false
 var _used_onsets: Dictionary = {}
 var _onset_strings: Dictionary = {}
 var _candidate_onsets: Dictionary = {}
@@ -34,12 +46,12 @@ var _last_onset_key := ""
 
 
 func configure(root_control: Control, primary_control: Control, back_action: Callable,
-		direct_actions: Dictionary = {}, extra_start_margin_db: Dictionary = {}) -> void:
+		direct_actions: Dictionary = {}, sixth_string_exits := false) -> void:
 	_root = root_control
 	_primary = primary_control
 	_back = back_action
 	_direct_actions = direct_actions.duplicate()
-	_extra_start_margin_db = extra_start_margin_db.duplicate()
+	_sixth_string_exits = sixth_string_exits
 	_clear_hold()
 	var controls := _controls()
 	if not controls.is_empty() and _focused(controls) == null:
@@ -87,10 +99,24 @@ func handle_pitch(lane: int, pitch: Dictionary, selected_lane: int) -> void:
 		_clear_hold()
 		return
 	_expire_hold(now)
-	var margin := MENU_START_MARGIN_DB + float(_extra_start_margin_db.get(string_number, 0.0))
+	var margin := MENU_START_MARGIN_DB
+	var minimum_db := -INF
+	# Check loudness only when starting. Decay during the hold is normal.
+	if string_number == 6 and _sixth_string_exits:
+		margin = EXIT_MIN_MARGIN_DB
+		minimum_db = float(PLAYING_MEAN_DBFS.get(input_device, INTERFACE_MEAN_DBFS)) - EXIT_BELOW_MEAN_DB
+		if not _candidate_onsets.has(key): _clear_hold()
+		if not _matches_single_attack(pitch, midi):
+			_clear_hold()
+			return
+	var high_string := string_number == 1 or string_number == 2
+	if high_string and absf(cents) <= 15.0 and onset_age_ms(pitch) <= 100.0 \
+			and float(pitch.get("clarity", 0.0)) >= 0.90 and _matches_single_attack(pitch, midi):
+		margin -= 2.0
 	if _candidate_class != string_number or _candidate_lane != lane or _candidate_session != session:
-		if not _can_start(pitch, gate, margin):
-			_consume_onset(key)
+		if not _can_start(pitch, gate, margin, minimum_db):
+			# A high string can cross the opening threshold after its first frame.
+			if not high_string or onset_age_ms(pitch) > 100.0: _consume_onset(key)
 			_clear_hold()
 			return
 		_clear_hold()
@@ -98,7 +124,7 @@ func handle_pitch(lane: int, pitch: Dictionary, selected_lane: int) -> void:
 		_candidate_lane = lane
 		_candidate_session = session
 		_hold_started_usec = now
-	elif not _candidate_onsets.has(key) and not _can_start(pitch, gate, margin):
+	elif not _candidate_onsets.has(key) and not _can_start(pitch, gate, margin, minimum_db):
 		_consume_onset(key)
 		return
 	_onset_strings[key] = string_number
@@ -133,11 +159,18 @@ static func onset_age_ms(pitch: Dictionary) -> float:
 	return (decision_time - available_time) * 1000.0 if decision_time > 0 and available_time > 0 else INF
 
 
-static func _can_start(pitch: Dictionary, gate: Dictionary, margin_db: float) -> bool:
+static func _matches_single_attack(pitch: Dictionary, midi: int) -> bool:
+	if int(pitch.get("raw_midi", midi)) != midi: return false
+	var attacks: Array = pitch.get("onset_notes", [])
+	return attacks.is_empty() or (attacks.size() == 1 and int(attacks[0]) == midi)
+
+
+static func _can_start(pitch: Dictionary, gate: Dictionary, margin_db: float, minimum_db: float) -> bool:
 	var level := float(pitch.get("rms_db", -INF))
 	var opening := float(gate.get("effective_db", INF))
 	var age := onset_age_ms(pitch)
-	return is_finite(level) and is_finite(opening) and level >= opening + margin_db and age >= 0 and age <= MAX_ONSET_AGE_MS
+	return is_finite(level) and is_finite(opening) and level >= maxf(opening + margin_db, minimum_db) \
+		and age >= 0 and age <= MAX_ONSET_AGE_MS
 
 
 func hold_progress() -> float:

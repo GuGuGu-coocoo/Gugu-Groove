@@ -27,7 +27,6 @@ static func read(source: PackedByteArray, record: Dictionary) -> Dictionary:
 				if name == "Tie":
 					field["origin"] = parser.get_named_attribute_value_safe("origin")
 					field["destination"] = parser.get_named_attribute_value_safe("destination")
-					field["simple_tie"] = parser.is_empty() and parser.get_attribute_count() == 2
 				stack.append(field)
 				if parser.is_empty(): _close(stack, state, _tag_end(source, at), at)
 			XMLParser.NODE_TEXT, XMLParser.NODE_CDATA:
@@ -79,11 +78,11 @@ static func _close(stack: Array[Dictionary], state: Dictionary, end: int, close_
 			"Tie":
 				state.linked = true
 				state["tie"] = true
-				state["link_out"] = field.get("origin", "") != "false"
-				state["link_in"] = field.get("destination", "") != "false"
-				if field.get("simple_tie", false) and field.get("origin") in ["true", "false"] \
-						and field.get("destination") in ["true", "false"]:
-					_add_span(state, "tie", span)
+				state["tie_out"] = field.origin == "true"
+				state["tie_in"] = field.destination == "true"
+				if state.tie_out: state["link_out"] = true
+				if state.tie_in: state["link_in"] = true
+				_add_span(state, "tie", span)
 	if parent.name != "Properties" or name != "Property": return
 	var key: String = field.property
 	match key:
@@ -101,7 +100,7 @@ static func _close(stack: Array[Dictionary], state: Dictionary, end: int, close_
 				state["slide_flags"] = int(value)
 				if (int(value) & ~60) != 0:
 					state.linked = true
-					state["link_out"] = (int(value) & 3) != 0
+					if int(value) & 3: state["link_out"] = true
 					if int(value) & 3: state.unavailable.append_array(Techniques.SLIDE_OUTS.keys())
 				for technique: String in SLIDE_FLAGS:
 					if int(value) & int(SLIDE_FLAGS[technique]): state.marks.append(technique)
@@ -259,11 +258,11 @@ static func connection_plan(state: Dictionary, technique: String, original: Stri
 static func detach_clipboard_edges(state: Dictionary, incoming: bool, outgoing: bool) -> Variant:
 	if state.is_empty(): return null
 	var changes: Array[Dictionary] = []
-	if state.get("tie", false):
+	if (incoming and state.get("tie_in", false)) or (outgoing and state.get("tie_out", false)):
 		var spans: Array = state.spans.get("tie", [])
 		if spans.size() != 1: return null
-		var begin: bool = state.get("link_out", false) and not outgoing
-		var end: bool = state.get("link_in", false) and not incoming
+		var begin: bool = state.tie_out and not outgoing
+		var end: bool = state.tie_in and not incoming
 		var span: Vector2i = spans[0]
 		var xml := '<Tie origin="%s" destination="%s"/>' % [str(begin), str(end)] if begin or end else ""
 		changes.append({"from": span.x, "to": span.y, "bytes": xml.to_utf8_buffer()})

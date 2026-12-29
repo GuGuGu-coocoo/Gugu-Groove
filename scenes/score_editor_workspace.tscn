@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/score_editor_notes.tscn" id="2"]
 
 [ext_resource type="PackedScene" path="res://scenes/score_editor_extract_parts.tscn" id="extract_parts"]
+[ext_resource type="PackedScene" path="res://scenes/score_editor_command_search.tscn" id="search"]
 
 [node name="ScoreEditorWorkspace" type="MarginContainer"]
 anchors_preset = 15
@@ -23,4 +24,10 @@ layout_mode = 2
 size_flags_vertical = 3
 
 [node name="ExtractParts" parent="." instance=ExtResource("extract_parts")]
+unique_name_in_owner = true
+
+[node name="CommandSearch" parent="." instance=ExtResource("search")]
+unique_name_in_owner = true
+
+[node name="NoteContext" type="PopupMenu" parent="."]
 unique_name_in_owner = true

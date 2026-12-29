@@ -1,27 +1,80 @@
 class_name GuitarLibraryFileImport
 extends RefCounted
 ## Import scores and bundles without changing originals or overwriting songs.
+const SongMetadata := preload("res://scripts/song_metadata.gd")
 const ChartLibrary = preload("res://scripts/chart_library.gd")
+const LibraryOrder = preload("res://scripts/library_order.gd")
 const ExternalBacking = preload("res://scripts/external_backing.gd")
 const FORMATS := ChartLibrary.SCORE_EXTENSIONS + ["wav", "mp3", "ogg", "flac", "m4a", "json", "png", "jpg", "jpeg", "md", "txt", "pdf"]
 const ScoreIssue = preload("res://scripts/score_issue.gd")
 const Locale = preload("res://scripts/ui_locale.gd")
 const MAX_FOLDER_NAME_BYTES := 255
 
-static func import_paths(paths: PackedStringArray, destination: String, package_each_score := false, cache_root := "") -> Dictionary:
+static func import_paths(paths: PackedStringArray, destination: String, package_each_score := false,
+		cache_root := "", library_root := "") -> Dictionary:
 	var result := {"copied": 0, "errors": [], "issues": [], "published": []}
 	DirAccess.make_dir_recursive_absolute(destination)
+	var added: Array[String] = []
 	if package_each_score or (paths.size() == 1 and _is_score_file(paths[0])):
-		for source in paths:
+		for source in sorted_paths(paths):
 			if _is_score_file(source): _copy_single_score(source, destination, result, cache_root)
 			else: _append_issue(result, source, "SCORE_FORMAT", "score.unsupported_format")
-		return result
-	for source in paths:
-		if not DirAccess.dir_exists_absolute(source) and source.get_extension().to_lower() not in FORMATS:
-			_append_issue(result, source, "SCORE_FORMAT", "score.unsupported_format")
-			continue
-		_copy(source, destination.path_join(source.trim_suffix("/").get_file()), result, 0)
+		for entry: Dictionary in result.published: added.append(entry.path)
+	else:
+		var top_level := library_root.is_empty() or library_root == destination
+		var table := LibraryOrder.read_table(destination) if top_level else {}
+		var imports := {}
+		for source in sorted_paths(paths):
+			_copy_drop(source, destination, top_level, table, added, result, imports)
+		# Wait for any accompanying JSONs in the same drop. Never replace
+		# metadata already present in a folder we're merging into.
+		for path: String in imports:
+			if ExternalBacking.is_score(path) and complete_import(path, imports) != OK:
+				_append_issue(result, path, "SCORE_COPY", "library.copy_failed")
+	if not added.is_empty() and LibraryOrder.append_paths(destination, added) != OK:
+		_append_issue(result, destination.path_join(LibraryOrder.FILE), "SCORE_COPY", "library.copy_failed")
 	return result
+
+
+static func _copy_drop(source: String, destination: String, top_level: bool, table: Dictionary,
+		added: Array[String], result: Dictionary, imports: Dictionary) -> void:
+	var folder := DirAccess.dir_exists_absolute(source)
+	if not folder and source.get_extension().to_lower() not in FORMATS:
+		_append_issue(result, source, "SCORE_FORMAT", "score.unsupported_format")
+		return
+	var target := destination.path_join(source.trim_suffix("/").get_file())
+	var previous := ""
+	if folder and top_level and DirAccess.dir_exists_absolute(target): previous = catalog_path(target, table)
+	var copied: Array[String] = []
+	_copy(source, target, result, copied, imports, 0)
+	if copied.is_empty(): return
+	if copied.size() > 1:
+		copied.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	if not folder or not top_level:
+		added.append_array(copied)
+		return
+	# New folders keep their own metadata intact. Merging files into an
+	# existing collection appends only the newly copied scores inside it.
+	var entry := catalog_path(target, table, copied) if previous.is_empty() else catalog_path(target, table)
+	if previous.is_empty(): added.append(entry)
+	elif previous != entry and LibraryOrder.replace_path(destination, previous, entry) != OK:
+		_append_issue(result, target, "SCORE_COPY", "library.copy_failed")
+	if not previous.is_empty() and entry == target:
+		if previous != target: copied.push_front(previous)
+		if LibraryOrder.append_paths(target, copied) != OK:
+			_append_issue(result, target.path_join(LibraryOrder.FILE), "SCORE_COPY", "library.copy_failed")
+
+
+static func catalog_path(folder: String, table: Dictionary, scores := ChartLibrary.score_paths(folder)) -> String:
+	return scores[0] if ChartLibrary.is_root_song(folder, scores, table) else folder
+
+
+static func sorted_paths(paths: PackedStringArray) -> PackedStringArray:
+	var sorted := Array(paths)
+	sorted.sort_custom(func(a: String, b: String) -> bool:
+		var natural := a.trim_suffix("/").get_file().naturalnocasecmp_to(b.trim_suffix("/").get_file())
+		return natural < 0 if natural != 0 else a < b)
+	return PackedStringArray(sorted)
 
 
 static func _is_score_file(path: String) -> bool:
@@ -68,12 +121,18 @@ static func _copy_single_score(source: String, destination: String, result: Dict
 	var copies: Array[String] = [score, manifest]
 	if DirAccess.copy_absolute(source, score) == OK and _matches_score(score, digest) \
 			and _copy_score_companions(source, score, copies):
-		var song := ChartLibrary.load_song(score, cache_root)
+		var song := ChartLibrary.load_song_for_playback(score, cache_root)
 		if not song.get("ok", false):
 			_append_failure(result, source_filename, song)
 		elif _write_song_metadata(manifest, song) and DirAccess.remove_absolute(pending) == OK:
 			result.copied += 1
 			result.published.append({"path": score, "title": song.title, "metadata": song.get("metadata", {})})
+			# A batch can contain hundreds of long scores. Warm only a single
+			# deliberate import, never every entry on a library rescan.
+			if result.published.size() == 1 and not song.get("backing", {}).get("tracks", []).is_empty():
+				result["warm_song"] = song
+			else:
+				result.erase("warm_song")
 			return
 		else:
 			_append_issue(result, source_filename, "SCORE_COPY", "library.copy_failed")
@@ -149,9 +208,16 @@ static func _matches_score(path: String, digest: String) -> bool:
 
 
 static func _write_song_metadata(path: String, song: Dictionary) -> bool:
-	var authored: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	var info: Dictionary = authored if authored is Dictionary else {}
-	if not authored is Dictionary:
+	var specific: String = song.path + ".json"
+	if FileAccess.file_exists(specific) and SongMetadata.fill_copy(specific) != OK: return false
+	var info := {}
+	if FileAccess.file_exists(path):
+		var json := JSON.new()
+		# An invalid descriptive document must not prevent the score from
+		# playing or be replaced with empty data. Keep the copied bytes.
+		if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary: return true
+		info = json.data
+	else:
 		for field: String in ChartLibrary.TEXT_FIELDS:
 			var value: Variant = song.get(field)
 			if field == "author" and (value == null or value is String and value.strip_edges().is_empty()):
@@ -159,16 +225,22 @@ static func _write_song_metadata(path: String, song: Dictionary) -> bool:
 			if value is String and not value.strip_edges().is_empty(): info[field] = value.strip_edges()
 	info[ChartLibrary.SINGLE_SCORE_BUNDLE] = true
 	if not info.has("bpm"): info["bpm"] = ChartLibrary.default_bpm(song)
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null: return false
-	file.store_string(JSON.stringify(info, "\t") + "\n")
-	file.flush()
-	var status := file.get_error()
-	file.close()
-	return status == OK
+	return SongMetadata.write(path, info) == OK
 
 
-static func _copy(source: String, destination: String, result: Dictionary, depth: int) -> void:
+## Dropped folders and staged archives may hold more than one score. Use
+## a dedicated sidecar when the author did not supply a shared song.json.
+static func complete_import(score: String, imports := {}) -> Error:
+	var paths := ExternalBacking.metadata_paths(score)
+	if paths.is_empty(): return SongMetadata.fill_copy(score + ".json")
+	for path: String in paths:
+		if not imports.is_empty() and not imports.has(path): continue
+		var status := SongMetadata.fill_copy(path)
+		if status != OK: return status
+	return OK
+
+
+static func _copy(source: String, destination: String, result: Dictionary, copied: Array[String], imports: Dictionary, depth: int) -> void:
 	if depth > 16: return
 	if DirAccess.dir_exists_absolute(source):
 		if destination.begins_with(source.trim_suffix("/") + "/"): return
@@ -177,19 +249,39 @@ static func _copy(source: String, destination: String, result: Dictionary, depth
 			_append_issue(result, source, "SCORE_FOLDER", "library.folder_unreadable")
 			return
 		for folder in directory.get_directories():
-			if not folder.begins_with("."): _copy(source.path_join(folder), destination.path_join(folder), result, depth + 1)
+			if not folder.begins_with("."): _copy(source.path_join(folder), destination.path_join(folder), result, copied, imports, depth + 1)
 		for filename in directory.get_files():
-			if not filename.begins_with("."): _copy(source.path_join(filename), destination.path_join(filename), result, depth + 1)
+			if not filename.begins_with("."): _copy(source.path_join(filename), destination.path_join(filename), result, copied, imports, depth + 1)
 		return
 	if source.get_extension().to_lower() not in FORMATS: return
 	if source == destination: return
 	if FileAccess.file_exists(destination):
-		if FileAccess.get_sha256(source) != FileAccess.get_sha256(destination):
+		if FileAccess.get_sha256(source) != FileAccess.get_sha256(destination) \
+				and not _same_metadata(source, destination):
 			_append_issue(result, source.get_file(), "SCORE_EXISTS", "library.file_exists")
 		return
 	DirAccess.make_dir_recursive_absolute(destination.get_base_dir())
-	if DirAccess.copy_absolute(source, destination) == OK: result.copied += 1
+	if DirAccess.copy_absolute(source, destination) == OK:
+		imports[destination] = true
+		result.copied += 1
+		if source.get_extension().to_lower() in ChartLibrary.SCORE_EXTENSIONS: copied.append(destination)
 	else: _append_issue(result, source.get_file(), "SCORE_COPY", "library.copy_failed")
+
+
+## Re-imports can differ by generated nulls or the local collection order.
+static func _same_metadata(source: String, destination: String) -> bool:
+	if source.get_file() != LibraryOrder.FILE:
+		if source.get_extension() != "json" or (source.get_file() != "song.json" and not _is_score_file(source.get_basename())):
+			return false
+		var original: Variant = SongMetadata.decode(FileAccess.get_file_as_string(source))
+		return original is Dictionary and original == SongMetadata.decode(FileAccess.get_file_as_string(destination))
+	var incoming: Variant = JSON.parse_string(FileAccess.get_file_as_string(source))
+	var local: Variant = JSON.parse_string(FileAccess.get_file_as_string(destination))
+	if not incoming is Dictionary or not local is Dictionary or not local.get("order") is Dictionary:
+		return false
+	incoming.erase("order")
+	local.erase("order")
+	return incoming == local
 
 
 static func _append_issue(result: Dictionary, file: String, code: String, key: String) -> void:

@@ -1,0 +1,135 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/song_library_actions.gd" id="1_actions"]
+
+[node name="SongLibraryActions" type="Control"]
+mouse_filter = 2
+script = ExtResource("1_actions")
+
+[node name="Context" type="PopupMenu" parent="."]
+unique_name_in_owner = true
+size = Vector2i(212, 144)
+item_count = 4
+item_0/text = "重命名曲集"
+item_0/id = 0
+item_1/text = "移至最前"
+item_1/id = 1
+item_2/text = "移至最后"
+item_2/id = 2
+item_3/text = "library.delete_song"
+item_3/id = 3
+
+[node name="Rename" type="PopupPanel" parent="."]
+unique_name_in_owner = true
+size = Vector2i(460, 185)
+
+[node name="Contents" type="VBoxContainer" parent="Rename"]
+offset_right = 460.0
+offset_bottom = 185.0
+theme_override_constants/separation = 14
+
+[node name="Caption" type="Label" parent="Rename/Contents"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "重命名曲集"
+metadata/font_role = "list"
+
+[node name="Title" type="LineEdit" parent="Rename/Contents"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 48)
+layout_mode = 2
+placeholder_text = "曲集"
+metadata/font_role = "list"
+
+[node name="Buttons" type="HBoxContainer" parent="Rename/Contents"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="Cancel" type="Button" parent="Rename/Contents/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(112, 46)
+text = "取消"
+metadata/font_role = "caption"
+
+[node name="Confirm" type="Button" parent="Rename/Contents/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(112, 46)
+text = "确定"
+metadata/font_role = "caption"
+
+[node name="DeleteSong" type="PopupPanel" parent="."]
+unique_name_in_owner = true
+size = Vector2i(548, 312)
+
+[node name="Inset" type="MarginContainer" parent="DeleteSong"]
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Contents" type="VBoxContainer" parent="DeleteSong/Inset"]
+layout_mode = 2
+custom_minimum_size = Vector2(508, 0)
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Question" type="Label" parent="DeleteSong/Inset/Contents"]
+layout_mode = 2
+text = "library.delete_song_question"
+autowrap_mode = 3
+metadata/font_role = "list"
+
+[node name="Song" type="VBoxContainer" parent="DeleteSong/Inset/Contents"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="DeleteTitle" type="Label" parent="DeleteSong/Inset/Contents/Song"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
+mouse_filter = 1
+text_overrun_behavior = 3
+autowrap_mode = 3
+max_lines_visible = 2
+metadata/font_role = "body"
+metadata/ui_color_role = "accent"
+
+[node name="DeletePath" type="Label" parent="DeleteSong/Inset/Contents/Song"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+text_overrun_behavior = 3
+max_lines_visible = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+
+[node name="DeleteNotice" type="Label" parent="DeleteSong/Inset/Contents"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "library.delete_song_folder"
+autowrap_mode = 3
+metadata/font_role = "caption"
+
+[node name="Buttons" type="HBoxContainer" parent="DeleteSong/Inset/Contents"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="CancelDelete" type="Button" parent="DeleteSong/Inset/Contents/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(112, 46)
+layout_mode = 2
+text = "取消"
+metadata/font_role = "caption"
+
+[node name="ConfirmDelete" type="Button" parent="DeleteSong/Inset/Contents/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(112, 46)
+layout_mode = 2
+text = "确定"
+metadata/font_role = "caption"

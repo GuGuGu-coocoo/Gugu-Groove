@@ -6,6 +6,7 @@ signal draft_applied(metadata: Dictionary)
 signal closed
 signal proof_locale_selected(locale: String)
 
+const SongMetadata := preload("res://scripts/song_metadata.gd")
 const ChartLibrary := preload("res://scripts/chart_library.gd")
 const ExternalBacking := preload("res://scripts/external_backing.gd")
 const Locale := preload("res://scripts/ui_locale.gd")
@@ -79,10 +80,9 @@ func open(song: Dictionary, track := {}, working := {}) -> void:
 			_metadata_path = ""
 		else:
 			_original_bytes = file.get_buffer(file.get_length())
-			var json := JSON.new()
-			if json.parse(_original_bytes.get_string_from_utf8()) == OK and json.data is Dictionary \
-					and AuthoredText.can_edit_labels(json.data):
-				_original = json.data
+			var data: Variant = SongMetadata.decode(_original_bytes.get_string_from_utf8())
+			if data is Dictionary and AuthoredText.can_edit_labels(data):
+				_original = data
 			else:
 				_metadata_path = ""
 	if not working.is_empty() and not _metadata_path.is_empty():
@@ -336,7 +336,7 @@ func _save() -> void:
 		_set_status("editor.metadata.changed")
 		return
 	var temporary := _metadata_path + ".%d.tmp" % Time.get_ticks_usec()
-	var text := JSON.stringify(_draft, "\t", false) + "\n"
+	var text := SongMetadata.encode(_draft)
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		_set_status("editor.metadata.write_error")

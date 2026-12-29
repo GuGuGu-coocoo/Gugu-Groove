@@ -4,6 +4,11 @@
 [ext_resource type="PackedScene" path="res://scenes/score_editor_preview.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/score_editor_repeat_dialog.tscn" id="repeats"]
 [ext_resource type="Script" path="res://scripts/score_editor_midi_preview.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/score_editor_chord_voicings.gd" id="voicings"]
+[ext_resource type="Script" path="res://scripts/score_editor_chord_diagram.gd" id="diagram"]
+[ext_resource type="PackedScene" path="res://scenes/score_editor_tool_pager.tscn" id="tool_pager"]
+
+[ext_resource type="Script" path="res://scripts/score_editor_pitch_preview.gd" id="pitch_preview"]
 
 [sub_resource type="StyleBoxFlat" id="inspector_surface"]
 resource_local_to_scene = true
@@ -26,6 +31,10 @@ size_flags_vertical = 3
 theme_override_constants/separation = 0
 script = ExtResource("1")
 
+[node name="PitchPreview" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("pitch_preview")
+
 [node name="Toolbar" type="MarginContainer" parent="."]
 layout_mode = 2
 theme_override_constants/margin_left = 8
@@ -35,6 +44,7 @@ theme_override_constants/margin_bottom = 3
 
 [node name="ToolScroll" type="ScrollContainer" parent="Toolbar"]
 layout_mode = 2
+follow_focus = true
 vertical_scroll_mode = 0
 horizontal_scroll_mode = 3
 
@@ -273,11 +283,16 @@ unique_name_in_owner = true
 [node name="MeasureEdit" type="MenuButton" parent="Toolbar/ToolScroll/Commands"]
 unique_name_in_owner = true
 layout_mode = 2
+flat = false
 custom_minimum_size = Vector2(0, 28)
 theme_type_variation = &"ScoreEditorButton"
 metadata/font_role = "caption"
 metadata/layout_owned_height = true
 metadata/layout_owned_style = true
+
+[node name="Pager" parent="Toolbar" node_paths=PackedStringArray("strip") instance=ExtResource("tool_pager")]
+layout_mode = 2
+strip = NodePath("../ToolScroll")
 
 [node name="ScoreSetup" type="MarginContainer" parent="."]
 layout_mode = 2
@@ -290,6 +305,7 @@ theme_override_constants/margin_bottom = 3
 
 [node name="SetupScroll" type="ScrollContainer" parent="ScoreSetup"]
 layout_mode = 2
+follow_focus = true
 vertical_scroll_mode = 0
 horizontal_scroll_mode = 3
 
@@ -430,43 +446,53 @@ custom_minimum_size = Vector2(146, 28)
 metadata/layout_owned_height = true
 metadata/layout_owned_style = true
 
+[node name="Pager" parent="ScoreSetup" node_paths=PackedStringArray("strip") instance=ExtResource("tool_pager")]
+layout_mode = 2
+strip = NodePath("../SetupScroll")
+
 [node name="MarkInset" type="MarginContainer" parent="."]
 layout_mode = 2
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 3
 
-[node name="GuitarMarks" type="HBoxContainer" parent="MarkInset"]
+[node name="MarkScroll" type="ScrollContainer" parent="MarkInset"]
+layout_mode = 2
+follow_focus = true
+vertical_scroll_mode = 0
+horizontal_scroll_mode = 3
+
+[node name="GuitarMarks" type="HBoxContainer" parent="MarkInset/MarkScroll"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="PositionLabel" type="Label" parent="MarkInset/GuitarMarks"]
+[node name="PositionLabel" type="Label" parent="MarkInset/MarkScroll/GuitarMarks"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "editor.marks.position"
 metadata/font_role = "caption"
 
-[node name="HandPosition" type="OptionButton" parent="MarkInset/GuitarMarks"]
+[node name="HandPosition" type="OptionButton" parent="MarkInset/MarkScroll/GuitarMarks"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"ScoreEditorOption"
 metadata/font_role = "caption"
 metadata/layout_owned_height = true
 
-[node name="FingerLabel" type="Label" parent="MarkInset/GuitarMarks"]
+[node name="FingerLabel" type="Label" parent="MarkInset/MarkScroll/GuitarMarks"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "editor.marks.left_hand"
 metadata/font_role = "caption"
 
-[node name="LeftFinger" type="OptionButton" parent="MarkInset/GuitarMarks"]
+[node name="LeftFinger" type="OptionButton" parent="MarkInset/MarkScroll/GuitarMarks"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"ScoreEditorOption"
 metadata/font_role = "caption"
 metadata/layout_owned_height = true
 
-[node name="CircleString" type="Button" parent="MarkInset/GuitarMarks"]
+[node name="CircleString" type="Button" parent="MarkInset/MarkScroll/GuitarMarks"]
 unique_name_in_owner = true
 layout_mode = 2
 toggle_mode = true
@@ -476,7 +502,7 @@ metadata/font_role = "caption"
 metadata/layout_owned_height = true
 metadata/layout_owned_style = true
 
-[node name="FineMark" type="Button" parent="MarkInset/GuitarMarks"]
+[node name="FineMark" type="Button" parent="MarkInset/MarkScroll/GuitarMarks"]
 unique_name_in_owner = true
 layout_mode = 2
 toggle_mode = true
@@ -486,7 +512,7 @@ metadata/font_role = "caption"
 metadata/layout_owned_height = true
 metadata/layout_owned_style = true
 
-[node name="BreakBeam" type="Button" parent="MarkInset/GuitarMarks"]
+[node name="BreakBeam" type="Button" parent="MarkInset/MarkScroll/GuitarMarks"]
 unique_name_in_owner = true
 layout_mode = 2
 toggle_mode = true
@@ -497,7 +523,7 @@ metadata/font_role = "caption"
 metadata/layout_owned_height = true
 metadata/layout_owned_style = true
 
-[node name="RhythmHead" type="OptionButton" parent="MarkInset/GuitarMarks"]
+[node name="RhythmHead" type="OptionButton" parent="MarkInset/MarkScroll/GuitarMarks"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"ScoreEditorOption"
@@ -505,13 +531,13 @@ metadata/font_role = "caption"
 metadata/layout_owned_height = true
 metadata/layout_owned_style = true
 
-[node name="TechniqueLabel" type="Label" parent="MarkInset/GuitarMarks"]
+[node name="TechniqueLabel" type="Label" parent="MarkInset/MarkScroll/GuitarMarks"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "editor.layout.technique"
 metadata/font_role = "caption"
 
-[node name="Technique" type="OptionButton" parent="MarkInset/GuitarMarks"]
+[node name="Technique" type="OptionButton" parent="MarkInset/MarkScroll/GuitarMarks"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(132, 28)
@@ -523,6 +549,10 @@ metadata/font_role = "caption"
 metadata/layout_owned_width = true
 metadata/layout_owned_height = true
 theme_type_variation = &"ScoreEditorOption"
+
+[node name="Pager" parent="MarkInset" node_paths=PackedStringArray("strip") instance=ExtResource("tool_pager")]
+layout_mode = 2
+strip = NodePath("../MarkScroll")
 
 [node name="Body" type="Control" parent="."]
 layout_mode = 2
@@ -700,14 +730,47 @@ theme_type_variation = &"ScoreEditorField"
 [node name="SetHarmony" type="Button" parent="Body/Inspector/InspectorScroll/Editing/HarmonyEditor/HarmonyRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "确定"
+text = "editor.chord.label_only"
 metadata/font_role = "caption"
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
+custom_minimum_size = Vector2(0, 28)
 theme_type_variation = &"ScoreEditorButton"
 
 [node name="ChordEditor" type="VBoxContainer" parent="Body/Inspector/InspectorScroll/Editing"]
 layout_mode = 2
 unique_name_in_owner = true
 theme_override_constants/separation = 5
+
+[node name="ChordVoicings" type="HBoxContainer" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_override_constants/separation = 6
+script = ExtResource("voicings")
+
+[node name="VoicingChoice" type="OptionButton" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor/ChordVoicings"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_type_variation = &"ScoreEditorOption"
+custom_minimum_size = Vector2(72, 28)
+auto_translate_mode = 2
+fit_to_longest_item = false
+size_flags_horizontal = 3
+clip_text = true
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+
+[node name="HearChord" type="Button" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor/ChordVoicings"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_type_variation = &"ScoreEditorButton"
+text = "▶"
+custom_minimum_size = Vector2(32, 28)
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/layout_owned_style = true
 
 [node name="ChordEditorHeading" type="Label" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor"]
 unique_name_in_owner = true
@@ -825,6 +888,11 @@ unique_name_in_owner = true
 theme_type_variation = &"ScoreEditorButton"
 metadata/font_role = "caption"
 metadata/layout_owned_height = true
+
+[node name="VoicingDiagram" type="Control" parent="Body/Inspector/InspectorScroll/Editing/ChordEditor"]
+layout_mode = 2
+unique_name_in_owner = true
+script = ExtResource("diagram")
 
 [node name="NoteHeader" type="HBoxContainer" parent="Body/Inspector/InspectorScroll/Editing"]
 layout_mode = 2

@@ -286,6 +286,10 @@ export function applyLegacyTechnique(bytes, note, records, major, edit) {
         const linkFlag = edit.mark === 'shift_slide' ? 1 : edit.mark === 'legato_slide' ? 2 : 0;
         writeSlide(flags, payload, major, (slideFlags(record, major) & ~3) | linkFlag);
     } else throw invalid();
+    return replaceEffects(bytes, record, flags, payload, major);
+}
+
+function replaceEffects(bytes, record, flags, payload, major) {
     for (const [name, byte, bit] of payloads) flags[byte] = (flags[byte] & ~bit) | (payload.has(name) ? bit : 0);
     const active = flags.some(Boolean);
     const flag = (bytes[record.noteStart] & ~8) | (active ? 8 : 0);
@@ -293,6 +297,41 @@ export function applyLegacyTechnique(bytes, note, records, major, edit) {
         ...payloads.flatMap(([name]) => payload.has(name) ? [payload.get(name)] : [])] : [];
     return Buffer.concat([bytes.subarray(0, record.noteStart), Buffer.from([flag]),
         bytes.subarray(record.noteStart + 1, record.start), ...data, bytes.subarray(record.end)]);
+}
+
+// GP3–5 encode a tie on the receiving note, and slides/hammer-ons on the
+// sending note. Materialize the inherited fret before clearing the tie bit.
+export function detachBinaryLinks(source, model, affected) {
+    let bytes = Buffer.from(source);
+    const effects = new Map();
+    for (const [note, edges] of affected) {
+        const grace = Boolean(note.beat.graceType);
+        const owner = grace ? model.gracePartners.get(note) : note;
+        const record = model.techniqueRecords.get(owner);
+        if (!record) throw invalid();
+        if (edges.has('tieIn')) {
+            const start = record.noteStart;
+            const fret = start + 2 + (model.major < 5 && (bytes[start] & 1) ? 2 : 0) + (bytes[start] & 16 ? 1 : 0);
+            if (grace || bytes[start + 1] !== 2 || fret >= record.start || note.fret < 0 || note.fret > 36) throw invalid();
+            bytes[start + 1] = 1;
+            bytes[fret] = note.fret;
+        }
+        if (!edges.has('hammerOut') && !edges.has('slideOut')) continue;
+        if (!effects.has(record)) effects.set(record, { flags: [...record.flags], payload: new Map(record.payload) });
+        const { flags, payload } = effects.get(record);
+        if (grace) {
+            const field = Buffer.from(payload.get('readGrace'));
+            field[2] = 0;
+            payload.set('readGrace', field);
+        } else {
+            if (edges.has('hammerOut')) flags[0] &= ~2;
+            if (edges.has('slideOut')) writeSlide(flags, payload, model.major, slideFlags(record, model.major) & ~3);
+        }
+    }
+    // Process right-to-left: removing an effect can shrink its record.
+    for (const [record, { flags, payload }] of [...effects].sort(([a], [b]) => b.start - a.start))
+        bytes = replaceEffects(bytes, record, flags, payload, model.major);
+    return bytes;
 }
 
 export function rawLegacyTechnique(note, records) {

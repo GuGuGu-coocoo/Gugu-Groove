@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://scenes/score_preview.tscn" id="preview"]
 [ext_resource type="Script" path="res://scripts/midi_fingering_paper.gd" id="fingering"]
 [ext_resource type="Script" path="res://scripts/score_editor_audition_options.gd" id="audition_options"]
+[ext_resource type="Script" path="res://scripts/score_editor_loop_brackets.gd" id="brackets"]
 [ext_resource type="Script" path="res://scripts/score_editor_pdf.gd" id="print_part"]
 [ext_resource type="PackedScene" path="res://scenes/score_editor_pdf_layout.tscn" id="pdf_layout"]
 
@@ -56,7 +57,19 @@ metadata/font_role = "compact_button"
 metadata/layout_owned_style = true
 metadata/layout_owned_height = true
 
-[node name="EditorTransportStatus" type="Label" parent="Toolbar" index="5"]
+[node name="EditorLoop" type="Button" parent="Toolbar" index="5"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(34, 30)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_type_variation = &"ScoreEditorButton"
+toggle_mode = true
+text = "↻"
+metadata/font_role = "caption"
+metadata/layout_owned_style = true
+metadata/layout_owned_height = true
+
+[node name="EditorTransportStatus" type="Label" parent="Toolbar" index="6"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -66,7 +79,7 @@ text_overrun_behavior = 3
 metadata/font_role = "compact_button"
 metadata/ui_color_role = "muted"
 
-[node name="PageTools" parent="Toolbar" index="6"]
+[node name="PageTools" parent="Toolbar" index="7"]
 size_flags_horizontal = 1
 alignment = 1
 theme_override_constants/separation = 3
@@ -115,6 +128,19 @@ script = ExtResource("fingering")
 compact_editor_header = true
 selection_enabled = false
 select_on_press = false
+
+[node name="LoopBrackets" type="Control" parent="Scroll/Content/Paper"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+mouse_default_cursor_shape = 10
+script = ExtResource("brackets")
 
 [node name="EmptyActions" type="HFlowContainer" parent="Scroll/Content/Paper"]
 unique_name_in_owner = true

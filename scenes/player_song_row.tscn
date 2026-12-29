@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui_button_feedback.gd" id="1_feedback"]
 [ext_resource type="Script" path="res://scripts/stable_readout.gd" id="2_readout"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/chevron-right.svg" id="details"]
 
 [node name="PlayerSongRow" type="Button"]
 custom_minimum_size = Vector2(0, 74)
@@ -26,7 +27,7 @@ theme_override_constants/margin_bottom = 18
 [node name="Body" type="HBoxContainer" parent="Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 10
 
 [node name="SongTitle" type="Label" parent="Margin/Body"]
 unique_name_in_owner = true
@@ -49,6 +50,13 @@ text = "最高成绩 104.7%"
 horizontal_alignment = 2
 script = ExtResource("2_readout")
 metadata/ui_color_role = "accent"
+
+[node name="Details" type="TextureRect" parent="Margin/Body"]
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("details")
+stretch_mode = 5
+metadata/ui_color_role = "muted"
 
 [node name="_StateFeedback" type="Control" parent="."]
 layout_mode = 1

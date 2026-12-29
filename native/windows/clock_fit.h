@@ -39,6 +39,9 @@ typedef struct {
     const char *failure_reason;
 } WinSampleTime;
 void win_sample_clock_init(WinSampleClock *clock, uint32_t nominal_rate);
+// Check raw timestamps at the negotiated rate. A slewing timeline must
+// never veto the independent observations it needs to finish correcting.
+bool win_clock_raw_packet_available(uint32_t rate, uint32_t frames, double raw_seconds, double available_seconds);
 // Consumer-side only. Invalid or causally impossible raw timestamps are not
 // independent anchors. A consumer may withhold complete PCM and back-validate
 // it with add_recovered; true missing input is never interpolated. Contiguous

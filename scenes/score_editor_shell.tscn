@@ -2,6 +2,8 @@
 
 [ext_resource type="PackedScene" path="res://scenes/score_editor_workspace.tscn" id="workspace"]
 [ext_resource type="PackedScene" path="res://scenes/score_editor_metadata.tscn" id="metadata"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/arrow-left.svg" id="back"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/house.svg" id="home"]
 
 [sub_resource type="StyleBoxFlat" id="workspace_surface"]
 resource_local_to_scene = true
@@ -43,6 +45,9 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 text = "返回上一页"
+icon = ExtResource("back")
+theme_override_constants/icon_max_width = 18
+theme_override_constants/h_separation = 6
 theme_type_variation = &"ScoreEditorButton"
 theme_override_font_sizes/font_size = 14
 metadata/font_role = "caption"
@@ -54,6 +59,9 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 text = "返回主菜单"
+icon = ExtResource("home")
+theme_override_constants/icon_max_width = 18
+theme_override_constants/h_separation = 6
 theme_type_variation = &"ScoreEditorButton"
 theme_override_font_sizes/font_size = 14
 metadata/font_role = "caption"

@@ -12,6 +12,7 @@
 #include "../portable/guitar_attack_bank.h"
 #include "../portable/low_legato_witness.h"
 #include "../portable/phase_harmonic.h"
+#include "../portable/bend_pair.h"
 #include "../portable/polyphonic_witness.h"
 #ifdef ROLL_BASS_REPLAY
 #include "../portable/roll_bass_witness.h"
@@ -22,6 +23,7 @@
 #include "../portable/treble_score.h"
 #include "../portable/joint_dyad.h"
 #include "../portable/voice_reliability.h"
+#include "../portable/string_vibration.h"
 
 typedef struct ProbeCapture ProbeCapture;
 typedef struct {
@@ -131,11 +133,15 @@ ProbePitch probe_pitch(ProbeDSP *dsp, const float *samples, double rate, double 
 ProbePitch probe_pitch_count(ProbeDSP *dsp, const float *samples, uint32_t count,
                              double rate, double gate_db);
 double probe_tone_amplitude(const float *samples, uint32_t count, double rate, double frequency);
+// Offline spectral diagnostic, allocates its template table on first use.
 ProbeChord probe_chord(ProbeDSP *dsp, const float *samples, double rate, double gate_db);
 // Name existing stable separated pitch classes; no FFT, allocation or new wait.
 // Root must be present. Score is template fit, not an acoustic probability;
 // margin == 0 retains equal-fit ambiguities (e.g. C6/Am7 or dim7 inversions).
 ProbeChord probe_chord_classify(uint16_t pitch_mask, int bass_midi);
+// Display only. Returns a unique quality suffix and its root, or NULL when
+// multiple complete spellings fit. The lab keeps all alternative spellings.
+const char *probe_input_chord(uint16_t pitch_mask, int *root);
 // Original quality IDs 0..8 are preserved. NULL means an unknown quality ID.
 const char *probe_chord_quality_name(int quality);
 // Iterate a copy of the alternatives. Returns a quality suffix or NULL at end.
@@ -144,8 +150,7 @@ const char *probe_chord_take_alternative(ProbeChordAlternatives *remaining, int 
 // only when the sample rate changes. After prepare, steady-state analysis does
 // not allocate. An unprepared call prepares lazily; allocation failure is silent.
 void probe_poly_prepare(ProbeDSP *dsp, double rate);
-// Consumer-thread only. Geometry/peak caching is enabled by default; set
-// GUGU_GROOVE_FEATURE_CACHE=0 before process creation or disable per DSP for rollback.
+// Consumer-thread only. Geometry/peak caching is enabled by default.
 // This never changes the dictionary model, thresholds, sample or event clocks.
 void probe_dsp_set_feature_cache(ProbeDSP *dsp, bool enabled);
 // Explicit synchronous transaction over immutable PCM. Begin a new scope
@@ -176,6 +181,37 @@ typedef struct {
     uint64_t dictionary_generation;
     double rate, gate_db, window_sum, rms_db, noise_db, tonality, window_ms;
 } ProbeSpectrumView;
+
+// Continuous pitches, in ascending order. Support counts distinct partials
+// per candidate including its root. In octave mode even partials are assigned
+// to the upper candidate and require a separate phase test in the tracker.
+// Rival is the largest unexplained peak divided by the weaker root.
+typedef struct {
+    double midi[2], rival, rival_midi, phase;
+    int support[2], phase_voice;
+} ProbeSlidePair;
+
+// Valid only between frame_begin and frame_end after a fast polyphonic FFT.
+bool probe_poly_slide_pair(const ProbeDSP *dsp, bool octave, ProbeSlidePair *out);
+// All styles use the same full-band FFT, separate from pitch analysis.
+// Read the rolling PCM history at display publication, never in a pitch hop.
+enum { PROBE_INPUT_BANDS = 128, PROBE_DISPLAY_MIN_HZ = 20, PROBE_DISPLAY_MAX_HZ = 8000 };
+void probe_input_bands(const int *bins, int count, double rate, double levels[PROBE_INPUT_BANDS]);
+typedef struct ProbeLineSpectrum ProbeLineSpectrum;
+enum {
+    PROBE_LINE_LOG = 14,
+    PROBE_LINE_FFT = 1 << PROBE_LINE_LOG,
+    PROBE_LINE_CAPACITY = 4096  // Includes the first bin at or above 8 kHz at either input rate.
+};
+ProbeLineSpectrum *probe_line_create(void);
+void probe_line_destroy(ProbeLineSpectrum *line);
+int probe_input_bins(ProbeLineSpectrum *line, const float *ring, int capacity, int cursor,
+                     uint64_t total, double rate, int levels[PROBE_LINE_CAPACITY]);
+
+// Display-only scope. Keep its time base independent of the pitch window.
+#define PROBE_SCOPE_POINTS 1024
+void probe_input_scope(const float *ring, int capacity, int cursor, uint64_t total,
+                       double rate, int out[PROBE_SCOPE_POINTS]);
 // No new FFT if an identical spectrum is already valid in the current scope.
 // All pointers are owner-thread borrowed until the next DSP operation, frame
 // begin/end, cache toggle or configuration change. No allocation after prepare.

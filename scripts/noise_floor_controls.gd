@@ -1,16 +1,19 @@
 extends VBoxContainer
 
 const Locale = preload("res://scripts/ui_locale.gd")
-## Compact view of the shared input-learning model; the editor owns selection.
+## Shared presentation. The settings page and the pedal have independent models.
+var _recognition := false
 var _model: RefCounted
 var _selected_id := ""
 
 
 func _ready() -> void:
 	%Learn.pressed.connect(func():
-		if _model != null: _model.learn_once(_selected_id))
+		if _recognition: _model.learn_once()
+		elif _model != null: _model.learn_once(_selected_id))
 	%Automatic.toggled.connect(func(enabled: bool):
-		if _model != null: _model.set_automatic(enabled, _selected_id)
+		if _recognition: _model.set_automatic(enabled)
+		elif _model != null: _model.set_automatic(enabled, _selected_id)
 		_refresh())
 	%MarginSlider.value_changed.connect(_edit_margin)
 	%MarginValue.value_changed.connect(_edit_margin)
@@ -18,12 +21,13 @@ func _ready() -> void:
 	_refresh()
 
 
-func bind_model(model: RefCounted) -> void:
+func bind_model(model: RefCounted, recognition := false) -> void:
+	_recognition = recognition
 	if _model != null and _model.changed.is_connected(_refresh): _model.changed.disconnect(_refresh)
 	_model = model
 	if _model != null:
 		_model.changed.connect(_refresh)
-		_model.select_gate(_selected_id)
+		if not _recognition: _model.select_gate(_selected_id)
 	_refresh()
 
 
@@ -40,12 +44,12 @@ func _edit_margin(value: float) -> void:
 
 func _refresh() -> void:
 	if not is_node_ready(): return
-	var available := _model != null and bool(_model.capture_active) and not _selected_id.is_empty()
+	var available := _model != null and bool(_model.capture_active) and (_recognition or not _selected_id.is_empty())
 	var learning := _model != null and bool(_model.calibrating)
 	%Learn.disabled = not available or learning
-	%Automatic.disabled = not available
-	%MarginSlider.editable = available and not learning
-	%MarginValue.editable = available and not learning
+	%Automatic.disabled = (learning and not _model.automatic) if _recognition else not available
+	%MarginSlider.editable = (available or _recognition) and not learning
+	%MarginValue.editable = (available or _recognition) and not learning
 	if _model == null:
 		_set_label(%Floor, tr("底噪 — dBFS"))
 		_set_label(%Threshold, tr("实际门限 — dBFS"))

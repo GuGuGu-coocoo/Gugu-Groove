@@ -148,6 +148,7 @@ static double interpolate_device(const MonitorInterpolator *kernel, const float 
 typedef struct {
     _Atomic uint64_t serial, generation, expected_epoch, published_epoch;
     _Atomic double first_frame, first_sample, first_callback;
+    _Atomic uint64_t client_frames;
     _Atomic double frame, sample, callback, hint;
     _Atomic uint32_t flags, period;
     /* Only the corresponding device callback touches this writer state. */
@@ -158,7 +159,7 @@ typedef struct {
 typedef struct {
     double frame, sample, callback, hint;
     double first_frame, first_sample, first_callback;
-    uint64_t serial, generation, epoch;
+    uint64_t serial, generation, epoch, client_frames;
     uint32_t flags, period;
 } ClockSnapshot;
 typedef struct { double frame, sample, callback; } ClockPoint;
@@ -172,7 +173,7 @@ typedef struct {
     int ready, initialized;
 } ClockTracker;
 
-static void publish_clock(ClockMailbox *box,const GGMonitorClockObservation *point) {
+static void publish_clock(ClockMailbox *box,const GGMonitorClockObservation *point,uint64_t client_frames) {
     GGMonitorClockObservation checked=*point;
     if(!isfinite(checked.sample_frame)||!isfinite(checked.sample_host_seconds)||!isfinite(checked.callback_host_seconds))
         checked.flags&=~GG_MONITOR_CLOCK_SAMPLE_TIME_VALID;
@@ -193,6 +194,7 @@ static void publish_clock(ClockMailbox *box,const GGMonitorClockObservation *poi
     atomic_store_explicit(&box->first_frame,box->first.sample_frame,memory_order_relaxed);
     atomic_store_explicit(&box->first_sample,box->first.sample_host_seconds,memory_order_relaxed);
     atomic_store_explicit(&box->first_callback,box->first.callback_host_seconds,memory_order_relaxed);
+    atomic_store_explicit(&box->client_frames,client_frames,memory_order_relaxed);
     atomic_store_explicit(&box->frame,point->sample_frame,memory_order_relaxed);
     atomic_store_explicit(&box->sample,point->sample_host_seconds,memory_order_relaxed);
     atomic_store_explicit(&box->callback,point->callback_host_seconds,memory_order_relaxed);
@@ -208,6 +210,7 @@ static int read_clock(ClockMailbox *box,ClockSnapshot *point) {
 #define CLOCK_READ(field,source) point->field=atomic_load_explicit(&box->source,memory_order_relaxed)
         CLOCK_READ(generation,generation);CLOCK_READ(first_frame,first_frame);
         CLOCK_READ(first_sample,first_sample);CLOCK_READ(first_callback,first_callback);
+        CLOCK_READ(client_frames,client_frames);
         CLOCK_READ(frame,frame);CLOCK_READ(sample,sample);CLOCK_READ(callback,callback);
         CLOCK_READ(hint,hint);CLOCK_READ(flags,flags);CLOCK_READ(period,period);
 #undef CLOCK_READ
@@ -241,6 +244,33 @@ static int clock_regression(const ClockPoint *points,uint32_t count,int delivery
     *uncertainty=3*sqrt(variance/xx)/(slope*slope)+*rate/(fmax(1,points[count-1].frame-points[0].frame)*sqrt(count));
     return isfinite(*rate)&&*rate>0;
 }
+/* Some drivers report a consistent position/time slope which differs from
+ * the PCM they actually deliver. Measure the two client streams separately:
+ * pairing individual capture and render callbacks would alias their periods. */
+typedef struct {
+    ClockPoint points[CLOCK_POINTS];
+    uint32_t count;
+    uint64_t generation;
+    double rate, uncertainty, last_fit;
+} ClientClock;
+
+static void track_client(ClientClock *clock, const ClockSnapshot *point) {
+    if (!isfinite(point->callback)) return;
+    if (clock->generation != point->generation) {
+        *clock = (ClientClock){.generation = point->generation};
+    }
+    ClockPoint *points = clock->points;
+    if (clock->count && point->callback - points[clock->count-1].callback < .015) return;
+    if (clock->count == CLOCK_POINTS)
+        memmove(points, points+1, (--clock->count)*sizeof(*points));
+    points[clock->count++] = (ClockPoint){.frame=point->client_frames, .callback=point->callback};
+    if (point->callback - points[0].callback < 1 || point->callback - clock->last_fit < .125) return;
+    clock->last_fit = point->callback;
+    double residual;
+    if (!clock_regression(points, clock->count, 1, &clock->rate, &clock->uncertainty, &residual))
+        clock->rate = 0;
+}
+
 static void track_clock(ClockTracker *track,const ClockSnapshot *point,double nominal) {
     if(point->serial==track->serial)return;
     track->serial=point->serial;
@@ -318,6 +348,7 @@ struct GGMonitor {
     Configuration *spare;
     ClockMailbox input_clock,output_clock;
     ClockTracker input_tracker,output_tracker;
+    ClientClock capture_pcm, render_pcm;
     _Atomic uint32_t timed,clock_ready;
     _Atomic double input_effective_rate,output_effective_rate,clock_uncertainty_ppm;
     _Atomic double reserve_frames,max_ready_delay_ms,resampling_filter_delay_ms;
@@ -338,11 +369,11 @@ struct GGMonitor {
 void gg_monitor_observe_input_clock(GGMonitor *m,const GGMonitorClockObservation *point) {
     GGMonitorClockObservation checked=*point;
     if(checked.sample_host_seconds>checked.callback_host_seconds)checked.flags&=~GG_MONITOR_CLOCK_SAMPLE_TIME_VALID;
-    publish_clock(&m->input_clock,&checked);
+    publish_clock(&m->input_clock,&checked,atomic_load_explicit(&m->input_frames,memory_order_relaxed));
     atomic_store_explicit(&m->timed,1,memory_order_release);
 }
 void gg_monitor_observe_output_clock(GGMonitor *m,const GGMonitorClockObservation *point) {
-    publish_clock(&m->output_clock,point);
+    publish_clock(&m->output_clock,point,atomic_load_explicit(&m->requested_frames,memory_order_relaxed));
     atomic_store_explicit(&m->timed,1,memory_order_release);
 }
 static int update_clocks(GGMonitor *m,double *target,double *age) {
@@ -352,10 +383,14 @@ static int update_clocks(GGMonitor *m,double *target,double *age) {
         /* A capture sample cannot be acquired after its availability time. */
         if(input.first_sample>input.first_callback)input.first_sample=NAN;
         if(!isfinite(input.sample)||input.sample>input.callback)input.flags&=~GG_MONITOR_CLOCK_SAMPLE_TIME_VALID;
+        track_client(&m->capture_pcm,&input);
         track_clock(&m->input_tracker,&input,m->input_rate);
     }
     double output_rate=atomic_load_explicit(&m->output_rate,memory_order_relaxed);
-    if(have_output)track_clock(&m->output_tracker,&output,output_rate);
+    if(have_output) {
+        track_client(&m->render_pcm,&output);
+        track_clock(&m->output_tracker,&output,output_rate);
+    }
     ClockTracker *in=&m->input_tracker,*out=&m->output_tracker;
     *age=have_input?fmax(0,input.callback-in->first_callback):0;
     int ready=have_input&&have_output&&in->ready&&out->ready;
@@ -369,6 +404,16 @@ static int update_clocks(GGMonitor *m,double *target,double *age) {
         if(!isfinite(ratio)||fabs(ratio)>.005)ready=0;
         else *target=ratio;
         atomic_store_explicit(&m->clock_uncertainty_ppm,isfinite(uncertainty)?uncertainty*1e6:0,memory_order_relaxed);
+    }
+    /* Check even a held estimate during timestamp outages. Keep device timing
+     * for small drift and when callback jitter makes PCM counts inconclusive.
+     * This changes only the target of the existing slew limiter. */
+    const ClientClock *capture = &m->capture_pcm, *render = &m->render_pcm;
+    if (capture->rate > 0 && render->rate > 0) {
+        double flow = (capture->rate / m->input_rate) / (render->rate / output_rate) - 1;
+        double tolerance = capture->uncertainty / capture->rate + render->uncertainty / render->rate;
+        if (fabs(flow) <= .005 && fabs(flow - *target) > fmax(.0001, tolerance))
+            *target = flow;
     }
     atomic_store_explicit(&m->input_effective_rate,have_input&&in->ready&&isfinite(in->rate)?in->rate:0,memory_order_relaxed);
     atomic_store_explicit(&m->output_effective_rate,have_output&&out->ready&&isfinite(out->rate)?out->rate:0,memory_order_relaxed);
@@ -499,6 +544,8 @@ static void run_worker(GGMonitor *m) {
             double rate=atomic_load_explicit(&m->output_rate,memory_order_relaxed);
             if(state!=epoch||rate!=last_rate) {
                 gg_effects_reset(m->current->effects);
+                m->capture_pcm=(ClientClock){0};
+                m->render_pcm=(ClientClock){0};
                 epoch=state;last_rate=rate;position=0;next_position=0;resampling=0;
                 lowpass_prepare(&lowpass, m->input_rate, rate);
                 const double filter_delay_ms = lowpass.taps ? 1000.0 * (lowpass.taps - 1) / (2 * m->input_rate) : 0;

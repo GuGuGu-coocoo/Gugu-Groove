@@ -1,6 +1,5 @@
 /** Verified GP3–5 beat and rest reallocation using the pinned decoder. */
 const ppqn = 960;
-const ordinaryNoteFlags = 16 | 32 | 128;
 const ordinaryBeatFlags = 1 | 64;
 const baseTicks = [3840, 1920, 960, 480, 240, 120, 60];
 const rhythmByTicks = new Map(baseTicks.flatMap((ticks, index) => [
@@ -67,9 +66,9 @@ export function bindLegacyDurations(reader, bytes, major) {
         const from = this.data.position;
         const flags = bytes[from];
         const note = readNote.apply(this, args);
-        // Dynamics and printed fingering leave the timing ordinary. Effects,
-        // accent/ghost flags and per-note duration overrides are outside this edit.
-        if ((flags & ~ordinaryNoteFlags) === 0 && (flags & 32) !== 0 && bytes[from + 1] === 1) {
+        // Note edits carry the reader's entire record, including fingering,
+        // dynamics and effects. An independent per-note clock needs other timing.
+        if ((flags & 33) === 32 && [1, 2, 3].includes(bytes[from + 1])) {
             notes.set(note, { from, end: this.data.position });
         }
         return note;
@@ -129,7 +128,7 @@ function countBits(mask) {
 
 function durationTarget(beat, beats, voices, bytes) {
     const original = beats.get(beat);
-    if (!original || beat.isRest || !beat.notes.every(detached) || !ordinary(beat, original)) return null;
+    if (!original || beat.isRest || !beat.notes.every(note => note.isStringed) || !ordinary(beat, original)) return null;
     const voice = beat.voice;
     const countOffset = voices.get(voice);
     if (voice.bar.staff.isPercussion || countOffset === undefined || bytes.readUInt32LE(countOffset) !== voice.beats.length) return null;
@@ -156,12 +155,6 @@ function ordinary(beat, raw) {
         !beat.isLegatoOrigin && !beat.isLegatoDestination && !beat.graceType && !beat.beamingMode;
 }
 
-function detached(note) {
-    return note.isStringed && !note.isTieDestination && !note.tieOrigin && !note.tieDestination &&
-        !note.hammerPullOrigin && !note.hammerPullDestination && !note.isHammerPullOrigin &&
-        !note.slideOrigin && !note.slideTarget && !note.slideInType && !note.slideOutType;
-}
-
 export function writeLegacyDuration(output, target, beats, major) {
     const plan = target?.choices.get(beats);
     if (!plan) throw Error('LEGACY_GP_RHYTHM');
@@ -180,13 +173,17 @@ export function writeLegacyDuration(output, target, beats, major) {
     return { from, to, value, countOffset: target.countOffset, delta: plan.rests.length - plan.used };
 }
 
-export function writeLegacyBeatNote(source, target, staff, string, fret, major) {
+function noteData(major, fret, original) {
+    return original ?? Buffer.from(major === 5 ? [32, 1, fret, 0] : [32, 1, fret]);
+}
+
+export function writeLegacyBeatNote(source, target, staff, string, fret, major, original) {
     const affected = (target?.notes ?? []).find(note => note.string === string);
     if (!target || (fret === null) !== Boolean(affected)) throw Error('LEGACY_GP_STRUCTURE');
     const notes = target.notes.filter(note => note !== affected).map(note => ({
         string: note.string, data: source.subarray(note.from, note.end),
     }));
-    if (fret !== null) notes.push({ string, data: Buffer.from(major === 5 ? [32, 1, fret, 0] : [32, 1, fret]) });
+    if (fret !== null) notes.push({ string, data: noteData(major, fret, original) });
     notes.sort((left, right) => right.string - left.string);
     // The binary mask reserves seven bits and aligns the lowest readable
     // string to the staff's tuning width.
@@ -197,19 +194,16 @@ export function writeLegacyBeatNote(source, target, staff, string, fret, major) 
         source.subarray(target.notesEnd)]);
 }
 
-export function writeLegacyRestNote(source, target, voice, countAt, partition, string, fret, major) {
+export function writeLegacyRestNote(source, target, voice, countAt, partition, string, fret, major, original) {
     if (!target || target.notes.length || countAt === undefined || source.readUInt32LE(countAt) !== voice.beats.length ||
             countAt + 4 > target.flagsOffset) throw Error('LEGACY_GP_STRUCTURE');
     const records = partition.ticks.map((ticks, index) => {
         const rhythm = ordinaryRhythm(ticks);
         const mask = 1 << (7 - voice.bar.staff.tuning.length + string);
-        const fields = index === partition.noteIndex ? [Number(rhythm.dotted), rhythm.code & 255, mask, 32, 1, fret]
-            : [64 | Number(rhythm.dotted), 2, rhythm.code & 255, 0];
-        if (major === 5) {
-            if (index === partition.noteIndex) fields.push(0);
-            fields.push(0, 0);
-        }
-        return Buffer.from(fields);
+        const fields = index === partition.noteIndex
+            ? Buffer.concat([Buffer.from([Number(rhythm.dotted), rhythm.code & 255, mask]), noteData(major, fret, original)])
+            : Buffer.from([64 | Number(rhythm.dotted), 2, rhythm.code & 255, 0]);
+        return major === 5 ? Buffer.concat([fields, Buffer.alloc(2)]) : fields;
     });
     const count = voice.beats.length + records.length - 1;
     if (count > 100) throw Error('LEGACY_GP_STRUCTURE');

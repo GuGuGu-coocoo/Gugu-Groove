@@ -24,11 +24,7 @@ enum {
 };
 static const double tau = 6.2831853071795864769;
 static const int window_ms[WINDOWS] = {25, 40, 60};
-#ifdef GUGU_DISABLE_VOICING_FOLLOW_UP
-static const bool follow_up_enabled = false;
-#else
 static const bool follow_up_enabled = true;
-#endif
 
 typedef struct {
     int n;

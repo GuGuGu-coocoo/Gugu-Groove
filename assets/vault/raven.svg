@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="384" viewBox="0 0 280 128">
+<defs><linearGradient id="onyx" x2=".5" y2="1"><stop stop-color="#a591e8"/><stop offset=".32" stop-color="#473c83"/><stop offset="1" stop-color="#17162f"/></linearGradient></defs>
+<g stroke="#11112a" stroke-width="3.6" stroke-linejoin="round">
+ <path fill="#252044" d="M55 69L4 84L22 87L8 100L32 96L19 108L61 97Z"/>
+ <path fill="url(#onyx)" d="M23 83L48 58L29 55L47 45L32 41L58 30L47 20L72 22L65 10Q102 12 106 41L95 58L109 78L99 75L105 92L95 89L92 110L82 104L77 115L62 104L52 110Z"/>
+ <path fill="#7472c5" stroke="none" d="M46 39L77 21L70 16Q93 16 101 30L88 27L63 40L70 32Z"/>
+ <path fill="#13132c" d="M63 36L100 40Q96 58 78 57Z"/>
+ <path fill="#ff7442" stroke="none" d="M71 41L93 44Q82 60 71 41Z"/>
+ <path fill="#fffb9f" stroke="none" d="M79 43L91 45L81 48Z"/>
+ <path fill="#374365" d="M97 36Q126 35 137 61L98 56L89 49Z"/>
+ <path fill="#93a9cb" stroke="none" d="M95 46L100 39Q122 39 132 55L117 48Z"/>
+ <path fill="#c85973" stroke="none" d="M62 56L89 69L99 65L90 82L80 72L81 80Z"/>
+ <path fill="url(#onyx)" d="M225 59Q207 53 185 71L148 83L166 86L152 95L174 94L162 105Q206 105 224 90Q242 74 225 59Z"/>
+ <path fill="#6958a8" stroke="none" d="M226 65L197 75L206 65L172 84L192 80L179 91L214 78L204 88L229 74Z"/>
+</g></svg>

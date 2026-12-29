@@ -157,83 +157,187 @@ func duration(note_offset: int, beats: float) -> Dictionary:
 	if location.is_empty() or not TYPES.has(beats): return {}
 	var bar: Dictionary = location.bar
 	var note: Dictionary = bar.notes[location.index]
-	if not bar.get("cursor_safe", true) or not note.simple or not note.has("duration") or note.rest or note.chord: return {}
+	if not bar.cursor_safe or not _ordinary_head(note): return {}
 	var units := _whole_units(beats * float(note.divisions))
 	if units <= 0: return {}
 	if units == int(note.duration): return {"patches": []}
-	var index: int = note.index
-	var next: Dictionary = bar.notes[index + 1] if index + 1 < bar.notes.size() else {}
-	if not next.is_empty() and next.chord: return {}
+
+	# In MusicXML only the first chord head advances the voice cursor, so
+	# the longest remaining tone must lead. Do not resize its siblings.
+	var first := int(note.index)
+	while first > 0 and bar.notes[first].chord: first -= 1
+	var root: Dictionary = bar.notes[first]
+	var last := first
+	var longest := first
+	var span := 0
+	while true:
+		var member: Dictionary = bar.notes[last]
+		if not _ordinary_head(member) or not _same_lane(note, member) or member.sibling != root.sibling + last - first: return {}
+		var length: int = units if last == note.index else member.duration
+		if length > span:
+			longest = last
+			span = length
+		if last + 1 >= bar.notes.size() or not bar.notes[last + 1].chord: break
+		last += 1
 	var patches := _duration_patch(note, units, beats)
-	if patches.is_empty(): return {}
-	var beam := _split_eighth_beam(bar.notes, index)
-	if beam.is_empty(): return {}
+	var result := {"patches": patches, "old_beats": float(note.duration) / float(note.divisions)}
+	var shift := span - int(root.duration)
+	if longest != first:
+		result["promote"] = {"root": root, "member": bar.notes[longest], "transfer_beams": shift == 0,
+			"relative": Vector2i(longest - note.index, first - note.index)}
+	if not shift: return result
+	var beam := _split_beams(bar.notes, first)
 	patches.append_array(beam.local)
 	patches.append_array(beam.neighbors)
 
 	# Consume or extend adjacent plain rests, leaving every subsequent
 	# note, barline and playback direction at its original musical position.
-	var shift := units - int(note.duration)
+	var tail: Dictionary = bar.notes[last]
+	var next: Dictionary = bar.notes[last + 1] if last + 1 < bar.notes.size() else {}
 	var rests: Array[Dictionary] = []
-	if _plain_rest(next) and _same_lane(note, next) and next.sibling == int(note.sibling) + 1:
-		rests = _rest_run(bar.notes, index + 1, shift)
+	if _plain_rest(next) and _same_lane(note, next) and next.sibling == int(tail.sibling) + 1:
+		rests = _rest_run(bar.notes, last + 1, shift)
 	var remaining := _rest_units(rests) - shift
 	if remaining < 0: return {}
 	var rest := _rests(remaining, note.divisions, note.prefix, note)
 	if remaining > 0 and rest.is_empty(): return {}
-	var start: int = note.end if rests.is_empty() else rests[0].start
-	var end: int = note.end if rests.is_empty() else rests[0].end
+	var start: int = tail.end if rests.is_empty() else rests[0].start
+	var end: int = tail.end if rests.is_empty() else rests[0].end
 	patches.append(_patch(start, end, rest))
 	patches.append_array(_rest_tail_patches(rests))
-	return {"patches": patches, "old_beats": float(note.duration) / float(note.divisions)}
+	return result
 
 
-func removal(note_offset: int) -> Array[Dictionary]:
-	var location: Dictionary = _notes.get(note_offset, {})
-	if location.is_empty(): return []
-	var bar: Dictionary = location.bar
-	var note: Dictionary = bar.notes[location.index]
-	if not bar.get("cursor_safe", true) or not note.simple or not note.has("duration"): return []
-	var beam := _split_eighth_beam(bar.notes, note.index)
-	if beam.is_empty(): return []
-	var patch := _patch(note.start, note.end, "")
-	if note.chord: return [patch]
-	var index: int = note.index + 1
-	var next: Dictionary = bar.notes[index] if index < bar.notes.size() else {}
-	if not next.is_empty() and next.chord:
-		# Promote a simultaneous tone only if it can safely occupy exactly
-		# the removed anchor's time without moving any surviving note.
-		if not next.simple or not _same_lane(note, next) or note.has("beam") or note.duration != next.duration or next.sibling != int(note.sibling) + 1:
-			return []
-		var marker: Vector2i = next.chord_span
-		return [patch, _patch(marker.x, marker.y, "")]
-	patch["text"] = _rests(note.duration, note.divisions, note.prefix, note)
-	if str(patch.text).is_empty(): return []
-	var patches: Array[Dictionary] = [patch]
-	patches.append_array(beam.neighbors)
-	return patches
+static func _ordinary_head(note: Dictionary) -> bool:
+	return note.get("pitched", false) and note.has("duration") and not note.rest \
+		and not note.rest_elements.has("time-modification") and not note.rest_elements.has("grace")
 
 
-func movement(note_offset: int, beat: float) -> Dictionary:
+## A note carries its XML (lyrics, articulations, fingering, ornaments). Chord
+## membership and beams belong to the written position, not to the moving head.
+func lift_head(note_offset: int) -> Dictionary:
 	var location: Dictionary = _notes.get(note_offset, {})
 	if location.is_empty(): return {}
 	var bar: Dictionary = location.bar
 	var note: Dictionary = bar.notes[location.index]
-	if not bar.safe or not note.simple or note.chord or not note.has("duration"): return {}
-	var next_index: int = note.index + 1
-	if next_index < bar.notes.size() and bar.notes[next_index].chord: return {}
-	var beam := _split_eighth_beam(bar.notes, note.index)
-	if beam.is_empty(): return {}
+	if not note.has("duration") or note.duration <= 0: return {}
+	if not bar.cursor_safe and not note.has("time_span"): return {}
+	var root: int = location.index
+	while root > 0 and bar.notes[root].chord: root -= 1
+	var cut := {"note": note, "bar": bar, "position": bar.notes[root].position,
+		"source": _patch(note.start, note.end, ""), "neighbors": [], "local": []}
+	if note.has("time_span"): return _lift_tuplet_head(cut)
+	if note.chord:
+		for mark: Dictionary in note.get("all_beams", []):
+			cut.local.append(_patch(mark.from, mark.to, ""))
+		return cut
+	var last: int = note.index
+	var longest := {}
+	while last + 1 < bar.notes.size() and bar.notes[last + 1].chord:
+		last += 1
+		var tone: Dictionary = bar.notes[last]
+		if not _ordinary_head(tone) or not _same_lane(note, tone) or tone.sibling != note.sibling + last - note.index: return {}
+		if tone.duration > longest.get("duration", 0): longest = tone
+	if not longest.is_empty():
+		var gap := int(note.duration) - int(longest.duration)
+		if gap < 0: return {}
+		cut["promote"] = {"root": note, "member": longest, "transfer_beams": gap == 0,
+			"relative": Vector2i(longest.index - note.index, 0)}
+		if gap == 0:
+			for mark: Dictionary in note.get("all_beams", []):
+				cut.local.append(_patch(mark.from, mark.to, ""))
+		else:
+			var rest := _rests(gap, note.divisions, note.prefix, note)
+			if rest.is_empty(): return {}
+			var end: int = bar.notes[last].end
+			var split := _split_beams(bar.notes, note.index)
+			cut.local = split.local
+			cut.neighbors = split.neighbors
+			cut.neighbors.append(_patch(end, end, rest))
+		return cut
+	var beam := _split_beams(bar.notes, note.index)
+	cut.source.text = _rests(note.duration, note.divisions, note.prefix, note)
+	if cut.source.text.is_empty(): return {}
+	cut.local = beam.local
+	cut.neighbors = beam.neighbors
+	return cut
+
+
+## Tuplet brackets and beams mark time slots. Lift just the pitched content,
+## leaving an exactly timed rest in the original bracket, even for divisions
+## that change locally around a triplet.
+func _lift_tuplet_head(cut: Dictionary) -> Dictionary:
+	var note: Dictionary = cut.note
+	var notes: Array = cut.bar.notes
+	if note.chord or (note.index + 1 < notes.size() and notes[note.index + 1].chord): return {}
+	var prefix: String = note.prefix
+	var rest := "<%snote><%srest/>" % [prefix, prefix]
+	rest += _element(prefix, "duration", str(note.duration)) + _voice_staff(note, "voice", prefix)
+	if note.has("type_span"): rest += _fragment(note.type_span)
+	for dot: Vector2i in note.dots: rest += _fragment(dot)
+	rest += _fragment(note.time_span) + _voice_staff(note, "staff", prefix)
+	for beam: Dictionary in note.get("all_beams", []):
+		rest += _fragment(Vector2i(beam.from, beam.to))
+		cut.local.append(_patch(beam.from, beam.to, ""))
+	var markers := ""
+	for span: Vector2i in note.get("tuplets", []):
+		markers += _fragment(span)
+		cut.local.append(_patch(span.x, span.y, ""))
+	if not markers.is_empty(): rest += _element(prefix, "notations", markers)
+	cut.source.text = rest + "</%snote>" % prefix
+	return cut
+
+
+func _fragment(span: Vector2i) -> String:
+	return _xml.slice(span.x, span.y).get_string_from_utf8()
+
+
+func _tuplet_destination(cut: Dictionary, beat: float) -> Dictionary:
+	var note: Dictionary = cut.note
+	for bar: Dictionary in _measures:
+		if bar.part != cut.bar.part or beat < bar.begin - EPSILON or beat >= bar.end_beat - EPSILON: continue
+		for rest: Dictionary in bar.notes:
+			if not rest.rest or not rest.has("time_span") or not _same_voice(note, rest): continue
+			if not is_equal_approx(beat, bar.begin + float(rest.position) / rest.divisions): continue
+			if not rest.has("duration") or rest.duration * note.divisions != note.duration * rest.divisions: continue
+			if rest.get("written_type") != note.get("written_type") or rest.dots.size() != note.dots.size(): continue
+			if rest.get("actual-notes", 0) != note.get("actual-notes", 0) or rest.get("normal-notes", 0) != note.get("normal-notes", 0): continue
+			if rest.get("identified", false) or not rest.rest_elements.all(func(tag: String) -> bool:
+				return tag in BASE_REST or tag in ["beam", "time-modification", "notations"]): continue
+			# The destination's engraving stays put. Carry lyrics, fingers,
+			# bends and other independent marks on the original note fragment.
+			var notation := ""
+			for beam: Dictionary in rest.get("all_beams", []):
+				notation += _fragment(Vector2i(beam.from, beam.to))
+			for span: Vector2i in rest.get("notations", []): notation += _fragment(span)
+			if not notation.is_empty(): cut.local.append(_patch(note.beam_at, note.beam_at, notation))
+			cut.local.append(_patch(note.time_span.x, note.time_span.y, _fragment(rest.time_span)))
+			return {"from": rest.start, "to": rest.end, "prefix": rest.prefix, "before": "", "after": "",
+				"trailing": [], "duration_units": rest.duration, "transpose": rest.transpose, "key_fifths": bar.key_fifths,
+				"string_count": _string_count(rest.tuning), "tuning": rest.tuning}
+	return {}
+
+
+func movement(note_offset: int, beat: float) -> Dictionary:
+	var cut := lift_head(note_offset)
+	if cut.is_empty(): return {}
+	var note: Dictionary = cut.note
+	var bar: Dictionary = cut.bar
 	var beats := float(note.duration) / float(note.divisions)
-	var destination := insertion(bar.part, beat, beats)
+	var old_beat := float(bar.begin) + float(cut.position) / float(note.divisions)
+	if is_equal_approx(beat, old_beat): return {}
+	var destination := _tuplet_destination(cut, beat) if note.has("time_span") else insertion(bar.part, beat, beats, note)
 	if destination.is_empty(): return {}
-	for tag: String in ["voice", "staff"]:
-		if str(note.get(tag, "1")) != str(destination.get(tag + "_id", "1")): return {}
-	var source_rest := _rests(note.duration, note.divisions, note.prefix, note)
-	if source_rest.is_empty(): return {}
-	return {"destination": destination, "source": _patch(note.start, note.end, source_rest), "beam": beam,
-		"duration_span": note.duration_span, "beats": beats,
-		"old_beat": float(bar.begin) + float(note.position) / float(note.divisions)}
+	var chord: bool = destination.has("occupied_strings")
+	if note.chord and not chord:
+		cut.local.append(_patch(note.chord_span.x, note.chord_span.y, ""))
+	elif not note.chord and chord:
+		var at := _tag_end(note.start)
+		cut.local.append(_patch(at, at, "<%schord/>" % note.prefix))
+	return {"destination": destination, "source": cut.source, "local": cut.local, "neighbors": cut.neighbors,
+		"promote": cut.get("promote", {}),
+		"duration_span": note.duration_span, "beats": beats, "old_beat": old_beat,
+		"tuning": note.tuning, "transpose": note.transpose}
 
 
 ## The boundary belongs to the onset, even when the player clicks a chord member.
@@ -311,34 +415,35 @@ func _change_beam(note: Dictionary, state: String, patches: Array) -> void:
 	elif state != mark.state: patches.append(_patch(mark.body, mark.close, state))
 
 
-## Releasing one member of a simple written beam splits the surviving runs.
-## Other beam levels, cross-voice beams and beamed rests are left untouched.
-func _split_eighth_beam(notes: Array, index: int) -> Dictionary:
-	var local := []
-	var neighbors := []
+## Only the two adjacent attacks in the same voice can lose a beam edge.
+## Work at each numbered level independently, including 16ths and 32nds.
+static func _split_beams(notes: Array, index: int) -> Dictionary:
 	var selected: Dictionary = notes[index]
-	if not selected.has("beam"): return {"local": local, "neighbors": neighbors}
-	var first := index
-	while first > 0 and notes[first].get("beam", {}).get("state") in ["continue", "end"]: first -= 1
-	var last := index
-	while last + 1 < notes.size() and notes[last].get("beam", {}).get("state") in ["begin", "continue"]: last += 1
-	if first == last: return {}
-	for i in range(first, last + 1):
-		var note: Dictionary = notes[i]
-		var expected := "begin" if i == first else ("end" if i == last else "continue")
-		if not note.simple or note.rest or note.chord or not _same_lane(selected, note) or note.get("beam", {}).get("state") != expected: return {}
-		if i > first and int(notes[i - 1].sibling) + 1 != int(note.sibling): return {}
-		if not is_equal_approx(float(note.get("duration", 0)) / float(note.divisions), 0.5): return {}
-		var mark: Dictionary = note.beam
-		if i == index: local.append(_patch(mark.from, mark.to, ""))
-		else:
-			var start := first if i < index else index + 1
-			var end := index - 1 if i < index else last
-			if start == end: neighbors.append(_patch(mark.from, mark.to, ""))
-			else:
-				var state := "begin" if i == start else ("end" if i == end else "continue")
-				if state != mark.state: neighbors.append(_patch(mark.body, mark.close, state))
-	return {"local": local, "neighbors": neighbors}
+	var result := {"local": [], "neighbors": []}
+	var left := {}
+	var right := {}
+	for mark: Dictionary in selected.get("all_beams", []):
+		result.local.append(_patch(mark.from, mark.to, ""))
+		if mark.state in ["continue", "end"]: left[mark.level] = true
+		if mark.state in ["begin", "continue"]: right[mark.level] = true
+	for side in [-1, 1]:
+		var lost := left if side < 0 else right
+		if lost.is_empty(): continue
+		var i: int = index + side
+		while i >= 0 and i < notes.size():
+			var adjacent: Dictionary = notes[i]
+			if not adjacent.chord and _same_voice(adjacent, selected): break
+			i += side
+		if i < 0 or i >= notes.size(): continue
+		var other: Dictionary = notes[i]
+		var single: String = "begin" if side < 0 else "end"
+		var isolated: bool = lost.has(1) and other.get("primary_beam", {}).get("state") == single
+		for mark: Dictionary in other.get("all_beams", []):
+			if isolated or (lost.has(mark.level) and mark.state == single):
+				result.neighbors.append(_patch(mark.from, mark.to, ""))
+			elif lost.has(mark.level) and mark.state == "continue":
+				result.neighbors.append(_patch(mark.body, mark.close, "end" if side < 0 else "begin"))
+	return result
 
 
 func written_fret_position(note_offset: int, string_index: int, fret: int,
@@ -368,29 +473,31 @@ func written_fret_position(note_offset: int, string_index: int, fret: int,
 	return {"midi": sounding_midi - int(note.transpose), "string": source_string}
 
 
-func insertion(part: String, beat: float, beats: float) -> Dictionary:
+func insertion(part: String, beat: float, beats: float, lane := {}) -> Dictionary:
 	if not is_finite(beat) or beat < 0.0 or not TYPES.has(beats): return {}
 	for bar: Dictionary in _measures:
 		if bar.part != part or beat < float(bar.begin) - EPSILON or beat >= float(bar.end_beat) - EPSILON: continue
-		if not bar.safe: return {}
+		if not bar.cursor_safe or (lane.is_empty() and not bar.safe): return {}
 		var division: int = bar.divisions
 		var position := _whole_units((beat - float(bar.begin)) * division)
 		var duration_units := _whole_units(beats * division)
 		if position < 0 or duration_units <= 0: return {}
 		var capacity := _whole_units((float(bar.end_beat) - float(bar.begin)) * division)
 		if position + duration_units > capacity: return {}
-		var rests := _editable_rests(bar, position, duration_units)
-		if rests.is_empty() and not bar.notes.is_empty(): return {}
-		var rest: Dictionary = rests[0] if not rests.is_empty() else {}
+		var rests := _editable_rests(bar, position, duration_units, lane)
+		if rests.is_empty() and not bar.notes.is_empty():
+			return {} if lane.is_empty() else _chord_landing(bar, position, duration_units, lane)
+		var rest: Dictionary = rests[0] if not rests.is_empty() else lane
 		var prefix: String = rest.get("prefix", bar.prefix)
 		var before := position - int(rest.get("position", 0))
 		var after := (capacity if rests.is_empty() else _rest_units(rests)) - before - duration_units
 		var lead := _rests(before, division, prefix, rest)
 		var tail := _rests(after, division, prefix, rest)
 		if (before > 0 and lead.is_empty()) or (after > 0 and tail.is_empty()): return {}
-		return {"from": rest.get("start", bar.insert), "to": rest.get("end", bar.to),
+		return {"from": bar.insert if rests.is_empty() else rest.start, "to": bar.to if rests.is_empty() else rest.end,
 			"prefix": prefix, "before": str(bar.empty_open) + lead, "after": tail + str(bar.empty_close),
 			"transpose": bar.transpose, "key_fifths": bar.key_fifths, "string_count": bar.string_count,
+			"tuning": bar.tuning,
 			"duration_units": duration_units, "duration": _element(prefix, "duration", str(duration_units)),
 			"voice": _voice_staff(rest, "voice", prefix), "staff": _voice_staff(rest, "staff", prefix),
 			"voice_id": str(rest.get("voice", "1")), "staff_id": str(rest.get("staff", "1")),
@@ -398,10 +505,28 @@ func insertion(part: String, beat: float, beats: float) -> Dictionary:
 	return {}
 
 
-func _editable_rests(bar: Dictionary, position: int, units: int) -> Array[Dictionary]:
+static func _chord_landing(bar: Dictionary, position: int, units: int, lane: Dictionary) -> Dictionary:
+	for note: Dictionary in bar.notes:
+		if note.chord or not note.get("pitched", false) or note.position != position or note.get("duration") != units \
+				or not _same_voice(note, lane): continue
+		var last: int = note.index
+		var occupied := []
+		while true:
+			var member: Dictionary = bar.notes[last]
+			if member.has("string"): occupied.append(int(member.string))
+			if last + 1 >= bar.notes.size() or not bar.notes[last + 1].chord: break
+			last += 1
+		var offset: int = bar.notes[last].end
+		return {"from": offset, "to": offset, "before": "", "after": "", "trailing": [], "prefix": note.prefix,
+			"duration_units": units, "transpose": note.transpose, "key_fifths": bar.key_fifths,
+			"occupied_strings": occupied, "tuning": note.tuning, "string_count": bar.string_count}
+	return {}
+
+
+func _editable_rests(bar: Dictionary, position: int, units: int, lane := {}) -> Array[Dictionary]:
 	var notes: Array = bar.notes
 	for note: Dictionary in notes:
-		if not _plain_rest(note): continue
+		if not _plain_rest(note) or (not lane.is_empty() and not _same_voice(note, lane)): continue
 		var start: int = note.position
 		if position >= start and position < start + int(note.duration):
 			var required := position - start + units
@@ -415,8 +540,12 @@ static func _plain_rest(note: Dictionary) -> bool:
 	return not note.is_empty() and note.rest and note.simple and note.has("duration")
 
 
+static func _same_voice(a: Dictionary, b: Dictionary) -> bool:
+	return a.get("voice", "1") == b.get("voice", "1") and a.get("staff", "1") == b.get("staff", "1")
+
+
 static func _same_lane(a: Dictionary, b: Dictionary) -> bool:
-	return a.get("voice", "1") == b.get("voice", "1") and a.get("staff", "1") == b.get("staff", "1") and a.divisions == b.divisions
+	return _same_voice(a, b) and a.divisions == b.divisions
 
 
 static func _rest_run(notes: Array, first: int, required: int) -> Array[Dictionary]:
@@ -526,6 +655,7 @@ func _begin(node: Dictionary, parent: String, parser: XMLParser) -> void:
 			if location in ["", "right"] and not _bar.has("insert"): _bar.insert = node.start
 		if name == "note":
 			_note = {"start": node.start, "prefix": node.prefix, "sibling": _bar.sibling,
+				"identified": parser.has_attribute("id") or parser.has_attribute("xml:id"),
 				"simple": parser.get_attribute_count() == 0, "chord": false, "rest": false,
 				"divisions": _divisions, "beam_group": _beam_group, "position": roundi(float(_bar.position) * _divisions),
 				"transpose": _transposition, "tuning": _tuning, "dots": [], "rest_elements": []}
@@ -545,7 +675,8 @@ func _begin(node: Dictionary, parent: String, parser: XMLParser) -> void:
 		if name in ["lyric", "play", "listen"] and not _note.has("after_beams"): _note.after_beams = node.start
 		if name == "beam":
 			var numbered := parser.has_attribute("number")
-			node.primary = not numbered or parser.get_named_attribute_value("number") == "1"
+			node.level = int(parser.get_named_attribute_value("number")) if numbered else 1
+			node.primary = node.level == 1
 			_note.simple = (_note.simple and not _note.has("beam") and parser.get_attribute_count() == int(numbered)
 				and (not numbered or parser.get_named_attribute_value("number") == "1"))
 		if name in ["rest", "chord"]: _note[name] = true
@@ -646,6 +777,11 @@ func _end(node: Dictionary, parent: String, close: int, empty: bool) -> void:
 		_bar.furthest = maxf(float(_bar.furthest), float(_bar.position))
 	elif parent == "note":
 		_store_field(node, close, empty, value)
+	elif parent == "time-modification" and name in ["actual-notes", "normal-notes"] and not _note.is_empty():
+		_note[name] = int(value)
+	elif parent == "notations" and name == "tuplet" and not _note.is_empty():
+		if not _note.has("tuplets"): _note.tuplets = []
+		_note.tuplets.append(Vector2i(node.start, close if empty else _tag_end(close)))
 	elif parent == "notations" and name == "other-notation" and not _note.is_empty():
 		if value.begins_with("gugu-groove-shared-beam:"): _note.shared_beam = true
 		if node.get("isolation_marker", false) and value == ISOLATED_EIGHTH:
@@ -731,13 +867,20 @@ func _store_field(node: Dictionary, close: int, empty: bool, value: String) -> v
 			_note.written_type = value
 			_note.type_span = Vector2i(node.start, _tag_end(close))
 			_note.type_body = Vector2i(body, close)
+		"time-modification":
+			if not empty: _note.time_span = Vector2i(node.start, _tag_end(close))
 		"notations":
 			if not empty: _note.notation_end = close
+			if _note.rest:
+				if not _note.has("notations"): _note.notations = []
+				_note.notations.append(Vector2i(node.start, close if empty else _tag_end(close)))
 		"dot": _note.dots.append(Vector2i(node.start, close if empty else _tag_end(close)))
 		"beam":
 			_note.simple = _note.simple and not empty and value in ["begin", "continue", "end"]
-			_note.beam = {"state": value, "from": node.start, "to": close if empty else _tag_end(close),
+			_note.beam = {"level": node.level, "state": value, "from": node.start, "to": close if empty else _tag_end(close),
 				"body": _tag_end(node.start), "close": close}
+			if not _note.has("all_beams"): _note.all_beams = []
+			_note.all_beams.append(_note.beam)
 			if node.get("primary", false):
 				_note.beam_ambiguous = _note.has("primary_beam") or empty or value not in ["begin", "continue", "end"]
 				_note.primary_beam = _note.beam
@@ -785,6 +928,7 @@ func _finish_measure(node: Dictionary, close: int, empty: bool) -> void:
 	_bar.transpose = _transposition
 	_bar.key_fifths = _key_fifths
 	_bar.string_count = _string_count(_tuning)
+	_bar.tuning = _tuning
 	if empty:
 		_bar.insert = close - 2
 		_bar.to = close

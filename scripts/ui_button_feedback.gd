@@ -40,6 +40,13 @@ class MultilineCaption extends Control:
 		var font := button.get_theme_font("font")
 		var color := button.get_theme_color("font_disabled_color" if button.disabled else "font_color")
 		var lines: Array = get_parent().caption_layout()
+		if button.has_meta("library_marked") and not lines.is_empty():
+			var room := button.get_theme_font_size("font_size") * 1.15
+			for line: Dictionary in lines: line.width = maxf(0, line.width - room)
+			var center := Vector2(lines[0].origin.x + lines[0].width + room * 0.55, size.y * 0.5)
+			var tick := PackedVector2Array([center + Vector2(-0.29, 0.0) * room,
+				center + Vector2(-0.09, 0.2) * room, center + Vector2(0.29, -0.23) * room])
+			draw_polyline(tick, color, maxf(2.0, room * 0.1), true)
 		for index in lines.size():
 			var line: Dictionary = lines[index]
 			var query := str(button.get_meta("library_search_query", "")) if index == 0 else ""
@@ -177,7 +184,7 @@ func configure(normal: StyleBox, hover: StyleBox, disabled: StyleBox, safe_left 
 
 func _process(delta: float) -> void:
 	var button := get_parent() as Button
-	var active := UISelection.is_selected(button) or _is_pressed(button)
+	var active := UISelection.is_selected(button) or _is_pressed(button) or button.has_meta("library_marked")
 	_progress = move_toward(_progress, 1.0 if active else 0.0, delta / FADE_SECONDS)
 	_update_layers()
 

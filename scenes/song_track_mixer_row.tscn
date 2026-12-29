@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/mixer_fader.gd" id="1_fader"]
+
 [node name="TrackMixerRow" type="VBoxContainer"]
 offset_right = 420.0
 offset_bottom = 34.0
@@ -21,6 +23,7 @@ size_flags_horizontal = 1
 text = "吉他"
 button_pressed = true
 clip_text = true
+text_overrun_behavior = 3
 metadata/layout_owned_width = true
 
 [node name="Instrument" type="Label" parent="Track"]
@@ -39,25 +42,27 @@ metadata/ui_color_role = "muted"
 
 [node name="Controls" type="HBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 12
 
 [node name="Volume" type="HSlider" parent="Controls"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(100, 0)
+custom_minimum_size = Vector2(82, 26)
 size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 100.0
-step = 0.1
+step = 0.01
 editable = false
-value = 0.0
+value = 75.0
+script = ExtResource("1_fader")
 
 [node name="Value" type="Label" parent="Controls"]
 metadata/font_role = "caption"
 theme_override_font_sizes/font_size = 20
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(68, 0)
+custom_minimum_size = Vector2(88, 0)
 size_flags_horizontal = 0
-text = "—"
+mouse_filter = 0
+clip_text = true
 horizontal_alignment = 2

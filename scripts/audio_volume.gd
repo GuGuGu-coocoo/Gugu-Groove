@@ -1,10 +1,11 @@
 class_name GuitarAudioVolume
 extends RefCounted
-## Faders share a software peak ceiling; device/system volume is unchanged.
+## Track faders store linear gain relative to the authored mix.
 const PEAK_CEILING := 0.841395141645195 # -1.5 dBFS, the backing bus ceiling.
 const PCM16_SCALE := 32768.0
 const PCM16_ENCODE_SCALE := 32767.0
-const DEFAULT_BACKING_PERCENT := 50.0
+const UNITY_POSITION := 75.0
+const BOOST_GAIN := 1.9952623149688795 # +6 dB
 
 
 static func pcm16_peak(data: PackedByteArray) -> float:
@@ -44,25 +45,29 @@ static func prepared_peak(track: Dictionary) -> float:
 
 
 static func max_gain(track: Dictionary) -> float:
+	# Old low-level stems could have saved boosts above the new +6 dB range.
 	var peak := prepared_peak(track)
-	if peak < 0: return 1.0
-	if peak == 0: return 0.0
-	# Keep the original prepared mix at gain 1, including its limiter headroom.
-	return maxf(1.0, maximum_gain(peak))
+	return 0.0 if peak == 0.0 else maxf(BOOST_GAIN, maximum_gain(peak))
 
 
 static func clamp_gain(track: Dictionary, gain: float) -> float:
-	return clampf(gain, 0.0, max_gain(track)) if is_finite(gain) else 0.0
-
-
-static func percent_for_gain(track: Dictionary, gain: float) -> float:
-	var maximum := max_gain(track)
-	return clamp_gain(track, gain) / maximum * 100.0 if maximum > 0 else 0.0
-
-
-static func gain_for_percent(track: Dictionary, percent: float) -> float:
-	return clampf(percent, 0.0, 100.0) * 0.01 * max_gain(track) if is_finite(percent) else 0.0
+	if not is_finite(gain) or gain <= 0.0: return 0.0
+	# Until PCM arrives we cannot infer a ceiling for a saved legacy gain.
+	return gain if prepared_peak(track) < 0 else minf(gain, max_gain(track))
 
 
 static func default_backing_gain(track: Dictionary) -> float:
-	return gain_for_percent(track, DEFAULT_BACKING_PERCENT)
+	return 0.0 if prepared_peak(track) == 0.0 else 1.0
+
+
+## Quadratic taper below unity, then equal dB per unit of travel above it.
+static func gain_for_fader(position: float, ceiling := BOOST_GAIN) -> float:
+	if not is_finite(position) or position <= 0.0 or ceiling <= 0.0: return 0.0
+	if position <= UNITY_POSITION: return (position / UNITY_POSITION) ** 2
+	return pow(ceiling, inverse_lerp(UNITY_POSITION, 100.0, minf(position, 100.0)))
+
+
+static func fader_for_gain(gain: float, ceiling := BOOST_GAIN) -> float:
+	if not is_finite(gain) or gain <= 0.0 or ceiling <= 0.0: return 0.0
+	if gain <= 1.0: return sqrt(gain) * UNITY_POSITION
+	return lerpf(UNITY_POSITION, 100.0, minf(log(gain) / log(ceiling), 1.0))

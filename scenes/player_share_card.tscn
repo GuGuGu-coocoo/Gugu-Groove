@@ -1,0 +1,166 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player_share_card.gd" id="card"]
+[ext_resource type="PackedScene" path="res://scenes/player_share_metrics.tscn" id="metrics"]
+[ext_resource type="PackedScene" path="res://scenes/player_share_portrait.tscn" id="portrait"]
+
+[node name="ShareCard" type="Control"]
+offset_right = 1440.0
+offset_bottom = 1080.0
+auto_translate_mode = 2
+script = ExtResource("card")
+
+[node name="Paper" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.075, 0.045, 0.033, 1)
+show_behind_parent = true
+
+[node name="Overview" type="Control" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="CareerPortrait" parent="Overview" instance=ExtResource("portrait")]
+unique_name_in_owner = true
+offset_left = 570.0
+offset_top = 146.0
+offset_right = 870.0
+offset_bottom = 446.0
+
+[node name="CareerName" type="Label" parent="Overview"]
+unique_name_in_owner = true
+offset_left = 100.0
+offset_top = 506.0
+offset_right = 1340.0
+offset_bottom = 642.0
+theme_override_font_sizes/font_size = 78
+text = "玩家 1"
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="CareerMetrics" parent="Overview" instance=ExtResource("metrics")]
+unique_name_in_owner = true
+offset_left = 91.0
+offset_top = 735.0
+offset_right = 1349.0
+offset_bottom = 935.0
+
+[node name="Fourth" parent="Overview/CareerMetrics" index="3"]
+visible = true
+
+[node name="Music" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="SongPortrait" parent="Music" instance=ExtResource("portrait")]
+unique_name_in_owner = true
+offset_left = 131.0
+offset_top = 103.0
+offset_right = 431.0
+offset_bottom = 403.0
+scale = Vector2(0.46, 0.46)
+
+[node name="Player" type="Label" parent="Music"]
+unique_name_in_owner = true
+offset_left = 312.0
+offset_top = 109.0
+offset_right = 878.0
+offset_bottom = 193.0
+theme_override_font_sizes/font_size = 58
+text = "玩家 1"
+vertical_alignment = 1
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Context" type="Label" parent="Music"]
+unique_name_in_owner = true
+offset_left = 315.0
+offset_top = 193.0
+offset_right = 1310.0
+offset_bottom = 247.0
+theme_override_font_sizes/font_size = 38
+text = "普通演奏"
+vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Date" type="Label" parent="Music"]
+unique_name_in_owner = true
+offset_left = 889.0
+offset_top = 114.0
+offset_right = 1310.0
+offset_bottom = 191.0
+theme_override_font_sizes/font_size = 38
+text = "2026/12/12 19:20"
+horizontal_alignment = 2
+vertical_alignment = 1
+clip_text = true
+
+[node name="Song" type="Label" parent="Music"]
+unique_name_in_owner = true
+offset_left = 126.0
+offset_top = 300.0
+offset_right = 1314.0
+offset_bottom = 428.0
+theme_override_font_sizes/font_size = 74
+text = "空弦练习"
+vertical_alignment = 1
+autowrap_mode = 3
+max_lines_visible = 2
+text_overrun_behavior = 3
+clip_text = true
+
+[node name="Author" type="Label" parent="Music"]
+unique_name_in_owner = true
+offset_left = 130.0
+offset_top = 428.0
+offset_right = 714.0
+offset_bottom = 520.0
+theme_override_font_sizes/font_size = 44
+text = "Gugu Groove"
+vertical_alignment = 1
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Part" type="Label" parent="Music"]
+unique_name_in_owner = true
+offset_left = 746.0
+offset_top = 428.0
+offset_right = 1310.0
+offset_bottom = 520.0
+theme_override_font_sizes/font_size = 44
+text = "主奏吉他"
+horizontal_alignment = 2
+vertical_alignment = 1
+autowrap_mode = 3
+max_lines_visible = 2
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="TrackMetrics" parent="Music" instance=ExtResource("metrics")]
+unique_name_in_owner = true
+offset_left = 120.0
+offset_top = 519.0
+offset_right = 1320.0
+offset_bottom = 719.0
+
+[node name="Conditions" parent="Music" instance=ExtResource("metrics")]
+unique_name_in_owner = true
+offset_left = 120.0
+offset_top = 773.0
+offset_right = 1320.0
+offset_bottom = 973.0
+
+[editable path="Overview/CareerMetrics"]

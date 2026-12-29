@@ -27,12 +27,26 @@ typedef struct {
     float probability;
     double origin0, origin1, pcm_available_host_seconds, deadline_host_seconds;
     uint64_t joint_pitch_mask; /* set bit 0 = MIDI 35, common measured attack */
+    bool presence_snapshot; /* current set, including silence; never an attack */
+    bool stream_expert;
+    uint8_t corroborated_midi; /* PWP2 only. Verified member of the current set, 0 if absent. */
+    uint8_t wave_midi; /* Native suffix prediction, never an additional voice. */
+    bool wave_repeat; /* Two complete post-attack cycles agree. */
+    int32_t wave_pick;
+    int32_t rival_inside; /* nonzero: mask describes competitors, never played notes */
     int32_t roll_count;
     PolyphonicRollVoice roll_voices[POLYPHONIC_ROLL_VOICE_LIMIT];
 } PolyphonicWitnessEvent;
 
 // Indexed access keeps the event's fixed C array convenient for Swift.
 PolyphonicRollVoice polyphonic_witness_roll_voice(const PolyphonicWitnessEvent *event, size_t index);
+
+// Diagnostic counters for one receiver lifetime, read only on its owner thread.
+// No raw audio, socket address, stream token or interpretation as a game hit.
+typedef struct {
+    uint64_t open_frames, sent_frames, replies, snapshots;
+} PolyphonicWitnessStats;
+PolyphonicWitnessStats polyphonic_witness_stats(const PolyphonicWitness *witness);
 
 // Ownership stays on one capture consumer. No hardware callback owns this socket.
 // Unsupported rates, a disabled port or socket setup errors return NULL.

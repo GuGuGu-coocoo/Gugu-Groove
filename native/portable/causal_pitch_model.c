@@ -1,6 +1,7 @@
 // Native implementation of the reviewed MIT JIT-MPE S causal head-0 graph.
 // Weight provenance and attribution are retained beside the generated artifact.
 #include "causal_pitch_model.h"
+#include "vector_dispatch.h"
 #include "causal_pitch_weights.h"
 #include "causal_onset_weights.h"
 #include <math.h>
@@ -10,17 +11,19 @@
 #include <Accelerate/Accelerate.h>
 #endif
 
-enum { BANDS = 300, CHANNELS = 24, NOTES = 88, WIDTH = 64 };
+enum { BANDS = 300, CHANNELS = 24, NOTES = 88, WIDTH = 64, LAYERS = 8, ROWS = 2 * LAYERS + 1 };
 struct CausalPitchModel {
-    float cache[8][2][CHANNELS * BANDS];
+    // Two complete history frames plus one working row. After the temporal
+    // convolution, its oldest input can hold the next layer's output.
+    float rows[ROWS][CHANNELS * BANDS];
     float hidden[NOTES][WIDTH];
-    float input[CHANNELS * BANDS], output[CHANNELS * BANDS], depth[CHANNELS * BANDS];
+    float depth[CHANNELS * BANDS];
     float gathered[NOTES][WIDTH], rank[NOTES][16];
     float encoded[NOTES][WIDTH];
 #if defined(__APPLE__) && !defined(GUGU_PORTABLE_DSP)
     float input_gates[NOTES][3 * WIDTH], hidden_gates[NOTES][3 * WIDTH];
 #endif
-    unsigned oldest_cache;
+    unsigned cursor;
 };
 
 static float sigmoid(float x) { return 1.0f / (1.0f + expf(-x)); }
@@ -35,10 +38,11 @@ void causal_pitch_model_destroy(CausalPitchModel *m) { free(m); }
 void causal_pitch_model_reset(CausalPitchModel *m) { if (m) memset(m, 0, sizeof(*m)); }
 const char *causal_pitch_model_version(void) { return "jit-mpe-S-s3-native-head0-v1"; }
 
-void causal_pitch_model_step(CausalPitchModel *m, const float features[600], float logits[88]) {
+GG_INLINE void model_step(CausalPitchModel *m, const float features[600], float logits[88]) {
     if (!m || !features || !logits) return;
+    float *current = m->rows[m->cursor];
     for (int i = 0; i < 600; ++i)
-        m->input[i] = (features[i] - cmp_encoder_affine_mean[i]) / cmp_encoder_affine_std[i];
+        current[i] = (features[i] - cmp_encoder_affine_mean[i]) / cmp_encoder_affine_std[i];
     const float *depth_weights[] = {NULL, cmp_encoder_layers_1_dw_weight, cmp_encoder_layers_2_dw_weight,
         cmp_encoder_layers_3_dw_weight, cmp_encoder_layers_4_dw_weight, cmp_encoder_layers_5_dw_weight,
         cmp_encoder_layers_6_dw_weight, cmp_encoder_layers_7_dw_weight};
@@ -51,11 +55,12 @@ void causal_pitch_model_step(CausalPitchModel *m, const float features[600], flo
     const float *point_bias[] = {NULL, cmp_encoder_layers_1_pw_bias, cmp_encoder_layers_2_pw_bias,
         cmp_encoder_layers_3_pw_bias, cmp_encoder_layers_4_pw_bias, cmp_encoder_layers_5_pw_bias,
         cmp_encoder_layers_6_pw_bias, cmp_encoder_layers_7_pw_bias};
-    unsigned oldest_cache = m->oldest_cache, newest_cache = oldest_cache ^ 1u;
-    for (int layer = 0; layer < 8; ++layer) {
+    for (int layer = 0; layer < LAYERS; ++layer) {
         int inputs = layer ? CHANNELS : 2;
         int dilation = layer < 2 ? 1 : 1 << (layer - 1);
-        const float *past[] = {m->cache[layer][oldest_cache], m->cache[layer][newest_cache], m->input};
+        unsigned oldest = (m->cursor + 1) % ROWS; // cursor - 2 * LAYERS
+        float *next = m->rows[oldest];
+        const float *past[] = {next, m->rows[(m->cursor + ROWS - LAYERS) % ROWS], current};
         for (int channel = 0; channel < CHANNELS; ++channel) {
             float *depth = m->depth + channel * BANDS;
             for (int band = 0; band < BANDS; ++band)
@@ -68,30 +73,29 @@ void causal_pitch_model_step(CausalPitchModel *m, const float features[600], flo
                                            : ((channel * 2 + input) * 3 + time) * 7 + tap;
                         float scale = layer ? depth_weights[layer][weight] : cmp_encoder_layers_0_weight[weight];
                         const float *values = past[time] + input * BANDS;
+                        GG_WIDE_LOOP
                         for (int band = first; band < last; ++band) depth[band] += values[band + shift] * scale;
                 }
             }
         }
         for (int channel = 0; channel < CHANNELS; ++channel) {
-            float *output = m->output + channel * BANDS;
+            float *output = next + channel * BANDS;
             if (layer) {
                 for (int band = 0; band < BANDS; ++band) output[band] = point_bias[layer][channel];
                 for (int input = 0; input < CHANNELS; ++input) {
                     float scale = point_weights[layer][channel * CHANNELS + input];
                     const float *values = m->depth + input * BANDS;
+                    GG_WIDE_LOOP
                     for (int band = 0; band < BANDS; ++band) output[band] += scale * values[band];
                 }
-            } else {
-                memcpy(output, m->depth + channel * BANDS, BANDS * sizeof(float));
             }
+            const float *values = layer ? output : m->depth + channel * BANDS;
             for (int band = 0; band < BANDS; ++band)
-                output[band] = fmaxf(0, output[band]) + (layer ? m->input[channel * BANDS + band] : 0);
+                output[band] = fmaxf(0, values[band]) + (layer ? current[channel * BANDS + band] : 0);
         }
-        // This layer has finished reading both history rows. Reuse the oldest slot.
-        memcpy(m->cache[layer][oldest_cache], m->input, inputs * BANDS * sizeof(float));
-        memcpy(m->input, m->output, sizeof(m->input));
+        current = next;
+        m->cursor = oldest;
     }
-    m->oldest_cache = newest_cache;
     for (int note = 0; note < NOTES; ++note) {
         float *gather = m->gathered[note];
         for (int feature = 0; feature < WIDTH; ++feature)
@@ -100,8 +104,9 @@ void causal_pitch_model_step(CausalPitchModel *m, const float features[600], flo
             int band = cmp_harmonic_bands[harmonic] + 3 * note;
             if (band < 0 || band >= BANDS) continue;
             for (int channel = 0; channel < CHANNELS; ++channel) {
-                float scale = m->input[channel * BANDS + band];
+                float scale = current[channel * BANDS + band];
                 const float *weights = cmp_encoder_gather_weight + (harmonic * CHANNELS + channel) * WIDTH;
+                GG_WIDE_LOOP
                 for (int feature = 0; feature < WIDTH; ++feature) gather[feature] += scale * weights[feature];
             }
         }
@@ -153,6 +158,7 @@ void causal_pitch_model_step(CausalPitchModel *m, const float features[600], flo
         for (int feature = 0; feature < WIDTH; ++feature) {
             const float *input_weights = cmp_gru_weight_ih_l0 + feature * 192;
             const float *hidden_weights = cmp_gru_weight_hh_l0 + feature * 192;
+            GG_WIDE_LOOP
             for (int gate = 0; gate < 192; ++gate) {
                 input_gates[gate] += input_weights[gate] * encoded[feature];
                 hidden_gates[gate] += hidden_weights[gate] * m->hidden[note][feature];
@@ -172,6 +178,22 @@ void causal_pitch_model_step(CausalPitchModel *m, const float features[600], flo
         logits[note] = dot(cmp_presence_weight, m->hidden[note], WIDTH) + cmp_presence_bias[0]
             + cmp_note_presence_bias[note] + cmp_calibration[note];
     }
+}
+
+#ifdef GG_AVX2
+GG_AVX2 static void model_step_avx2(CausalPitchModel *m, const float *features, float *logits) {
+    model_step(m, features, logits);
+}
+#endif
+
+void causal_pitch_model_step(CausalPitchModel *m, const float features[600], float logits[88]) {
+#ifdef GG_AVX2
+    if (gg_has_avx2()) {
+        model_step_avx2(m, features, logits);
+        return;
+    }
+#endif
+    model_step(m, features, logits);
 }
 
 void causal_pitch_model_onset_logits(const CausalPitchModel *model, float logits[88]) {

@@ -104,6 +104,14 @@ if (!patched.includes(legacyBendMarker)) {
         throw Error('ALPHATAB_PLAYBACK_PATCH_MISMATCH: expected the pinned alphaTab 1.8.4 binary note bend');
     patched = patched.replace(before, after);
 }
+// Accept a pre-parsed MusicXML document without bypassing the importer’s
+// score consolidation, finish and repeat handling (private in 1.8.4).
+if (!patched.includes('readScoreFromDom(dom)')) {
+    const before = '\t\tthis._score = new Score();\n\t\tthis._score.stylesheet.hideDynamics = true;\n\t\tthis._parseDom(dom);';
+    if (patched.split(before).length !== 2)
+        throw Error('ALPHATAB_MUSICXML_PATCH_MISMATCH: expected the pinned alphaTab 1.8.4 reader');
+    patched = patched.replace(before, '\t\treturn this.readScoreFromDom(dom);\n\t}\n\treadScoreFromDom(dom) {\n' + before);
+}
 if (patched !== original) {
     // Import workers can start independently; publish the complete module in one rename.
     const temporary = `${core}.${process.pid}.tmp`;

@@ -69,7 +69,7 @@ static func split(input: PackedByteArray) -> Dictionary:
 			if not ledger is Dictionary: return result
 			result["track_ledger"] = ledger
 			at += 4 + size
-		var changes := _read_structural(input, at, end, total)
+		var changes := _read_structural(input, at, end, total, {"id": id, "track_ledger": result.get("track_ledger")})
 		if changes.is_empty(): return result
 		result.merge(changes)
 		result["id"] = id
@@ -88,7 +88,7 @@ static func split(input: PackedByteArray) -> Dictionary:
 	return result
 
 
-static func _read_structural(input: PackedByteArray, at: int, end: int, total: int) -> Dictionary:
+static func _read_structural(input: PackedByteArray, at: int, end: int, total: int, metadata: Dictionary) -> Dictionary:
 	if end - at < 8 or (end - at - 8) % NOTE_ENTRY_V2 != 0: return {}
 	var baseline_total := _read_be(input, at, 4)
 	var removed := _read_be(input, at + 4, 4)
@@ -108,7 +108,7 @@ static func _read_structural(input: PackedByteArray, at: int, end: int, total: i
 		else: return {}
 		at += NOTE_ENTRY_V2
 	if total != baseline_total - removed + added: return {}
-	if not (notes.is_empty() and removed == 0) and not Revision.inherits(notes.size() + removed, baseline_total): return {}
+	if not (notes.is_empty() and removed == 0) and not Revision.valid_history(metadata, notes.size() + removed, baseline_total): return {}
 	return {"total": total, "baseline_total": baseline_total, "removed": removed, "notes": notes}
 
 

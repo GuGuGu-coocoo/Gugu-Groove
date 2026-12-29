@@ -1,46 +1,144 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/score_scroll_preview.gd" id="1_preview"]
+[ext_resource type="Script" path="res://scripts/score_scroll_preview.gd" id="preview"]
+[ext_resource type="Script" path="res://scripts/note_highway.gd" id="highway"]
+[ext_resource type="Script" path="res://scripts/feel_lab.gd" id="timeline"]
+[ext_resource type="PackedScene" path="res://scenes/performance_input.tscn" id="input"]
+[ext_resource type="PackedScene" path="res://scenes/practice_skip.tscn" id="transport"]
+[ext_resource type="PackedScene" path="res://scenes/game_progress.tscn" id="progress"]
+[ext_resource type="Script" path="res://scripts/beat_lights.gd" id="beat"]
 
-[node name="ScoreScrollPreview" type="VBoxContainer"]
-custom_minimum_size = Vector2(360, 0)
+[sub_resource type="Shader" id="Downsample"]
+code = "shader_type canvas_item;
+
+// Average the footprint of thin staff rules and moving stems at preview scale.
+void fragment() {
+	vec2 dx = dFdx(UV) * 0.25;
+	vec2 dy = dFdy(UV) * 0.25;
+	COLOR = (texture(TEXTURE, UV - dx - dy) + texture(TEXTURE, UV + dx - dy)
+	       + texture(TEXTURE, UV - dx + dy) + texture(TEXTURE, UV + dx + dy)) * 0.25;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="Miniature"]
+shader = SubResource("Downsample")
+
+[node name="ScoreScrollPreview" type="TextureRect"]
+material = SubResource("Miniature")
+custom_minimum_size = Vector2(310, 230)
+offset_right = 800.0
+offset_bottom = 450.0
 size_flags_horizontal = 3
 mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+script = ExtResource("preview")
+
+[node name="Timeline" type="Node" parent="."]
+process_mode = 4
+script = ExtResource("timeline")
+
+[node name="Canvas" type="SubViewport" parent="."]
+disable_3d = true
+gui_disable_input = true
+size = Vector2i(1400, 875)
+render_target_update_mode = 0
+
+[node name="Stage" type="ColorRect" parent="Canvas"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.09, 0.06, 0.06, 1)
+mouse_filter = 2
+
+[node name="Backdrop" type="TextureRect" parent="Canvas"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+expand_mode = 1
+stretch_mode = 6
+mouse_filter = 2
+
+[node name="Input" parent="Canvas" instance=ExtResource("input")]
+
+[node name="Highway" type="Control" parent="Canvas"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 32.0
+offset_top = 98.0
+offset_right = -32.0
+offset_bottom = -70.0
+mouse_filter = 2
+script = ExtResource("highway")
+
+[node name="Hud" type="HBoxContainer" parent="Canvas"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 18.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="Score" type="Label" parent="Canvas/Hud"]
+layout_mode = 2
+custom_minimum_size = Vector2(220, 0)
+theme_override_font_sizes/font_size = 30
+text = "0"
+horizontal_alignment = 2
+auto_translate_mode = 2
+
+[node name="Lamps" type="Control" parent="Canvas/Hud"]
+layout_mode = 2
+script = ExtResource("beat")
+
+[node name="Combo" type="Label" parent="Canvas/Hud"]
+layout_mode = 2
+custom_minimum_size = Vector2(220, 0)
+theme_override_font_sizes/font_size = 30
+text = "0"
+auto_translate_mode = 2
+
+[node name="Progress" parent="Canvas" instance=ExtResource("progress")]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -240.0
+offset_top = 76.0
+offset_right = 240.0
+offset_bottom = 94.0
+mouse_filter = 2
+
+[node name="Transport" parent="Canvas" instance=ExtResource("transport")]
+
+[node name="Footer" type="HBoxContainer" parent="Canvas"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_right = -36.0
+offset_bottom = -30.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
 theme_override_constants/separation = 12
-script = ExtResource("1_preview")
 
-[node name="Fixed" type="VBoxContainer" parent="."]
+[node name="Record" type="CheckBox" parent="Canvas/Footer"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+focus_mode = 0
+theme_type_variation = &"MonitorCheckBox"
+text = "录制本次音频"
+auto_translate_mode = 2
+metadata/i18n_text = {"source": "recording.once", "values": null}
 
-[node name="Title" type="Label" parent="Fixed"]
-layout_mode = 2
-text = "固定速度"
-metadata/font_role = "caption"
-metadata/i18n_text = {"source": "固定速度", "values": null}
-
-[node name="FixedHighway" type="Control" parent="Fixed"]
-unique_name_in_owner = true
-clip_contents = true
-custom_minimum_size = Vector2(0, 88)
+[node name="Monitor" type="CheckBox" parent="Canvas/Footer"]
 layout_mode = 2
 mouse_filter = 2
-
-[node name="Adaptive" type="VBoxContainer" parent="."]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="Title" type="Label" parent="Adaptive"]
-layout_mode = 2
-text = "自适应缩放"
-metadata/font_role = "caption"
-metadata/i18n_text = {"source": "自适应缩放", "values": null}
-
-[node name="AdaptiveHighway" type="Control" parent="Adaptive"]
-unique_name_in_owner = true
-clip_contents = true
-custom_minimum_size = Vector2(0, 88)
-layout_mode = 2
-mouse_filter = 2
+focus_mode = 0
+theme_type_variation = &"MonitorCheckBox"
+button_pressed = true
+text = "吉他声音"
+auto_translate_mode = 2
+metadata/i18n_text = {"source": "吉他声音", "values": null}

@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/bpm_spin_box.gd" id="bpm_field"]
 [ext_resource type="PackedScene" path="res://scenes/lab_side_tab.tscn" id="side_tab"]
 [ext_resource type="Script" path="res://scripts/song_detail_layout.gd" id="layout"]
+[ext_resource type="PackedScene" path="res://scenes/scale_key_row.tscn" id="scale_key"]
 
 [sub_resource type="ButtonGroup" id="score_tab_group"]
 
@@ -155,6 +156,10 @@ text = "恢复默认 BPM"
 metadata/compact_shortcut_padding = true
 metadata/menu_string = 1
 
+[node name="ScaleKeyRow" parent="Panel/LeftLayout/Body/Info" instance=ExtResource("scale_key")]
+unique_name_in_owner = true
+layout_mode = 2
+
 [node name="PracticeControls" parent="Panel/LeftLayout/Body/Info" instance=ExtResource("practice")]
 unique_name_in_owner = true
 layout_mode = 2
@@ -171,20 +176,9 @@ script = ExtResource("readout")
 reserved_lines = 2
 metadata/ui_color_role = "muted"
 
-[node name="RecordSong" type="CheckBox" parent="Panel/LeftLayout/Body"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 0
-theme_type_variation = &"MonitorCheckBox"
-text = "recording.once"
-auto_translate_mode = 2
-metadata/font_role = "caption"
-metadata/layout_owned_height = true
-metadata/i18n_text = {"source": "recording.once", "values": null}
-
 [node name="StartRow" type="HBoxContainer" parent="Panel/LeftLayout/Body"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 20
 
 [node name="Start" type="Button" parent="Panel/LeftLayout/Body/StartRow"]
 metadata/font_role = "button"
@@ -195,6 +189,35 @@ custom_minimum_size = Vector2(0, 64)
 size_flags_horizontal = 0
 text = "开始跟弹"
 metadata/menu_string = 3
+
+[node name="SongAudio" type="VBoxContainer" parent="Panel/LeftLayout/Body/StartRow"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="RecordSong" type="CheckBox" parent="Panel/LeftLayout/Body/StartRow/SongAudio"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"MonitorCheckBox"
+text = "录制本次音频"
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/i18n_text = {"source": "recording.once", "values": null}
+
+[node name="GuitarSound" type="CheckBox" parent="Panel/LeftLayout/Body/StartRow/SongAudio"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"MonitorCheckBox"
+button_pressed = true
+text = "吉他声音"
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+metadata/layout_owned_height = true
+metadata/i18n_text = {"source": "吉他声音", "values": null}
 
 [node name="BackingPanel" type="PanelContainer" parent="."]
 layout_mode = 2

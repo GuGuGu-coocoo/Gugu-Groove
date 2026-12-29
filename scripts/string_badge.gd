@@ -50,7 +50,7 @@ func show_on_button(string_number: int, style: String, on_home_menu: bool) -> vo
 	set_number(string_number)
 	show()
 	var button := get_parent() as Button
-	var reserve_icon: bool = home_style and style != "vinyl" and not _uses_ticket_shape(button) \
+	var reserve_icon: bool = home_style and style not in ["vinyl", "staff"] and not _uses_ticket_shape(button) \
 		and not button.get_parent().uses_rehearsal_layout()
 	if reserve_icon and _caption_spacer == null:
 		var image := Image.create(80, 44, false, Image.FORMAT_RGBA8)
@@ -89,7 +89,7 @@ func position_in_button() -> void:
 		var reference_scale: float = menu.reference_scale()
 		diameter = 72.0 * 0.616 * reference_scale + 2.0
 		center_y = menu.content_center_y(button)
-		if _button_style == "vinyl": left = 36.0 - diameter * 0.5
+		if _button_style == "vinyl": left = 36.0 * reference_scale - diameter * 0.5
 		if _button_style == "staff": left = 33.0 * reference_scale - diameter * 0.5
 	custom_minimum_size = Vector2(diameter, diameter)
 	size = custom_minimum_size

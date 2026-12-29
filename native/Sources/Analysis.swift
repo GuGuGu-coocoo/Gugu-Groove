@@ -83,10 +83,16 @@ final class SignalAnalyzer {
     var noiseGate: NoiseGate
     var gateDB: Double { noiseGate.effectiveDB }
     var chordsEnabled: Bool
+    private static let silentSpectrum = [Double](repeating: 0, count: Int(PROBE_INPUT_BANDS))
+    private var inputBins = [Int32](repeating: 0, count: Int(PROBE_LINE_CAPACITY))
+    private let lineSpectrum = probe_line_create()
+    var inputBinsEnabled = false
+    var inputWaveformEnabled = false
+    var inputDisplayEnabled = false
     var extendedGuitarEnabled: Bool
     // Read once per analyzer, outside the audio/analysis hot path.
-    let protectedRefitEnabled = ProcessInfo.processInfo.environment["GUGU_GROOVE_PROTECTED_REFIT"] != "0"
-    let earlyPolyConfirmEnabled = ProcessInfo.processInfo.environment["GUGU_GROOVE_EARLY_POLY_CONFIRM"] != "0"
+    let protectedRefitEnabled = true
+    let earlyPolyConfirmEnabled = true
     var midiMinimum: Int { extendedGuitarEnabled ? 24 : 40 }
     var candidateCount: Int { extendedGuitarEnabled ? 77 : 49 }
     func containsPolyMIDI(_ midi: Int) -> Bool { midi >= midiMinimum && midi < midiMinimum + candidateCount }
@@ -124,6 +130,8 @@ final class SignalAnalyzer {
     var onPitch: (([String: Any]) -> Void)?
     var fastPoly: ProbePoly = ProbePoly()
     var fastObservedHost = 0.0, fastSourceEndFrame = 0
+    var slidePairSpan = 0
+    private var currentSlidePair: ProbeSlidePair?
     var fastLevels = [Double](repeating: -120, count: 49)
     var attackBaseline = [Double](repeating: -120, count: 49)
     var foregroundMIDI = -1, foregroundFrames = 0, previousForeground = -1
@@ -176,6 +184,9 @@ final class SignalAnalyzer {
     private var lastLegatoCaptureFrame: UInt64?
     private let phaseLegato: OpaquePointer?
     var phaseLegatoWitnessEnabled: Bool { phaseLegato != nil }
+    private var bendPair: OpaquePointer?
+    private var bendPairRevision: Int32 = 0
+    private(set) var bendPairArmed = false
     private struct LowLegatoFrame {
         let begin: Double
         let end: Double
@@ -200,6 +211,8 @@ final class SignalAnalyzer {
     var stableSupportFrames = [Int](repeating: 0, count: 49)
     var outputReliability = GGVoiceReliability()
     var outputSuppressedMIDIs: Set<Int> = []
+    private var vibration = GGVibrationState()
+    private let verifyVibration = true
     static let emptyModelRefinement: [String: Any] = ["applied": false, "coverage_used": false, "coverage_method": "none", "raw_fit": 0.0, "fit": -1.0, "raw_coverage": -1.0, "coverage": -1.0, "source_host_seconds": 0.0, "window_ms": 0.0, "prior_midis": [Int](), "veto_midi": -1]
     var modelRefinement = SignalAnalyzer.emptyModelRefinement
 
@@ -268,7 +281,9 @@ final class SignalAnalyzer {
         guitar_attack_bank_destroy(guitarBank)
         low_legato_stream_destroy(lowLegatoStream)
         phase_harmonic_destroy(phaseLegato)
+        bend_pair_destroy(bendPair)
         causal_pitch_tracker_destroy(causalModel)
+        probe_line_destroy(lineSpectrum)
         probe_dsp_destroy(pitchDSP)
         if let dsp = tuningDSP { probe_dsp_destroy(dsp) }
         for dsp in attackDSPs { probe_dsp_destroy(dsp) }
@@ -541,6 +556,75 @@ final class SignalAnalyzer {
                 "votes": Int(observation.fit.votes), "margin": observation.fit.margin,
                 "onset": onsetID, "epoch": discontinuities, "origin": attackNotes[0], "frame": observation.end_frame,
                 "start_host": begin, "end_host": end, "span_ms": observation.span_ms, "joint": true]
+    }
+
+    func setBendPair(_ revision: Int32, _ bases: [Int32]) -> Bool {
+        guard revision > bendPairRevision, bases.isEmpty || bases.count == 2 else { return false }
+        if !bases.isEmpty {
+            guard bases[0] < bases[1], bend_pair_supports(bases[0], bases[1]) else { return false }
+            if bendPair == nil, let captureRate = UInt32(exactly: rate) {
+                bendPair = bend_pair_create(captureRate)
+            }
+            guard let bendPair else { return false }
+            bend_pair_target(bendPair, bases[0], bases[1])
+        }
+        bendPairRevision = revision
+        bendPairArmed = !bases.isEmpty
+        bend_pair_interrupt(bendPair, UInt64(total))
+        return true
+    }
+
+    private func bendPairObservation(gateWasOpen: Bool, time: Double, available: Double,
+                                     decision: Double) -> [String: Any]? {
+        guard bendPairArmed, let bendPair else { return nil }
+        let gateOpen = noiseGate.isOpen && !noiseGate.calibrating
+        if gateWasOpen && !gateOpen { bend_pair_interrupt(bendPair, UInt64(total)) }
+        guard gateOpen, onsetID > 0, partialOnsetFrame >= 0, lastDetectedOnset.isFinite, lastDetectedOnset > 0,
+              time > 0, available.isFinite, decision.isFinite,
+              time <= available + 1e-6, available <= decision + 1e-6 else { return nil }
+        var observation = BendPairObservation()
+        let found = ring.withUnsafeBufferPointer { pcm in
+            bend_pair_observe(bendPair, pcm.baseAddress, UInt32(pcm.count), UInt64(total),
+                              UInt64(partialOnsetFrame), Int32(onsetID), &observation)
+        }
+        guard found, observation.end_frame > 0, observation.end_frame <= UInt64(total),
+              UInt64(total) - observation.end_frame < UInt64(ring.count) else { return nil }
+        let end = sampleTimes[Int(observation.end_frame - 1) % ring.count]
+        guard end.isFinite, end >= lastDetectedOnset, end <= time else { return nil }
+        var result: [String: Any] = ["revision": bendPairRevision, "bases": [observation.bases.0, observation.bases.1],
+                "pitches": [observation.pitches.0, observation.pitches.1], "onset_id": onsetID,
+                "sample_host_seconds": end]
+        if observation.linked_count > 0 {
+            if observation.linked_only { result["linked_only"] = true }
+            let count = min(Int(observation.linked_count), Int(BEND_PAIR_EXPLAINED_LIMIT))
+            let midis = withUnsafeBytes(of: observation.linked_midis) {
+                Array($0.bindMemory(to: Int32.self).prefix(count))
+            }
+            result["linked"] = ["prior_onset_id": observation.linked_prior, "prior_base": observation.linked_base,
+                                "explained_midis": midis] as [String: Any]
+        }
+        if observation.moving_sideband > 0 {
+            result["moving_sideband"] = Int(observation.moving_sideband)
+            if observation.moving_octave > 0 { result["moving_octave"] = Int(observation.moving_octave) }
+            if observation.sideband_only { result["sideband_only"] = true }
+        }
+        if observation.quick_rise { result["quick_rise"] = true }
+        if observation.base_attack { result["base_attack"] = true }
+        if observation.paired_octave > 0 { result["paired_octave"] = Int(observation.paired_octave) }
+        if observation.difference_midi > 0 { result["difference_midi"] = Int(observation.difference_midi) }
+        if observation.prior_onset_id > 0 {
+            result["prior_onset_id"] = observation.prior_onset_id
+            result["prior_base"] = observation.prior_base
+            if observation.delayed_lead { result["delayed_lead"] = true }
+            if observation.isolated_split { result["isolated_split"] = true }
+        }
+        if observation.explained_count > 0 {
+            let count = min(Int(observation.explained_count), Int(BEND_PAIR_EXPLAINED_LIMIT))
+            result["explained_midis"] = withUnsafeBytes(of: observation.explained_midis) {
+                Array($0.bindMemory(to: Int32.self).prefix(count))
+            }
+        }
+        return result
     }
 
     // Replay observers share the live sample clock, but own independent evidence.
@@ -873,6 +957,28 @@ final class SignalAnalyzer {
         unfilteredContinuousOutputNotes().filter { !outputSuppressedMIDIs.contains($0["midi"] as! Int) }
     }
 
+    private func projectVibration(_ notes: inout [[String: Any]], midi: Int, stable: Bool) -> Bool {
+        var voices = GGVibrationVoices()
+        if stable { gg_vibration_add(&voices, Int32(midi)) }
+        for note in notes where note["stable"] as? Bool == true {
+            gg_vibration_add(&voices, Int32(note["midi"] as! Int))
+        }
+        let active = verifyVibration && extendedGuitarEnabled && !tuningEnabled && noiseGate.isOpen && !noiseGate.calibrating
+        ring.withUnsafeBufferPointer {
+            gg_vibration_project(&vibration, voices, $0.baseAddress, Int32($0.count), Int32(cursor),
+                                 UInt64(max(0, total - modelEpoch)), Int32(rate), Int32(onsetID), active)
+        }
+        applyVibration(&notes)
+        return stable && !gg_vibration_blocked(&vibration, Int32(midi))
+    }
+
+    private func applyVibration(_ notes: inout [[String: Any]]) {
+        if vibration.withheld.lo == 0 && vibration.withheld.hi == 0 { return }
+        for i in notes.indices where gg_vibration_blocked(&vibration, Int32(notes[i]["midi"] as! Int)) {
+            notes[i]["stable"] = false
+        }
+    }
+
     func causalModelSnapshot(time: Double) -> [String: Any] {
         let available = modelAvailable(time: time)
         return ["available": available, "version": String(cString: causal_pitch_model_version()), "label_offset_ms": 10.0, "rows": modelRows,
@@ -888,6 +994,7 @@ final class SignalAnalyzer {
         guitar_attack_bank_reset(guitarBank); bankEpoch = total; bankFedTotal = total
         resetLowLegato(at: total)
         phase_harmonic_interrupt(phaseLegato, UInt64(total))
+        bend_pair_interrupt(bendPair, UInt64(total))
         lastLegatoCaptureFrame = nil
         lastDetectedOnset = .nan; lastOnsetAvailable = .nan
         causalEpoch = total
@@ -1039,18 +1146,21 @@ final class SignalAnalyzer {
             if lastTime.isFinite && time.isFinite && abs(time - lastTime - samplePeriod) > 0.001 {
                 discontinuities += 1; resetHistory()
             }
-            if lowLegatoWitnessEnabled || phaseLegatoWitnessEnabled {
+            if lowLegatoWitnessEnabled || phaseLegatoWitnessEnabled || bendPairArmed {
                 let position = framePositions?[i]
                 if !sampleIsFinite || !time.isFinite || !available.isFinite || time <= 0 || available + 1e-6 < time {
                     resetLowLegato(at: total + 1)
                     phase_harmonic_interrupt(phaseLegato, UInt64(total + 1))
+                    bend_pair_interrupt(bendPair, UInt64(total + 1))
                 } else if let position, let previous = lastLegatoCaptureFrame, position != previous &+ 1 {
                     resetLowLegato(at: total)
                     phase_harmonic_interrupt(phaseLegato, UInt64(total))
+                    bend_pair_interrupt(bendPair, UInt64(total))
                 } else if lastTime.isFinite && (time <= lastTime ||
                     (position == nil && time - lastTime > 1.5 * samplePeriod)) {
                     resetLowLegato(at: total)
                     phase_harmonic_interrupt(phaseLegato, UInt64(total))
+                    bend_pair_interrupt(bendPair, UInt64(total))
                 }
                 lastLegatoCaptureFrame = position
             }
@@ -1369,6 +1479,7 @@ final class SignalAnalyzer {
     }
 
     func updatePolyphony(time: Double, preferredMIDI: Int, preferredClarity: Double, directAttack: Bool = false) {
+        currentSlidePair = nil
         guard !noiseGate.calibrating && noiseGate.isOpen else {
             gg_voice_reliability_reset(&outputReliability); outputSuppressedMIDIs = []
             pendingAttacks = []
@@ -1393,6 +1504,10 @@ final class SignalAnalyzer {
             probe_poly_frame_begin(fastPolyDSP)
             fastPoly = scratch.withUnsafeBufferPointer { probe_polyphonic(fastPolyDSP, $0.baseAddress!, rate, noiseGate.analysisThresholdDB) }
             fastObservedHost = time.isFinite ? time : 0; fastSourceEndFrame = total
+            if slidePairSpan != 0 {
+                var pair = ProbeSlidePair()
+                if probe_poly_slide_pair(fastPolyDSP, slidePairSpan == 12, &pair) { currentSlidePair = pair }
+            }
             if fastAttack { observePartialCounterevidence(time: time) }
             probe_poly_frame_end(fastPolyDSP)
             fastDSPMilliseconds = (probe_host_seconds() - start) * 1000
@@ -2020,7 +2135,8 @@ final class SignalAnalyzer {
         let outputFractional = outputFrequency > 0 ? 69 + 12 * log2(outputFrequency / 440) : -1
         let outputMIDI = outputFrequency > 0 ? Int(outputFractional.rounded()) : -1
         let outputCents = outputFrequency > 0 ? (outputFractional - Double(outputMIDI)) * 100 : 0
-        let outputNotes = continuousOutputNotes()
+        var outputNotes = continuousOutputNotes()
+        let outputStable = projectVibration(&outputNotes, midi: outputMIDI, stable: validPitchFrames >= 2 || pitchMotion)
         let outputMIDIs = outputNotes.filter { $0["stable"] as? Bool == true }.map { $0["midi"] as! Int }.sorted()
         latest = ["frequency": outputFrequency, "note": outputMIDI >= 0 ? Self.noteName(outputMIDI) : "—", "midi": outputMIDI, "cents": outputCents,
                   "raw_frequency": f, "raw_midi": midi, "raw_cents": cents,
@@ -2035,7 +2151,7 @@ final class SignalAnalyzer {
                   "window_ms": 1000 * Double(actualPitchWindow) / rate, "hop_ms": 1000 * Double(hop) / rate,
                   "analysis_age_ms": time.isFinite ? max(0, (decisionTime - time) * 1000) : -1,
                   "sample_host_seconds": time.isFinite ? time : 0, "available_host_seconds": availableTime.isFinite ? availableTime : 0,
-                  "pitch_after_onset_ms": pitchAfterOnset, "pitch_stable": validPitchFrames >= 2 || pitchMotion,
+                  "pitch_after_onset_ms": pitchAfterOnset, "pitch_stable": outputStable,
                   "onset_method": lastOnsetMethod, "onset_id": onsetID, "recognition_latency_ms": recognitionLatency, "sample_to_recognition_ms": sampleToRecognition,
                   "recognition_host_seconds": recognitionHost, "first_recognition_host_seconds": firstRecognitionHost,
                   "recognition_revision": recognitionRevision, "recognition_final": age >= (extendedGuitarEnabled ? polyphonicAttackHorizon : correctionHorizon),
@@ -2076,6 +2192,14 @@ final class SignalAnalyzer {
         // attack evidence is explicitly excluded from continuous-pitch input.
         emitPendingAttacks(time: time)
         var current = latest
+        if let pair = currentSlidePair, fastSourceEndFrame == total {
+            current["ridge_pair"] = ["midi": [pair.midi.0, pair.midi.1],
+                                     "support": [Int(pair.support.0), Int(pair.support.1)],
+                                     "rival": pair.rival, "rival_midi": pair.rival_midi,
+                                     "phase": pair.phase, "phase_voice": Int(pair.phase_voice),
+                                     "window_ms": fastPoly.window_ms,
+                                     "end_frame": total] as [String: Any]
+        }
         if lowLegatoWitnessEnabled {
             feedLowLegato(gateWasOpen: legatoGateWasOpen)
             current["low_legato_epoch"] = lowLegatoEpoch
@@ -2092,6 +2216,10 @@ final class SignalAnalyzer {
         if let phase = phaseLegatoObservation(gateWasOpen: legatoGateWasOpen, time: time, decision: decisionTime,
                                                measured: recognitionLatency >= 0 && (recognitionMIDI == midi || measuredComponents)) {
             current["phase_legato"] = phase
+        }
+        if let pair = bendPairObservation(gateWasOpen: legatoGateWasOpen, time: time, available: availableTime,
+                                          decision: decisionTime) {
+            current["bend_pair"] = pair
         }
         onPitch?(current)
     }
@@ -2128,12 +2256,40 @@ final class SignalAnalyzer {
                  "method": "separated_pitch_classes"]
     }
 
+    // Use only stable simultaneous voices. Never infer a name from the score
+    // or enable the lab's independent chord-analysis mode during gameplay.
+    private func inputChordName() -> String {
+        guard noiseGate.isOpen, !noiseGate.calibrating,
+              let notes = latest["active_midis"] as? [Int], notes.count >= 2 else { return "" }
+        var mask: UInt16 = 0
+        for midi in notes { mask |= UInt16(1) << UInt16(midi % 12) }
+        var root: Int32 = 0
+        guard let quality = probe_input_chord(mask, &root) else { return "" }
+        return pitchNames[Int(root)] + String(cString: quality)
+    }
+
     var json: [String: Any] {
         var value = latest
+        if inputDisplayEnabled {
+            var bands = Self.silentSpectrum
+            if noiseGate.isOpen && !noiseGate.calibrating {
+                let count = probe_input_bins(lineSpectrum, ring, Int32(ring.count), Int32(cursor),
+                                             UInt64(total), rate, &inputBins)
+                probe_input_bands(inputBins, count, rate, &bands)
+                if inputBinsEnabled {
+                    value["input_fft_size"] = Int(PROBE_LINE_FFT)
+                    value["input_bins"] = Array(inputBins.prefix(Int(count)))
+                }
+            }
+            value["input_spectrum"] = bands
+            value["input_chord"] = inputChordName()
+        }
         value["extended_guitar"] = extendedGuitarEnabled
         value["poly_midi_min"] = midiMinimum; value["poly_candidate_count"] = candidateCount
         value["chord"] = chordsEnabled ? chord : ["name": "已关闭", "chroma": [Double](repeating: 0, count: 12)]
-        value["polyphony"] = ["notes": continuousOutputNotes(), "window_ms": 1000 * 4096 / rate,
+        var publicNotes = continuousOutputNotes()
+        applyVibration(&publicNotes)
+        value["polyphony"] = ["notes": publicNotes, "window_ms": 1000 * 4096 / rate,
                               "dsp_ms": polyDSPMilliseconds, "fast_dsp_ms": fastDSPMilliseconds,
                               "method": "sparse_harmonic_nnls", "experimental": true,
                               "midi_min": midiMinimum, "candidate_count": candidateCount,
@@ -2144,7 +2300,11 @@ final class SignalAnalyzer {
             "median_ms": percentile(sorted, 0.5), "p95_ms": percentile(sorted, 0.95)]
         // The waveform is display-only: sample it at UI frame rate, not at every
         // 256-sample pitch event or in the Core Audio callback.
-        if total >= window {
+        if inputDisplayEnabled && inputWaveformEnabled {
+            var points = [Int32](repeating: 0, count: Int(PROBE_SCOPE_POINTS))
+            probe_input_scope(ring, Int32(ring.count), Int32(cursor), UInt64(total), rate, &points)
+            value["waveform_pcm16"] = points
+        } else if total >= window {
             let start = (cursor - window + ring.count) % ring.count
             value["waveform"] = stride(from: 0, to: window, by: max(1, window / 180)).map { ring[(start + $0) % ring.count] }
         }

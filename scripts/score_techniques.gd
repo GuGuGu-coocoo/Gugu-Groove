@@ -365,7 +365,7 @@ func _draw_bend(paper: Control, item: Dictionary, x: float, bottom: float) -> vo
 		if is_zero_approx(amount): continue
 		if (i == 0 and not is_zero_approx(amount)) or (amount != before and (i + 1 == points.size() or signf(amount - before) != signf(after - amount))):
 			var label_y := vertices[i].y + LABEL_SIZE + 2 if amount < 0 else vertices[i].y - 3
-			paper._text(_bend_amount(amount), vertices[i].x - 3, label_y, LABEL_SIZE)
+			paper._text(bend_amount(amount), vertices[i].x - 3, label_y, LABEL_SIZE)
 	if item.kind == "whammy":
 		paper._text("w/bar", x - 3, bottom - BEND_HEIGHT - 14, LABEL_SIZE)
 	else:
@@ -375,7 +375,7 @@ func _draw_bend(paper: Control, item: Dictionary, x: float, bottom: float) -> vo
 		paper._text(str(string), x - 3.4, bottom - 2.4, 7)
 
 
-func _bend_amount(semitones: float) -> String:
+static func bend_amount(semitones: float) -> String:
 	var quarters := roundi(absf(semitones) * 2)
 	if not is_equal_approx(absf(semitones) * 2, float(quarters)):
 		return String.num(semitones / 2.0, 3).rstrip("0").rstrip(".")

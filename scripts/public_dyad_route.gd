@@ -58,6 +58,16 @@ func has_rival_edge(pitch: Dictionary, midi: int) -> bool:
 	return false
 
 
+# A claimed edge can still contradict a later revision of the same strum.
+func has_current_extra(session: String, epoch: int, floor_host: float, sample: float, wanted: Array[int]) -> bool:
+	if _session != session or _epoch != epoch: return false
+	for edges in [_edges, _chord_edges]:
+		for edge: Dictionary in edges:
+			if float(edge.source_host_seconds) > sample or float(edge.estimated_host_seconds) < floor_host: continue
+			if float(edge.support) >= .60 and not wanted.has(int(edge.midi)): return true
+	return false
+
+
 func nearby(session: String, epoch: int, origin: float, sample: float, width: float, floor_host: float, include_owned := false) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if _session != session or _epoch != epoch: return result
@@ -342,6 +352,16 @@ func single(pitch: Dictionary, wanted: int, earliest_wall: int, time_map: Callab
 # This physical attack may subsequently appear via the other detector.
 func claim_single(edge: Dictionary) -> void:
 	edge.owner = -1
+
+
+# The alignment cache and chord cache may hold the very same observation.
+func claim_aligned(rise: Dictionary) -> void:
+	if rise.session != _session or rise.epoch != _epoch: return
+	var edges := _chord_edges if rise.companion else _edges
+	for edge in edges:
+		if edge.midi == rise.midi and edge.source_host_seconds == rise.at:
+			claim_single(edge)
+			return
 
 
 func claim_report(event: Dictionary, chord_group: int) -> void:

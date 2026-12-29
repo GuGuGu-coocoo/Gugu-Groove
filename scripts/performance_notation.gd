@@ -4,7 +4,8 @@ extends RefCounted
 ## Prepared read-only notation on the existing unfolded quarter-beat timeline.
 ## Importing, transport, input and scoring remain owned by their current modules.
 const Midi = preload("res://scripts/midi_chart.gd")
-const Paper = preload("res://scripts/score_paper.gd")
+const Written = preload("res://scripts/score_notation.gd")
+const PitchSpelling = preload("res://scripts/score_pitch_spelling.gd")
 
 var bars: Array[Dictionary] = []
 var marks: Array[Dictionary] = []
@@ -24,11 +25,7 @@ var _by_id := {}
 var _by_position := {}
 var _by_source := {}
 var _occurrences := {}
-var _paper := Paper.new()
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(_paper): _paper.free()
+var _written_notation := Written.new()
 
 
 func configure(track: Dictionary) -> void:
@@ -91,7 +88,10 @@ func configure(track: Dictionary) -> void:
 	for playback in _starts.size():
 		var source := _sources[playback]
 		var reliable := source >= 0 and source < _written.size()
-		if playback > 0 and (not reliable or _sources[playback - 1] + 1 != source): open_ties.clear()
+		var incoming := {}
+		if playback > 0 and (not reliable or _sources[playback - 1] + 1 != source):
+			if reliable: incoming = open_ties
+			open_ties = {}
 		if not reliable: mapping_complete = false
 		var original: Dictionary = _written[source] if reliable else fallback_by_start.get(_tick(_starts[playback]), {})
 		if original.is_empty(): continue
@@ -105,10 +105,10 @@ func configure(track: Dictionary) -> void:
 		var current_key := int(original.get("key_fifths", 0))
 		for event: Dictionary in bar.get("events", []):
 			var local := float(event.beat)
-			var key := int(_paper._key_at(original, local))
+			var key := Written.key_at(original, local)
 			if key != current_key: accidentals.clear()
 			current_key = key
-			var rhythm: Vector3i = _paper._rhythm(event)
+			var rhythm: Vector3i = Written.rhythm(event)
 			event.merge({"local_beat": local, "beat": _starts[playback] + local,
 				"written_beat": _starts[playback] + local, "rest": event.get("notes", []).is_empty(),
 				"denominator": rhythm.x, "dots": rhythm.y, "tuplet": rhythm.z,
@@ -121,21 +121,34 @@ func configure(track: Dictionary) -> void:
 				var info: Dictionary = _notes[index].duplicate() if index >= 0 and index < _notes.size() else {}
 				info.merge(head, true)
 				if index >= 0 and index < _notes.size(): info["midi"] = _notes[index].midi
-				var spelling: Vector2i = _paper._spelling(info, key)
+				var spelling: Vector2i = _written_notation.spelling(info, key)
 				var tie_key := Vector4i(int(event.get("staff", 0)), int(event.get("voice", 0)), int(info.get("string", 0)), int(info.midi))
-				var pending: Dictionary = open_ties.get(tie_key, {})
-				var joins := bool(head.get("tie_in", false)) and not pending.is_empty() \
-					and absf(float(pending.release_beat) - float(event.beat)) < 0.0001
+				# Explicit MusicXML endpoints can change voice, or hold over
+				# intervening notes on other strings during an arpeggio.
+				var origin = info.get("tie_origin_id") if head.has("written_tie_from") else null
+				var pending: Dictionary = open_ties.get(origin if origin != null else tie_key, {})
+				if origin != null and local == 0.0 and incoming.has(origin):
+					pending = incoming[origin]
+				var joins := false
+				if bool(head.get("tie_in", false)) and not pending.is_empty():
+					if origin == null:
+						joins = absf(float(pending.release_beat) - float(event.beat)) < 0.0001
+					else:
+						var previous: Dictionary = pending.head
+						joins = previous.get("tie_destination_id") == info.get("source_note_id") \
+							and previous.string == info.string and previous.midi == info.midi
+						open_ties.erase(origin)
 				if joins: spelling = Vector2i(int(pending.head.step), int(pending.head.alter))
 				var accidental_key := Vector2i(int(event.get("staff", 0)), spelling.x)
-				var expected := int(accidentals.get(accidental_key, _paper._key_alter(posmod(spelling.x, 7), key)))
+				var expected := int(accidentals.get(accidental_key, PitchSpelling.key_alter(posmod(spelling.x, 7), key)))
 				var written_pitch: bool = head.get("written_notehead", "") not in ["slash", "none", "x"] and not head.get("written_staff_middle", false)
 				var show: bool = written_pitch and not head.get("tie_in", false) and info.get("pitch_required", true) \
 					and (spelling.y != expected or head.get("written_accidental", false))
 				if written_pitch and not head.get("tie_in", false): accidentals[accidental_key] = spelling.y
 				info.merge({"step": spelling.x, "alter": spelling.y, "show_accidental": show,
 					"denominator": rhythm.x, "dots": rhythm.y, "tuplet": rhythm.z, "tuplet_normal": event.tuplet_normal,
-					"tie_in": bool(head.get("tie_in", false)), "tie_out": bool(head.get("tie_out", false)),
+					"tie_in": bool(head.get("tie_in", false)),
+					"tie_out": info.get("tie_destination_id") != null if head.has("written_tie_id") else bool(head.get("tie_out", false)),
 					"voice": int(event.get("voice", 0)), "staff": int(event.get("staff", 0)), "key_fifths": key,
 					"beat": float(_notes[index].beat) if index >= 0 and index < _notes.size() else float(event.beat),
 					"written_beat": float(event.beat), "note_index": index, "source_note_index": source_index,
@@ -149,7 +162,8 @@ func configure(track: Dictionary) -> void:
 						ties.append({"beat": from, "end_beat": to, "start": pending.head, "end": info})
 						maximum_tie_beats = maxf(maximum_tie_beats, to - from)
 				if info.tie_out:
-					open_ties[tie_key] = {"head": info, "release_beat": float(event.beat) + float(event.duration_beats)}
+					var key_out = head.get("written_tie_id", tie_key)
+					open_ties[key_out] = {"head": info, "release_beat": float(event.beat) + float(event.duration_beats)}
 				else: open_ties.erase(tie_key)
 				heads.append(info)
 				if index >= 0 and (not _info.has(index) or not info.tie_in): _info[index] = info
@@ -159,8 +173,9 @@ func configure(track: Dictionary) -> void:
 			change["beat"] = _starts[playback] + float(change.beat)
 		bars.append(bar)
 	if source_available:
-		_expand_marks(track)
-		_expand_spans(track)
+		var played := _expand_optional_rhythm(track)
+		_expand_marks(played)
+		_expand_spans(played)
 	if not source_available:
 		for tempo: Dictionary in track.get("tempo_map", [{"beat": 0.0, "bpm": track.get("bpm", 60)}]):
 			if not marks.any(func(mark: Dictionary) -> bool: return mark.get("kind") == "tempo" and is_equal_approx(float(mark.beat), float(tempo.beat))):
@@ -184,12 +199,12 @@ func note_info(note: Dictionary) -> Dictionary:
 	for bar in bars:
 		if float(bar.beat) > float(note.get("beat", 0)): break
 		key = int(bar.get("key_fifths", 0))
-	var spelling: Vector2i = _paper._spelling(note, key)
+	var spelling: Vector2i = _written_notation.spelling(note, key)
 	# Feedback can retain only a pitch after its live target has left the
 	# queue. A display fallback must not require the old target's duration.
 	var fallback := note.merged({"duration_beats": maxf(.000001, float(note.get("duration_beats", 1.0)))}, true)
-	var rhythm: Vector3i = _paper._rhythm(fallback)
-	return note.merged({"step": spelling.x, "alter": spelling.y, "show_accidental": spelling.y != int(_paper._key_alter(posmod(spelling.x, 7), key)),
+	var rhythm: Vector3i = Written.rhythm(fallback)
+	return note.merged({"step": spelling.x, "alter": spelling.y, "show_accidental": spelling.y != PitchSpelling.key_alter(posmod(spelling.x, 7), key),
 		"denominator": rhythm.x, "dots": rhythm.y, "tuplet": rhythm.z, "tuplet_normal": 2 if rhythm.z == 3 else 0,
 		"tie_in": bool(note.get("tie_continuation", false)), "tie_out": note.get("tie_destination_id") != null,
 		"voice": int(note.get("source_voice_index", 0)), "staff": int(note.get("staff_id", 0)), "key_fifths": key,
@@ -198,8 +213,8 @@ func note_info(note: Dictionary) -> Dictionary:
 
 func pitch_step(midi: float, key_fifths := 0) -> float:
 	var lower := floori(midi)
-	var first: Vector2i = _paper._spelling({"midi": lower}, key_fifths)
-	var second: Vector2i = _paper._spelling({"midi": lower + 1}, key_fifths)
+	var first: Vector2i = _written_notation.spelling({"midi": lower}, key_fifths)
+	var second: Vector2i = _written_notation.spelling({"midi": lower + 1}, key_fifths)
 	return lerpf(float(first.x), float(second.x), midi - lower)
 
 
@@ -257,9 +272,48 @@ func _point(point: Dictionary, playback: int) -> Dictionary:
 	return result
 
 
+# A repeat above a fully written melody belongs to the optional rhythm.
+# Expand that row before applying the playback route. Leave targets, other
+# voices and the paper marks intact, including consecutive repeat signs.
+func _expand_optional_rhythm(track: Dictionary) -> Dictionary:
+	var repeats: Array[Vector2i] = []
+	var directions: Array = track.get("score_marks", [])
+	for mark: Dictionary in directions:
+		if mark.get("paper_only", false) and mark.get("text", "") == "𝄍" and int(mark.bar) > 0:
+			repeats.append(Vector2i(int(mark.bar), int(mark.get("staff", 0))))
+	if repeats.is_empty(): return track
+	repeats.sort()
+	var rhythmic := {}
+	for mark: Dictionary in directions:
+		if not mark.get("optional_rhythm", false) and (mark.kind != "chord" or mark.has("frame")): continue
+		var key := Vector2i(int(mark.bar), int(mark.get("staff", 0)))
+		if not rhythmic.has(key): rhythmic[key] = []
+		rhythmic[key].append(mark)
+	var played := track.duplicate()
+	played.score_marks = directions.duplicate()
+	played.score_spans = track.get("score_spans", []).duplicate()
+	for key in repeats:
+		var prior: Array = rhythmic.get(key - Vector2i.RIGHT, [])
+		if rhythmic.has(key) or not prior.any(func(m: Dictionary) -> bool: return m.get("optional_rhythm", false)): continue
+		if not is_equal_approx(_written[key.x].length_beats, _written[key.x - 1].length_beats): continue
+		rhythmic[key] = prior
+		for mark: Dictionary in prior:
+			played.score_marks.append(mark.merged({"bar": key.x}, true))
+		var source := int(prior.front().bar)
+		for span: Dictionary in track.get("score_spans", []):
+			if span.kind not in ["rhythm_beam", "rhythm_tie"] or int(span.start.get("staff", 0)) != key.y: continue
+			if int(span.start.bar) != source or int(span.end.bar) != source: continue
+			var copy := span.duplicate(true)
+			copy.start.bar = key.x
+			copy.end.bar = key.x
+			played.score_spans.append(copy)
+	return played
+
+
 func _expand_marks(track: Dictionary) -> void:
 	var ratio := float(track.get("bpm", 60)) / maxf(.001, float(track.get("score_bpm", track.get("bpm", 60))))
 	for mark: Dictionary in track.get("score_marks", []):
+		if mark.get("paper_only", false): continue
 		var source := int(mark.get("bar", -1))
 		for playback in _sources.size():
 			if _sources[playback] != source: continue

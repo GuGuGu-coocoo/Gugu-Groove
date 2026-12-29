@@ -31,6 +31,9 @@ const TITLE_BOUNDS := {
 }
 
 var _textures: Dictionary = {}
+var pressed_slot := -1
+var plate_motion := Transform2D.IDENTITY
+var _frame := Transform2D.IDENTITY
 
 
 static func reference_scale(viewport: Vector2) -> float:
@@ -58,8 +61,8 @@ func _texture(asset: String) -> Texture2D:
 
 func paint(canvas: Control, style: String, selection: PackedFloat32Array, disabled: Array[bool], artwork_title: bool) -> void:
 	var viewport := canvas.get_viewport_rect().size
-	var scale := reference_scale(viewport)
-	canvas.draw_set_transform(reference_origin(viewport) - canvas.global_position, 0.0, Vector2.ONE * scale)
+	_frame = Transform2D(0.0, Vector2.ONE * reference_scale(viewport), 0.0, reference_origin(viewport) - canvas.global_position)
+	canvas.draw_set_transform_matrix(_frame)
 	var panel := canvas.get_theme_color("panel_surface", SURFACE)
 	var active := canvas.get_theme_color("selected_surface", SURFACE)
 	var accent := canvas.get_theme_color("accent", SURFACE)
@@ -70,9 +73,15 @@ func paint(canvas: Control, style: String, selection: PackedFloat32Array, disabl
 		"laminated": _paint_laminated(canvas, panel, active, accent, line, selection, disabled)
 		"wayfinding": _paint_wayfinding(canvas, panel, active, accent, selection, disabled)
 	if artwork_title:
+		canvas.draw_set_transform_matrix(_frame)
 		var title := title_texture(style)
 		if title != null: canvas.draw_texture_rect(title, TITLE_BOUNDS[style], false)
 	canvas.draw_set_transform(Vector2.ZERO)
+
+
+func _paint_slot(canvas: Control, index: int) -> void:
+	if pressed_slot >= 0:
+		canvas.draw_set_transform_matrix(_frame * plate_motion if index == pressed_slot else _frame)
 
 
 static func _fill(canvas: Control, points: PackedVector2Array, first: Color, last: Color) -> void:
@@ -121,7 +130,7 @@ static func _pedal_shape(rect: Rect2, blend: float) -> PackedVector2Array:
 	return points
 
 
-static func _paint_pedalboard(canvas: Control, panel: Color, active: Color, line: Color, selection: PackedFloat32Array, disabled: Array[bool]) -> void:
+func _paint_pedalboard(canvas: Control, panel: Color, active: Color, line: Color, selection: PackedFloat32Array, disabled: Array[bool]) -> void:
 	const RIMS := preload("res://assets/ui/rehearsal/pedal_rolled_rims.png")
 	var rail := StyleBoxFlat.new()
 	rail.bg_color = Color("252524")
@@ -133,6 +142,7 @@ static func _paint_pedalboard(canvas: Control, panel: Color, active: Color, line
 		canvas.draw_style_box(rail, end_cap)
 		canvas.draw_line(end_cap.position + Vector2(2, 3), Vector2(x + 2, 789), Color("646059"), 1, true)
 	for index in range(6):
+		_paint_slot(canvas, index)
 		var row: Rect2 = SLOTS.pedalboard[index]
 		var blend := smoothstep(0.0, 1.0, selection[index])
 		var opacity := 0.56 if disabled[index] else 1.0
@@ -191,8 +201,10 @@ func _paint_clipboard(canvas: Control, panel: Color, active: Color, accent: Colo
 		var row: Rect2 = SLOTS.clipboard[index]
 		var blend := smoothstep(0.0, 1.0, selection[index])
 		if index < 5:
+			if pressed_slot >= 0: canvas.draw_set_transform_matrix(_frame)
 			canvas.draw_line(Vector2(309, row.end.y), Vector2(673, row.end.y), Color(thin, thin.a * (1.0 - blend)), 1.0, true)
 		if blend <= 0.0: continue
+		_paint_slot(canvas, index)
 		var mark := Rect2(282, row.position.y + 0.6, 420, row.size.y - 1.4)
 		canvas.draw_texture_rect(INK_WASH, mark, false, Color(active.darkened(0.056), blend))
 		var tab_rect := Rect2(669, row.get_center().y - 31, 54, 65)
@@ -203,17 +215,22 @@ func _paint_clipboard(canvas: Control, panel: Color, active: Color, accent: Colo
 		canvas.draw_texture_rect(TAB, tab_rect, false, Color(shade, blend))
 
 
-static func _paint_laminated(canvas: Control, panel: Color, active: Color, accent: Color, line: Color, selection: PackedFloat32Array, disabled: Array[bool]) -> void:
+func _paint_laminated(canvas: Control, panel: Color, active: Color, accent: Color, line: Color, selection: PackedFloat32Array, disabled: Array[bool]) -> void:
 	var plates := canvas.get_node("LaminatedPlates") as LaminatedPlates
 	var viewport := canvas.get_viewport_rect().size
 	plates.position = reference_origin(viewport) - canvas.global_position
 	plates.scale = Vector2.ONE * reference_scale(viewport)
-	plates.set_plates(SLOTS.laminated, selection, disabled, panel, active, accent, line)
+	var rows: Array = SLOTS.laminated
+	if pressed_slot >= 0:
+		rows = rows.duplicate()
+		rows[pressed_slot] = plate_motion * rows[pressed_slot]
+	plates.set_plates(rows, selection, disabled, panel, active, accent, line)
 
 
-static func _paint_wayfinding(canvas: Control, panel: Color, active: Color, accent: Color, selection: PackedFloat32Array, disabled: Array[bool]) -> void:
+func _paint_wayfinding(canvas: Control, panel: Color, active: Color, accent: Color, selection: PackedFloat32Array, disabled: Array[bool]) -> void:
 	const SHADOW := preload("res://assets/ui/rehearsal/wayfinding_shadow.png")
 	for index in range(6):
+		_paint_slot(canvas, index)
 		var row: Rect2 = SLOTS.wayfinding[index]
 		var blend := smoothstep(0.0, 1.0, selection[index])
 		var opacity := 0.52 if disabled[index] else 1.0

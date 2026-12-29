@@ -9,6 +9,7 @@
 
 #include "polyphonic_witness.h"
 #include "voice_innovation.h"
+#include "held_wave.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -24,6 +25,7 @@ enum {
     ROLL_RESULT_LIMIT = ROLL_HEADER_SIZE + ROLL_VOICE_SIZE * POLYPHONIC_ROLL_VOICE_LIMIT,
     MAX_FRAMES = 128,
     SAMPLE_HISTORY = 32768,
+    WAVE_HISTORY = 16384,
     PACKET_HISTORY = 1024,
     MAX_POLLED_DATAGRAMS = 4
 };
@@ -52,12 +54,18 @@ typedef struct {
 
 struct PolyphonicWitness {
     WitnessSocket socket;
+    PolyphonicWitnessStats stats;
     uint32_t rate;
     int epoch;
     uint64_t token, next_frame, next_packet;
     OnsetReports onsets[2];
+    uint64_t presence_end, gate_start, expert_end, expert_sizes, rival_notes;
+    uint64_t blind_end, expert_masks[7];
     uint64_t last_roll_end, last_set_end, last_set_masks[2];
     int last_anchor_id;
+    uint64_t anchor_frame;
+    bool wave_enabled;
+    float wave[2 * WAVE_HISTORY]; /* mirrored, for a contiguous causal suffix */
     int32_t revision;
     size_t query_count;
     PolyphonicGroupQuery queries[POLYPHONIC_GROUP_QUERY_LIMIT];
@@ -148,6 +156,7 @@ PolyphonicWitness *polyphonic_witness_create(double rate, uint16_t port) {
 #endif
         return NULL;
     }
+    witness->wave_enabled = 1;
     witness->socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     witness->rate = (uint32_t)rate;
     witness->token = token;
@@ -163,6 +172,10 @@ PolyphonicWitness *polyphonic_witness_create(double rate, uint16_t port) {
     return witness;
 }
 
+PolyphonicWitnessStats polyphonic_witness_stats(const PolyphonicWitness *witness) {
+    return witness ? witness->stats : (PolyphonicWitnessStats){0};
+}
+
 static void change_epoch(PolyphonicWitness *witness, int epoch) {
     witness->epoch = epoch;
     if (++witness->token == 0) ++witness->token;
@@ -170,7 +183,9 @@ static void change_epoch(PolyphonicWitness *witness, int epoch) {
     witness->next_packet = 0;
     memset(witness->onsets, 0, sizeof(witness->onsets));
     witness->last_roll_end = 0;
+    witness->presence_end = 0;
     witness->last_set_end = 0;
+    witness->expert_end = witness->blind_end = 0;
     witness->last_anchor_id = 0;
     witness->query_count = 0;
     witness->revision = 0;
@@ -198,8 +213,10 @@ void polyphonic_witness_send_onset(PolyphonicWitness *witness, int onset_id, dou
     memcpy(wire, "PGN1", 4);
     write_u64(wire+8, witness->token);
     write_u64(wire+16, (uint64_t)frame + 1);
-    if (send(witness->socket, (const char *)wire, sizeof(wire), 0) == (int)sizeof(wire))
+    if (send(witness->socket, (const char *)wire, sizeof(wire), 0) == (int)sizeof(wire)) {
         witness->last_anchor_id = onset_id;
+        witness->anchor_frame = (uint64_t)frame;
+    }
 }
 
 static void send_queries(PolyphonicWitness *witness) {
@@ -304,6 +321,10 @@ static void send_audio(PolyphonicWitness *witness, const float *samples, const d
         witness->sample_times[(first + i) % SAMPLE_HISTORY] = times[i];
         available = fmax(available, fmax(times[i], available_times[i]));
         float sample = isfinite(samples[i]) ? samples[i] : 0;
+        if (witness->wave_enabled) {
+            size_t pos = (first + i) % WAVE_HISTORY;
+            witness->wave[pos] = witness->wave[pos + WAVE_HISTORY] = sample;
+        }
         uint32_t bits;
         memcpy(&bits, &sample, sizeof(bits));
         write_u32(wire + AUDIO_HEADER_SIZE + i * sizeof(float), bits);
@@ -311,6 +332,7 @@ static void send_audio(PolyphonicWitness *witness, const float *samples, const d
 
     const int size = (int)(AUDIO_HEADER_SIZE + count * sizeof(float));
     if (send(witness->socket, (const char *)wire, size, 0) != size) return;
+    if (gate_open) witness->stats.sent_frames += count;
     witness->packets[witness->next_packet++ % PACKET_HISTORY] =
         (SentPacket){first, first + count, available, gate_open, group_gate_open && audio_valid, audio_valid};
 }
@@ -320,10 +342,17 @@ void polyphonic_witness_feed(PolyphonicWitness *witness, const float *samples,
                              size_t count, int epoch, bool gate_open) {
     if (!witness || !samples || !times || !available_times || !count) return;
     if (epoch != witness->epoch) change_epoch(witness, epoch);
+    if (gate_open) witness->stats.open_frames += count;
     const bool group_gate_open = witness->query_count > 0 && witness->gate_open && gate_open;
+    if (gate_open && !witness->gate_open) witness->gate_start = witness->next_frame;
+    // A native onset is dated inside the analysis block, before the gate
+    // decision. Accept only anchors reported during this opening.
+    if (!gate_open) witness->anchor_frame = UINT64_MAX;
     witness->gate_open = gate_open;
     for (size_t offset = 0; offset < count;) {
-        const size_t chunk = count - offset > MAX_FRAMES ? MAX_FRAMES : count - offset;
+        size_t chunk = count - offset > MAX_FRAMES ? MAX_FRAMES : count - offset;
+        const size_t remaining = 512 - witness->next_frame % 512;
+        if (chunk > remaining) chunk = remaining;
         send_audio(witness, samples + offset, times + offset, available_times + offset, chunk, gate_open, group_gate_open);
         offset += chunk;
     }
@@ -431,32 +460,126 @@ static bool ingest_group(PolyphonicWitness *witness, const unsigned char *wire, 
     return true;
 }
 
+// Packet loss, a gate reset or missing history falls back to standard
+// confirmation. This check runs on poll, outside the device callback.
+static void check_wave(PolyphonicWitness *w, const SentPacket *packet, uint64_t end,
+                       uint64_t mask, double now, PolyphonicWitnessEvent *event) {
+    if (!w->wave_enabled || !w->last_anchor_id || !mask || w->anchor_frame >= end ||
+        w->anchor_frame + 512 < w->gate_start || !event->stream_expert) return;
+    uint64_t age = end - w->anchor_frame;
+    if (age * 1000 < 18 * w->rate || age * 1000 > 80 * w->rate) return;
+    int candidates[4], count = 0;
+    for (int i = 3; i < 54; ++i) {
+        if (!(mask & (UINT64_C(1) << i))) continue;
+        if (count == 4) return;
+        candidates[count++] = i + 35;
+    }
+    // The reference tail may predate gate opening. Never inspect samples
+    // after this packet, even if another capture buffer has arrived.
+    int length = (int)age + (int)((19 * w->rate + 500) / 1000);
+    if (!count || end < (uint64_t)length || w->next_frame-end+length > WAVE_HISTORY) return;
+    uint64_t start = end - length;
+    for (const SentPacket *p = packet; ; p = find_packet(w, p->first_frame)) {
+        if (!p || !p->audio_valid || p->available > now) return;
+        if (p->first_frame <= start) break;
+    }
+    const float *x = w->wave + start % WAVE_HISTORY;
+    int midi = gg_held_wave(x, length, (int)w->rate, (int)age, candidates, count);
+    if (midi > 0) {
+        event->wave_midi = (uint8_t)midi;
+        event->wave_pick = w->last_anchor_id;
+        event->wave_repeat = gg_wave_repeat(x + length, (int)age, (int)w->rate, midi);
+    }
+}
+
+static bool ingest_presence(PolyphonicWitness *witness, const unsigned char *wire, double now,
+                            PolyphonicWitnessEvent *event) {
+    if (!witness->gate_open || memcmp(wire, "PWP2", 4) || read_u64(wire+8) != witness->token) return false;
+    const uint32_t fused = read_u32(wire+4);
+    if (fused > 1 || (fused && witness->rate != 44100 && witness->rate != 48000)) return false;
+    const uint64_t end = read_u64(wire+16), mask = read_u64(wire+40);
+    if (!end || end % 512 || end <= witness->presence_end || end <= witness->gate_start ||
+        end > witness->next_frame || witness->next_frame-end >= SAMPLE_HISTORY || (mask >> 54)) return false;
+    const SentPacket *packet = find_packet(witness, end);
+    if (!packet || !packet->gate_open || !packet->audio_valid || packet->available > now) return false;
+    const double sample = witness->sample_times[(end-1) % SAMPLE_HISTORY];
+    if (!(sample > 0 && sample <= packet->available && now-sample <= .090)) return false;
+    const uint64_t midi = read_u64(wire+24);
+    const bool verified = fused && midi >= 38 && midi <= 88 && (mask & (UINT64_C(1) << (midi-35)));
+    witness->presence_end = end;
+    ++witness->stats.snapshots;
+    *event = (PolyphonicWitnessEvent){.epoch=witness->epoch, .joint_pitch_mask=mask, .presence_snapshot=true,
+        .stream_expert=fused != 0, .corroborated_midi=verified ? (uint8_t)midi : 0,
+        .sample_host_seconds=sample, .pcm_available_host_seconds=packet->available, .available_host_seconds=now};
+    check_wave(witness, packet, end, mask, now, event);
+    return true;
+}
+
 static bool ingest_joint_set(PolyphonicWitness *witness, const unsigned char *wire, double now,
                              PolyphonicWitnessEvent *event) {
-    if (memcmp(wire, "PWB1", 4) || (witness->rate != 44100 && witness->rate != 48000) || !witness->gate_open ||
+    const bool rival = !memcmp(wire, "PWC2", 4);
+    const bool early = !memcmp(wire, "PWU1", 4);
+    const bool blind = early || !memcmp(wire, "PWD2", 4);
+    const bool expert = blind || rival || !memcmp(wire, "PWS2", 4);
+    if ((expert ? (!blind && witness->rate != 44100) : memcmp(wire, "PWB1", 4)) || (witness->rate != 44100 && witness->rate != 48000) || !witness->gate_open ||
         read_u64(wire+8) != witness->token) return false;
     const uint64_t end = read_u64(wire+16), packet_end = read_u64(wire+24);
     const uint64_t origin = read_u64(wire+32), mask = read_u64(wire+40);
     const unsigned count = read_u32(wire+4);
-    if (count < 3 || count > 6 || !mask || (mask >> 54) || !origin || origin >= end ||
-        end-origin > (witness->rate * 75u + 999u) / 1000u || end < witness->last_set_end || end > packet_end ||
+    if (rival) {
+        if (count < 38 || count > 88 || (mask & (UINT64_C(1) << (count-35)))) return false;
+    } else if (count < (expert ? 1u : 3u) || count > 6) return false;
+    if (!mask || (mask >> 54) || !origin || origin > end || (!rival && origin == end) ||
+        (expert && origin <= witness->gate_start) ||
+        end-origin > (witness->rate * 75u + 999u) / 1000u ||
+        end < (expert ? witness->expert_end : witness->last_set_end) || end > packet_end ||
         packet_end > witness->next_frame || witness->next_frame-origin >= SAMPLE_HISTORY) return false;
+    if (blind) {
+        // Both deadlines use the device clock, rounded to a single sample.
+        const uint64_t span = (end-origin)*44100;
+        if (end <= witness->blind_end || (mask & 7)) return false;
+        if (early) {
+            // The single-voice estimate is issued only on the current
+            // 512-frame boundary, strictly before the 5-hop deadline.
+            if (count != 1 || end != packet_end || end % 512 ||
+                span >= 1180ULL*witness->rate) return false;
+        } else if (fabs((double)span - 1180.0*witness->rate) >= 44100 &&
+                   fabs((double)span - 2124.0*witness->rate) >= 44100) return false;
+    }
     unsigned members = 0;
     for (uint64_t bits=mask; bits; bits &= bits-1) ++members;
-    if (members != count) return false;
+    if (!rival && members != count) return false;
     const SentPacket *packet = find_packet(witness, packet_end);
     if (!packet || end <= packet->first_frame || !packet->gate_open || !packet->audio_valid ||
         packet->available > now) return false;
     const double sample = witness->sample_times[(end-1) % SAMPLE_HISTORY];
     const double onset = witness->sample_times[(origin-1) % SAMPLE_HISTORY];
-    if (!(onset > 0 && onset < sample && sample <= packet->available && now-sample <= .090)) return false;
-    if (end != witness->last_set_end) {
+    if (!(onset > 0 && (rival ? onset <= sample : onset < sample) &&
+          sample <= packet->available && now-sample <= .090)) return false;
+    if (expert) {
+        if (end != witness->expert_end) {
+            witness->expert_end = end;
+            witness->expert_sizes = witness->rival_notes = 0;
+        }
+        const uint64_t bit = UINT64_C(1) << (rival ? count-35 : count);
+        if (blind) {
+            witness->blind_end = end;
+            // A ranked proposal may already have delivered this exact set.
+            if ((witness->expert_sizes & bit) && witness->expert_masks[count] == mask) return false;
+        } else {
+            uint64_t *seen = rival ? &witness->rival_notes : &witness->expert_sizes;
+            if (*seen & bit) return false;
+            *seen |= bit;
+            if (!rival) witness->expert_masks[count] = mask;
+        }
+    } else if (end != witness->last_set_end) {
         witness->last_set_end=end; witness->last_set_masks[0]=mask; witness->last_set_masks[1]=0;
     } else {
         if (witness->last_set_masks[0]==mask || witness->last_set_masks[1]) return false;
         witness->last_set_masks[1]=mask;
     }
-    *event = (PolyphonicWitnessEvent){.epoch=witness->epoch, .joint_pitch_mask=mask, .count=(int32_t)count,
+    *event = (PolyphonicWitnessEvent){.epoch=witness->epoch, .joint_pitch_mask=mask, .count=(int32_t)members,
+        .stream_expert=expert, .rival_inside=rival ? (int32_t)count : 0,
         .sample_host_seconds=sample, .estimated_host_seconds=onset, .pcm_available_host_seconds=packet->available,
         .available_host_seconds=now};
     return true;
@@ -516,6 +639,8 @@ bool polyphonic_witness_poll(PolyphonicWitness *witness, double now, PolyphonicW
     for (int i = 0; i < MAX_POLLED_DATAGRAMS; ++i) {
         const int size = (int)recv(witness->socket, (char *)wire, sizeof(wire), 0);
         if (size < 0) return false;
+        ++witness->stats.replies;
+        if (size == 48 && ingest_presence(witness, wire, now, event)) return true;
         if (size == 48 && ingest_joint_set(witness, wire, now, event)) return true;
         if ((size == ONSET_SIZE || size == VOICE_ATTACK_SIZE) && ingest_onset(witness, wire, size, now, event)) return true;
         if (size == GROUP_RESULT_SIZE && ingest_group(witness, wire, now, event)) return true;

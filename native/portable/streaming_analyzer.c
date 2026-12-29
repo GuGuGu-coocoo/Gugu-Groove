@@ -43,6 +43,9 @@ struct StreamingAnalyzer {
     uint64_t total, causal_epoch;
     LowLegatoStream *low_legato;
     PhaseHarmonic *phase_legato;
+    BendPair *bend_pair;
+    bool bend_pair_armed;
+    int bend_pair_revision;
     uint64_t low_legato_fed, low_legato_epoch;
     GuitarAttackBank *guitar_bank;
     uint64_t bank_epoch, bank_fed_total;
@@ -89,9 +92,14 @@ struct StreamingAnalyzer {
     int recovered_output_count;
     int voice_count, active[PROBE_POLY_NOTES], active_count;
     ProbePoly fast_poly;
+    bool input_display, bins_enabled;
+    ProbeLineSpectrum *line_spectrum;
     double fast_ms, poly_ms;
     double fast_observed_host;
     uint64_t fast_source_end_frame;
+    int slide_pair_span;
+    bool has_slide_pair;
+    ProbeSlidePair slide_pair;
     int actual_window, tuning_frames, tuning_midi, tuning_stable_frames;
     double tuning_cents;
     StreamingTuning tuning;
@@ -119,6 +127,8 @@ struct StreamingAnalyzer {
     int raw_poly_frames[PROBE_POLY_CANDIDATES];
     int stable_support_frames[PROBE_POLY_CANDIDATES];
     GGVoiceReliability output_reliability;
+    GGVibrationState vibration;
+    bool verify_vibration;
     bool output_suppressed[88];
     StreamingModelRefinement model_refinement;
 };
@@ -232,6 +242,7 @@ static void reset_model(StreamingAnalyzer *a, uint64_t frame) {
 static void reset_recognition(StreamingAnalyzer *a) {
     reset_low_legato(a);
     phase_harmonic_interrupt(a->phase_legato, a->total);
+    bend_pair_interrupt(a->bend_pair, a->total);
     guitar_attack_bank_reset(a->guitar_bank);
     a->bank_epoch = a->bank_fed_total = a->total;
     a->causal_midi = -1;
@@ -328,6 +339,10 @@ static void feed_score_points(StreamingAnalyzer *a, bool publish) {
         a->score_callback(a->score_context, a->score_revision, a->discontinuities, a->sample_times[origin],
                           a->sample_times[observed % RING_SIZE], a->available_times[observed % RING_SIZE], now(a), &e);
     }
+}
+
+void streaming_analyzer_set_slide_pair_span(StreamingAnalyzer *a, int span) {
+    if (a) a->slide_pair_span = span;
 }
 
 bool streaming_analyzer_set_score_points(StreamingAnalyzer *a, int revision, const int *midis, int count,
@@ -707,14 +722,14 @@ StreamingAnalyzer *streaming_analyzer_create(double rate, int window, double gat
         !(window == 1024 || window == 2048 || window == 4096)) return NULL;
     StreamingAnalyzer *a = calloc(1, sizeof(*a));
     if (!a) return NULL;
-    const char *refit_switch = getenv("GUGU_GROOVE_PROTECTED_REFIT");
-    const char *early_switch = getenv("GUGU_GROOVE_EARLY_POLY_CONFIRM");
-    a->protected_refit_enabled = !refit_switch || strcmp(refit_switch, "0");
-    a->early_poly_confirm_enabled = !early_switch || strcmp(early_switch, "0");
+    a->protected_refit_enabled = 1;
+    a->early_poly_confirm_enabled = 1;
     a->rate = rate; a->window = window; a->clock = clock; a->clock_context = clock_context;
     a->chords_enabled = chords; a->tuning_enabled = tuning; a->extended = extended; a->last_time = NAN;
+    a->verify_vibration = 1;
     if (!technique_detector_init(&a->technique, rate)) { free(a); return NULL; }
     portable_gate_init(&a->gate, gate_db, automatic, margin_db); portable_onset_init(&a->onset);
+    a->line_spectrum = probe_line_create();
     a->pitch_dsp = probe_dsp_create((uint32_t)window);
     for (int i = 0; i < 3; ++i) a->attack_dsp[i] = probe_dsp_create((uint32_t)attack_sizes[i]);
     a->fast_dsp = probe_dsp_create(2048); a->poly_dsp = probe_dsp_create(4096);
@@ -733,6 +748,7 @@ void streaming_analyzer_destroy(StreamingAnalyzer *a) {
     if (!a) return;
     low_legato_stream_destroy(a->low_legato);
     phase_harmonic_destroy(a->phase_legato);
+    bend_pair_destroy(a->bend_pair);
     score_point_destroy(a->score_points);
     acoustic_voicing_destroy(a->voicing);
     joint_dyad_destroy(a->joint_dyad);
@@ -740,6 +756,7 @@ void streaming_analyzer_destroy(StreamingAnalyzer *a) {
     treble_score_destroy(a->treble_score);
     guitar_attack_bank_destroy(a->guitar_bank);
     causal_pitch_tracker_destroy(a->model);
+    probe_line_destroy(a->line_spectrum);
     if (a->pitch_dsp) probe_dsp_destroy(a->pitch_dsp);
     if (a->tuning_dsp) probe_dsp_destroy(a->tuning_dsp);
     for (int i = 0; i < 3; ++i) if (a->attack_dsp[i]) probe_dsp_destroy(a->attack_dsp[i]);
@@ -787,6 +804,21 @@ bool streaming_analyzer_phase_legato_witness_enabled(const StreamingAnalyzer *a)
     return a && a->phase_legato;
 }
 
+bool streaming_analyzer_set_bend_pair(StreamingAnalyzer *a, int revision, const int *bases, int count) {
+    if (!a || revision <= a->bend_pair_revision || !(count == 0 || count == 2)) return false;
+    if (count == 2) {
+        if (!bases || bases[0] >= bases[1] || !bend_pair_supports(bases[0], bases[1])) return false;
+        if (!a->bend_pair && a->rate >= 32000 && a->rate <= 96000 && a->rate == (unsigned)a->rate)
+            a->bend_pair = bend_pair_create((unsigned)a->rate);
+        if (!a->bend_pair) return false;
+        bend_pair_target(a->bend_pair, bases[0], bases[1]);
+    }
+    a->bend_pair_armed = count == 2;
+    a->bend_pair_revision = revision;
+    a->latest.bend_pair_revision = 0;
+    bend_pair_interrupt(a->bend_pair, a->total);
+    return true;
+}
 bool streaming_analyzer_prepare_modes(StreamingAnalyzer *a) {
     if (!a) return false;
     if (a->alternate_fast_dsp && a->alternate_poly_dsp) return true;
@@ -836,6 +868,10 @@ bool streaming_analyzer_set_modes(StreamingAnalyzer *a, bool chords, bool tuning
     if (context_changed) reset_low_legato(a);
     return true;
 }
+void streaming_analyzer_set_input_display(StreamingAnalyzer *a, bool enabled, bool bins) {
+    a->bins_enabled = enabled && bins;
+    a->input_display = enabled;
+}
 void streaming_analyzer_set_gate(StreamingAnalyzer *a, double gate_db, bool automatic,
     double margin_db, bool recalibrate) {
     if (!a) return;
@@ -849,6 +885,9 @@ void streaming_analyzer_set_gate(StreamingAnalyzer *a, double gate_db, bool auto
 const StreamingPitch *streaming_analyzer_latest(const StreamingAnalyzer *a) { return a ? &a->latest : NULL; }
 const PortableNoiseGate *streaming_analyzer_gate(const StreamingAnalyzer *a) { return a ? &a->gate : NULL; }
 const PortableOnsetDetector *streaming_analyzer_onset_diagnostics(const StreamingAnalyzer *a) { return a ? &a->onset : NULL; }
+void streaming_analyzer_scope(const StreamingAnalyzer *a, int out[PROBE_SCOPE_POINTS]) {
+    probe_input_scope(a->ring, RING_SIZE, a->cursor, a->total, a->rate, out);
+}
 size_t streaming_analyzer_waveform(const StreamingAnalyzer *a, float *out, size_t capacity) {
     if (!a || !out || a->total < (uint64_t)a->window) return 0;
     int start = (a->cursor - a->window + RING_SIZE) % RING_SIZE;
@@ -864,7 +903,18 @@ bool streaming_analyzer_frame(const StreamingAnalyzer *a, StreamingFrame *frame)
     frame->has_pitch = a->has_pitch; frame->chords_enabled = a->chords_enabled; frame->extended_guitar = a->extended;
     frame->poly_midi_min = minimum(a); frame->poly_candidate_count = candidates(a); frame->max_voices = a->extended ? 8 : 6;
     frame->pitch = a->latest; frame->chord = a->chord; frame->gate = &a->gate; frame->onset = &a->onset;
+    if (a->input_display) {
+        frame->has_input_spectrum = true;
+        if (a->gate.is_open && !a->gate.calibrating) {
+            int count = probe_input_bins(a->line_spectrum, a->ring, RING_SIZE, a->cursor,
+                                         a->total, a->rate, frame->input_bins);
+            probe_input_bands(frame->input_bins, count, a->rate, frame->input_spectrum);
+            if (a->bins_enabled) frame->input_bin_count = count;
+        }
+    }
     frame->polyphony_count = project_stable_notes(a, frame->polyphony);
+    for (int j = 0; j < frame->polyphony_count; ++j)
+        if (gg_vibration_blocked(&a->vibration, frame->polyphony[j].note.midi)) frame->polyphony[j].stable = false;
     frame->waveform_count = streaming_analyzer_waveform(a, frame->waveform, 256);
     return true;
 }
@@ -1277,6 +1327,7 @@ static void emit_pending_attacks(StreamingAnalyzer *a, double time, StreamingPit
                 continue;
             }
             StreamingPitch revised = a->latest;
+            revised.slide_pair_end_frame = 0;
             revised.frequency = 0; revised.midi = -1; revised.cents = 0; revised.clarity = 0; revised.pitch_stable = false;
             revised.raw_frequency = revised.raw_cents = revised.motion_prediction_cents = 0;
             revised.raw_midi = -1; revised.pitch_estimation_method = "none";
@@ -1291,6 +1342,7 @@ static void emit_pending_attacks(StreamingAnalyzer *a, double time, StreamingPit
             revised.recognition_final = final; revised.recognition_measured = true; revised.polyphonic_attack_measured = true;
             revised.attack_revision_only = true;
             revised.phase_legato_available = false;
+            revised.bend_pair_revision = 0;
             revised.low_legato_epoch = 0;
             revised.low_legato_observation_count = 0;
             revised.technique = p->technique; revised.analysis_profile = p->profile;
@@ -1320,6 +1372,7 @@ static void emit_pending_attacks(StreamingAnalyzer *a, double time, StreamingPit
 }
 static void analyze_chord(StreamingAnalyzer *a);
 static void update_polyphony(StreamingAnalyzer *a, double time, int preferred, double clarity, bool direct) {
+    a->has_slide_pair = false;
     int n = candidates(a), min_midi = minimum(a);
     double close_db = portable_gate_closing_db(&a->gate);
     double gate_db = portable_gate_effective_db(&a->gate);
@@ -1347,6 +1400,7 @@ static void update_polyphony(StreamingAnalyzer *a, double time, int preferred, d
         probe_poly_frame_begin(a->fast_dsp);
         a->fast_poly = probe_polyphonic(a->fast_dsp, a->scratch, a->rate, portable_gate_analysis_threshold_db(&a->gate));
         a->fast_observed_host = isfinite(time) ? time : 0; a->fast_source_end_frame = a->total;
+        if (a->slide_pair_span) a->has_slide_pair = probe_poly_slide_pair(a->fast_dsp, a->slide_pair_span == 12, &a->slide_pair);
         if (fast_attack) observe_partial_counterevidence(a, time);
         probe_poly_frame_end(a->fast_dsp);
         a->fast_ms = (now(a) - start) * 1000;
@@ -1898,6 +1952,11 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
     }
     if (a->tuning_enabled) update_tuning(a, time);
     StreamingPitch *p = &a->latest; memset(p, 0, sizeof(*p));
+    if (a->has_slide_pair && a->fast_source_end_frame == a->total) {
+        p->slide_pair = a->slide_pair;
+        p->slide_pair_window_ms = a->fast_poly.window_ms;
+        p->slide_pair_end_frame = a->total;
+    }
     p->periodic_recovery_dsp_ms = recovery_elapsed; p->onset_method = a->last_onset_method;
     p->frequency = f; p->midi = midi; p->cents = cents; p->clarity = result.clarity; p->rms_db = result.rms_db; p->peak = result.peak;
     p->raw_frequency = f; p->raw_midi = midi; p->raw_cents = cents;
@@ -1931,6 +1990,16 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
     p->gate = a->gate; p->polyphonic_dsp_ms = a->poly_ms; p->fast_polyphonic_dsp_ms = a->fast_ms; p->extended_guitar = a->extended;
     p->poly_midi_min = minimum(a); p->poly_candidate_count = candidates(a);
     p->note_count = project_stable_notes(a, p->notes);
+    GGVibrationVoices candidates_now = {0, 0};
+    if (p->pitch_stable) gg_vibration_add(&candidates_now, p->midi);
+    for (int j = 0; j < p->note_count; ++j)
+        if (p->notes[j].stable) gg_vibration_add(&candidates_now, p->notes[j].note.midi);
+    gg_vibration_project(&a->vibration, candidates_now, a->ring, RING_SIZE, a->cursor,
+                         a->total >= a->model_epoch ? a->total - a->model_epoch : 0, (int)a->rate, a->onset_id,
+                         a->verify_vibration && a->extended && !a->tuning_enabled && a->gate.is_open && !a->gate.calibrating);
+    if (gg_vibration_blocked(&a->vibration, p->midi)) p->pitch_stable = false;
+    for (int j = 0; j < p->note_count; ++j)
+        if (gg_vibration_blocked(&a->vibration, p->notes[j].note.midi)) p->notes[j].stable = false;
     p->active_count = project_active_midis(a, p->notes, p->note_count, p->active_midis);
     p->onset_count = a->attack_count; memcpy(p->onset_notes, a->attack_notes, sizeof(a->attack_notes));
     p->analysis_profile = a->analysis_profile;
@@ -1982,6 +2051,24 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
             }
         }
     }
+    if (a->bend_pair_armed) {
+        const bool gate_open = a->gate.is_open && !a->gate.calibrating;
+        if (low_legato_open && !gate_open) {
+            bend_pair_interrupt(a->bend_pair, a->total);
+        } else if (gate_open && a->partial_onset_valid && p->onset_id > 0 && isfinite(p->onset_host_seconds) &&
+                   p->onset_host_seconds > 0 && isfinite(decision) && isfinite(available_time) &&
+                   time > 0 && time <= available_time + .000001 && available_time <= decision + .000001 &&
+                   bend_pair_observe(a->bend_pair, a->ring, RING_SIZE, a->total, a->partial_onset_frame,
+                                     p->onset_id, &p->bend_pair) &&
+                   p->bend_pair.end_frame > 0 && p->bend_pair.end_frame <= a->total &&
+                   a->total - p->bend_pair.end_frame < RING_SIZE) {
+            double observed = a->sample_times[(p->bend_pair.end_frame - 1) % RING_SIZE];
+            if (isfinite(observed) && observed >= p->onset_host_seconds && observed <= time) {
+                p->bend_pair_revision = a->bend_pair_revision;
+                p->bend_pair_sample_host_seconds = observed;
+            }
+        }
+    }
     if (callback) callback(context, p);
     return true;
 }
@@ -1995,22 +2082,25 @@ bool streaming_analyzer_feed(StreamingAnalyzer *a, const float *samples, const d
         double previous_time = a->last_time;
         if (isfinite(previous_time) && isfinite(time) && fabs(time - previous_time - 1 / a->rate) > 0.001) {
             ++a->discontinuities; reset_history(a);
-        } else if ((a->low_legato || a->phase_legato) && isfinite(previous_time) && isfinite(time) && time - previous_time > 1.5 / a->rate) {
+        } else if ((a->low_legato || a->phase_legato || a->bend_pair_armed) && isfinite(previous_time) &&
+                   isfinite(time) && time - previous_time > 1.5 / a->rate) {
             // A small gap is insufficient to reset legacy pitch, but this
             // witness needs a complete, contiguous waveform window.
             reset_low_legato(a);
             phase_harmonic_interrupt(a->phase_legato, a->total);
+            bend_pair_interrupt(a->bend_pair, a->total);
         }
         a->last_time = time;
         float value = isfinite(samples[i]) ? samples[i] : 0;
         a->sample_times[a->cursor] = time;
         a->available_times[a->cursor] = available;
         a->ring[a->cursor] = value; a->cursor = (a->cursor + 1) % RING_SIZE; ++a->total; ++a->since_pitch;
-        if ((a->low_legato || a->phase_legato) &&
+        if ((a->low_legato || a->phase_legato || a->bend_pair_armed) &&
             (!isfinite(samples[i]) || !isfinite(time) || !isfinite(available) || time <= 0 ||
              time > available + 0.000001 || (isfinite(previous_time) && time <= previous_time))) {
             reset_low_legato(a);
             phase_harmonic_interrupt(a->phase_legato, a->total);
+            bend_pair_interrupt(a->bend_pair, a->total);
         }
         // The legacy lanes tolerate a nonfinite sample as silence. Independent
         // bank evidence must start a fresh epoch after that actual input gap.

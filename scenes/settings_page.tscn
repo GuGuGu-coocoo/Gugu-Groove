@@ -1,5 +1,6 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=16 format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/noise_floor_controls.tscn" id="recognition_gate"]
 [ext_resource type="Script" path="res://scripts/settings_page.gd" id="1_settings"]
 [ext_resource type="PackedScene" path="res://scenes/audio_output_settings.tscn" id="2_output"]
 [ext_resource type="PackedScene" path="res://scenes/metronome_meter_settings.tscn" id="3_metronome"]
@@ -9,6 +10,11 @@
 [ext_resource type="PackedScene" path="res://scenes/score_scroll_preview.tscn" id="scroll_preview"]
 [ext_resource type="Script" path="res://scripts/judgment_style_preview.gd" id="judgment_preview"]
 [ext_resource type="Script" path="res://scripts/open_string_control_settings.gd" id="open_strings"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/settings.svg" id="general_icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/headphones.svg" id="audio_icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/gamepad-2.svg" id="gameplay_icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/sliders-horizontal.svg" id="advanced_icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/info.svg" id="about_icon"]
 
 [node name="SettingsPage" type="VBoxContainer"]
 offset_right = 1200.0
@@ -26,15 +32,22 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 tabs_visible = true
 clip_tabs = false
+theme_override_constants/icon_separation = 8
+theme_override_constants/icon_max_width = 22
 auto_translate_mode = 2
 metadata/font_role = "caption"
 use_hidden_tabs_for_min_size = false
 current_tab = 0
 tab_0/title = "通用"
+tab_0/icon = ExtResource("general_icon")
 tab_1/title = "音频设备"
+tab_1/icon = ExtResource("audio_icon")
 tab_2/title = "游戏"
+tab_2/icon = ExtResource("gameplay_icon")
 tab_3/title = "高级"
+tab_3/icon = ExtResource("advanced_icon")
 tab_4/title = "关于"
+tab_4/icon = ExtResource("about_icon")
 mouse_filter = 1
 
 [node name="general" type="ScrollContainer" parent="Pages"]
@@ -78,27 +91,57 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="Caption" parent="Pages/general/Content/Body/Volume/VolumeRows/MasterVolume" index="0"]
+text = "总音量"
+metadata/i18n_text = {"source": "总音量", "values": null}
+auto_translate_mode = 2
+
 [node name="BackingVolume" parent="Pages/general/Content/Body/Volume/VolumeRows" instance=ExtResource("volume")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="Caption" parent="Pages/general/Content/Body/Volume/VolumeRows/BackingVolume" index="0"]
+text = "曲目伴奏"
+metadata/i18n_text = {"source": "曲目伴奏", "values": null}
+auto_translate_mode = 2
 
 [node name="MonitorVolume" parent="Pages/general/Content/Body/Volume/VolumeRows" instance=ExtResource("volume")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="Caption" parent="Pages/general/Content/Body/Volume/VolumeRows/MonitorVolume" index="0"]
+text = "吉他声音"
+metadata/i18n_text = {"source": "吉他声音", "values": null}
+auto_translate_mode = 2
+
 [node name="MetronomeVolume" parent="Pages/general/Content/Body/Volume/VolumeRows" instance=ExtResource("volume")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="Caption" parent="Pages/general/Content/Body/Volume/VolumeRows/MetronomeVolume" index="0"]
+text = "节拍器音量"
+metadata/i18n_text = {"source": "节拍器音量", "values": null}
+auto_translate_mode = 2
 
 [node name="MenuVolume" parent="Pages/general/Content/Body/Volume/VolumeRows" instance=ExtResource("volume")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ResetVolume" type="Button" parent="Pages/general/Content/Body/Volume"]
+[node name="Caption" parent="Pages/general/Content/Body/Volume/VolumeRows/MenuVolume" index="0"]
+text = "菜单提示音"
+metadata/i18n_text = {"source": "菜单提示音", "values": null}
+auto_translate_mode = 2
+
+[node name="VolumeActions" type="HFlowContainer" parent="Pages/general/Content/Body/Volume"]
+layout_mode = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 12
+
+[node name="ResetVolume" type="Button" parent="Pages/general/Content/Body/Volume/VolumeActions"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 48)
 layout_mode = 2
@@ -108,6 +151,18 @@ auto_translate_mode = 2
 text = "恢复默认音量"
 metadata/font_role = "caption"
 metadata/i18n_text = {"source": "恢复默认音量", "values": null}
+
+[node name="AutoBackingLoudness" type="CheckBox" parent="Pages/general/Content/Body/Volume/VolumeActions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"SettingsCheckBox"
+button_pressed = true
+text = "自动平衡不同歌曲的伴奏响度"
+auto_translate_mode = 2
+metadata/i18n_text = {"source": "自动平衡不同歌曲的伴奏响度", "values": null}
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
 
 [node name="Interface" type="VBoxContainer" parent="Pages/general/Content/Body"]
 layout_mode = 2
@@ -771,6 +826,54 @@ popup/item_5/text = "512"
 popup/item_5/id = 5
 metadata/i18n_items = {0: {"source": "16", "values": null}, 1: {"source": "32", "values": null}, 2: {"source": "64", "values": null}, 3: {"source": "128", "values": null}, 4: {"source": "256", "values": null}, 5: {"source": "512", "values": null}}
 
+[node name="Recognition" type="PanelContainer" parent="Pages/audio/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+metadata/ui_panel = true
+metadata/settings_panel = true
+
+[node name="Body" type="VBoxContainer" parent="Pages/audio/Content/Recognition"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Heading" type="Label" parent="Pages/audio/Content/Recognition/Body"]
+layout_mode = 2
+text = "识别噪声门"
+metadata/font_role = "body"
+metadata/ui_color_role = "accent"
+metadata/i18n_text = {"source": "识别噪声门", "values": null}
+auto_translate_mode = 2
+autowrap_mode = 3
+
+[node name="RecognitionControls" parent="Pages/audio/Content/Recognition/Body" instance=ExtResource("recognition_gate")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Fixed" type="HFlowContainer" parent="Pages/audio/Content/Recognition/Body"]
+layout_mode = 2
+theme_override_constants/h_separation = 16
+
+[node name="Caption" type="Label" parent="Pages/audio/Content/Recognition/Body/Fixed"]
+layout_mode = 2
+size_flags_vertical = 4
+text = "固定门限"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "固定门限", "values": null}
+auto_translate_mode = 2
+
+[node name="RecognitionFixed" type="SpinBox" parent="Pages/audio/Content/Recognition/Body/Fixed"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(195, 46)
+min_value = -80.0
+max_value = -12.0
+step = 0.1
+value = -48.0
+suffix = "dBFS"
+editable = false
+metadata/font_role = "caption"
+
 [node name="Output" type="PanelContainer" parent="Pages/audio/Content"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -827,18 +930,24 @@ metadata/i18n_text = {"source": "谱面显示", "values": null}
 auto_translate_mode = 2
 autowrap_mode = 3
 
-[node name="Fields" type="VBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls"]
+[node name="Display" type="HFlowContainer" parent="Pages/gameplay/Content/Notation/Body/Controls"]
 layout_mode = 2
-size_flags_horizontal = 3
+theme_override_constants/h_separation = 20
+theme_override_constants/v_separation = 12
+
+[node name="NotationSelectors" type="VBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
 theme_override_constants/separation = 12
 metadata/settings_aligned_rows = true
 
-[node name="ModeField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields"]
+[node name="ModeField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 
-[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/ModeField"]
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/ModeField"]
 layout_mode = 2
 text = "显示方式"
 metadata/font_role = "caption"
@@ -847,7 +956,7 @@ metadata/i18n_text = {"source": "显示方式", "values": null}
 auto_translate_mode = 2
 size_flags_vertical = 4
 
-[node name="NotationMode" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/ModeField"]
+[node name="NotationMode" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/ModeField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(234, 46)
@@ -867,12 +976,12 @@ popup/item_2/text = "同时显示"
 popup/item_2/id = 2
 metadata/i18n_items = {0: {"source": "仅六线谱", "values": null}, 1: {"source": "仅五线谱", "values": null}, 2: {"source": "同时显示", "values": null}}
 
-[node name="OrderField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields"]
+[node name="OrderField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 
-[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/OrderField"]
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/OrderField"]
 layout_mode = 2
 text = "上下顺序"
 metadata/font_role = "caption"
@@ -881,7 +990,7 @@ metadata/i18n_text = {"source": "上下顺序", "values": null}
 auto_translate_mode = 2
 size_flags_vertical = 4
 
-[node name="NotationOrder" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/OrderField"]
+[node name="NotationOrder" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/OrderField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(234, 46)
@@ -900,12 +1009,12 @@ popup/item_1/text = "六线谱在上"
 popup/item_1/id = 1
 metadata/i18n_items = {0: {"source": "五线谱在上", "values": null}, 1: {"source": "六线谱在上", "values": null}}
 
-[node name="ScrollField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields"]
+[node name="ScrollField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 
-[node name="Heading" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/ScrollField"]
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/ScrollField"]
 layout_mode = 2
 text = "谱面滚动"
 metadata/font_role = "caption"
@@ -914,7 +1023,7 @@ metadata/i18n_text = {"source": "谱面滚动", "values": null}
 auto_translate_mode = 2
 size_flags_vertical = 4
 
-[node name="ScoreScrollMode" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/ScrollField"]
+[node name="ScoreScrollMode" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/ScrollField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(234, 46)
@@ -930,12 +1039,12 @@ popup/item_1/text = "自适应缩放"
 popup/item_1/id = 1
 metadata/i18n_items = {0: {"source": "固定速度", "values": null}, 1: {"source": "自适应缩放", "values": null}}
 
-[node name="NoteSystemField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields"]
+[node name="NoteSystemField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 
-[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/NoteSystemField"]
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/NoteSystemField"]
 layout_mode = 2
 size_flags_vertical = 4
 metadata/font_role = "caption"
@@ -943,7 +1052,7 @@ metadata/ui_color_role = "ink"
 metadata/i18n_text = {"source": "notation.note_names", "values": null}
 auto_translate_mode = 2
 
-[node name="NoteSystem" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/NoteSystemField"]
+[node name="NoteSystem" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/NoteSystemField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(234, 46)
@@ -955,12 +1064,12 @@ item_count = 3
 selected = 0
 metadata/i18n_items = {0: {"source": "notation.letter_names", "values": null}, 1: {"source": "notation.fixed_do", "values": null}, 2: {"source": "notation.finnish_names", "values": null}}
 
-[node name="AccidentalField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields"]
+[node name="AccidentalField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 18
 
-[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/AccidentalField"]
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/AccidentalField"]
 layout_mode = 2
 size_flags_vertical = 4
 metadata/font_role = "caption"
@@ -968,7 +1077,7 @@ metadata/ui_color_role = "ink"
 metadata/i18n_text = {"source": "notation.accidentals", "values": null}
 auto_translate_mode = 2
 
-[node name="Accidentals" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/AccidentalField"]
+[node name="Accidentals" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/AccidentalField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(234, 46)
@@ -980,11 +1089,87 @@ item_count = 2
 selected = 0
 metadata/i18n_items = {0: {"source": "notation.accidentals_music", "values": null}, 1: {"source": "notation.accidentals_ascii", "values": null}}
 
-[node name="JudgmentField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields"]
+[node name="SpectrumStyleField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors" unique_id=1360119636]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/SpectrumStyleField"]
+layout_mode = 2
+size_flags_vertical = 4
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "performance.style", "values": null}
+auto_translate_mode = 2
+
+[node name="SpectrumStyle" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/SpectrumStyleField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(234, 46)
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+metadata/layout_owned_width = true
+metadata/font_role = "caption"
+item_count = 3
+selected = 0
+popup/item_0/text = "竖条"
+popup/item_0/id = 0
+popup/item_1/text = "单线频谱"
+popup/item_1/id = 1
+popup/item_2/text = "填充频谱"
+popup/item_2/id = 2
+metadata/i18n_items = {0: {"source": "performance.style.bars", "values": null}, 1: {"source": "performance.style.waveform", "values": null}, 2: {"source": "performance.style.analyzer", "values": null}}
+
+[node name="SpectrumPositionField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/SpectrumPositionField"]
+layout_mode = 2
+size_flags_vertical = 4
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "performance.position", "values": null}
+auto_translate_mode = 2
+
+[node name="SpectrumPosition" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/SpectrumPositionField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(234, 46)
+size_flags_horizontal = 0
+theme_type_variation = &"SettingsOption"
+auto_translate_mode = 2
+metadata/layout_owned_width = true
+metadata/font_role = "caption"
+item_count = 3
+selected = 0
+popup/item_0/text = "底部"
+popup/item_0/id = 0
+popup/item_1/text = "居中"
+popup/item_1/id = 1
+popup/item_2/text = "顶部"
+popup/item_2/id = 2
+metadata/i18n_items = {0: {"source": "performance.position.bottom", "values": null}, 1: {"source": "performance.position.center", "values": null}, 2: {"source": "performance.position.top", "values": null}}
+
+[node name="ScoreScrollPreview" parent="Pages/gameplay/Content/Notation/Body/Controls/Display" instance=ExtResource("scroll_preview")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="NotationDetails" type="VBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+metadata/settings_aligned_rows = true
+
+[node name="JudgmentField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails"]
 layout_mode = 2
 theme_override_constants/separation = 18
 
-[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/JudgmentField"]
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/JudgmentField"]
 layout_mode = 2
 text = "judgment.style.label"
 size_flags_vertical = 4
@@ -993,7 +1178,7 @@ metadata/font_role = "caption"
 metadata/ui_color_role = "ink"
 metadata/i18n_text = {"source": "judgment.style.label", "values": null}
 
-[node name="JudgmentStyle" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/JudgmentField"]
+[node name="JudgmentStyle" type="OptionButton" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/JudgmentField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 46)
@@ -1013,7 +1198,7 @@ popup/item_2/text = "judgment.style.c"
 popup/item_2/id = 2
 metadata/i18n_items = {0: {"source": "judgment.style.a", "values": null}, 1: {"source": "judgment.style.b", "values": null}, 2: {"source": "judgment.style.c", "values": null}}
 
-[node name="JudgmentStylePreview" type="Control" parent="Pages/gameplay/Content/Notation/Body/Controls/Fields/JudgmentField"]
+[node name="JudgmentStylePreview" type="Control" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/JudgmentField"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 46)
@@ -1021,6 +1206,77 @@ size_flags_horizontal = 3
 mouse_filter = 2
 script = ExtResource("judgment_preview")
 metadata/font_role = "caption"
+
+[node name="StaffColors" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/StaffColors"]
+layout_mode = 2
+size_flags_vertical = 4
+auto_translate_mode = 2
+text = "五线谱颜色"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "五线谱颜色", "values": null}
+
+[node name="Actions" type="HFlowContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/StaffColors"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 8
+
+[node name="StaffLines" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/StaffColors/Actions"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/StaffColors/Actions/StaffLines"]
+layout_mode = 2
+size_flags_vertical = 4
+auto_translate_mode = 2
+text = "谱线"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "谱线", "values": null}
+
+[node name="StaffLinesColor" type="ColorPickerButton" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/StaffColors/Actions/StaffLines"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(80, 42)
+size_flags_vertical = 4
+color = Color(0.659, 0.741, 0.808, 1)
+edit_alpha = false
+
+[node name="StaffInk" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/StaffColors/Actions"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/StaffColors/Actions/StaffInk"]
+layout_mode = 2
+size_flags_vertical = 4
+auto_translate_mode = 2
+text = "文字与记号"
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "文字与记号", "values": null}
+
+[node name="StaffInkColor" type="ColorPickerButton" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/StaffColors/Actions/StaffInk"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(80, 42)
+size_flags_vertical = 4
+color = Color(0.91, 0.914, 0.906, 1)
+edit_alpha = false
+
+[node name="ResetStaffColors" type="Button" parent="Pages/gameplay/Content/Notation/Body/Controls/NotationDetails/StaffColors/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"SettingsButton"
+auto_translate_mode = 2
+text = "恢复默认"
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "恢复默认", "values": null}
 
 [node name="Options" type="HFlowContainer" parent="Pages/gameplay/Content/Notation/Body/Controls"]
 layout_mode = 2
@@ -1053,10 +1309,91 @@ auto_translate_mode = 2
 metadata/font_role = "caption"
 metadata/i18n_text = {"source": "notation.show_fretboard", "values": null}
 
-[node name="ScoreScrollPreview" parent="Pages/gameplay/Content/Notation/Body" instance=ExtResource("scroll_preview")]
+[node name="ShowInputName" type="CheckBox" parent="Pages/gameplay/Content/Notation/Body/Controls/Options"]
 unique_name_in_owner = true
 layout_mode = 2
+button_pressed = true
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "performance.input_name", "values": null}
+
+[node name="ShowSpectrum" type="CheckBox" parent="Pages/gameplay/Content/Notation/Body/Controls/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/i18n_text = {"source": "performance.spectrum", "values": null}
+
+[node name="SpectrumControls" type="VBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 14
+metadata/settings_aligned_rows = true
+
+[node name="SpectrumRow" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/SpectrumControls"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/SpectrumControls/SpectrumRow"]
+layout_mode = 2
+text = "频谱不透明度"
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "performance.opacity", "values": null}
+
+[node name="SpectrumOpacity" type="HSlider" parent="Pages/gameplay/Content/Notation/Body/Controls/SpectrumControls/SpectrumRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(136, 32)
+layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 4
+step = 1.0
+value = 24.0
+metadata/i18n_tooltip_text = {"source": "performance.opacity", "values": null}
+
+[node name="SpectrumValue" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/SpectrumControls/SpectrumRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(84, 0)
+horizontal_alignment = 2
+text = "24%"
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+
+[node name="SpectrumHeightRow" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/SpectrumControls"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/SpectrumControls/SpectrumHeightRow"]
+layout_mode = 2
+text = "频谱高度上限"
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "performance.height", "values": null}
+
+[node name="SpectrumHeight" type="HSlider" parent="Pages/gameplay/Content/Notation/Body/Controls/SpectrumControls/SpectrumHeightRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(136, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 5.0
+max_value = 50.0
+step = 1.0
+value = 18.0
+metadata/i18n_tooltip_text = {"source": "performance.height", "values": null}
+
+[node name="SpectrumHeightValue" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/SpectrumControls/SpectrumHeightRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(84, 0)
+horizontal_alignment = 2
+text = "18%"
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
 
 [node name="Metronome" type="PanelContainer" parent="Pages/gameplay/Content"]
 layout_mode = 2
@@ -1082,10 +1419,10 @@ autowrap_mode = 3
 [node name="MetronomeSwitch" type="CheckBox" parent="Pages/gameplay/Content/Metronome/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "节拍器声音"
+text = "演奏中播放节拍器"
 metadata/font_role = "caption"
 metadata/ui_color_role = "ink"
-metadata/i18n_text = {"source": "节拍器声音", "values": null}
+metadata/i18n_text = {"source": "演奏中播放节拍器", "values": null}
 auto_translate_mode = 2
 button_pressed = true
 theme_type_variation = &"SettingsCheckBox"
@@ -1095,6 +1432,11 @@ metadata/layout_owned_width = true
 [node name="GameMetronomeVolume" parent="Pages/gameplay/Content/Metronome/Body" instance=ExtResource("volume")]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="Caption" parent="Pages/gameplay/Content/Metronome/Body/GameMetronomeVolume" index="0"]
+text = "节拍器音量"
+metadata/i18n_text = {"source": "节拍器音量", "values": null}
+auto_translate_mode = 2
 
 [node name="MetronomeSettings" parent="Pages/gameplay/Content/Metronome/Body" instance=ExtResource("3_metronome")]
 unique_name_in_owner = true
@@ -1564,3 +1906,10 @@ access = 2
 use_native_dialog = true
 filters = PackedStringArray("*.zip ; ZIP")
 metadata/i18n_title = {"source": "导入主题包", "values": null}
+
+[editable path="Pages/general/Content/Body/Volume/VolumeRows/MasterVolume"]
+[editable path="Pages/general/Content/Body/Volume/VolumeRows/BackingVolume"]
+[editable path="Pages/general/Content/Body/Volume/VolumeRows/MonitorVolume"]
+[editable path="Pages/general/Content/Body/Volume/VolumeRows/MetronomeVolume"]
+[editable path="Pages/general/Content/Body/Volume/VolumeRows/MenuVolume"]
+[editable path="Pages/gameplay/Content/Metronome/Body/GameMetronomeVolume"]

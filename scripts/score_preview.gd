@@ -2,6 +2,7 @@ extends VBoxContainer
 
 const Locale = preload("res://scripts/ui_locale.gd")
 const EditorPaper = preload("res://scripts/midi_fingering_paper.gd")
+const LoopBrackets = preload("res://scripts/score_editor_loop_brackets.gd")
 const AuditionOptions = preload("res://scripts/score_editor_audition_options.gd")
 const PartPdf = preload("res://scripts/score_editor_pdf.gd")
 const EXPAND_ICON = preload("res://assets/ui/score-expand.svg")
@@ -20,9 +21,14 @@ signal mixer_preference_changed(expanded: bool)
 signal editor_note_selected(flattened_note_index: int)
 signal editor_staff_note_selected(flattened_note_index: int)
 signal editor_selection_extended(flattened_note_index: int)
+signal editor_drag_selected(first: Dictionary, last: Dictionary)
+signal editor_measure_selected(bar: int, extend: bool, additive: bool)
+signal editor_context_requested(head: int, bar: int, local_beat: float, at: Vector2i, text_key: String, tab_edit: Callable)
+signal editor_rest_selected(bar: int, beat: float, extend: bool)
 signal editor_fingering_selected(string_index: int, fret: int)
 signal editor_surface_action(action: String, target: Dictionary)
 signal editor_pitch_step_requested(semitones: int)
+signal editor_hear_note_requested
 signal editor_lifted_step_requested(direction: int)
 signal editor_release_lift_requested
 signal editor_duration_step_requested(factor: float)
@@ -31,6 +37,7 @@ signal editor_audition_mix_changed
 signal editor_audition_tracks_requested
 signal editor_audition_rate_changed
 signal editor_audition_loop_changed
+signal editor_selection_loop_requested
 signal editor_pdf_status(message_key: String)
 signal editor_audition_metronome_toggled(enabled: bool)
 signal authored_text_selected(key: String)
@@ -61,6 +68,11 @@ var _setting_scroll := false
 var _press_position := Vector2.INF
 var _press_double := false
 var _pressed_bar := -1
+var _drag_origin := {}
+var _drag_endpoint := {}
+var _drag_point := Vector2.ZERO
+var _drag_velocity := Vector2.ZERO
+var _drag_fraction := Vector2.ZERO
 var _song_path := ""
 var _track_id := ""
 var _score_marks: Array = []
@@ -83,6 +95,7 @@ var _editor_transport_paused := false
 var _editor_transport_message := ""
 var _editor_shortcut_blocked: Callable
 var _editor_draft_shortcuts := false
+var editor_step_to_rest: Callable
 var _editor_surface_input := false
 var _editor_surface_placing := false
 
@@ -94,6 +107,7 @@ var _editor_surface_placing := false
 @onready var _empty_actions := get_node_or_null("%EmptyActions") as Control
 @onready var _go_to_dialog := get_node_or_null("%EditorGoTo") as ConfirmationDialog
 @onready var _go_to_value := get_node_or_null("%EditorGoToValue") as SpinBox
+@onready var _loop_brackets := get_node_or_null("%LoopBrackets") as LoopBrackets
 @onready var _audition_options := get_node_or_null("%AuditionOptions") as AuditionOptions
 @onready var _audition_options_button := get_node_or_null("%EditorAuditionOptions") as Button
 @onready var _audition_metronome := get_node_or_null("%EditorAuditionMetronome") as CheckBox
@@ -101,6 +115,8 @@ var _editor_surface_placing := false
 @onready var _print_part := get_node_or_null("%PrintPart") as PartPdf
 
 func _ready() -> void:
+	set_process(false)
+	if fit_editor_sheet: get_window().focus_exited.connect(_cancel_pointer)
 	%PreviewPlay.pressed.connect(_play_pressed)
 	%ToggleMixer.toggled.connect(func(expanded: bool) -> void:
 		_set_mixer_expanded(expanded)
@@ -134,6 +150,7 @@ func _ready() -> void:
 		_go_to_dialog.register_text_enter(_go_to_value.get_line_edit())
 	if _audition_options != null:
 		_audition_options_button.pressed.connect(_open_audition_options)
+		%EditorLoop.pressed.connect(_on_editor_loop_pressed)
 		_audition_stop.pressed.connect(editor_stop_requested.emit)
 		_audition_options.rate_changed.connect(_audition_rate_changed)
 		_audition_options.loop_changed.connect(_audition_loop_changed)
@@ -279,6 +296,7 @@ func can_show_tab() -> bool:
 func set_editor_note_editing(enabled: bool) -> void:
 	if _editor_paper == null or _editor_paper.selection_enabled == enabled: return
 	_editor_paper.set_selection_enabled(enabled)
+	_end_selection_drag()
 	_press_position = Vector2.INF
 	_selected_bar = -1
 	_playhead.queue_redraw()
@@ -330,6 +348,12 @@ func editor_audition_mix() -> Dictionary:
 	return _audition_options.mix_settings() if _audition_options != null else {}
 
 
+func editor_meter_sink() -> Callable:
+	if _audition_options != null and _audition_options.visible:
+		return _audition_options.set_meter_levels
+	return Callable()
+
+
 func editor_audition_rate() -> float:
 	return editor_audition_rate_percent() * 0.01
 
@@ -355,7 +379,7 @@ func editor_audition_metronome_enabled() -> bool:
 func _open_audition_options() -> void:
 	editor_audition_tracks_requested.emit()
 	var measure := maxi(maxi(_selected_bar, _playing_bar), _editor_reading_measure)
-	_audition_options.open(%Paper.bars.size(), measure)
+	_audition_options.open(measure)
 
 
 func _audition_rate_changed() -> void:
@@ -367,6 +391,16 @@ func _audition_loop_changed() -> void:
 	_refresh_transport_captions()
 	_playhead.queue_redraw()
 	editor_audition_loop_changed.emit()
+
+
+func _on_editor_loop_pressed() -> void:
+	grab_focus()
+	var active := editor_loop_measures()
+	if active.x >= 0:
+		toggle_editor_loop(active, editor_loop_trim())
+	else:
+		editor_selection_loop_requested.emit()
+	%EditorLoop.set_pressed_no_signal(editor_loop_measures().x >= 0)
 
 
 func set_editor_shortcut_guard(blocked: Callable) -> void:
@@ -394,13 +428,19 @@ func _shortcut_input(event: InputEvent) -> void:
 	if _go_to_dialog == null or not event is InputEventKey or not _editor_has_keyboard_focus(): return
 	if not event.pressed or event.echo or not event.is_command_or_control_pressed() or event.shift_pressed or event.alt_pressed: return
 	if event.keycode != KEY_G or _editor_paper.bars.is_empty(): return
+	open_editor_go_to()
+	get_viewport().set_input_as_handled()
+
+
+func open_editor_go_to() -> void:
+	if _go_to_dialog == null or _editor_paper.bars.is_empty(): return
 	_go_to_value.max_value = float(_editor_paper.bars.size())
-	_go_to_value.value = maxf(1.0, float(maxi(_playing_bar, _selected_bar) + 1))
+	var measure := _playing_bar if _playing_bar >= 0 else maxi(_selected_bar, _editor_reading_measure)
+	_go_to_value.value = maxf(1.0, float(measure + 1))
 	_go_to_dialog.popup_centered()
 	var field := _go_to_value.get_line_edit()
 	field.grab_focus.call_deferred()
 	field.select_all.call_deferred()
-	get_viewport().set_input_as_handled()
 
 
 func _go_to_measure_confirmed() -> void:
@@ -443,6 +483,22 @@ func _gui_input(event: InputEvent) -> void:
 	if _editor_paper == null or not _editor_paper.selection_enabled: return
 	var key: Key = event.keycode if event.keycode != KEY_NONE else event.physical_keycode
 	var command: bool = event.is_command_or_control_pressed()
+	if _editor_surface_input and not _editor_surface_placing and not command and not event.alt_pressed and (
+			key == KEY_MENU or (event.shift_pressed and key == KEY_F10)):
+		var origin := _editor_paper.context_position()
+		var at := _scroll.get_global_transform_with_canvas() * (_scroll.size * 0.5)
+		if origin.is_finite():
+			var anchor := _editor_paper.get_global_transform_with_canvas() * origin
+			if _scroll.get_global_rect().has_point(anchor): at = anchor
+		if not get_window().gui_embed_subwindows: at = get_viewport().get_screen_transform() * at
+		_request_editor_context(origin, Vector2i(at))
+		accept_event()
+		return
+	var audible_step: bool = event.alt_pressed and not (event.shift_pressed or command or _editor_surface_placing) and key in [KEY_LEFT, KEY_RIGHT]
+	if _editor_draft_shortcuts and key in [KEY_LEFT, KEY_RIGHT] and not (command or _editor_surface_placing) and (not event.alt_pressed or audible_step):
+		if editor_step_to_rest.is_valid() and editor_step_to_rest.call(-1 if key == KEY_LEFT else 1, event.shift_pressed):
+			accept_event()
+			return
 	if _editor_draft_shortcuts and not command and not event.alt_pressed and not event.echo:
 		match key:
 			KEY_PLUS, KEY_EQUAL, KEY_KP_ADD:
@@ -480,7 +536,7 @@ func _gui_input(event: InputEvent) -> void:
 		if not event.echo: editor_pitch_step_requested.emit(12 if key == KEY_UP else -12)
 		accept_event()
 		return
-	if event.alt_pressed:
+	if event.alt_pressed and not audible_step:
 		if command or event.echo or key not in [KEY_UP, KEY_DOWN]: return
 		if _editor_surface_placing: editor_release_lift_requested.emit()
 		editor_pitch_step_requested.emit(1 if key == KEY_UP else -1)
@@ -497,6 +553,7 @@ func _gui_input(event: InputEvent) -> void:
 	if not target.is_empty():
 		if _editor_surface_placing: editor_release_lift_requested.emit()
 		editor_note_selected.emit(target.index)
+		if audible_step: editor_hear_note_requested.emit()
 		_reveal_editor_note(int(target.bar), float(target.beat))
 	accept_event()
 
@@ -517,23 +574,49 @@ func editor_seconds_at_beat(beat: float) -> float:
 
 
 func editor_seconds_at_written_beat(beat: float) -> float:
-	# Draft events use written beats. The rendered backing uses the unfolded score.
+	var played := editor_played_beat(beat)
+	return editor_seconds_at_beat(played) if played >= 0.0 else -1.0
+
+
+func editor_played_beat(beat: float) -> float:
+	# A draft, chord mark or empty beat uses written time. Backing uses the
+	# unfolded score, even if there is no note at this position to look up.
 	var index: int = %Paper.written_bar_at_beat(beat)
-	if not _first_start_by_bar.has(index): return -1.0
+	if not _first_start_by_bar.has(index) or _tempo_seconds.is_empty(): return -1.0
 	var first := _preview_beat(float(_first_start_by_bar[index]))
-	return editor_seconds_at_beat(first + maxf(0.0, beat - %Paper.bar_start_beat(index)))
+	return first + maxf(0.0, beat - %Paper.bar_start_beat(index))
+
+
+func toggle_editor_loop(bounds: Vector2i, trim := Vector2.ZERO) -> bool:
+	return _audition_options != null and _audition_options.toggle_selection(bounds, trim)
+
+
+func editor_loop_trim() -> Vector2:
+	return _audition_options.loop_trim if _audition_options != null else Vector2.ZERO
+
+
+func editor_loop_measures() -> Vector2i:
+	return _audition_options.audition_range() if _audition_options != null else Vector2i(-1, -1)
+
+
+func editor_loop_from_selection() -> bool:
+	return _audition_options != null and _audition_options.loop_from_selection
 
 
 func editor_loop_seconds() -> Vector2:
-	if _audition_options == null: return Vector2(-1.0, -1.0)
-	var measures := _audition_options.audition_range()
+	var measures := editor_loop_measures()
 	if not _first_start_by_bar.has(measures.x): return Vector2(-1.0, -1.0)
 	var first := float(_first_start_by_bar[measures.x])
+	var trim := editor_loop_trim()
+	var start := editor_seconds_at_beat(_preview_beat(first) + trim.x) if trim.x > 0.0 else first
 	for index in range(_bar_starts.bsearch(first), _bar_starts.size()):
 		if _bar_sources[index] != measures.y: continue
-		if index + 1 < _bar_starts.size(): return Vector2(first, _bar_starts[index + 1])
-		var beat := _preview_beat(_bar_starts[index])
-		return Vector2(first, editor_seconds_at_beat(beat + float(%Paper.bars[measures.y].length_beats)))
+		# Apply the offsets to the matched performance occurrence. Looking up
+		# the next written measure directly would skip endings and repeat passes.
+		var end_beat := _preview_beat(_bar_starts[index]) + float(%Paper.bars[measures.y].length_beats)
+		var stop := editor_seconds_at_beat(end_beat - trim.y)
+		if trim.y == 0.0 and index + 1 < _bar_starts.size(): stop = _bar_starts[index + 1]
+		return Vector2(start, stop) if stop > start else Vector2(-1.0, -1.0)
 	return Vector2(-1.0, -1.0)
 
 
@@ -625,13 +708,28 @@ func _refresh_transport_captions() -> void:
 		_audition_options_button.show()
 		_audition_options_button.disabled = unavailable
 		var options := tr("editor.audition.options")
-		var loop := _audition_options.audition_range()
-		_audition_options_button.text = options + (" ↻" if loop.x >= 0 else "")
-		_audition_options_button.custom_minimum_size.x = _caption_width(_audition_options_button, options, options + " ↻")
+		var loop := editor_loop_measures()
+		var loop_label := ""
+		if loop.x >= 0:
+			loop_label = "%s %d" % [tr("小节循环" if editor_loop_trim().is_zero_approx() else "editor.audition.phrase"), loop.x + 1]
+			if loop.y != loop.x: loop_label += "–%d" % (loop.y + 1)
+		_audition_options_button.text = options
+		_audition_options_button.custom_minimum_size.x = _caption_width(_audition_options_button, options, "")
 		_audition_options_button.tooltip_text = "%s · %s" % [options, Locale.percent(_audition_options.rate_percent())]
+		if not loop_label.is_empty(): _audition_options_button.tooltip_text += "\n" + loop_label
+		var loop_button: Button = %EditorLoop
+		loop_button.disabled = unavailable or %Paper.bars.is_empty()
+		loop_button.set_pressed_no_signal(loop.x >= 0)
+		loop_button.accessibility_name = tr("editor.audition.clear_loop" if loop.x >= 0 else "editor.audition.loop_selection")
+		loop_button.tooltip_text = loop_button.accessibility_name + (" · " + loop_label if loop.x >= 0 else " (L / F9)")
+		loop_button.tooltip_text += "\n" + tr("editor.audition.loop_help" if loop.x < 0 else "editor.audition.drag_loop")
 		_audition_metronome.show()
+		_audition_metronome.text = tr("节拍器")
 		_audition_metronome.disabled = unavailable
 		status.text = tr(_editor_transport_message) if not _editor_transport_message.is_empty() else ""
+		if not loop_label.is_empty():
+			if not status.text.is_empty(): status.text += "   ·   "
+			status.text += loop_label
 		status.tooltip_text = status.text
 		status.show()
 		return
@@ -707,7 +805,8 @@ func set_score(song: Dictionary, track: Dictionary, refresh_notation := false, p
 	%Paper.set_track(song, track, layout_changed)
 	if _audition_options != null:
 		if not same_document and not rebinding: _audition_options.reset_score()
-		_audition_options.set_measure_count(bars.size())
+		_audition_options.set_score_bars(bars)
+		_loop_brackets.refresh()
 	if not same_score or _selected_bar >= bars.size():
 		_selected_bar = -1
 	if not same_score:
@@ -830,14 +929,6 @@ func _preview_beat(seconds: float) -> float:
 
 
 func _draw_playhead() -> void:
-	if _audition_options != null:
-		var loop := _audition_options.audition_range()
-		if loop.x >= 0:
-			var first: Rect2 = %Paper.bar_region(loop.x)
-			var last: Rect2 = %Paper.bar_region(loop.y)
-			var color := Color("#9160a0")
-			if first.has_area(): _playhead.draw_line(first.position, Vector2(first.position.x, first.end.y), color, 2.5)
-			if last.has_area(): _playhead.draw_line(Vector2(last.end.x, last.position.y), last.end, color, 2.5)
 	%Paper.draw_preview_cursor(_playhead, _selected_bar, _playing_bar, _playing_beat, _next_playing_bar)
 
 
@@ -847,6 +938,7 @@ func _has_horizontal_overflow() -> bool:
 
 
 func _follow_bar(bar: int, after_scroll := false) -> void:
+	if _dragging_loop(): return
 	if not _preview_active or not _follow_delay.is_stopped() or not _pending_editor_view.is_empty(): return
 	var region: Rect2 = %Paper.bar_region(bar)
 	var top := _paper_scroll_top()
@@ -1092,8 +1184,102 @@ func _paper_point(scroll_position: Vector2) -> Vector2:
 	return %Paper.get_global_transform().affine_inverse() * (_scroll.get_global_transform() * scroll_position)
 
 
+func _dragging_loop() -> bool:
+	return _loop_brackets != null and _loop_brackets.dragging()
+
+
+func cancel_loop_drag() -> bool:
+	if not _dragging_loop(): return false
+	_cancel_pointer()
+	return true
+
+
+func _cancel_pointer() -> void:
+	_press_position = Vector2.INF
+	_end_selection_drag()
+
+
+func _end_selection_drag() -> void:
+	if _dragging_loop(): _loop_brackets.finish_drag(false)
+	set_process(false)
+	_drag_origin = {}
+	_drag_endpoint = {}
+	_drag_fraction = Vector2.ZERO
+
+
+func _update_selection_drag(point: Vector2) -> void:
+	var edge := Vector2(36, 36)
+	var size_px := _scroll.size.max(edge * 2.0)
+	_drag_point = point.clamp(Vector2.ONE, size_px - Vector2.ONE)
+	_drag_velocity = (_drag_point - _drag_point.clamp(edge, size_px - edge)) * 16.0
+	set_process(not _drag_velocity.is_zero_approx())
+	_extend_drag()
+
+
+func _extend_drag() -> void:
+	if _dragging_loop():
+		_loop_brackets.move_edge(_paper_point(_drag_point))
+		return
+	if _drag_origin.is_empty(): return
+	var hit := _editor_paper.selection_hit(_paper_point(_drag_point), true)
+	if hit.is_empty() or hit == _drag_endpoint: return
+	_drag_endpoint = hit
+	editor_drag_selected.emit(_drag_origin, hit)
+
+
+func _process(delta: float) -> void:
+	# Only active while a selection or loop edge is held at the viewport edge.
+	if not is_visible_in_tree() or (not _dragging_loop() and (not _editor_surface_input or _drag_origin.is_empty())):
+		_end_selection_drag()
+		return
+	_drag_fraction += _drag_velocity * minf(delta, 0.05)
+	var pixels := Vector2i(_drag_fraction)
+	if pixels == Vector2i.ZERO: return
+	_drag_fraction -= Vector2(pixels)
+	_suspend_follow()
+	_scroll_to(_scroll.scroll_horizontal + pixels.x, _scroll.scroll_vertical + pixels.y)
+	_extend_drag()
+
+
+func _request_editor_context(point: Vector2, at: Vector2i) -> void:
+	var bar := _editor_paper.bar_at_position(point) if point.is_finite() else -1
+	var key := _editor_paper.authored_text_at(point) if point.is_finite() else ""
+	if bar < 0:
+		editor_context_requested.emit(-1, -1, 0.0, at, key, Callable())
+		return
+	_editor_reading_measure = bar
+	var head := _editor_paper.selectable_head_at(point)
+	var tab_edit := Callable()
+	if head >= 0:
+		var target := _editor_paper.editor_surface_target_at(point, false)
+		if target.get("kind") == EditorPaper.TAB_HEAD and not target.get("rhythm_attack", false):
+			tab_edit = _activate_editor_click.bind(point, true)
+	editor_context_requested.emit(head, bar, _editor_paper.context_beat_at(point, bar), at, key, tab_edit)
+
+
 func _on_scroll_input(event: InputEvent) -> void:
-	if event is InputEventMagnifyGesture:
+	if _dragging_loop():
+		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			if _press_position.distance_to(event.position) > 3.0:
+				_press_position = Vector2.INF
+				_update_selection_drag(event.position)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			# A fast release can arrive past the final coalesced motion event.
+			# A plain click on a handle must never quantize an untouched loop.
+			if _press_position.distance_to(event.position) > 3.0:
+				_update_selection_drag(event.position)
+			_loop_brackets.finish_drag(true)
+			_cancel_pointer()
+		_scroll.accept_event()
+		return
+	if _editor_surface_input and not _editor_surface_placing and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		_scroll.accept_event()
+		if event.pressed: return
+		var point := _paper_point(event.position)
+		var at: Vector2 = _scroll.get_global_transform_with_canvas() * event.position
+		if not get_window().gui_embed_subwindows: at = Vector2(DisplayServer.mouse_get_position())
+		_request_editor_context(point, Vector2i(at))
+	elif event is InputEventMagnifyGesture:
 		_set_zoom(_zoom_factor * event.factor, event.position)
 		_scroll.accept_event()
 	elif (allow_fullscreen and event is InputEventMouseButton and event.pressed and event.ctrl_pressed
@@ -1105,11 +1291,33 @@ func _on_scroll_input(event: InputEvent) -> void:
 		_scroll.accept_event()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var editing := _editor_paper != null and _editor_paper.selection_enabled
+		if editing and _editor_surface_input and not _editor_surface_placing and (
+				event.is_command_or_control_pressed() or (event.shift_pressed and not _editor_paper.marked_bars.is_empty())):
+			_scroll.accept_event()
+			if event.pressed:
+				_cancel_pointer()
+				var bar := _editor_paper.bar_at_position(_paper_point(event.position))
+				if bar >= 0:
+					_editor_reading_measure = bar
+					editor_measure_selected.emit(bar, event.shift_pressed, event.is_command_or_control_pressed())
+			return
 		if event.pressed:
 			_press_position = event.position
 			_press_double = event.double_click
 			_pressed_bar = -1 if editing else %Paper.bar_at_position(_paper_point(event.position))
+			_end_selection_drag()
+			if _loop_brackets != null and _loop_brackets.begin_drag(_paper_point(event.position)):
+				grab_focus()
+				_scroll.accept_event()
+				return
+			if editing and _editor_surface_input and not (_editor_surface_placing or event.shift_pressed or _press_double):
+				_drag_origin = _editor_paper.selection_hit(_paper_point(event.position))
+		elif not _drag_origin.is_empty() and _press_position.distance_to(event.position) > 6.0:
+			_update_selection_drag(event.position)
+			_cancel_pointer()
+			_scroll.accept_event()
 		elif _press_position != Vector2.INF:
+			_end_selection_drag()
 			var clicked := _press_position.distance_to(event.position) <= 6.0
 			_press_position = Vector2.INF
 			if not clicked: return
@@ -1124,7 +1332,13 @@ func _on_scroll_input(event: InputEvent) -> void:
 				if event.shift_pressed and not _editor_surface_placing:
 					var head := _editor_paper.selectable_head_at(point)
 					if head < 0:
-						var first := _editor_paper.first_note_in_bar(_editor_paper.bar_at_position(point))
+						var bar := _editor_paper.bar_at_position(point)
+						var rest := _editor_paper.rest_beat_at(point, bar)
+						if rest >= 0.0:
+							editor_rest_selected.emit(bar, rest, true)
+							_scroll.accept_event()
+							return
+						var first := _editor_paper.first_note_in_bar(bar)
 						head = int(first.get("index", -1))
 					if head >= 0:
 						editor_selection_extended.emit(head)
@@ -1140,6 +1354,12 @@ func _on_scroll_input(event: InputEvent) -> void:
 		if _press_position != Vector2.INF:
 			if _press_position.distance_to(event.position) <= 6.0: return
 			_press_position = Vector2.INF
+		# Only a drag that starts on a note or rest selects. Blank paper and
+		# middle-button drags keep the normal pan gesture, including at high zoom.
+		if not _drag_origin.is_empty() and _editor_surface_input and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_update_selection_drag(event.position)
+			_scroll.accept_event()
+			return
 		if fit_editor_sheet:
 			_pending_offset = Vector2.INF
 			_reset_editor_view_anchor()

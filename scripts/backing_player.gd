@@ -9,9 +9,15 @@ signal mix_preview_changed(active: bool)
 const SILENT_DB := -INF
 const MAX_TRACKS := 32
 const Volume = preload("res://scripts/audio_volume.gd")
-const TrackLevel = preload("res://scripts/track_level.gd")
+const SongMix = preload("res://scripts/song_mix.gd")
+const Loudness = preload("res://scripts/backing_loudness.gd")
+const Meter = preload("res://scripts/backing_meter.gd")
 # tools/backing_render.c writes 48 kHz stereo PCM16 stems.
 const RENDERED_SAMPLE_RATE := 48000
+const PCM_EXTENSION := "res://build/pcm_stream/pcm.gdextension"
+const PCM_CLASS := &"GuguPcmStream"
+const STREAM_AFTER_BYTES := 4 * RENDERED_SAMPLE_RATE * 4
+const PLAYERS := &"gugu_backing_players"
 
 var controller: GuitarFeelLab:
 	set(value):
@@ -46,23 +52,47 @@ var _last_wait_shift_usec := 0
 var _was_paused := false
 var _mix: Dictionary = {}
 var _global_volume := 1.0
+var _render_key := ""
+var _loudness := Loudness.new()
+var _correction_db := 0.0
+var _meter := Meter.new()
+var _meter_sink := Callable()
+var _meter_due := 0
 var _mix_bus := &""
 var _load_thread: Thread
 var _load_gate := Mutex.new()
 var _load_held := false
 var _queued_manifest: Dictionary = {}
-var _load_revision := 0
-var _running_revision := 0
+# One nonblocking stop signal per reader. Replacing the song never waits for
+# the remaining stems, and only a reader still owned here can install audio.
+var _cancel_read: Semaphore
+var _mapped_stems: Array[AudioStream] = []
+var _prefetched_from := -1.0
+var _playbacks: Array[WeakRef] = []
+var _closing := false
 
 
 func _ready() -> void:
+	add_to_group(PLAYERS)
 	_ensure_player()
 	_sync_transport()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	poll_preparation()
+	_loudness.poll()
+	if _correction_db != _loudness.gain_db:
+		# Ease in a late measurement once, without following changes in the music.
+		if _player.playing or _preview_player.playing:
+			_correction_db = move_toward(_correction_db, _loudness.gain_db, 8.0 * minf(delta, 0.05))
+		else:
+			_correction_db = _loudness.gain_db
+		_apply_output_gain()
 	_sync_transport()
+	if not _mapped_stems.is_empty() and (mix_preview_active or not preview_track_id.is_empty()):
+		# Read the raw transport here. Only the UI updates the audible loop cursor.
+		var source := _player if mix_preview_active else _preview_player
+		_prefetch(source.get_playback_position())
 
 
 func _ensure_player() -> void:
@@ -101,18 +131,61 @@ func playback_bus() -> StringName:
 func set_global_volume(level: float) -> void:
 	if not is_finite(level): return
 	_global_volume = clampf(level, 0.0, 1.0)
+	_apply_output_gain()
+
+
+func set_loudness_reference(cache_root: String, reference: PackedStringArray) -> void:
+	_loudness.select_mix(cache_root, _render_key, _tracks, reference)
+	if _correction_db != _loudness.gain_db and not _player.playing and not _preview_player.playing:
+		_correction_db = _loudness.gain_db
+		_apply_output_gain()
+
+
+func _apply_output_gain() -> void:
 	if not is_instance_valid(_player): return
-	# The metronome shares the final limiter, so attenuate the backing players.
-	_player.volume_linear = _global_volume
+	# Never apply this trim to the bus. The metronome shares its limiter.
+	_player.volume_linear = _global_volume * db_to_linear(_correction_db)
 	_apply_preview_volume()
 
 
 func _exit_tree() -> void:
+	_loudness.shutdown()
+	_meter.shutdown()
+	_cancel_audio_load()
 	hold_loading(false)
 	if _load_thread != null: _load_thread.wait_to_finish()
 	stop()
 	var bus := AudioServer.get_bus_index(_mix_bus)
 	if bus > 0: AudioServer.remove_bus(bus)
+
+
+# stop() schedules a final mix. Keep the engine running until AudioServer's
+# next update drops its references, before the extension classes unload.
+# No delay on track changes, and no dependency on a fixed audio block size.
+func _watch_playback(player: AudioStreamPlayer) -> void:
+	_playbacks = _playbacks.filter(func(ref: WeakRef) -> bool: return ref.get_ref() != null)
+	if player.has_stream_playback():
+		_playbacks.append(weakref(player.get_stream_playback()))
+
+
+func needs_playback_drain() -> bool:
+	if not is_inside_tree(): return false
+	for owner_player: GuitarBackingPlayer in get_tree().get_nodes_in_group(PLAYERS):
+		for ref in owner_player._playbacks:
+			if ref.get_ref() != null: return true
+	return false
+
+
+func finish_playback() -> void:
+	if not is_inside_tree(): return
+	var tree := get_tree()
+	for owner_player: GuitarBackingPlayer in tree.get_nodes_in_group(PLAYERS):
+		owner_player._closing = true
+		owner_player.stop()
+	# A suspended audio driver must never prevent the application from exiting.
+	var deadline := Time.get_ticks_msec() + 500
+	while needs_playback_drain() and Time.get_ticks_msec() < deadline:
+		await tree.process_frame
 
 
 func load_manifest(path: String) -> bool:
@@ -129,13 +202,15 @@ func load_prepared(manifest: Dictionary) -> bool:
 	stop()
 	_prepared = false
 	_tracks.clear()
+	_mapped_stems.clear()
 	_synchronized = null
 	if is_instance_valid(_player): _player.stream = null
-	_load_revision += 1
+	_cancel_audio_load()
 	_queued_manifest.clear()
 	if _load_thread != null:
 		_load_thread.wait_to_finish()
 		_load_thread = null
+	_enable_streaming()
 	return _install_prepared(_read_audio(manifest))
 
 
@@ -144,15 +219,29 @@ func request_prepared(manifest: Dictionary) -> void:
 	_prepared = false
 	error = ""
 	_tracks.clear()
+	_mapped_stems.clear()
 	_synchronized = null
 	if is_instance_valid(_player): _player.stream = null
-	_load_revision += 1
+	_cancel_audio_load()
 	_queued_manifest = manifest.duplicate(true)
 	if _queued_manifest.is_empty():
 		_reject("Backing audio preparation failed.")
 		return
+	_enable_streaming()
 	_start_audio_load()
 	preparation_changed.emit()
+
+
+# Register classes on the main thread before the reader constructs streams.
+# The local build directory is ignored by Godot. Source-only checkouts and
+# platforms without this optional extension use the original PCM path.
+static func _enable_streaming() -> void:
+	if ClassDB.class_exists(PCM_CLASS) or not FileAccess.file_exists(PCM_EXTENSION): return
+	var config := ConfigFile.new()
+	if config.load(PCM_EXTENSION) != OK: return
+	var filename := str(config.get_value("libraries", OS.get_name().to_lower(), ""))
+	if not filename.is_empty() and FileAccess.file_exists(PCM_EXTENSION.get_base_dir().path_join(filename)):
+		GDExtensionManager.load_extension(PCM_EXTENSION)
 
 
 func is_loading() -> bool:
@@ -166,13 +255,19 @@ func hold_loading(hold: bool) -> void:
 	else: _load_gate.unlock()
 
 
+func _cancel_audio_load() -> void:
+	if _cancel_read == null: return
+	_cancel_read.post()
+	_cancel_read = null
+
+
 func _start_audio_load() -> void:
 	if _load_thread != null or _queued_manifest.is_empty(): return
 	var manifest := _queued_manifest
 	_queued_manifest = {}
-	_running_revision = _load_revision
+	_cancel_read = Semaphore.new()
 	_load_thread = Thread.new()
-	if _load_thread.start(_read_audio.bind(manifest, _load_gate)) != OK:
+	if _load_thread.start(_read_audio.bind(manifest, _load_gate, _cancel_read)) != OK:
 		_load_thread = null
 		_reject("Prepared backing audio could not be loaded.")
 
@@ -181,18 +276,20 @@ func poll_preparation() -> void:
 	if _load_thread != null and not _load_thread.is_alive():
 		var result: Dictionary = _load_thread.wait_to_finish()
 		_load_thread = null
-		if _running_revision == _load_revision: _install_prepared(result)
+		if _cancel_read != null:
+			_cancel_read = null
+			_install_prepared(result)
 	_start_audio_load()
 
 
-static func _read_audio(manifest: Dictionary, load_gate: Mutex = null) -> Dictionary:
+static func _read_audio(manifest: Dictionary, load_gate: Mutex = null, cancel: Semaphore = null) -> Dictionary:
 	if not bool(manifest.get("ok", false)):
 		return {"ok": false, "error": str(manifest.get("error", "Backing audio preparation failed."))}
 	var entries: Variant = manifest.get("tracks", [])
 	var bpm := float(manifest.get("target_bpm", 0))
 	if not entries is Array or entries.is_empty() or entries.size() > MAX_TRACKS or not is_finite(bpm) or bpm <= 0:
 		return {"ok": false, "error": "Prepared backing must have 1–32 tracks and a valid tempo."}
-	var streams: Array[AudioStreamWAV] = []
+	var streams: Array[AudioStream] = []
 	var identifiers: Dictionary = {}
 	var loaded_paths: Dictionary = {}
 	for entry: Variant in entries:
@@ -208,16 +305,17 @@ static func _read_audio(manifest: Dictionary, load_gate: Mutex = null) -> Dictio
 			if load_gate != null:
 				load_gate.lock()
 				load_gate.unlock()
+			if cancel != null and cancel.try_wait(): return {}
 			var stream := _load_stem(path)
 			if stream == null or stream.get_length() <= 0:
 				return {"ok": false, "error": "Prepared backing audio could not be loaded."}
-			stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+			if stream is AudioStreamWAV: stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
 			loaded_paths[path] = stream
 		streams.append(loaded_paths[path])
 	return {"ok": true, "manifest": manifest, "streams": streams}
 
 
-static func _load_stem(path: String) -> AudioStreamWAV:
+static func _load_stem(path: String) -> AudioStream:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null: return null
 	var header := file.get_buffer(44)
@@ -233,6 +331,11 @@ static func _load_stem(path: String) -> AudioStreamWAV:
 	var length := header.decode_u32(40)
 	if length == 0 or length % 4 != 0 or length + 44 != file.get_length() or header.decode_u32(4) != length + 36:
 		return AudioStreamWAV.load_from_file(path, {"compress/mode": 0})
+	if length > STREAM_AFTER_BYTES and ClassDB.class_exists(PCM_CLASS):
+		var mapped := ClassDB.instantiate(PCM_CLASS) as AudioStream
+		mapped.set(&"pcm_path", ProjectSettings.globalize_path(path))
+		if roundi(mapped.get_length() * RENDERED_SAMPLE_RATE) * 4 == length:
+			return mapped
 	var samples := file.get_buffer(length)
 	if samples.size() != length: return null
 	var stream := AudioStreamWAV.new()
@@ -243,54 +346,27 @@ static func _load_stem(path: String) -> AudioStreamWAV:
 	return stream
 
 
-static func mix_for_tracks(tracks: Array, settings: Dictionary = {}, practice_track_id := "") -> Dictionary:
-	var mix := {}
-	var has_solo := tracks.any(func(track: Dictionary) -> bool: return bool(track.get("solo", false)))
-	for track: Dictionary in tracks:
-		var id := str(track["id"])
-		var muted := bool(track.get("muted", track.get("mute", false)))
-		var state := {"enabled": id != practice_track_id and not muted and (not has_solo or bool(track.get("solo", false))),
-			"volume": Volume.default_backing_gain(track)}
-		# A volume-only edit must not turn the inferred practice mute into a
-		# permanent user choice. Saved fields override only their own defaults.
-		if settings.get(id) is Dictionary: state.merge(settings[id].duplicate(), true)
-		mix[id] = state
-	return mix
+# Public entry points for callers preparing a standalone player.
+static func mix_for_tracks(tracks: Array, settings: Dictionary = {}, _practice_track_id := "") -> Dictionary:
+	# Retain the three-argument API. Only selection_mix_for_tracks groups stems.
+	return SongMix.mix_for_tracks(tracks, settings)
 
 
-## Entering a song or choosing a practice track reapplies automatic mutes.
-## Ordinary mixer edits continue through mix_for_tracks without this gesture.
 static func selection_mix_for_tracks(tracks: Array, settings: Dictionary = {}, practice_track_id := "") -> Dictionary:
-	var levels := {}
-	for track: Dictionary in tracks: levels[str(track["id"])] = TrackLevel.from_track(track)
-	var has_selection := levels.has(practice_track_id)
-	var level: String = levels.get(practice_track_id, "")
-	var group := tracks
-	if has_selection:
-		group = tracks.filter(func(track: Dictionary) -> bool: return levels[str(track["id"])] == level)
-	var mix := mix_for_tracks(tracks, settings, practice_track_id)
-	# Source solos outside the current group must not silence its legal stems.
-	if group.size() != tracks.size() and level.is_empty():
-		mix.merge(mix_for_tracks(group, settings, practice_track_id), true)
-	var has_audio := group.any(func(track: Dictionary) -> bool: return track.get("kind", "") == "audio_file")
-	for track: Dictionary in tracks:
-		var id := str(track["id"])
-		if id == practice_track_id or (has_selection and levels[id] != level):
-			mix[id]["enabled"] = false
-		elif has_audio:
-			mix[id]["enabled"] = track.get("kind", "") == "audio_file"
-		elif not level.is_empty():
-			mix[id]["enabled"] = true
-	return mix
+	return SongMix.selection_mix_for_tracks(tracks, settings, practice_track_id)
 
 
 func _install_prepared(result: Dictionary) -> bool:
 	stop()
+	_reset_measurement()
 	_prepared = false
 	_tracks.clear()
+	_mapped_stems.clear()
+	_prefetched_from = -1.0
 	_synchronized = null
 	if not bool(result.get("ok", false)): return _reject(str(result.get("error", "Backing audio preparation failed.")))
 	var manifest: Dictionary = result["manifest"]
+	_render_key = str(manifest.get("cache_key", ""))
 	var entries: Array = manifest["tracks"]
 	var streams: Array = result["streams"]
 	_ensure_player()
@@ -308,6 +384,8 @@ func _install_prepared(result: Dictionary) -> bool:
 			_mix[id] = state
 		_tracks.append(entry)
 		_synchronized.set_sync_stream(index, streams[index])
+		if streams[index].is_class(PCM_CLASS) and not _mapped_stems.has(streams[index]):
+			_mapped_stems.append(streams[index])
 		_apply_mix(index)
 	_player.stream = _synchronized
 	_player.pitch_scale = 1.0
@@ -318,13 +396,23 @@ func _install_prepared(result: Dictionary) -> bool:
 	_sync_transport()
 	return true
 
+
+func _reset_measurement() -> void:
+	_render_key = ""
+	_loudness.clear()
+	_correction_db = 0.0
+	_apply_output_gain()
+
+
 func clear() -> void:
-	_load_revision += 1
+	_cancel_audio_load()
 	_queued_manifest.clear()
 	stop()
+	_reset_measurement()
 	_prepared = false
 	target_bpm = 0
 	_tracks.clear()
+	_mapped_stems.clear()
 	_mix.clear()
 	_synchronized = null
 	if is_instance_valid(_player): _player.stream = null
@@ -350,7 +438,7 @@ func start_preview(id: String, from_seconds := -1.0, volume := 1.0) -> bool:
 	# The audition has its own player and never starts or seeks the controller.
 	# A paused performance stays paused even after the audition finishes.
 	stop_preview()
-	if not _prepared or not is_finite(from_seconds) or not is_finite(volume): return false
+	if _closing or not _prepared or not is_finite(from_seconds) or not is_finite(volume): return false
 	if is_instance_valid(controller) and controller.follow_active and not controller.paused and controller.phase != "complete": return false
 	var index := _track_index(id)
 	if index < 0: return false
@@ -364,7 +452,9 @@ func start_preview(id: String, from_seconds := -1.0, volume := 1.0) -> bool:
 	_apply_preview_volume()
 	_preview_start_seconds = position
 	_preview_output_latency = AudioServer.get_output_latency()
+	_prefetch(position)
 	_preview_player.play(position)
+	_watch_playback(_preview_player)
 	preview_track_id = id
 	preview_changed.emit(id)
 	return true
@@ -374,7 +464,7 @@ func start_mix_preview(from_seconds := -1.0, start_paused := false, loop := Vect
 	# Preview the current enabled mix through the transport player, without
 	# touching the chart clock. Disabled or zero-volume stems stay silent.
 	stop_preview()
-	if not _prepared or not is_finite(from_seconds): return false
+	if _closing or not _prepared or not is_finite(from_seconds): return false
 	if is_instance_valid(controller) and controller.follow_active and not controller.paused and controller.phase != "complete": return false
 	if _synchronized == null or _tracks.is_empty(): return false
 	var position := _mix_preview_start() if from_seconds < 0 else maxf(0.0, from_seconds)
@@ -389,7 +479,9 @@ func start_mix_preview(from_seconds := -1.0, start_paused := false, loop := Vect
 	_preview_start_seconds = position
 	_preview_last_raw_seconds = position
 	_preview_output_latency = AudioServer.get_output_latency()
+	_prefetch(position)
 	_player.play(position)
+	_watch_playback(_player)
 	if start_paused:
 		_preview_pause_seconds = position
 		_player.stream_paused = true
@@ -418,13 +510,17 @@ func preview_position_seconds() -> float:
 func _enable_preview_loop(loop: Vector2) -> bool:
 	if not loop.is_finite() or loop.y <= loop.x: return false
 	for index in _tracks.size():
-		var stream := _synchronized.get_sync_stream(index) as AudioStreamWAV
+		var stream := _synchronized.get_sync_stream(index)
 		if stream == null or loop.y > stream.get_length(): return false
 	for index in _tracks.size():
-		var stream := _synchronized.get_sync_stream(index) as AudioStreamWAV
-		stream.loop_begin = roundi(loop.x * stream.mix_rate)
-		stream.loop_end = roundi(loop.y * stream.mix_rate)
-		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		var stream := _synchronized.get_sync_stream(index)
+		if stream is AudioStreamWAV:
+			stream.loop_begin = roundi(loop.x * stream.mix_rate)
+			stream.loop_end = roundi(loop.y * stream.mix_rate)
+			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		else:
+			stream.set(&"loop_begin", roundi(loop.x * RENDERED_SAMPLE_RATE))
+			stream.set(&"loop_end", roundi(loop.y * RENDERED_SAMPLE_RATE))
 	_preview_loop = loop
 	return true
 
@@ -432,8 +528,11 @@ func _enable_preview_loop(loop: Vector2) -> bool:
 func _disable_preview_loop() -> void:
 	if _preview_loop.x < 0.0: return
 	for index in _tracks.size():
-		var stream := _synchronized.get_sync_stream(index) as AudioStreamWAV
-		stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+		var stream := _synchronized.get_sync_stream(index)
+		if stream is AudioStreamWAV:
+			stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+		else:
+			stream.set(&"loop_end", 0)
 	_preview_loop = Vector2(-1.0, -1.0)
 	_preview_loop_wrapped = false
 
@@ -460,6 +559,7 @@ func _mix_preview_start() -> float:
 
 
 func stop_preview() -> void:
+	_clear_meter()
 	_preview_pause_seconds = -1.0
 	if is_instance_valid(_preview_player):
 		_preview_player.stop()
@@ -480,6 +580,7 @@ func stop_preview() -> void:
 
 func _on_player_finished() -> void:
 	if not mix_preview_active: return
+	_clear_meter()
 	mix_preview_active = false
 	_disable_preview_loop()
 	mix_preview_changed.emit(false)
@@ -522,7 +623,43 @@ func _refresh_preview_volume() -> void:
 
 
 func _apply_preview_volume() -> void:
-	_preview_player.volume_linear = _preview_track_gain * _global_volume
+	_preview_player.volume_linear = _preview_track_gain * _global_volume * db_to_linear(_correction_db)
+
+
+func _clear_meter() -> void:
+	if _meter_sink.is_null(): return
+	_meter.clear()
+	if _meter_sink.is_valid(): _meter_sink.call({})
+	_meter_sink = Callable()
+	_meter_due = 0
+
+
+## Meter actual PCM at the audible playhead, post fader and before the shared
+## limiter/master. No extra audio players and no reads during normal gameplay.
+func update_preview_meter(sink: Callable) -> void:
+	if sink != _meter_sink: _clear_meter()
+	if not sink.is_valid() or is_mix_preview_paused() or (not mix_preview_active and preview_track_id.is_empty()):
+		_clear_meter()
+		return
+	var now := Time.get_ticks_msec()
+	if now < _meter_due: return
+	_meter_due = now + 33
+	_meter_sink = sink
+	var paths := {}
+	var gains := {}
+	for i in _tracks.size():
+		var id: String = _tracks[i].id
+		var gain := 0.0
+		if mix_preview_active:
+			gain = db_to_linear(_synchronized.get_sync_stream_volume(i)) * _player.volume_linear
+		elif preview_track_id == id:
+			gain = _preview_player.volume_linear
+		if gain > 0.0:
+			paths[id] = _tracks[i].audio_path
+			gains[id] = gain
+	var levels := _meter.sample(preview_position_seconds(), paths)
+	for id: String in levels: levels[id] *= gains.get(id, 0.0)
+	sink.call(levels)
 
 
 func track_snapshot() -> Array[Dictionary]:
@@ -549,7 +686,7 @@ func _apply_mix(index: int) -> void:
 
 
 func _reject(message: String) -> bool:
-	_load_revision += 1
+	_cancel_audio_load()
 	_queued_manifest.clear()
 	stop()
 	_prepared = false
@@ -563,8 +700,19 @@ func _song_playback_position() -> float:
 	return _player.get_playback_position()
 
 
+# Hint four seconds ahead every two seconds. Seeking backwards or jumping
+# outside the current window immediately starts a new read-ahead window.
+func _prefetch(position: float) -> void:
+	if _mapped_stems.is_empty() or position < 0: return
+	if _prefetched_from >= 0 and position >= _prefetched_from and position < _prefetched_from + 2.0: return
+	_prefetched_from = position
+	for stream in _mapped_stems:
+		if position < stream.get_length():
+			stream.set(&"prefetch_from", int(position * RENDERED_SAMPLE_RATE))
+
+
 func _sync_transport() -> void:
-	if not is_instance_valid(_player): return
+	if _closing or not is_instance_valid(_player): return
 	if mix_preview_active: return
 	if not preview_track_id.is_empty():
 		if is_instance_valid(controller) and controller.follow_active and not controller.paused and controller.phase != "complete":
@@ -584,6 +732,8 @@ func _sync_transport() -> void:
 			_stop_transport()
 			return
 	var position := float(controller._now() - controller.chart_start_usec) / 1000000.0
+	if not _mapped_stems.is_empty():
+		_prefetch(maxf(position, float(controller.count_in_until - controller.chart_start_usec) / 1000000.0))
 	if controller._now() < controller.count_in_until or position < 0 or position >= _synchronized.get_length():
 		_stop_transport()
 		return
@@ -595,11 +745,13 @@ func _sync_transport() -> void:
 	if not _player.playing:
 		_player.stream_paused = false
 		_player.play(position)
+		_watch_playback(_player)
 	elif _was_paused or controller._wait_shift_usec != _last_wait_shift_usec or (_last_position >= 0 and (position < _last_position or position - _last_position > 0.25)):
 		# Resume/retime/explicit clock jumps seek once. Ordinary frames never
 		# repeatedly restart notes or change the sampled instrument's pitch.
 		_player.stream_paused = false
 		_player.seek(position)
+		_watch_playback(_player)
 	_was_paused = false
 	_last_position = position
 	_last_wait_shift_usec = controller._wait_shift_usec

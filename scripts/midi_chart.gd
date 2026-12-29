@@ -229,7 +229,8 @@ static func _decode(bytes: PackedByteArray, path: String) -> Dictionary:
 			var ports: Array = part.get("ports", {}).keys()
 			if ports.is_empty(): ports.append(0)
 			var pitch_changes := _channel_pitch_changes(parsed_tracks, channel, ports)
-			var converted := _convert_notes(_transpose_source_notes(part["notes"], pitch_changes), division, track["fingering_edits"]) if channel != 9 else {"notes": [], "reason": "打击乐伴奏音轨。"}
+			var source_notes: Array = part["notes"] if channel == 9 else _transpose_source_notes(part["notes"], pitch_changes)
+			var converted := _convert_notes(source_notes, division, track["fingering_edits"]) if channel != 9 else {"notes": [], "reason": "打击乐伴奏音轨。"}
 			var track_name := part_name
 			var unnamed_track_number := index + 1 if track_name.is_empty() else 0
 			if unnamed_track_number > 0: track_name = "音轨 %d" % unnamed_track_number
@@ -258,6 +259,12 @@ static func _decode(bytes: PackedByteArray, path: String) -> Dictionary:
 				"length_beats": length_beats, "note_count": notes.size(),
 				"playable": reason.is_empty(), "reason_key": reason, "reason": TranslationServer.translate(reason)})
 			if empty: tracks[-1]["editor_empty_track"] = true
+			elif not reason.is_empty():
+				# Use every source voice for reading, including pitches outside the guitar range.
+				tracks[-1]["string_count"] = 0
+				var printed: Dictionary = tracks[-1].duplicate()
+				printed["notes"] = _staff_notes(source_notes, division)
+				tracks[-1]["score_bars"] = score_bars(printed, key_events, division)
 	if tracks.is_empty(): return ScoreIssue.failure("MIDI_NO_NOTES", "此音轨没有可演奏的音符。")
 	for track in tracks:
 		if track["playable"]:
@@ -271,6 +278,7 @@ static func _decode(bytes: PackedByteArray, path: String) -> Dictionary:
 			track["tuning"] = OPEN_STRINGS
 		if track["playable"] or track.get("editor_empty_track", false):
 			track["score_bars"] = score_bars(track, key_events, division)
+		if track.has("score_bars"):
 			track["score_bpm"] = track["bpm"]
 			track["score_marks"] = _score_marks(track, parsed_tracks, division)
 	var song := {"ok": true, "error": "", "format": "midi", "title": title, "tracks": tracks, "path": path,
@@ -646,6 +654,15 @@ static func _song_length(end: float, meters: Array) -> float:
 	return start + maxf(1.0, ceil((end - start) / width)) * width
 
 
+static func _staff_notes(events: Array, division: int) -> Array[Dictionary]:
+	var notes: Array[Dictionary] = []
+	for event: Dictionary in events:
+		notes.append({"beat": float(event.tick) / division, "duration_beats": float(event.end_tick - event.tick) / division,
+			"midi": event.midi, "string": -1, "fret": -1})
+	notes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.beat < b.beat)
+	return notes
+
+
 static func _convert_notes(raw_notes: Array, division: int, edits: Dictionary) -> Dictionary:
 	raw_notes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a["tick"] != b["tick"]: return int(a["tick"]) < int(b["tick"])
@@ -1018,14 +1035,15 @@ static func _write_backing(song: Dictionary, parsed: Array[Dictionary], division
 		var stem := track.duplicate()
 		for key in ["notes", "score_bars", "score_marks", "score_bpm", "tempo_map", "meter_map", "reason", "program_changes", "max_fret"]: stem.erase(key)
 		stem.merge({"kind": "midi", "midi_path": midi_path, "volume": 1.0, "pan": 0.5,
-			"muted": stem_tracks.size() == 1 and bool(track["playable"]), "solo": false, "note_count": track["source_note_count"]}, true)
+			"muted": false, "solo": false, "note_count": track["source_note_count"]}, true)
 		stems.append(stem)
 	var first: Dictionary = song["tracks"][0]
 	song["backing"] = {"tracks": stems, "bpm": first["bpm"], "tempo_map": first["tempo_map"],
 		"meter_map": first["meter_map"], "length_beats": length_beats, "division": division,
 		"import_manifest": directory.path_join("song.json"), "combined_midi_available": true,
 		"midi_path": ProjectSettings.globalize_path(song["path"])}
-	var text := JSON.stringify(song)
+	# MIDI is decoded from the original file. This cache only feeds the renderer.
+	var text := JSON.stringify({"ok": song.ok, "backing": song.backing})
 	var manifest: String = song["backing"]["import_manifest"]
 	if not FileAccess.file_exists(manifest) or FileAccess.get_file_as_string(manifest) != text:
 		var file := FileAccess.open(manifest, FileAccess.WRITE)

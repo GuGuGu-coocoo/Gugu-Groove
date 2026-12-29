@@ -2,6 +2,7 @@
   "cache_version": 5,
   "workflow": [
     "tools/prepare_backing.py",
+    "tools/backing_timeline.py",
     "tools/backing_dependencies.py",
     "tools/backing_compiler.py"
   ],

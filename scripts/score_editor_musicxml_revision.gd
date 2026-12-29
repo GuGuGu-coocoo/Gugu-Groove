@@ -82,7 +82,7 @@ static func split(xml: PackedByteArray) -> Dictionary:
 		var index := int(pair[0])
 		if index not in range(current) or marks.has(index) or added.has(index) or not Techniques.valid_set(pair[1]): return result
 		marks[index] = pair[1]
-	if not inherits(change_count({"pitches": pitches, "rhythms": durations, "inserts": added,
+	if not valid_history(metadata, change_count({"pitches": pitches, "rhythms": durations, "inserts": added,
 			"bindings": fingerings, "moves": positions, "techniques": marks, "deleted": deleted}), int(total)): return result
 	result.merge({"track_ledger": metadata.get("track_ledger", {}), "id": id, "total": int(total), "current": current, "pitches": pitches,
 		"rhythms": durations, "inserts": added, "bindings": fingerings, "moves": positions,
@@ -120,6 +120,27 @@ static func change_count(revision: Dictionary) -> int:
 	for key: String in ["pitches", "rhythms", "inserts", "bindings", "moves", "techniques"]:
 		changed.merge(revision.get(key, {}))
 	return changed.size() + int(revision.deleted)
+
+
+static func valid_reference(reference: Variant) -> bool:
+	if not reference is Dictionary or not reference.get("id") is String or not valid_id(reference.id): return false
+	if not _valid_beats(reference.get("bpm"), true): return false
+	var origins: Variant = reference.get("origins", {})
+	if not origins is Dictionary: return false
+	for id: Variant in origins.values():
+		if not id is String or not valid_id(id): return false
+	for field in ["beats", "seconds"]:
+		if reference.has(field) and not _valid_beats(reference[field], true): return false
+	return reference.get("structure_changed", false) is bool
+
+
+static func valid_history(metadata: Dictionary, changed: int, total: int) -> bool:
+	if inherits(changed, total): return true
+	# A larger difference is valid only for a separate performance record.
+	var ledger: Variant = metadata.get("track_ledger")
+	if not ledger is Dictionary or not ledger.get("baseline") is Dictionary: return false
+	var reference: Variant = ledger.get("reference")
+	return valid_reference(reference) and reference.id != metadata.id
 
 
 static func inherits(changed: int, total: int) -> bool:

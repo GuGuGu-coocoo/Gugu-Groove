@@ -42,6 +42,7 @@ $sources = @(
     'native/portable/onset_detector.c',
     'native/portable/low_legato_witness.c',
     'native/portable/phase_harmonic.c',
+    'native/portable/bend_pair.c',
     'native/portable/polyphonic_witness.c',
     'native/portable/streaming_analyzer.c',
     'native/windows/wasapi_capture.c',

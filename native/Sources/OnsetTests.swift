@@ -49,7 +49,7 @@ func runOnsetDetectorTests() -> (checks: Int, failures: Int) {
             return 0.1 * min(1, lowAge / 0.004) * exp(-lowAge / 0.25) * low +
                 0.12 * min(1, highAge / 0.003) * exp(-highAge / 0.28) * high
         }
-        let rapidEnabled = ProcessInfo.processInfo.environment["GUGU_GROOVE_RAPID_ONSET"] != "0"
+        let rapidEnabled = true
         let second = rapidPicks.last?.availableTime ?? -1
         check(rapidPicks.count == 2 && second >= 0.293 && (rapidEnabled ? second < 0.307 : second >= 0.310),
               "new bright attack observes the second pick without borrowing the ringing low E at\(Int(rate))")

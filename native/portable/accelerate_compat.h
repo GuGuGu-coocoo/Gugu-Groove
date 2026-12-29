@@ -1,6 +1,6 @@
-// Scalar, portable subset needed by DSP.c. The Mac build continues to use
-// Accelerate. This experimental backend is not yet a real-time Windows engine.
+// Portable split-complex DSP for Windows. macOS uses Accelerate.
 #pragma once
+#include "vector_dispatch.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -13,61 +13,123 @@
 #endif
 
 typedef struct { float *realp, *imagp; } DSPSplitComplex;
-typedef struct { uint32_t log_n; float *cosines, *sines; } *FFTSetup;
+typedef struct { uint32_t log_n, wide; uint32_t *reverse; float *cosines, *sines; } *FFTSetup;
 enum { kFFTRadix2 = 0, vDSP_HANN_NORM = 0, FFT_FORWARD = 1, FFT_INVERSE = -1 };
 enum { CblasRowMajor = 101, CblasNoTrans = 111, CblasTrans = 112 };
 
 static FFTSetup vDSP_create_fftsetup(uint32_t log_n, int radix) {
     (void)radix;
+    if (log_n == 0 || log_n >= 31) return NULL;
     FFTSetup setup = calloc(1, sizeof(*setup));
     if (!setup) return NULL;
     uint32_t n = 1u << log_n;
     setup->log_n = log_n;
-    setup->cosines = malloc(n / 2 * sizeof(float));
-    setup->sines = malloc(n / 2 * sizeof(float));
-    if (!setup->cosines || !setup->sines) {
-        free(setup->cosines); free(setup->sines); free(setup); return NULL;
+#ifdef GG_AVX2
+    setup->wide = gg_has_avx2();
+#endif
+    setup->reverse = malloc(n * sizeof(uint32_t));
+    setup->cosines = malloc(n * sizeof(float));
+    setup->sines = malloc(n * sizeof(float));
+    if (!setup->reverse || !setup->cosines || !setup->sines) {
+        free(setup->reverse); free(setup->cosines); free(setup->sines); free(setup); return NULL;
     }
+    setup->reverse[0] = 0;
+    for (uint32_t k = 1; k < n; ++k)
+        setup->reverse[k] = (setup->reverse[k >> 1] >> 1) | ((k & 1) << (log_n - 1));
+    // Each stage has a contiguous row [half, 2*half). Smaller transforms
+    // reuse the same rows and the high bits of the same reversal table.
     for (uint32_t k = 0; k < n / 2; ++k) {
         double phase = 2.0 * M_PI * k / n;
-        setup->cosines[k] = (float)cos(phase);
-        setup->sines[k] = (float)sin(phase);
+        setup->cosines[n / 2 + k] = (float)cos(phase);
+        setup->sines[n / 2 + k] = (float)sin(phase);
+    }
+    for (uint32_t k = n / 2 - 1; k > 0; --k) {
+        setup->cosines[k] = setup->cosines[2 * k];
+        setup->sines[k] = setup->sines[2 * k];
     }
     return setup;
 }
 static void vDSP_destroy_fftsetup(FFTSetup s) {
     if (!s) return;
-    free(s->cosines); free(s->sines); free(s);
+    free(s->reverse); free(s->cosines); free(s->sines); free(s);
 }
-// Complex forward and inverse transforms are unnormalised, like vDSP_fft_zip.
-static void vDSP_fft_zip(FFTSetup s, DSPSplitComplex *z, int stride, uint32_t log_n, int direction) {
-    uint32_t n = 1u << log_n, j = 0;
-    for (uint32_t i = 1; i < n; ++i) {
-        uint32_t bit = n >> 1;
-        for (; j & bit; bit >>= 1) j ^= bit;
-        j ^= bit;
-        if (i < j) {
-            float tmp = z->realp[i * stride]; z->realp[i * stride] = z->realp[j * stride]; z->realp[j * stride] = tmp;
-            tmp = z->imagp[i * stride]; z->imagp[i * stride] = z->imagp[j * stride]; z->imagp[j * stride] = tmp;
-        }
-    }
-    const uint32_t table_n = 1u << s->log_n;
-    for (uint32_t len = 2; len <= n; len <<= 1) {
-        uint32_t half = len >> 1, step = table_n / len;
+GG_INLINE void fft_stages(FFTSetup s, float *restrict real, float *restrict imag,
+                           uint32_t n, int stride, float sign, uint32_t first) {
+    for (uint32_t len = first; len <= n; len <<= 1) {
+        uint32_t half = len >> 1;
         for (uint32_t start = 0; start < n; start += len) {
+            GG_WIDE_LOOP
             for (uint32_t k = 0; k < half; ++k) {
-                float co = s->cosines[k * step], si = s->sines[k * step] * (direction == FFT_FORWARD ? -1.0f : 1.0f);
+                float co = s->cosines[half + k], si = s->sines[half + k] * sign;
                 uint32_t a = (start + k) * stride, b = (start + k + half) * stride;
-                float re = z->realp[b] * co - z->imagp[b] * si;
-                float im = z->realp[b] * si + z->imagp[b] * co;
-                float ar = z->realp[a], ai = z->imagp[a];
-                z->realp[a] = ar + re; z->imagp[a] = ai + im;
-                z->realp[b] = ar - re; z->imagp[b] = ai - im;
+                float re = real[b] * co - imag[b] * si;
+                float im = real[b] * si + imag[b] * co;
+                float ar = real[a], ai = imag[a];
+                real[a] = ar + re; imag[a] = ai + im;
+                real[b] = ar - re; imag[b] = ai - im;
             }
         }
     }
 }
+
+// Complex forward and inverse transforms are unnormalised, like vDSP_fft_zip.
+GG_INLINE void fft_zip(FFTSetup s, DSPSplitComplex *z, int stride, uint32_t log_n, int direction) {
+    float *restrict real = z->realp, *restrict imag = z->imagp;
+    uint32_t n = 1u << log_n;
+    for (uint32_t i = 1; i < n; ++i) {
+        uint32_t j = s->reverse[i] >> (s->log_n - log_n);
+        if (i < j) {
+            float tmp = real[i * stride]; real[i * stride] = real[j * stride]; real[j * stride] = tmp;
+            tmp = imag[i * stride]; imag[i * stride] = imag[j * stride]; imag[j * stride] = tmp;
+        }
+    }
+    const float sign = direction == FFT_FORWARD ? -1.0f : 1.0f;
+    // The first butterfly always has twiddle 1. Split it out of the
+    // general loop to avoid per-pair stage setup on the hot stride-1 path.
+    if (stride == 1 && n >= 2) {
+        for (uint32_t i = 0; i < n; i += 2) {
+            float ar = real[i], ai = imag[i];
+            real[i] = ar + real[i+1]; imag[i] = ai + imag[i+1];
+            real[i+1] = ar - real[i+1]; imag[i+1] = ai - imag[i+1];
+        }
+    }
+    fft_stages(s, real, imag, n, stride, sign, stride == 1 ? 4 : 2);
+}
+
+#ifdef GG_AVX2
+GG_AVX2 static void fft_contiguous(FFTSetup s, DSPSplitComplex *z, uint32_t log_n, int direction) {
+    fft_zip(s, z, 1, log_n, direction);
+}
+#endif
+static void vDSP_fft_zip(FFTSetup s, DSPSplitComplex *z, int stride, uint32_t log_n, int direction) {
+#ifdef GG_AVX2
+    if (stride == 1 && s->wide) {
+        fft_contiguous(s, z, log_n, direction);
+        return;
+    }
+#endif
+    fft_zip(s, z, stride, log_n, direction);
+}
 #ifndef GUGU_FFT_ONLY
+#ifdef GG_AVX2
+// A 2N forward transform with real N-sample input always pairs a sample
+// with zero after bit reversal. Emit the first two stages directly from
+// the input, without loading, clearing or permuting the padding.
+GG_AVX2 static inline void fft_padded_real(FFTSetup s, const float *restrict input,
+                                    float *restrict real, float *restrict imag) {
+    uint32_t n = 1u << s->log_n;
+    for (uint32_t i = 0; i < n; i += 4) {
+        uint32_t j = s->reverse[i];
+        float a = input[j], b = input[j + n/4];
+        float re = b * s->cosines[3], im = b * -s->sines[3];
+        real[i] = a + b; real[i+2] = a - b;
+        real[i+1] = a + re; real[i+3] = a - re;
+        imag[i] = imag[i+2] = 0;
+        imag[i+1] = im; imag[i+3] = -im;
+    }
+    fft_stages(s, real, imag, n, 1, -1, 8);
+}
+#endif
 static void vDSP_hann_window(float *out, uint32_t n, int flags) {
     (void)flags;
     // Apple's documented normalised Hann uses 0.8165, not the conventional 0.5.

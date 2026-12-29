@@ -18,7 +18,7 @@ static func selection(reader: Rhythm, notes: Array, first: int, last: int) -> Di
 	for offset in range(last - first + 1):
 		if index + offset >= events.size(): return {}
 		var event: Dictionary = events[index + offset]
-		if event.start != notes[first + offset]._start or not event.simple or event.chord or not event.get("pitched", false):
+		if event.start != notes[first + offset]._start or event.chord or not Rhythm._ordinary_head(event):
 			return {}
 		if not event.has("duration") or not event.has("written_type") or not Rhythm._same_lane(lead, event): return {}
 		if offset == 0 and not _ordinary_duration(lead): return {}

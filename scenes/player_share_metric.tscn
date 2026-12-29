@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[node name="Metric" type="Control"]
+offset_right = 400.0
+offset_bottom = 200.0
+size_flags_horizontal = 3
+
+[node name="Value" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_right = -10.0
+offset_bottom = 116.0
+theme_override_font_sizes/font_size = 94
+text = "32"
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
+
+[node name="Caption" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 8.0
+offset_right = -8.0
+offset_top = 116.0
+offset_bottom = 194.0
+theme_override_font_sizes/font_size = 40
+text = "生涯歌曲"
+autowrap_mode = 2
+max_lines_visible = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true

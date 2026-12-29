@@ -25,6 +25,9 @@ const ENGLISH_TEXT = preload("res://locales/en.po")
 const DEFAULT_MONITOR_VOLUME := 0.5
 const RECORDING_COMMANDS := ["record_start", "record_audio_only", "record_stop"]
 const WINDOWS_WITNESS_RETRY_MSEC := 5000
+var input_display := false
+var input_waveform := false
+var input_bins := false
 var monitor_status := ""
 var effects_status := ""
 var _effects_config: Dictionary = {"bypass": false, "nodes": []}
@@ -41,6 +44,9 @@ var _monitor_request := -1
 var _polyphonic_witness_pid := -1
 var _polyphonic_witness_port := 0
 var polyphonic_stream_available := false
+var _witness_requested := false
+var _witness_port_sent := false
+var _witness_request_state := "idle"
 var _polyphonic_witness_retry_at := 0
 var _monitor_started_usec := 0
 var _monitor_device := ""
@@ -73,8 +79,12 @@ var _port := 0
 var _token := ""
 var _request_id := 0
 var _pending: Dictionary = {}
+var _analysis_modes_request := -1
 var _public_onset_request := -1
 var _score_point_request := -1
+var slide_pair_span := 0
+var _bend_pair_request := -1
+var _bend_pair_revision := 0
 var _group_query_request := -1
 var _group_query_revision := 0
 var _group_query_unavailable := ""
@@ -85,6 +95,7 @@ var _last_receive := 0.0
 var _last_receive_usec := 0
 var _connected := false
 var clock_offset_seconds := 0.0
+var _restore_whole_ticks := true
 var clock_rtt_ms := INF
 var clock_ready := false
 var recording_status: Dictionary = {}
@@ -171,6 +182,8 @@ func _process(delta: float) -> void:
 		var ack := int(message.get("request_id", -1))
 		var acknowledged: Dictionary = _pending.get(ack, {}).get("message", {})
 		_pending.erase(ack)
+		if acknowledged.get("command") == "set_bend_pair":
+			continue
 		if acknowledged.get("command") == "set_group_queries":
 			if message.get("type") == "error": _group_query_unavailable = str(acknowledged.get("session_id", ""))
 			continue
@@ -178,6 +191,8 @@ func _process(delta: float) -> void:
 			if message.get("type") == "error": push_warning(str(message.get("message", "Score point observer unavailable")))
 			continue
 		if acknowledged.get("command") == "observe_public_onsets":
+			if ack == _public_onset_request:
+				_witness_request_state = "ack" if message.get("type") == "public_onsets_updated" else "error"
 			if str(message.get("type", "")) == "error":
 				if ack == _public_onset_request: polyphonic_stream_available = false
 				push_warning(str(message.get("message", "Optional public onset head unavailable")))
@@ -198,7 +213,16 @@ func _process(delta: float) -> void:
 		var kind := str(message.get("type", ""))
 		if record_observations and (kind == "error" or (kind in ["frame", "onset", "score_points",
 				"public_onset_voice", "group_query_witness", "polyphonic_witness", "slow_roll_witness", "joint_pitch_set"] and _current_capture_event(message))):
-			recording_observation.emit(kind, message, _last_receive_usec)
+			if kind == "frame":
+				# Only the diagnostic record needs these fields. An ack does not
+				# prove that the receiver actually accepted a single snapshot.
+				var diagnostic := message.duplicate()
+				diagnostic["witness_request_v1"] = {"requested": _witness_requested,
+					"port_sent": _witness_port_sent,
+					"control": _witness_request_state}
+				recording_observation.emit(kind, diagnostic, _last_receive_usec)
+			else:
+				recording_observation.emit(kind, message, _last_receive_usec)
 		match kind:
 			"devices":
 				devices = message.get("devices", [])
@@ -312,7 +336,9 @@ func _process(delta: float) -> void:
 		var item: Dictionary = _pending[key]
 		item["age"] = float(item["age"]) + delta
 		item["retry"] = float(item["retry"]) + delta
-		if item["message"].get("command") in ["observe_public_onsets", "set_score_points", "set_group_queries"] and float(item["age"]) > 2.5:
+		if item["message"].get("command") in ["observe_public_onsets", "set_score_points", "set_group_queries", "set_bend_pair"] and float(item["age"]) > 2.5:
+			if key == _public_onset_request and _witness_request_state == "pending":
+				_witness_request_state = "timeout"
 			_pending.erase(key)
 		elif item["message"].get("command") == "effects" and (key != _effects_request or float(item["age"]) > 2.5):
 			if key == _effects_request: _set_effects_status("效果器设置未收到确认，请重试。")
@@ -374,6 +400,7 @@ func can_retry_capture() -> bool:
 
 
 func _prepare_capture() -> void:
+	_pending.erase(_analysis_modes_request)
 	_capture_session = ""
 	last_frame = {}
 	clock_ready = false
@@ -543,8 +570,13 @@ static func wait_low_legato_enabled() -> bool:
 	return bool(ProjectSettings.get_setting("audio/recognition/wait_low_legato", false))
 
 
+static func phase_legato_short_vibrato_enabled() -> bool:
+	return not ProjectSettings.has_setting("audio/recognition/phase_legato_witness") \
+		and bool(ProjectSettings.get_setting("audio/recognition/phase_legato_short_written_vibrato", false))
+
+
 static func phase_legato_enabled() -> bool:
-	return bool(ProjectSettings.get_setting("audio/recognition/phase_legato_witness", false))
+	return bool(ProjectSettings.get_setting("audio/recognition/phase_legato_witness", phase_legato_short_vibrato_enabled()))
 
 
 func start_capture(lanes: Array[Dictionary], rate := 44100, buffer := 128,
@@ -555,7 +587,8 @@ func start_capture(lanes: Array[Dictionary], rate := 44100, buffer := 128,
 	_prepare_capture()
 	_set_state("starting", "正在打开设备 · 首次使用请允许麦克风权限…")
 	var command := {"command": "start", "lanes": lanes, "rate": rate, "buffer": buffer,
-		"window": window, "gate_db": gate_db, "chords": chords, "tuning": tuning, "compact_pitch": true}
+		"window": window, "gate_db": gate_db, "chords": chords, "tuning": tuning, "input_display": input_display,
+		"input_bins": input_bins, "input_waveform": input_waveform, "compact_pitch": true}
 	if wait_low_legato_enabled(): command["low_legato_witness"] = true
 	if phase_legato_enabled(): command["phase_legato_witness"] = true
 	_command(command)
@@ -566,20 +599,26 @@ func start_demo(rate := 44100, tuning := false) -> void:
 		return
 	_prepare_capture()
 	_set_state("starting", "正在生成测试信号…")
-	var command := {"command": "demo", "rate": rate, "tuning": tuning, "compact_pitch": true}
+	var command := {"command": "demo", "rate": rate, "tuning": tuning, "input_display": input_display,
+		"input_bins": input_bins, "input_waveform": input_waveform, "compact_pitch": true}
 	if wait_low_legato_enabled(): command["low_legato_witness"] = true
 	if phase_legato_enabled(): command["phase_legato_witness"] = true
 	_command(command)
 
 
 func stop_capture() -> void:
+	_pending.erase(_analysis_modes_request)
 	_set_state("stopping", "正在停止采集…")
 	_command({"command": "stop"})
 
 
 func set_analysis_modes(chords: bool, tuning: bool, extended_guitar := false) -> void:
-	# Analysis modes share the running capture and its already learned noise gate.
-	_command({"command": "set_analysis_modes", "chords": chords, "tuning": tuning, "extended_guitar": extended_guitar})
+	# Each request describes the whole mode. A retry from a previous page
+	# must not turn off the current page's display after its command succeeded.
+	_pending.erase(_analysis_modes_request)
+	_command({"command": "set_analysis_modes", "chords": chords, "tuning": tuning, "extended_guitar": extended_guitar,
+		"input_display": input_display, "input_bins": input_bins, "input_waveform": input_waveform})
+	_analysis_modes_request = _request_id
 
 
 ## Optional chart scheduler hook. Evidence includes pitches outside the chart.
@@ -594,8 +633,18 @@ func set_score_points(midis: Array[int], root_pc := -1, upper_string_expert := f
 	_score_point_serial += 1
 	_command({"command": "set_score_points", "session_id": _capture_session,
 		"revision": _score_point_serial, "midis": midis.duplicate(), "root_pc": root_pc,
-		"upper_string_expert": upper_string_expert})
+		"upper_string_expert": upper_string_expert, "slide_pair_span": slide_pair_span})
 	return _score_point_serial
+
+
+func set_bend_pair(bases: Array[int]) -> int:
+	if score_point_session().is_empty(): return 0
+	_pending.erase(_bend_pair_request)
+	_bend_pair_request = _request_id + 1
+	_bend_pair_revision += 1
+	_command({"command": "set_bend_pair", "session_id": _capture_session,
+		"revision": _bend_pair_revision, "bases": bases})
+	return _bend_pair_revision
 
 
 func set_group_queries(targets: Array[Dictionary]) -> int:
@@ -613,6 +662,9 @@ func observe_public_onsets(enabled: bool, witness_enabled := false) -> void:
 	_pending.erase(_public_onset_request)
 	_public_onset_request = _request_id + 1
 	var port := _ensure_polyphonic_witness() if enabled and witness_enabled and _connected and not simulation else 0
+	_witness_requested = enabled and witness_enabled
+	_witness_port_sent = port > 0
+	_witness_request_state = "pending"
 	polyphonic_stream_available = port > 0
 	_command({"command": "observe_public_onsets", "enabled": enabled, "polyphonic_witness_port": port})
 
@@ -644,6 +696,11 @@ func _launch_polyphonic_witness() -> int:
 	if ProjectSettings.get_setting("audio/recognition/voice_attack_witness", false): args.append("--voice-attacks")
 	if ProjectSettings.get_setting("audio/recognition/joint_pitch_sets", true):
 		args.append("--joint-pitch-sets")
+		if ProjectSettings.get_setting("audio/recognition/stream_experts", false):
+			args.append("--stream-experts")
+			if ProjectSettings.get_setting("audio/recognition/current_fusion", false):
+				args.append("--current-fusion")
+				if ProjectSettings.get_setting("audio/recognition/blind_sets", false): args.append("--blind-sets")
 		if not ProjectSettings.get_setting("audio/recognition/joint_pitch_set_recovery", true): args.append("--joint-fast-only")
 	_polyphonic_witness_pid = OS.create_process(helper, args)
 	return _polyphonic_witness_port if _polyphonic_witness_pid > 0 else 0
@@ -674,7 +731,13 @@ func configure_gates(settings: Array[Dictionary], recalibrate_lane := -1) -> voi
 
 
 func host_to_ticks_usec(host_seconds: float) -> int:
-	return int((host_seconds - clock_offset_seconds) * 1000000.0) if clock_ready else -1
+	if not clock_ready: return -1
+	var ticks := int((host_seconds - clock_offset_seconds) * 1000000.0)
+	# Subtracting a large host offset can turn an exact downbeat into
+	# 13539999.99999996 us. Only restore an exact integer round trip.
+	if _restore_whole_ticks and host_seconds == clock_offset_seconds + (ticks + 1) / 1000000.0:
+		return ticks + 1
+	return ticks
 
 
 func _command(message: Dictionary) -> void:
@@ -703,7 +766,11 @@ func _recording_command_failed(message: Dictionary, detail: String) -> void:
 
 
 func _set_state(value: String, detail: String) -> void:
-	if value != "running": polyphonic_stream_available = false
+	if value != "running":
+		polyphonic_stream_available = false
+		_witness_requested = false
+		_witness_port_sent = false
+		_witness_request_state = "idle"
 	state = value
 	_state_source = detail
 	_sync_monitor()

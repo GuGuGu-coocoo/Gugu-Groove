@@ -1,6 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/song_detail.tscn" id="song_detail"]
 [ext_resource type="PackedScene" path="res://scenes/chord_dictionary.tscn" id="dictionary"]
 [ext_resource type="PackedScene" path="res://scenes/lab_side_tab.tscn" id="side_tab"]
 [ext_resource type="PackedScene" path="res://scenes/effects_library.tscn" id="effects_library"]
@@ -22,23 +21,22 @@ theme_override_constants/separation = 10
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="CalibrationTab" parent="SectionTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
+[node name="EditorTab" parent="SectionTabs" instance=ExtResource("side_tab")]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(32, 96)
-button_pressed = true
-button_group = SubResource("lab_tabs")
-page = NodePath("../../Workspace/LabPages/CalibrationSetup")
-caption_key = "延迟校准"
+custom_minimum_size = Vector2(32, 116)
+toggle_mode = false
+caption_key = "editor.title"
 
-[node name="Caption" parent="SectionTabs/CalibrationTab" index="0"]
-offset_bottom = 96.0
-text = "延\n迟\n校\n准"
+[node name="Caption" parent="SectionTabs/EditorTab" index="0"]
+offset_bottom = 116.0
+text = "曲\n谱\n编\n辑\n器"
 
 [node name="EffectsTab" parent="SectionTabs" node_paths=PackedStringArray("page") instance=ExtResource("side_tab")]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(32, 76)
+button_pressed = true
 button_group = SubResource("lab_tabs")
 page = NodePath("../../Workspace/LabPages/Effects")
 caption_key = "效果器"
@@ -73,31 +71,7 @@ use_hidden_tabs_for_min_size = false
 tabs_visible = false
 theme_override_styles/panel = SubResource("workspace")
 
-[node name="CalibrationSetup" parent="Workspace/LabPages" instance=ExtResource("song_detail")]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="Title" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body/Info/TitleRow" index="0"]
-text = "延迟校准"
-
-[node name="TrackRow" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body/Info" index="1"]
-visible = false
-
-[node name="TrackInfo" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body/Info" index="2"]
-text = "—"
-reserved_lines = 2
-
-[node name="PracticeControls" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body/Info" index="5"]
-mode_only = true
-
-[node name="RecordSong" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body" index="2"]
-visible = false
-
-[node name="Start" parent="Workspace/LabPages/CalibrationSetup/Panel/LeftLayout/Body/StartRow" index="0"]
-text = "开始校准"
-
 [node name="Effects" type="VBoxContainer" parent="Workspace/LabPages"]
-visible = false
 layout_mode = 2
 theme_override_constants/separation = 12
 
@@ -291,8 +265,5 @@ layout_mode = 2
 
 [node name="MonitorSlot" type="HBoxContainer" parent="Workspace"]
 unique_name_in_owner = true
-visible = false
 layout_mode = 2
 alignment = 2
-
-[editable path="Workspace/LabPages/CalibrationSetup"]

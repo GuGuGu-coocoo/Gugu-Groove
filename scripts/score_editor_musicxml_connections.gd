@@ -17,7 +17,8 @@ static func context(document: Dictionary, xml: PackedByteArray, index: int) -> D
 	if not cache.has(part): cache[part] = _part_index(xml, part)
 	var source: Dictionary = cache[part]
 	var own: Dictionary = source.timing.get(origin._start, {})
-	if own.is_empty() or source.incoming_ties.has(origin._start): return {}
+	# The last head of a sustained note can lead into a hammer, pull or slide.
+	if own.is_empty(): return {}
 	var origin_position := _position(origin)
 	if origin_position.x < 1: return {}
 	var next := -1
@@ -36,8 +37,8 @@ static func context(document: Dictionary, xml: PackedByteArray, index: int) -> D
 		var group: Dictionary = outgoing[0]
 		var markers: Array = group.marks
 		if not group.closed or markers.size() != 2 or markers[1].note_start != document.notes[next]._start: return {}
-		if not markers.all(func(mark: Dictionary) -> bool: return mark.plain): return {}
-		active = str(TAGS.find_key(markers[0].name))
+		if markers.any(func(mark: Dictionary) -> bool: return mark.identified): return {}
+		active = "shift_slide" if markers[0].name == "glissando" else str(TAGS.find_key(markers[0].name))
 		if active not in TAGS: return {}
 		original_marks = markers
 	if next < 0: return {}

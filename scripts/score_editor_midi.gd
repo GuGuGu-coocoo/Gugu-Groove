@@ -30,7 +30,11 @@ static func open_score(path: String) -> Dictionary:
 
 
 static func can_add_track(document: Dictionary) -> bool:
-	return document.get("ok", false) and document._tracks.size() < 0xffff and document._tracks.size() > document._last_label_slot and _available_channel(document) >= 0
+	return _can_append_track(document) and _available_channel(document) >= 0
+
+
+static func _can_append_track(document: Dictionary) -> bool:
+	return document.get("ok", false) and document._tracks.size() < 0xffff and document._tracks.size() > document._last_label_slot
 
 
 static func add_guitar_track(document: Dictionary, name: String) -> Dictionary:
@@ -43,20 +47,95 @@ static func add_guitar_track(document: Dictionary, name: String) -> Dictionary:
 	var tag := PackedByteArray([0, 255, 127, 5]) + Midi.EDITOR_TRACK_MAGIC.to_ascii_buffer() + PackedByteArray([channel])
 	var program := PackedByteArray([0, 192 + channel, 24])
 	var eot := PackedByteArray([0, 255, 47, 0])
-	var raw := _patched_bytes(document)
-	var last: int = document._tracks[-1].end
-	# A Type 0 score becomes a synchronous Type 1 score when a second MTrk
-	# is added. The original track and any extended header bytes are copied.
-	var output := raw.slice(0, 8) + PackedByteArray([0, 1]) + Midi._be(index + 1, 2) + raw.slice(12, last) \
-		+ Midi._track_chunk_bytes(name_event + tag + program + eot) + raw.slice(last)
-	var id := "midi-track-%d-channel-%d" % [index, channel]
+	var output := _append_track_bytes(document, _patched_bytes(document), name_event + tag + program + eot)
+	var id := TrackLayout.id(index, channel)
 	var track := Midi.preview_track(output, document.path, id)
 	if not track.get("editor_empty_track", false): return _failure("MIDI_EDIT_TRACK", TRACK_ERROR)
 	var updated := _reparse_track_list(document, output)
 	if not updated.ok: return updated
+	return _install_appended_track(document, updated, track)
+
+
+static func can_duplicate_track(document: Dictionary, track_id: String) -> bool:
+	return not _copy_destination(document, track_id).is_empty()
+
+
+static func duplicate_track(document: Dictionary, track_id: String, name: String) -> Dictionary:
+	var destination := _copy_destination(document, track_id)
+	var payload := name.strip_edges().to_utf8_buffer()
+	if destination.is_empty() or payload.is_empty() or payload.size() > Midi.MAX_FILE_BYTES:
+		return _failure("MIDI_EDIT_TRACK", TRACK_ERROR)
+	var raw := _patched_bytes(document)
+	var chunks: Array[Dictionary] = []
+	for index: int in document._tracks.size():
+		var layout: Dictionary = document._tracks[index]
+		var chunk := Midi._parse_track(raw.slice(layout.start, layout.end), index, true)
+		if not chunk.ok: return chunk
+		chunks.append(chunk)
+	Midi.NoteOwnership.resolve(chunks)
+	var source_notes: Array = document.notes.filter(func(note: Dictionary) -> bool: return note.part_id == track_id)
+	var copied := TrackLayout.copy_part(chunks, _track_index(track_id), track_id.get_slice("-", 4).to_int(), destination, source_notes, payload)
+	if copied.is_empty(): return _failure("MIDI_EDIT_TRACK", TRACK_ERROR)
+	var output := _append_track_bytes(document, raw, copied)
+	if output.size() > Midi.MAX_FILE_BYTES: return _failure("SCORE_SIZE", "文件超过 16 MB，请拆分曲谱。")
+	var updated := _parse_document(document.path, output)
+	if not updated.ok: return updated
+	var id := TrackLayout.id(chunks.size(), destination.channel)
+	var track := Midi.preview_track(output, document.path, id)
+	if track.is_empty() or not is_equal_approx(updated.bpm, document.bpm) or not is_equal_approx(updated._length_beats, document._length_beats):
+		return _failure("MIDI_EDIT_TRACK", TRACK_ERROR)
+	var originals: Array = document.notes
+	if updated.notes.size() != originals.size() + source_notes.size(): return _failure("MIDI_EDIT_TRACK", TRACK_ERROR)
+	var baseline := _revision_changes(document)
+	for i: int in originals.size():
+		var old: Dictionary = originals[i]
+		var untouched: Dictionary = updated.notes[i]
+		if old.part_id != untouched.part_id or not _same_interval(old, untouched) or old._position != untouched._position:
+			return _failure("MIDI_EDIT_TRACK", TRACK_ERROR)
+	for i: int in source_notes.size():
+		var original: Dictionary = source_notes[i]
+		var note: Dictionary = updated.notes[originals.size() + i]
+		if note.part_id != id or note._port != destination.ports[original._port] or _note_signature(note) != _note_signature(original) \
+				or note._velocity != original._velocity or note._position != original._position:
+			return _failure("MIDI_EDIT_TRACK", TRACK_ERROR)
+		baseline[note.index] = []
+	_stage_document(document, updated, baseline, document._removed_count)
+	return _install_appended_track(document, updated, track)
+
+
+static func _copy_destination(document: Dictionary, track_id: String) -> Dictionary:
+	if not _can_append_track(document) or not document._copyable_parts.has(track_id): return {}
+	var channel := track_id.get_slice("-", 4).to_int()
+	var fresh_channel := _available_channel(document) if channel != 9 else -1
+	var ports := {}
+	var available_port := 0
+	for port: int in document._copyable_parts[track_id]:
+		if fresh_channel >= 0:
+			ports[port] = port
+			continue
+		# A percussion part must keep channel 10. A free MIDI port also
+		# isolates ordinary parts when all 15 melodic channels are occupied.
+		while available_port < 128 and document._used_ports.has(available_port): available_port += 1
+		if available_port == 128: return {}
+		ports[port] = available_port
+		available_port += 1
+	return {"channel": fresh_channel if fresh_channel >= 0 else channel, "ports": ports}
+
+
+static func _append_track_bytes(document: Dictionary, raw: PackedByteArray, track: PackedByteArray) -> PackedByteArray:
+	var last: int = document._tracks[-1].end
+	# A Type 0 score becomes a synchronous Type 1 score when a second MTrk
+	# is added. The original track and any extended header bytes are copied.
+	return raw.slice(0, 8) + PackedByteArray([0, 1]) + Midi._be(document._tracks.size() + 1, 2) + raw.slice(12, last) \
+		+ Midi._track_chunk_bytes(track) + raw.slice(last)
+
+
+static func _install_appended_track(document: Dictionary, updated: Dictionary, track: Dictionary) -> Dictionary:
+	var id: String = track.id
 	var added: Dictionary = document.get("_added_tracks", {}).duplicate()
 	added[id] = track
 	updated["_added_tracks"] = added
+	updated["_track_list_edited"] = true
 	updated["_source_slots"] = document._source_slots + [-1]
 	updated["_track_keys"] = document._track_keys.duplicate()
 	updated._track_keys[id] = "midi-editor-track:" + Crypto.new().generate_random_bytes(16).hex_encode()
@@ -247,6 +326,17 @@ static func _reparse_track_list(document: Dictionary, bytes: PackedByteArray) ->
 	return updated
 
 
+## Keep a hand-picked string through transposition whenever the new fret exists.
+## Otherwise let the playback reader assign the position again.
+static func _pitch_change(note: Dictionary, midi: int) -> Dictionary:
+	var change := {"pitch": midi}
+	if not note._position.is_empty():
+		var fret := int(note._position.fret) + midi - int(note.midi)
+		if _fret_midi(note._position.string, fret) == midi:
+			change.position = {"string": note._position.string, "fret": fret}
+	return change
+
+
 static func set_pitch(document: Dictionary, note_index: int, midi: int) -> Dictionary:
 	var notes: Array = document.get("notes", [])
 	if note_index < 0 or note_index >= notes.size() or midi < 0 or midi > 127:
@@ -254,7 +344,7 @@ static func set_pitch(document: Dictionary, note_index: int, midi: int) -> Dicti
 	var note: Dictionary = notes[note_index]
 	if midi == int(note.midi): return {"ok": true}
 	if not note.editable: return _failure("MIDI_EDIT_PITCH", READ_ONLY)
-	if note._reencode_pitch: return _rewrite(document, note._track, {"note_index": note_index, "pitch": midi})
+	if note._reencode_pitch: return _apply_changes(document, note._track, {note_index: _pitch_change(note, midi)}, [])
 	for other: Dictionary in notes:
 		if other.index == note_index or other._channel != note._channel or other._port != note._port: continue
 		if int(other.midi) in [int(note.midi), midi] and _overlaps(note, other):
@@ -266,6 +356,10 @@ static func set_pitch(document: Dictionary, note_index: int, midi: int) -> Dicti
 	else: changes[note_index] = midi
 	note.midi = midi
 	note.pitch = _pitch_name(midi)
+	# The in-memory release must match the pitch bytes that _patched_bytes writes.
+	if note._release_data.size() >= 2:
+		note._release_data = note._release_data.duplicate()
+		note._release_data[1] = midi
 	_refresh_dirty(document)
 	return {"ok": true}
 
@@ -281,22 +375,104 @@ static func set_duration(document: Dictionary, note_index: int, beats: float) ->
 
 static func insert_note(document: Dictionary, track_id: String, beat: float, midi: int, beats: float,
 		string_index := -1, fret := -1, velocity := 90) -> Dictionary:
+	var position := {}
+	if string_index >= 0 or fret >= 0: position = {"string": string_index, "fret": fret}
+	return insert_phrase(document, track_id, beat, [
+		{"start": 0.0, "midi": midi, "beats": beats, "position": position, "velocity": velocity}
+	])
+
+
+## Validate the complete phrase before rewriting the track once. No event becomes
+## visible until a fresh read has verified every attack, release and fingering.
+static func insert_phrase(document: Dictionary, track_id: String, beat: float, phrase: Array) -> Dictionary:
 	var fields := track_id.split("-")
 	if fields.size() != 5 or fields[0] != "midi" or fields[1] != "track" or fields[3] != "channel" \
 			or not fields[2].is_valid_int() or not fields[4].is_valid_int():
 		return _failure("MIDI_EDIT_INSERT", READ_ONLY)
 	var track := fields[2].to_int()
 	var channel := fields[4].to_int()
-	var duration := _duration_ticks(document, beats)
-	if duration <= 0 or not is_finite(beat) or beat < 0.0 or beat > float(MAX_DELTA) \
-			or midi not in range(128) or velocity < 1 or velocity > 127 or channel not in range(16) or channel == 9 \
-			or document.get("_unsafe_channels", {}).has(channel):
+	if phrase.is_empty() or phrase.size() * 2 > Midi.MAX_EVENTS or not is_finite(beat) or beat < 0.0 \
+			or channel not in range(16) or channel == 9 or document.get("_unsafe_channels", {}).has(channel):
 		return _failure("MIDI_EDIT_INSERT", READ_ONLY)
-	var change := {"channel": channel, "tick": roundi(beat * int(document._division)), "pitch": midi, "duration": duration, "velocity": velocity}
-	if string_index >= 0 or fret >= 0:
-		if _fret_midi(string_index, fret) != midi: return _failure("MIDI_EDIT_INSERT", READ_ONLY)
-		change["position"] = {"string": string_index, "fret": fret}
-	return _rewrite(document, track, change)
+	var additions: Array[Dictionary] = []
+	for item: Dictionary in phrase:
+		var midi := int(item.midi)
+		var duration := _duration_ticks(document, item.beats)
+		var start := beat + float(item.start)
+		var velocity := int(item.get("velocity", 90))
+		var release := int(item.get("release_velocity", 0))
+		if duration <= 0 or not is_finite(start) or start < beat or start > float(MAX_DELTA) \
+				or midi not in range(128) or velocity not in range(1, 128) or release not in range(128):
+			return _failure("MIDI_EDIT_INSERT", READ_ONLY)
+		var position: Dictionary = item.get("position", {})
+		if not position.is_empty() and _fret_midi(position.string, position.fret) != midi:
+			return _failure("MIDI_EDIT_INSERT", READ_ONLY)
+		var tick := roundi(start * int(document._division))
+		additions.append({"midi": midi, "_channel": channel, "_tick": tick, "_end_tick": tick + duration,
+			"_velocity": velocity, "_release_velocity": release, "_position": position})
+	return _apply_changes(document, track, {}, additions)
+
+
+## All indices belong to the same part and the original document. Evaluate the
+## final sounding intervals together, so a chord can vacate its own pitches.
+static func edit_range(document: Dictionary, indices: Array, method: StringName, value: Variant = null) -> Dictionary:
+	if indices.is_empty(): return _failure("MIDI_EDIT_PITCH", READ_ONLY)
+	var part := ""
+	var changes := {}
+	for index: int in indices:
+		var note := _editable_note(document, index)
+		if note.is_empty() or (not part.is_empty() and part != note.part_id):
+			return _failure("MIDI_EDIT_TRACK", READ_ONLY)
+		part = note.part_id
+		match method:
+			&"set_pitch":
+				var pitch := int(note.midi) + int(value)
+				if pitch not in range(128): return _failure("MIDI_EDIT_PITCH", READ_ONLY)
+				if note.midi != pitch: changes[index] = _pitch_change(note, pitch)
+			&"set_duration":
+				var ticks := _duration_ticks(document, value)
+				if ticks <= 0: return _failure("MIDI_EDIT_DURATION", READ_ONLY)
+				if note._tick + ticks != note._end_tick: changes[index] = {"end_tick": note._tick + ticks}
+			&"remove_note": changes[index] = {"remove": true}
+			_: return _failure("MIDI_EDIT_TRACK", READ_ONLY)
+	if changes.is_empty(): return {"ok": true, "unchanged": true}
+	return _apply_changes(document, document.notes[indices[0]]._track, changes, [])
+
+
+static func _route_key(note: Dictionary) -> int:
+	return (int(note.get("_port", 0)) * 16 + int(note._channel)) * 128 + int(note.midi)
+
+
+## Original notes replaced by this operation are not obstacles. Intervals may
+## touch, but an unpaired key event could consume the new note's release.
+static func _interval_conflict(document: Dictionary, changes: Dictionary, candidates: Array) -> String:
+	if candidates.is_empty(): return ""
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a._tick < b._tick)
+	var groups := {}
+	for candidate: Dictionary in candidates:
+		# A shared channel stop must stay at its original tick for every other
+		# voice. Do not publish a longer duration than the MIDI can play.
+		var route := int(candidate.get("_port", 0)) * 16 + int(candidate._channel)
+		var stops: Array = document._channel_stops.get(route, [])
+		var next := stops.bsearch(candidate._tick, false)
+		if next < stops.size() and stops[next] < candidate._end_tick: return "score_editor.midi_channel_stop"
+		var group: Dictionary = groups.get_or_add(_route_key(candidate), {"starts": [], "ends": []})
+		if not group.ends.is_empty() and group.ends[-1] > candidate._tick: return OVERLAP
+		group.starts.append(candidate._tick)
+		group.ends.append(candidate._end_tick)
+	for existing: Dictionary in document.notes:
+		if changes.has(existing.index): continue
+		var key := _route_key(existing)
+		if not groups.has(key): continue
+		var group: Dictionary = groups[key]
+		var prior := int(group.starts.bsearch(existing._end_tick)) - 1
+		if prior >= 0 and group.ends[prior] > existing._tick: return OVERLAP
+	for key: int in groups:
+		var group: Dictionary = groups[key]
+		for event: Dictionary in document._key_events.get(key, []):
+			var prior := int(group.starts.bsearch(event.tick, false)) - 1
+			if prior >= 0 and group.ends[prior] >= event.tick: return OVERLAP
+	return ""
 
 
 static func set_fingering(document: Dictionary, note_index: int, string_index: int, fret: int) -> Dictionary:
@@ -323,7 +499,7 @@ static func move_note(document: Dictionary, note_index: int, beat: float, midi: 
 		if result.ok: result["note_index"] = note_index
 		return result
 	var change := {"note_index": note_index, "tick": tick, "end_tick": tick + int(note._end_tick) - int(note._tick)}
-	if midi != int(note.midi): change["pitch"] = midi
+	if midi != int(note.midi): change.merge(_pitch_change(note, midi))
 	return _rewrite(document, note._track, change)
 
 
@@ -367,8 +543,7 @@ static func set_bpm(document: Dictionary, bpm: float) -> Dictionary:
 static func record_change(document: Dictionary) -> Dictionary:
 	var changed := _revision_changes(document).size() + int(document.get("_removed_count", 0))
 	var total := int(document.get("_baseline_note_total", 0))
-	var duration_changed := not is_equal_approx(float(document.get("bpm", 0.0)), float(document.get("_baseline_bpm", 0.0))) \
-		or not is_equal_approx(float(document.get("_length_beats", 0.0)), float(document.get("_baseline_length_beats", 0.0)))
+	var duration_changed := TrackRevision.duration_changed(document, false)
 	return {"changed": changed, "total": total, "duration_changed": duration_changed,
 		"will_inherit": not duration_changed and Revision.inherits(changed, total)}
 
@@ -440,8 +615,10 @@ static func _parse_document(path: String, input: PackedByteArray) -> Dictionary:
 	var track_layout: Array[Dictionary] = []
 	var track_names := PackedStringArray()
 	var used_channels := {}
+	var used_ports := {}
 	var end_tick := 0
 	var track_count: int = header.track_count
+	var channel_stops := {}
 	for track_index in track_count:
 		var chunk_start := reader.position + 8
 		var chunk := Midi._read_track_chunk(reader, track_index)
@@ -453,13 +630,21 @@ static func _parse_document(path: String, input: PackedByteArray) -> Dictionary:
 		tracks.append(track)
 		track_layout.append({"start": chunk_start, "end": reader.position})
 		track_names.append(track.name)
-		if track.editor_track_channel >= 0: used_channels[track.editor_track_channel] = true
+		if track.editor_track_channel >= 0:
+			used_channels[track.editor_track_channel] = true
+			used_ports[0] = true
 		for event: Dictionary in track.events:
-			if event.channel >= 0: used_channels[event.channel] = true
+			if event.channel >= 0:
+				used_channels[event.channel] = true
+				used_ports[event.port] = true
+				if event.kind == 11 and Midi.NoteOwnership.releases_channel(event.data[1]):
+					var route := int(event.port) * 16 + int(event.channel)
+					channel_stops.get_or_add(route, []).append(event.tick)
 		end_tick = maxi(end_tick, int(track.end_tick))
 		for meter: Dictionary in track.meters:
 			meter["order"] = meters.size()
 			meters.append(meter)
+	for stops: Array in channel_stops.values(): stops.sort()
 	Midi.NoteOwnership.resolve(tracks)
 	var meter_info := Midi._read_meter(meters, int(header.division))
 	if not str(meter_info.reason).is_empty(): return _failure("MIDI_METER", str(meter_info.reason))
@@ -485,10 +670,11 @@ static func _parse_document(path: String, input: PackedByteArray) -> Dictionary:
 	var length := Midi._song_length(float(end_tick) / int(header.division), meter_map)
 	var result := {"ok": true, "path": path, "notes": notes, "dirty": false, "_source": input,
 		"_source_hash": digest, "_changes": {}, "_key_events": key_events, "_revision": {}, "_tracks": track_layout,
-		"_track_names": track_names, "_used_channels": used_channels,
-		"_division": int(header.division), "_unsafe_channels": unsafe_channels, "_staged": false,
+		"_track_names": track_names, "_used_channels": used_channels, "_used_ports": used_ports,
+		"_division": int(header.division), "_unsafe_channels": unsafe_channels, "_channel_stops": channel_stops, "_staged": false,
 		"_length_beats": length, "_baseline_length_beats": length, "_baseline_note_total": notes.size(), "_removed_count": 0}
 	result["_removable_tracks"] = TrackLayout.removable(tracks)
+	result["_copyable_parts"] = TrackLayout.copyable_parts(tracks)
 	result["_part_ids"] = TrackLayout.part_ids(tracks)
 	result["_original_metadata_part_ids"] = result["_part_ids"]
 	result["_source_slots"] = range(tracks.size())
@@ -507,6 +693,7 @@ static func _parse_document(path: String, input: PackedByteArray) -> Dictionary:
 				result["_revision"][index] = [receipt.pitches[index], notes[index]._tick, notes[index]._end_tick]
 	elif receipt.found: result["history_id"] = "score:" + digest
 	result["_track_record_ledger"] = TrackRevision.open(receipt.get("track_ledger", {}) if receipt.get("total", -1) == notes.size() else {}, notes, TrackRevision.added_rows(result._revision), result._removed_count, result._track_keys)
+	TrackRevision.begin(result)
 	return result
 
 
@@ -538,7 +725,9 @@ static func _unsafe_channels(tracks: Array[Dictionary]) -> Dictionary:
 			var part: Dictionary = track.channels[channel]
 			for port: int in part.get("ports", {}):
 				var route := port * 16 + channel
-				if not str(part.reason).is_empty(): unsafe[route] = true
+				# A missing release only implicates its key. The unresolved
+				# attack never becomes a row and remains in _key_events.
+				if part.reason not in ["", Midi.NoteOwnership.MISSING_RELEASE]: unsafe[route] = true
 				if checked.has(route): continue
 				checked[route] = true
 				if Midi._channel_pitch_changes(tracks, channel, [port]).any(func(change: Dictionary) -> bool: return int(change.coarse) != 0):
@@ -564,9 +753,9 @@ static func _make_notes(tracks: Array[Dictionary], division: int, meters: Array,
 				var fingering: Dictionary = track.get("fingering_edits", {}).get(source.midi_source_note_id, {})
 				if source.has("string"): fingering = {"string": source.string, "fret": source.fret}
 				notes.append({"part_id": part_id, "part_name": part_name, "measure": str(_measure_at(beat, meters)),
-					"midi": midi, "pitch": _pitch_name(midi), "editable": paired and off >= 0,
-					"structural_editable": paired and off >= 0,
-					"_reencode_pitch": track.has_gil2 or release_track != track.index or source.has("string"),
+					"midi": midi, "pitch": _pitch_name(midi), "editable": paired,
+					"structural_editable": paired,
+					"_reencode_pitch": off < 0 or track.has_gil2 or release_track != track.index or source.has("string"),
 					"source_note_id": int(source.midi_source_note_id), "beat": beat,
 					"_position": fingering, "_velocity": int(source.get("velocity", 90)),
 					"duration_beats": float(source.end_tick - source.tick) / division,
@@ -624,131 +813,129 @@ static func _pitch_name(midi: int) -> String:
 
 
 static func _rewrite(document: Dictionary, track_index: int, change: Dictionary) -> Dictionary:
+	return _apply_changes(document, track_index, {change.note_index: change}, [])
+
+
+## Each physical track is rewritten at most once. A release can live in a
+## different track, even when all selected onsets belong to a single part.
+static func _apply_changes(document: Dictionary, track_index: int, changes: Dictionary, additions: Array) -> Dictionary:
 	var layouts: Array = document.get("_tracks", [])
 	if track_index < 0 or track_index >= layouts.size(): return _failure("MIDI_EDIT_TRACK", READ_ONLY)
-	var layout: Dictionary = layouts[track_index]
+	var attacks := {}
+	var releases := {}
+	var markers := {}
+	var expected := {}
+	var affected := {}
+	if not additions.is_empty(): affected[track_index] = true
+	for index: int in changes:
+		var note: Dictionary = document.notes[index]
+		var change: Dictionary = changes[index]
+		var remove: bool = change.get("remove", false)
+		if not remove:
+			var candidate := note.duplicate()
+			if change.has("pitch"): candidate.midi = change.pitch
+			if change.has("tick"): candidate._tick = change.tick
+			if change.has("end_tick"): candidate._end_tick = change.end_tick
+			expected[index] = candidate
+		if remove or change.has("pitch") or change.has("tick") or change.has("position") or note._off < 0:
+			affected[track_index] = true
+			attacks[note._on] = change
+			if note._gil1_offset >= 0:
+				markers[layouts[track_index].start + note._gil1_offset] = change
+		if note._off >= 0 and (remove or change.has("pitch") or change.has("end_tick")):
+			affected[note._release_track] = true
+			releases[note._off] = change
+		elif note._off < 0 and change.has("end_tick") and change.end_tick != note._end_tick:
+			# The original release belongs to the channel, not the selected note.
+			# Give only this head a private Note Off, leaving the controller intact.
+			attacks[note._on] = change.merged({"individual_release": true})
+	var conflict := _interval_conflict(document, changes, expected.values() + additions)
+	if not conflict.is_empty(): return _failure("MIDI_EDIT_OVERLAP", conflict)
 	var raw := _patched_bytes(document)
-	var track_bytes := raw.slice(layout.start, layout.end)
-	var track := Midi._parse_track(track_bytes, track_index, true, true)
-	if not track.ok: return track
-	if (track.has_gil2 and not track.has("fingering_offsets")) or track.editor_events.is_empty() \
-			or not track.editor_events[-1].has("eot_end"):
-		return _failure("MIDI_EDIT_TRACK", READ_ONLY)
-	var index := int(change.get("note_index", -1))
-	var note: Dictionary = document.notes[index] if index >= 0 else {}
-	var inserting := note.is_empty()
-	var removing := bool(change.get("remove", false))
-	var candidate := note.duplicate()
-	if inserting:
-		candidate = {"midi": change.pitch, "_channel": change.channel, "_track": track_index,
-			"_tick": change.tick, "_end_tick": int(change.tick) + int(change.duration)}
-	else:
-		if change.has("pitch"): candidate.midi = change.pitch
-		if change.has("tick"): candidate._tick = change.tick
-		if change.has("end_tick"): candidate._end_tick = change.end_tick
-	if not removing and _conflicts(document, candidate, index): return _failure("MIDI_EDIT_OVERLAP", OVERLAP)
-	var release_track := int(note.get("_release_track", track_index))
-	var remote := release_track != track_index
-	var local_edit := not remote or removing or change.has("pitch") or change.has("tick") or change.has("position")
-	var replacement: Dictionary
-	if local_edit:
-		replacement = _rewrite_track(track_bytes, track, note, candidate, change, int(layout.start))
-	else:
-		var ids := {}
-		for event: Dictionary in track.editor_events:
-			if event.has("note_id"): ids[event.note_id] = event.note_id
-		replacement = {"ok": true, "bytes": track_bytes, "ids": ids}
-	if not replacement.ok: return replacement
-	var chunks := {track_index: replacement.bytes}
-	if remote and (removing or change.has("pitch") or change.has("end_tick")):
-		var release_layout: Dictionary = layouts[release_track]
-		var release_bytes := raw.slice(release_layout.start, release_layout.end)
-		var release := Midi._parse_track(release_bytes, release_track, true, true)
-		if not release.ok: return release
-		if (release.has_gil2 and not release.has("fingering_offsets")) or release.editor_events.is_empty() \
-				or not release.editor_events[-1].has("eot_end"):
-			return _failure("MIDI_EDIT_TRACK", READ_ONLY)
-		var release_note := {"_off": note._off}
-		var release_change := {}
-		for field: String in ["pitch", "end_tick", "remove"]:
-			if change.has(field): release_change[field] = change[field]
-		var rewritten := _rewrite_track(release_bytes, release, release_note, candidate, release_change, int(release_layout.start))
-		if not rewritten.ok: return rewritten
-		chunks[release_track] = rewritten.bytes
 	var output := PackedByteArray()
+	var ids := {}
 	var next_byte := 0
-	var edited_slots := chunks.keys()
-	edited_slots.sort()
-	for edited_slot: int in edited_slots:
-		var chunk: Dictionary = layouts[edited_slot]
-		output.append_array(raw.slice(next_byte, int(chunk.start) - 8))
-		output.append_array(Midi._track_chunk_bytes(chunks[edited_slot]))
-		next_byte = int(chunk.end)
+	var slots := affected.keys()
+	slots.sort()
+	for slot: int in slots:
+		var layout: Dictionary = layouts[slot]
+		var bytes := raw.slice(layout.start, layout.end)
+		var track := Midi._parse_track(bytes, slot, true, true)
+		if not track.ok: return track
+		if (track.has_gil2 and not track.has("fingering_offsets")) or track.editor_events.is_empty() \
+				or not track.editor_events[-1].has("eot_end"):
+			return _failure("MIDI_EDIT_TRACK", READ_ONLY)
+		var replacement := _rewrite_track(bytes, track, layout.start, attacks, releases, markers,
+			additions if slot == track_index else [])
+		if not replacement.ok: return replacement
+		if slot == track_index: ids = replacement.ids
+		output.append_array(raw.slice(next_byte, int(layout.start) - 8))
+		output.append_array(Midi._track_chunk_bytes(replacement.bytes))
+		next_byte = int(layout.end)
 	output.append_array(raw.slice(next_byte))
 	if output.size() > Midi.MAX_FILE_BYTES: return _failure("SCORE_SIZE", "文件超过 16 MB，请拆分曲谱。")
 	var updated := _parse_document(document.path, output)
 	if not updated.ok: return updated
-	var selection := _stage_revision(document, updated, replacement, track_index, index, candidate, removing)
+	var selection := _stage_revision(document, updated, ids, track_index, changes, expected, additions)
 	if not selection.ok: return selection
-	if change.has("position") and not _verified_position(output, document.path, updated.notes[selection.note_index], change.position):
+	var positions: Dictionary = selection.positions
+	selection.erase("positions")
+	if not positions.is_empty() and not _verified_positions(output, document.path, updated.notes[selection.note_index].part_id, positions):
 		return _failure("MIDI_EDIT_FINGERING", "此弦品无法用于所选音符。")
 	document.clear()
 	document.merge(updated)
 	return selection
 
 
-static func _conflicts(document: Dictionary, candidate: Dictionary, note_index: int) -> bool:
-	for other: Dictionary in document.notes:
-		if int(other.index) == note_index or other._channel != candidate._channel or other.midi != candidate.midi \
-				or other._port != candidate.get("_port", 0): continue
-		if int(candidate._tick) < int(other._end_tick) and int(other._tick) < int(candidate._end_tick): return true
-	var key := (int(candidate.get("_port", 0)) * 16 + int(candidate._channel)) * 128 + int(candidate.midi)
-	for event: Dictionary in document["_key_events"].get(key, []):
-		if int(event.tick) >= int(candidate._tick) and int(event.tick) <= int(candidate._end_tick): return true
-	return false
-
-
-static func _rewrite_track(bytes: PackedByteArray, track: Dictionary, note: Dictionary, candidate: Dictionary,
-		change: Dictionary, file_offset: int) -> Dictionary:
+static func _rewrite_track(bytes: PackedByteArray, track: Dictionary, file_offset: int, attacks: Dictionary,
+		releases: Dictionary, markers: Dictionary, additions: Array) -> Dictionary:
 	var source: Array = track.editor_events
 	var eot: Dictionary = source[-1]
 	var events: Array[Dictionary] = []
-	var on_offset := int(note.get("_on", -1)) - file_offset
-	var off_offset := int(note.get("_off", -1)) - file_offset
-	var gil1_offset := int(note.get("_gil1_offset", -1))
-	var note_id := int(note.get("source_note_id", 0))
 	var edits: Dictionary = track.fingering_edits.duplicate()
-	var removing := bool(change.get("remove", false))
 	var previous_original_tick := 0
 	for i in range(source.size() - 1):
 		var event: Dictionary = source[i]
 		event["original_delta"] = int(event.tick) - previous_original_tick
 		previous_original_tick = int(event.tick)
 		if track.has_gil2 and event.offset == track.edits_offset: continue
-		var is_note_event: bool = event.body == on_offset or event.body == off_offset
-		if event.offset == gil1_offset and (removing or change.has("pitch")): continue
-		if is_note_event and removing: continue
-		var data := bytes.slice(event.body, int(source[i + 1].offset))
-		if is_note_event and change.has("pitch"): data[0] = int(change.pitch)
-		if not note.is_empty() and change.has("tick"):
-			if event.offset == gil1_offset:
-				event.tick = change.tick
-				event.order = Midi.MAX_EVENTS + 1
-			elif event.body == on_offset:
+		var marker: Dictionary = markers.get(file_offset + event.offset, {})
+		if marker.has("pitch") or marker.has("remove"): continue
+		if marker.has("tick"):
+			event.tick = marker.tick
+			event.order = Midi.MAX_EVENTS + 1
+		var body := file_offset + int(event.body)
+		var change: Dictionary = {}
+		if attacks.has(body):
+			change = attacks[body]
+			if change.has("individual_release"):
+				var key := int(change.get("pitch", bytes[event.body]))
+				events.append({"tick": change.end_tick, "order": -1, "status": 0x80 | (int(event.status) & 15),
+					"data": PackedByteArray([key, 0])})
+			if change.has("remove") or change.has("pitch"): edits.erase(event.note_id)
+			if change.has("position"): edits[event.note_id] = change.position
+			if change.has("tick"):
 				event.tick = change.tick
 				event.order = Midi.MAX_EVENTS + 2
-		if event.body == off_offset and change.has("end_tick"):
-			event.tick = change.end_tick
-			event.order = -1
+		elif releases.has(body):
+			change = releases[body]
+			if change.has("end_tick"):
+				event.tick = change.end_tick
+				event.order = -1
+		if change.has("remove"): continue
+		var data := bytes.slice(event.body, int(source[i + 1].offset))
+		if change.has("pitch"): data[0] = int(change.pitch)
 		event["data"] = data
 		events.append(event)
-	if note.is_empty():
-		events.append({"tick": candidate._tick, "order": Midi.MAX_EVENTS + 1, "status": 0x90 | int(candidate._channel),
-			"data": PackedByteArray([candidate.midi, change.velocity]), "note_id": 0})
-		events.append({"tick": candidate._end_tick, "order": -1, "status": 0x80 | int(candidate._channel),
-			"data": PackedByteArray([candidate.midi, 0])})
-	if removing or change.has("pitch"): edits.erase(note_id)
-	if change.has("position"): edits[note_id] = change.position
+	# Original MIDI ordinals start at one. Temporary non-positive IDs survive
+	# sorting so the correct fingering follows each new note, including chords.
+	for i in additions.size():
+		var added: Dictionary = additions[i]
+		events.append({"tick": added._tick, "order": Midi.MAX_EVENTS + 1 + i, "status": 0x90 | int(added._channel),
+			"data": PackedByteArray([added.midi, added._velocity]), "note_id": -i})
+		events.append({"tick": added._end_tick, "order": -1 - i, "status": 0x80 | int(added._channel),
+			"data": PackedByteArray([added.midi, added._release_velocity])})
+		if not added._position.is_empty(): edits[-i] = added._position
 	events.sort_custom(Midi._event_before)
 	var last_tick := 0
 	var running_status := 0
@@ -785,38 +972,53 @@ static func _rewrite_track(bytes: PackedByteArray, track: Dictionary, note: Dict
 	return {"ok": true, "bytes": written + trailer, "ids": remapped}
 
 
-static func _stage_revision(document: Dictionary, updated: Dictionary, replacement: Dictionary, track_index: int,
-		index: int, candidate: Dictionary, removing: bool) -> Dictionary:
-	var inserting := index < 0
+static func _stage_revision(document: Dictionary, updated: Dictionary, ids: Dictionary, track_index: int,
+		changes: Dictionary, expected: Dictionary, additions: Array) -> Dictionary:
 	var lookup := {}
 	for note: Dictionary in updated.notes: lookup[Vector2i(note._track, note.source_note_id)] = note
-	var expected_total: int = document.notes.size() + (1 if inserting else (-1 if removing else 0))
+	var expected_total: int = document.notes.size() + additions.size() - (changes.size() - expected.size())
 	if lookup.size() != expected_total: return _failure("MIDI_EDIT_OVERLAP", OVERLAP)
 	var selected := -1
 	var old_revision := _revision_changes(document)
 	var baseline := {}
+	var positions := {}
 	var removed: int = document["_removed_count"]
 	for old: Dictionary in document.notes:
-		var is_selected: bool = old.index == index
+		var change: Dictionary = changes.get(old.index, {})
 		var original: Array = old_revision.get(old.index, _note_signature(old))
-		if is_selected and removing:
+		if change.has("remove"):
 			if not original.is_empty(): removed += 1
 			continue
-		var ordinal: int = old.source_note_id if int(old._track) != track_index else int(replacement.ids.get(old.source_note_id, -1))
+		var ordinal: int = old.source_note_id
+		if old._track == track_index: ordinal = ids.get(old.source_note_id, ordinal)
 		var next: Dictionary = lookup.get(Vector2i(old._track, ordinal), {})
-		if not _valid_rewrite_note(next, candidate if is_selected else old): return _failure("MIDI_EDIT_OVERLAP", OVERLAP)
-		if next._release_track != old._release_track: return _failure("MIDI_EDIT_OVERLAP", OVERLAP)
-		if not is_selected and (next._release_data != old._release_data or next._position != old._position):
+		if not _valid_rewrite_note(next, expected.get(old.index, old)): return _failure("MIDI_EDIT_OVERLAP", OVERLAP)
+		var release: PackedByteArray = old._release_data
+		var position: Dictionary = old._position
+		if change.has("pitch"):
+			release = release.duplicate()
+			if release.size() >= 2: release[1] = change.pitch
+			position = change.get("position", {})
+		if old._off < 0 and change.has("end_tick") and change.end_tick != old._end_tick:
+			release = PackedByteArray([0x80 | int(old._channel), next.midi, 0])
+		if next._release_track != old._release_track or next._velocity != old._velocity \
+				or next._release_data != release or next._position != position:
 			return _failure("MIDI_EDIT_OVERLAP", OVERLAP)
+		if change.has("position"): positions[next.source_note_id] = position
 		if _note_signature(next) != original: baseline[next.index] = original
-		if is_selected: selected = next.index
-	if inserting:
-		var next: Dictionary = lookup.get(Vector2i(track_index, int(replacement.ids.get(0, -1))), {})
-		if not _valid_rewrite_note(next, candidate) or int(next._off) < 0: return _failure("MIDI_EDIT_OVERLAP", OVERLAP)
+		if not change.is_empty(): selected = next.index
+	for i in additions.size():
+		var added: Dictionary = additions[i]
+		var next: Dictionary = lookup.get(Vector2i(track_index, int(ids.get(-i, -1))), {})
+		if not _valid_rewrite_note(next, added) or int(next._off) < 0 or next._release_track != track_index \
+				or next._velocity != added._velocity or next._position != added._position \
+				or next._release_data.size() != 3 or next._release_data[2] != added._release_velocity:
+			return _failure("MIDI_EDIT_OVERLAP", OVERLAP)
+		if not added._position.is_empty(): positions[next.source_note_id] = added._position
 		baseline[next.index] = []
 		selected = next.index
 	_stage_document(document, updated, baseline, removed)
-	return {"ok": true, "note_index": selected}
+	return {"ok": true, "note_index": selected, "positions": positions}
 
 
 static func _stage_document(document: Dictionary, updated: Dictionary, baseline: Dictionary, removed: int) -> void:
@@ -838,12 +1040,15 @@ static func _valid_rewrite_note(next: Dictionary, expected: Dictionary) -> bool:
 		and _note_signature(next) == _note_signature(expected)
 
 
-static func _verified_position(bytes: PackedByteArray, path: String, note: Dictionary, position: Dictionary) -> bool:
-	var track := Midi.preview_track(bytes, path, note.part_id)
+static func _verified_positions(bytes: PackedByteArray, path: String, part_id: String, positions: Dictionary) -> bool:
+	var track := Midi.preview_track(bytes, path, part_id)
 	for item: Dictionary in track.get("notes", []):
-		if int(item.midi_source_note_id) == int(note.source_note_id):
-			return item.string == position.string and item.fret == position.fret
-	return false
+		var key := int(item.midi_source_note_id)
+		if not positions.has(key): continue
+		var position: Dictionary = positions[key]
+		if item.string != position.string or item.fret != position.fret: return false
+		positions.erase(key)
+	return positions.is_empty()
 
 
 static func _save_to(document: Dictionary, path: String, replace_confirmed: bool, policy := {}, remap_companion := false) -> Dictionary:
@@ -878,11 +1083,7 @@ static func _save_to(document: Dictionary, path: String, replace_confirmed: bool
 		var keys: Dictionary = document._track_keys
 		if not keys.is_empty(): receipt_ledger["track_keys"] = keys
 		parsed["_track_keys"] = keys
-		if not policy.inherits:
-			history_id = "score:" + ("gugu-groove-midi-revision\n" + history_id + "\n" + Revision.digest(output)).sha256_text()
-			baseline = {}
-			baseline_total = notes.size()
-			removed = 0
+		history_id = TrackRevision.record_id(ledger, policy.inherits, Revision.digest(output))
 		output = Record.attach(output, history_id, notes.size(), baseline, baseline_total, removed, receipt_ledger)
 		if output.is_empty() or output.size() > Midi.MAX_FILE_BYTES:
 			return _failure("MIDI_EDIT_WRITE", "editor.metadata.write_error")
@@ -909,7 +1110,7 @@ static func _patched_bytes(document: Dictionary) -> PackedByteArray:
 	for index: int in document["_changes"]:
 		var note: Dictionary = notes[index]
 		output[note._on] = int(note.midi)
-		output[note._off] = int(note.midi)
+		if note._off >= 0: output[note._off] = int(note.midi)
 	if not document["_tempo_edits"].is_empty(): _write_tempos(output, document)
 	return output
 

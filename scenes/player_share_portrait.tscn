@@ -1,0 +1,79 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://shaders/avatar_rim.gdshader" id="rim"]
+[ext_resource type="Texture2D" path="res://assets/ui/record.png" id="record"]
+
+[sub_resource type="Shader" id="round"]
+code = "shader_type canvas_item;
+void fragment() {
+    float radius = length(UV - vec2(0.5));
+    COLOR.a *= 1.0 - smoothstep(0.5 - fwidth(radius), 0.5, radius);
+}"
+
+[sub_resource type="ShaderMaterial" id="avatar"]
+shader = SubResource("round")
+
+[sub_resource type="Shader" id="disc"]
+code = "shader_type canvas_item;
+uniform vec4 tint : source_color;
+void fragment() {
+    float peak = max(COLOR.r, max(COLOR.g, COLOR.b));
+    COLOR.rgb = peak * mix(tint.rgb, vec3(1.0), peak * 0.48);
+}"
+
+[sub_resource type="ShaderMaterial" id="disc_tint"]
+resource_local_to_scene = true
+shader = SubResource("disc")
+shader_parameter/tint = Color(0.97, 0.66, 0.32, 1)
+
+[sub_resource type="ShaderMaterial" id="rim_material"]
+shader = ExtResource("rim")
+shader_parameter/border_fraction = 0.014
+
+[node name="Portrait" type="Control"]
+unique_name_in_owner = true
+offset_right = 300.0
+offset_bottom = 300.0
+
+[node name="Record" type="TextureRect" parent="."]
+unique_name_in_owner = true
+visible = false
+material = SubResource("disc_tint")
+offset_left = -54.0
+offset_top = -51.5
+offset_right = 354.0
+offset_bottom = 351.5
+texture = ExtResource("record")
+expand_mode = 1
+
+[node name="Ring" type="ColorRect" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+material = SubResource("rim_material")
+color = Color(0.94, 0.73, 0.43, 1)
+
+[node name="Avatar" type="TextureRect" parent="."]
+unique_name_in_owner = true
+material = SubResource("avatar")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = -12.0
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Initial" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_font_sizes/font_size = 146
+text = "1"
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true

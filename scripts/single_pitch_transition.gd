@@ -12,6 +12,7 @@ var _floor := -1
 var _previous := 0.0
 var _model_row := 0.0
 var _last_model := {}
+var _model_start := {}
 var _last_spectral := {}
 var _last_lead := {}
 var _spectral_levels := {}
@@ -38,6 +39,7 @@ func observe(pitch: Dictionary, floor_usec: int, gate_open: bool) -> void:
 	var continuous := _previous > 0.0 and sample > _previous and sample - _previous < .050
 	if session != _session or epoch != _epoch or _floor != floor_usec or not continuous:
 		_last_model.clear()
+		_model_start.clear()
 		_last_spectral.clear()
 		_last_lead.clear()
 		_spectral_levels.clear()
@@ -62,6 +64,7 @@ func observe(pitch: Dictionary, floor_usec: int, gate_open: bool) -> void:
 		for value: Variant in model.get("present_midis", []):
 			var midi := int(value)
 			var elapsed := row - float(_last_model.get(midi, 0.0))
+			if elapsed > ABSENCE: _model_start[midi] = row
 			_observe_pitch(row, midi, _last_model, "model", gate_open and continuous and row - _model_row < .045)
 			if elapsed > ABSENCE and elapsed <= .250 and _rises.has(midi): _rises[midi]["model_return"] = row
 		_model_row = row
@@ -102,6 +105,25 @@ func _has_rival(midi: int, model: float, sample: float) -> bool:
 	return false
 
 
+# Defer ambiguous transitions to the normal onset analysis. Ignore old
+# ringing strings and partials of the lead when checking concurrent rises.
+func contested(pitch: Dictionary, midi: int) -> bool:
+	var sample := float(pitch.sample_host_seconds)
+	var level := float(_spectral_levels.get(midi, -INF))
+	var present := PackedInt32Array(pitch.get("causal_model", {}).get("present_midis", []))
+	var active := PackedInt32Array(pitch.get("active_midis", []))
+	if not active.has(midi) or not present.has(midi) or not _last_spectral.has(midi): return false
+	var frame := float(_last_spectral[midi])
+	if sample - frame > .035: return false
+	var target_start := float(_rises[midi].get("model", _rises[midi].get("spectral", sample)))
+	for rival in present:
+		if rival == midi or rival - midi in LEAD_HARMONICS: continue
+		if not active.has(rival) or absf(target_start - float(_model_start.get(rival, 0))) > .035: continue
+		if absf(float(_last_spectral.get(rival, -INF)) - frame) > .001: continue
+		if float(_spectral_levels[rival]) >= level - 6.0: return true
+	return false
+
+
 func candidates() -> Array:
 	return _rises.keys()
 
@@ -137,7 +159,7 @@ func origin(pitch: Dictionary, midi: int) -> float:
 	return onset
 
 
-# At a frozen score position, also require an unambiguous current model row
+# When the broadband onset still names an older pick, require a current model row
 # and a centered component from the PCM spectrum. A lead estimate alone
 # can sit on the shoulder of a neighboring fret.
 func confirms_wait(pitch: Dictionary, midi: int) -> bool:

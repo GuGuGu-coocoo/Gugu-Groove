@@ -1,5 +1,6 @@
 /** Edit verified GP6 occurrences without rewriting foreign XML records. */
-import { measureRests, remapMeasure, validateMeasureOperation } from './legacy_gp_measures.mjs';
+import { model } from '@coderline/alphatab';
+import { measureRests, remapMeasure, validateMeasureOperation, navigationAfterDelete } from './legacy_gp_measures.mjs';
 import { gpxTechniquePlan, gpxTechniqueState } from './gpx_note_techniques.mjs';
 import { ordinaryRhythm, resizeOptions } from './legacy_gp_duration.mjs';
 const sections = ['MasterBars', 'Bars', 'Voices', 'Beats', 'Notes'];
@@ -182,7 +183,6 @@ function readTempos(text, root) {
     let opensAtStart = false;
     for (const record of automations?.children ?? []) {
         const type = plainText(text, child(record, 'Type'));
-        if (type === 'SyncPoint') return [];
         if (type !== 'Tempo') continue;
         const field = child(record, 'Value');
         const value = plainText(text, field);
@@ -206,6 +206,40 @@ function replaceText(text, start, end, patches) {
         cursor = patch.end;
     }
     return output + text.slice(cursor, end);
+}
+
+export function detachGpxLinks(plan, affected) {
+    const roots = new Map();
+    for (const [note, edges] of affected) {
+        const target = plan.techniqueTarget(note);
+        if (!target) throw invalid();
+        const { record, fret } = target.routes.at(-1);
+        const patches = [];
+        const tie = child(record, 'Tie');
+        if (tie && (edges.has('tieIn') || edges.has('tieOut'))) {
+            const origin = attribute(plan.text, tie, 'origin');
+            const destination = attribute(plan.text, tie, 'destination');
+            const keepOut = origin?.value === 'true' && !edges.has('tieOut');
+            const keepIn = destination?.value === 'true' && !edges.has('tieIn');
+            if (!keepIn && !keepOut) patches.push({ start: tie.start, end: tie.end, value: '' });
+            else patches.push({ ...(keepIn ? origin : destination), value: 'false' });
+            if (edges.has('tieIn') && !fret.explicitFret) patches.push({ ...fret, value: String(note.fret) });
+        }
+        for (const prop of child(record, 'Properties').children) {
+            const name = attribute(plan.text, prop, 'name')?.value;
+            if ((name === 'HopoOrigin' && edges.has('hammerOut')) || (name === 'HopoDestination' && edges.has('hammerIn')))
+                patches.push({ start: prop.start, end: prop.end, value: '' });
+            if (name === 'Slide' && edges.has('slideOut')) {
+                const flags = child(prop, 'Flags');
+                const value = Number(plainText(plan.text, flags));
+                if (!Number.isInteger(value) || !(value & 3)) throw invalid();
+                if (value & ~3) patches.push({ start: flags.open, end: flags.close, value: String(value & ~3) });
+                else patches.push({ start: prop.start, end: prop.end, value: '' });
+            }
+        }
+        if (patches.length) forkTarget(roots, target).patches.push(...patches);
+    }
+    return writeForkedTargets(plan, roots, [], sections.map(() => []));
 }
 
 export function applyGpxTargets(plan, edits, tempoScale = 1, rhythms = []) {
@@ -259,10 +293,7 @@ export function applyGpxTargets(plan, edits, tempoScale = 1, rhythms = []) {
 }
 
 export function gpxDurationTarget(plan, beat) {
-    if (!beat.notes.length || !plainGpxDuration(beat) || !beat.notes.every(note => note.isStringed &&
-            !note.isTieDestination && !note.tieOrigin && !note.tieDestination && !note.hammerPullOrigin &&
-            !note.hammerPullDestination && !note.isHammerPullOrigin && !note.slideOrigin && !note.slideTarget &&
-            !note.slideInType && !note.slideOutType)) return null;
+    if (!beat.notes.length || !plainGpxDuration(beat) || !beat.notes.every(note => note.isStringed)) return null;
     const chain = plan.beatTarget(beat);
     const record = chain?.routes.at(-1).record;
     const rhythm = record && child(record, 'Rhythm');
@@ -375,7 +406,26 @@ function writeForkedTargets(plan, roots, replacements, additions) {
     return Buffer.from(replaceText(plan.text, 0, plan.text.length, replacements), 'utf8');
 }
 
-export function replaceGpxBeatNote(plan, beat, string, fret) {
+function placedNoteId(plan, additions, string, fret, existing) {
+    // Reuse an unchanged note. Clone a retuned occurrence so other beats
+    // sharing the same GPIF record retain their own pitch and fingering.
+    if (existing?.string === string && existing.fret === fret) return existing.route.ref.value;
+    const id = plan.next[4]++;
+    if (id >= 2 ** 31 - 1) throw structuralError();
+    if (existing) {
+        const { record, fret: field } = existing.route;
+        additions[4].push(replaceText(existing.text, record.start, record.end, [
+            { ...attribute(existing.text, record, 'id'), value: String(id) },
+            { ...field, value: String(fret) }, { ...field.stringField, value: String(string) },
+        ]));
+        return String(id);
+    }
+    additions[4].push(`<Note id="${id}"><Properties><Property name="Fret"><Fret>${fret}</Fret></Property>` +
+        `<Property name="String"><String>${string}</String></Property></Properties></Note>`);
+    return String(id);
+}
+
+export function replaceGpxBeatNote(plan, beat, string, fret, existing) {
     const target = plan.beatTarget(beat);
     const hints = target?.routes.at(-1)?.record;
     if (!hints) throw structuralError();
@@ -386,13 +436,10 @@ export function replaceGpxBeatNote(plan, beat, string, fret) {
     const references = ids.map(ref => ref.value);
     const additions = sections.map(() => []);
     if (fret !== null) {
-        if (plan.next[4] >= 2 ** 31 - 1) throw structuralError();
-        const id = plan.next[4]++;
-        references.push(String(id));
-        additions[4].push(`<Note id="${id}"><Properties><Property name="Fret"><Fret>${fret}</Fret></Property><Property name="String"><String>${string}</String></Property></Properties></Note>`);
+        references.push(placedNoteId(plan, additions, string, fret, existing));
     } else {
         const note = beat.notes.find(candidate => candidate.string - 1 === string);
-        const route = note ? plan.target(note)?.routes.at(-1)?.ref : undefined;
+        const route = note ? plan.techniqueTarget(note)?.routes.at(-1)?.ref : undefined;
         const index = route ? ids.findIndex(ref => ref.start === route.start) : -1;
         if (index < 0) throw structuralError();
         references.splice(index, 1);
@@ -407,7 +454,7 @@ export function replaceGpxBeatNote(plan, beat, string, fret) {
     return writeForkedTargets(plan, roots, [], additions);
 }
 
-export function splitGpxRestNote(plan, beat, partition, string, fret) {
+export function splitGpxRestNote(plan, beat, partition, string, fret, existing) {
     const chain = plan.beatTarget(beat);
     const part = chain?.routes.at(-1);
     const oldRhythm = child(part?.record, 'Rhythm');
@@ -418,10 +465,7 @@ export function splitGpxRestNote(plan, beat, partition, string, fret) {
     const rhythms = [];
     const dynamic = child(part.record, 'Dynamic');
     const emphasis = dynamic ? plan.text.slice(dynamic.start, dynamic.end) : '';
-    const note = plan.next[4]++;
-    if (note >= 2 ** 31 - 1) throw structuralError();
-    additions[4].push(`<Note id="${note}"><Properties><Property name="Fret"><Fret>${fret}</Fret></Property>` +
-        `<Property name="String"><String>${string}</String></Property></Properties></Note>`);
+    const note = placedNoteId(plan, additions, string, fret, existing);
     const events = partition.ticks.map((ticks, index) => {
         const beatId = plan.next[3]++;
         if (beatId >= 2 ** 31 - 1) throw structuralError();
@@ -440,7 +484,6 @@ export function splitGpxRestNote(plan, beat, partition, string, fret) {
 }
 
 const structuralError = () => Error('LEGACY_GP_STRUCTURE');
-const gpxParts = new Set(['score.gpif', 'PartConfiguration', 'LayoutConfiguration', 'BinaryStylesheet', 'misc.xml']);
 const restNames = ['Whole', 'Half', 'Quarter', 'Eighth', '16th', '32nd', '64th'];
 
 function patchValue(node, value) {
@@ -462,16 +505,21 @@ export function renameGpxTracks(text, names) {
     for (const [index, name] of names) {
         const track = byId.get(order[index]?.value);
         if (!track) throw structuralError();
-        const fields = track.children.filter(node => node.name === 'Name');
-        if (fields.length > 1 || fields[0]?.children.length) throw structuralError();
-        const escaped = name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-        const field = fields[0];
-        if (!field) edits.push(appendRecords(track, `<Name>${escaped}</Name>`));
-        else if (text.slice(field.end - 2, field.end) === '/>') {
-            edits.push({ start: field.end - 2, end: field.end, value: `>${escaped}</Name>` });
-        } else edits.push({ start: field.open, end: field.close, value: escaped });
+        edits.push(gpxTrackNameEdit(text, track, name));
     }
     return Buffer.from(replaceText(text, 0, text.length, edits), 'utf8');
+}
+
+function gpxTrackNameEdit(text, track, name) {
+    const fields = track.children.filter(node => node.name === 'Name');
+    if (fields.length > 1 || fields[0]?.children.length) throw structuralError();
+    const escaped = name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    const field = fields[0];
+    if (!field) return appendRecords(track, `<Name>${escaped}</Name>`);
+    if (text.slice(field.end - 2, field.end) === '/>') {
+        return { start: field.end - 2, end: field.end, value: `>${escaped}</Name>` };
+    }
+    return patchValue(field, escaped);
 }
 
 function gpxTrackRoom(text, root, score) {
@@ -520,6 +568,15 @@ export function spliceGpxTrack(text, score, operation) {
         if (!room.length || score.tracks.length >= 100) throw structuralError();
         const id = trackIds.allocate();
         patches.push(patchValue(trackField, [...refs.map(ref => ref.value), id].join(' ')));
+        if (operation.action === 'duplicate') {
+            const source = score.tracks[operation.track];
+            const track = trackIds.ids.get(refs[operation.track]?.value);
+            if (!source || !track) throw structuralError();
+            const firstStaff = score.tracks.slice(0, operation.track).reduce((count, entry) => count + entry.staves.length, 0);
+            patches.push(...copyGpxTrack(text, root, track, trackRoot, id, operation.name, room, masters,
+                staves, firstStaff, source.staves.length));
+            return Buffer.from(replaceText(text, 0, text.length, patches), 'utf8');
+        }
         const [port, primary, secondary] = room;
         const name = operation.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         patches.push(appendRecords(trackRoot, `<Track id="${id}"><Name>${name}</Name><ShortName>Gtr.</ShortName>` +
@@ -570,6 +627,56 @@ export function spliceGpxTrack(text, score, operation) {
     return Buffer.from(replaceText(text, 0, text.length, patches), 'utf8');
 }
 
+function copyGpxTrack(text, root, track, trackRoot, id, name, room, masters, staves, firstStaff, staffCount) {
+    const connection = child(track, 'GeneralMidi') ?? child(track, 'MidiConnection') ?? child(track, 'MIDISettings');
+    const primary = child(connection, 'PrimaryChannel');
+    const secondary = child(connection, 'SecondaryChannel');
+    const oldPrimary = plainText(text, primary);
+    const oldSecondary = plainText(text, secondary);
+    if (!/^\d+$/.test(oldPrimary ?? '') || !/^\d+$/.test(oldSecondary ?? '')) throw structuralError();
+    const [port, newPrimary, newSecondary] = room;
+    // Some GP6 percussion tracks use channel ten before the importer inspects
+    // the staff settings. Keep that MIDI identity, and the equality of any pair.
+    const copiedPrimary = oldPrimary === '9' ? 9 : newPrimary;
+    const copiedSecondary = oldSecondary === oldPrimary ? copiedPrimary : oldSecondary === '9' ? 9 : newSecondary;
+    const edits = [gpxTrackNameEdit(text, track, name), patchValue(primary, copiedPrimary), patchValue(secondary, copiedSecondary)];
+    if (copiedPrimary !== 9 || copiedSecondary !== 9) edits.push(patchValue(child(connection, 'Port'), port));
+    const copy = (record, newId, changes) => replaceText(text, record.start, record.end,
+        [{ ...attribute(text, record, 'id'), value: String(newId) }, ...changes]);
+    const patches = [appendRecords(trackRoot, copy(track, id, edits))];
+    const barRoot = child(root, 'Bars');
+    const voiceRoot = child(root, 'Voices');
+    const bars = availableIds(text, barRoot, 'Bar');
+    const voices = availableIds(text, voiceRoot, 'Voice');
+    const newBars = [];
+    const newVoices = [];
+    for (const master of masters) {
+        const oldBars = referenceList(text, master, 'Bars');
+        if (oldBars.length !== staves) throw structuralError();
+        const staffBars = oldBars.slice(firstStaff, firstStaff + staffCount).map(ref => {
+            if (ref.value === '-1') return -1;
+            const record = bars.ids.get(ref.value);
+            if (!record) throw structuralError();
+            const oldVoices = referenceList(text, record, 'Voices');
+            const voiceIds = oldVoices.map(voice => {
+                if (voice.value === '-1') return -1;
+                const original = voices.ids.get(voice.value);
+                if (!original) throw structuralError();
+                const voiceId = voices.allocate();
+                newVoices.push(copy(original, voiceId, []));
+                return voiceId;
+            });
+            const barId = bars.allocate();
+            newBars.push(copy(record, barId, [patchValue(child(record, 'Voices'), voiceIds.join(' '))]));
+            return barId;
+        });
+        patches.push(patchValue(child(master, 'Bars'), [...oldBars.map(ref => ref.value), ...staffBars].join(' ')));
+    }
+    if (newBars.length) patches.push(appendRecords(barRoot, newBars.join('\n')));
+    if (newVoices.length) patches.push(appendRecords(voiceRoot, newVoices.join('\n')));
+    return patches;
+}
+
 function availableIds(text, node, name) {
     if (!node) throw structuralError();
     const ids = new Map();
@@ -587,30 +694,61 @@ function availableIds(text, node, name) {
     } };
 }
 
-function shiftGpifAutomation(text, parent, count, remap, edits) {
+// Timed state (tempo, sound, pedal) lasts until the next event of that
+// type. Sync points, by contrast, identify a specific visit in a recording.
+function shiftGpifAutomation(text, parent, count, selected, insert, edits) {
+    const rows = [];
+    const carry = new Map();
+    const overrides = new Set();
     for (const entry of child(parent, 'Automations')?.children ?? []) {
+        if (entry.name !== 'Automation') continue;
         const type = plainText(text, child(entry, 'Type'));
         const field = child(entry, 'Bar');
-        const bar = plainText(text, field);
-        if (type === 'SyncPoint' || entry.name !== 'Automation' || !/^\d+$/.test(bar ?? '') || Number(bar) >= count)
-            throw structuralError();
-        const mapped = remap(Number(bar));
-        if (mapped < 0) throw structuralError();
-        if (mapped !== Number(bar)) edits.push(patchValue(field, mapped));
+        const sync = type === 'SyncPoint';
+        const nested = sync ? child(child(entry, 'Value'), 'BarIndex') : undefined;
+        if (!field && !nested) continue; // Untimed metadata.
+        const raw = plainText(text, nested ?? field);
+        const position = child(entry, 'Position');
+        const at = Number(plainText(text, position) ?? 0);
+        if (!/^\d+$/.test(raw ?? '') || Number(raw) >= count || !Number.isFinite(at)) throw structuralError();
+        const index = Number(raw);
+        if (index < selected) continue;
+        const row = { entry, type, index, at, position, field, nested, sync };
+        rows.push(row);
+        if (insert || sync || !type) continue;
+        if (index === selected && selected + 1 < count && (!carry.has(type) || at >= carry.get(type).at))
+            carry.set(type, row);
+        if (index === selected + 1 && at === 0) overrides.add(type);
+    }
+    for (const row of rows) {
+        const { entry, type, index, at, position, field, nested, sync } = row;
+        if (!insert && index === selected) {
+            if (carry.get(type) !== row || overrides.has(type)) {
+                edits.push({ start: entry.start, end: entry.end, value: '' });
+            } else if (at !== 0) edits.push(patchValue(position, 0));
+            continue;
+        }
+        if (insert && index === 0 && at === 0 && !sync) continue;
+        const next = remapMeasure(index, selected, insert);
+        if (field) edits.push(patchValue(field, next));
+        if (nested) edits.push(patchValue(nested, next));
     }
 }
 
 function shiftGpifLayout(text, layout, count, bar, insert, edits) {
     if (!layout || layout.open === layout.close) return;
     const raw = plainText(text, layout);
-    if (!/^[1-9]\d*(?:\s+[1-9]\d*)*$/.test(raw ?? '')) throw structuralError();
+    // Some GP6 writers emit a partial layout or an opaque extension. Only
+    // remap the systems with actual counts. Keep other payloads verbatim.
+    if (!/^[1-9]\d*(?:\s+[1-9]\d*)*$/.test(raw ?? '')) return;
     const lengths = raw.split(/\s+/).map(Number);
-    if (lengths.reduce((sum, length) => sum + length, 0) !== count) throw structuralError();
+    if (lengths.reduce((sum, length) => sum + length, 0) > count) return;
     let start = 0;
     const group = lengths.findIndex(length => {
         start += length;
         return start > bar;
     });
+    if (group < 0) return;
     lengths[group] += insert ? 1 : -1;
     edits.push(patchValue(layout, lengths.filter(Boolean).join(' ')));
 }
@@ -665,8 +803,8 @@ function blankGpifMeasure(text, root, previous, master, expectedStaves, edits) {
 }
 
 export function spliceGpxMeasure(archive, score, bar, insert) {
+    // writeGpxMember verifies every untouched archive member byte for byte.
     validateMeasureOperation(score, bar, insert);
-    if ([...archive.entries.keys()].some(name => !gpxParts.has(name))) throw structuralError();
     const source = archive.entries.get('score.gpif').content;
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(source);
     if (!Buffer.from(text, 'utf8').equals(source)) throw structuralError();
@@ -679,20 +817,59 @@ export function spliceGpxMeasure(archive, score, bar, insert) {
     const edits = [];
     const remap = index => remapMeasure(index, bar, insert);
     const masterTrack = child(root, 'MasterTrack');
-    shiftGpifAutomation(text, masterTrack, count, remap, edits);
+    shiftGpifAutomation(text, masterTrack, count, bar, insert, edits);
     shiftGpifLayout(text, child(child(root, 'Score'), 'ScoreSystemsLayout'), count, bar, insert, edits);
     for (const track of tracks) {
         shiftGpifLayout(text, child(track, 'SystemsLayout'), count, bar, insert, edits);
-        shiftGpifAutomation(text, track, count, remap, edits);
+        shiftGpifAutomation(text, track, count, bar, insert, edits);
         shiftGpifLyrics(text, track, count, remap, edits);
     }
     if (insert) {
         const staves = score.tracks.reduce((total, track) => total + track.staves.length, 0);
-        const value = blankGpifMeasure(text, root, masters[bar - 1], score.masterBars[bar - 1], staves, edits);
+        const previous = Math.max(0, bar - 1);
+        const value = blankGpifMeasure(text, root, masters[previous], score.masterBars[previous], staves, edits);
         edits.push({ start: current.start, end: current.start, value });
     } else {
-        if (current.children.some(node => !['Key', 'Time', 'TripletFeel', 'Bars', 'XProperties'].includes(node.name)))
-            throw structuralError();
+        for (const [index, change] of navigationAfterDelete(score, bar)) {
+            const owner = masters[index];
+            let addition = '';
+            for (const [key, tag] of [['section', 'Section'], ['isDoubleBar', 'DoubleBar'], ['alternateEndings', 'AlternateEndings']]) {
+                if (!change[key]) continue;
+                const node = child(current, tag);
+                if (!node) throw structuralError();
+                addition += text.slice(node.start, node.end);
+            }
+            if (change.isRepeatStart || change.repeatCount) {
+                const prior = child(owner, 'Repeat');
+                const opens = Boolean(change.isRepeatStart || score.masterBars[index].isRepeatStart);
+                const passes = change.repeatCount ?? score.masterBars[index].repeatCount;
+                const value = `<Repeat start="${opens}" end="${passes > 0}" count="${passes}"/>`;
+                if (prior) edits.push({ start: prior.start, end: prior.end, value });
+                else addition += value;
+            }
+            if ('directions' in change) {
+                const previous = child(owner, 'Directions');
+                const fresh = [...change.directions ?? []].filter(type => !score.masterBars[index].directions?.has(type));
+                const value = fresh.map(type => {
+                    const name = model.Direction[type];
+                    const tag = name.startsWith('Target') ? 'Target' : 'Jump';
+                    return `<${tag}>${name.slice(tag.length).replace('DalSegno', 'DaSegno')}</${tag}>`;
+                }).join('');
+                for (const item of previous?.children ?? []) {
+                    const name = plainText(text, item);
+                    if (!name) continue;
+                    const type = model.Direction[item.name + name.replace(/^DaSegno/, 'DalSegno')];
+                    if (typeof type === 'number' && !change.directions?.has(type))
+                        edits.push({ start: item.start, end: item.end, value: '' });
+                }
+                if (value && previous && previous.open !== previous.end) edits.push({ start: previous.close, end: previous.close, value });
+                else if (value) {
+                    if (previous) edits.push({ start: previous.start, end: previous.end, value: '' });
+                    addition += '<Directions>' + value + '</Directions>';
+                }
+            }
+            if (addition) edits.push(appendRecords(owner, addition));
+        }
         // IDs in the original tables can technically be shared, even for bars.
         // Keep their records in place and remove only this occurrence.
         edits.push({ start: current.start, end: current.end, value: '' });

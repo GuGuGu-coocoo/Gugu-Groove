@@ -26,20 +26,25 @@ export function legacyFingeringPlanner(score, nativeTarget, gracePartners = () =
         if (cached.has(note)) return cached.get(note);
         const members = new Set([note]);
         for (const member of members) for (const neighbor of adjacency.get(member) ?? []) members.add(neighbor);
-        const group = { size: members.size, shifts: new Map() };
+        const group = { size: members.size, shifts: shiftsFor(members, members.size > 1) };
         for (const member of members) cached.set(member, group);
-        const staff = note.beat.voice.bar.staff;
+        return group;
+    }
+    function shiftsFor(members, keepLinks, retuned = null, delta = 0) {
+        const shifts = new Map();
+        const staff = members.values().next().value.beat.voice.bar.staff;
         if (staff.isPercussion || !staff.tuning.length || staff.tuning.length > 7 || [...members].some(candidate =>
             candidate.beat.voice.bar.staff !== staff || !candidate.isStringed || candidate.isDead ||
             (candidate.beat.graceType && !gracePartners(candidate).length) ||
-            (candidate.isTieDestination && !candidate.tieOrigin) || !nativeTarget(candidate))) return group;
+            (candidate.isTieDestination && !candidate.tieOrigin) || !nativeTarget(candidate))) return shifts;
         for (let shift = 1 - staff.tuning.length; shift < staff.tuning.length; shift++) {
             const targets = new Map();
             for (const member of members) {
                 const string = member.string - 1 + shift;
                 const tuning = staff.tuning[staff.tuning.length - 1 - string];
                 if (tuning === undefined) break;
-                const fret = member.realValueWithoutHarmonic - tuning - staff.capo + staff.transpositionPitch;
+                const fret = member.realValueWithoutHarmonic - tuning - staff.capo + staff.transpositionPitch +
+                    (member === retuned ? delta : 0);
                 const trillFret = member.isTrill ? member.trillValue - tuning - staff.capo : null;
                 // Natural harmonics are tied to a string's open pitch and its physical node.
                 if (!onFretboard(fret) || (member.isTrill && !onFretboard(trillFret)) ||
@@ -50,20 +55,55 @@ export function legacyFingeringPlanner(score, nativeTarget, gracePartners = () =
                 if (occupied) break;
                 targets.set(member, { string, fret, trillFret });
             }
-            if (targets.size === members.size && (!shift || (preservesGraceOrder(targets) && retainsNativeLinks(targets))))
-                group.shifts.set(shift, targets);
+            if (targets.size === members.size && (!shift || (preservesGraceOrder(targets) &&
+                    (!keepLinks || retainsNativeLinks(targets))))) shifts.set(shift, targets);
         }
-        return group;
+        return shifts;
+    }
+    // Prefer the intact phrase. A remote chord or low fret on a partner
+    // must not hide a playable string on this head. An embedded grace still
+    // shares its owner's physical string in these formats.
+    const choices = new WeakMap();
+    function options(note) {
+        const group = component(note);
+        if (group.size === 1) return group.shifts;
+        if (!choices.has(note)) {
+            const local = new Set([note, ...gracePartners(note)]);
+            const result = new Map(group.shifts);
+            if (local.size < group.size) {
+                for (const [shift, targets] of shiftsFor(local, false))
+                    if (shift && !result.has(shift)) result.set(shift, targets);
+            }
+            choices.set(note, result);
+        }
+        return choices.get(note);
     }
     return {
         alternatives(note) {
-            return [...component(note).shifts.values()].map(targets => {
+            return [...options(note).values()].map(targets => {
                 const { string, fret } = targets.get(note);
                 return { string, fret };
             });
         },
         size: note => component(note).size,
-        move: (note, string) => component(note).shifts.get(string - (note.string - 1)),
+        move(note, string, midi) {
+            const shift = string - (note.string - 1);
+            if (midi === note.realValue) return options(note).get(shift);
+            const local = new Set([note, ...gracePartners(note)]);
+            return shiftsFor(local, false, note, midi - note.realValue).get(shift);
+        },
+        // Fixed open-string bases for pitch changes beyond the source string.
+        // Negative frets on the original pitch are allowed to become playable.
+        pitchBases(note) {
+            const staff = note.beat.voice.bar.staff;
+            if (note.isDead || note.harmonicType === model.HarmonicType.Natural || !nativeTarget(note)) return [];
+            return [...staff.tuning].reverse().map((tuning, string) => {
+                if (note.beat.voice.bar.voices.some(voice => voice.beats.some(beat =>
+                    beat.displayStart === note.beat.displayStart && beat.notes.some(other =>
+                        other !== note && other.string - 1 === string && !gracePartners(note).includes(other))))) return -1;
+                return tuning + staff.capo - staff.transpositionPitch + note.realValue - note.realValueWithoutHarmonic;
+            });
+        },
     };
 }
 
@@ -81,7 +121,7 @@ export function preservesBinaryGraceOrder(targets, gracePartners) {
     return true;
 }
 
-function retainsNativeLinks(targets) {
+function projectBeats(targets) {
     // Reuse the pinned native reader's tie, slide and hammer resolver against
     // the proposed string mapping so the fret chooser never offers a rebound link.
     const projected = new WeakMap();
@@ -102,8 +142,30 @@ function retainsNativeLinks(targets) {
         }
         return projected.get(beat);
     }
-    for (const [member, { string }] of targets) {
-        const view = { ...member, beat: at(member.beat), string: string + 1, isStringed: true };
+    return note => ({ beat: at(note.beat), string: (targets.get(note)?.string ?? note.string - 1) + 1,
+        isStringed: true, isLetRing: note.isLetRing, isPalmMute: note.isPalmMute, isDead: note.isDead, isStaccato: note.isStaccato });
+}
+
+// Let-ring and palm-mute strokes are native per-note flags. Their display
+// spans are derived from whichever note is now next on the physical string.
+export function projectedSpans(targets) {
+    const project = projectBeats(targets);
+    const staff = targets.keys().next().value?.beat.voice.bar.staff;
+    return note => {
+        if (note.beat.voice.bar.staff !== staff || (!note.isLetRing && !note.isPalmMute)) return note;
+        const view = project(note);
+        const next = model.Note.nextNoteOnSameLine(view);
+        if (next === model.Note.nextNoteOnSameLine(note)) return note;
+        if (note.isLetRing) view.letRingDestination = next?.isLetRing ? next : note;
+        if (note.isPalmMute) view.palmMuteDestination = next?.isPalmMute ? next : note;
+        return view;
+    };
+}
+
+function retainsNativeLinks(targets) {
+    const project = projectBeats(targets);
+    for (const member of targets.keys()) {
+        const view = project(member);
         if ((member.tieOrigin && model.Note.findTieOrigin(view) !== member.tieOrigin) ||
             (member.hammerPullDestination && model.Note.findHammerPullDestination(view) !== member.hammerPullDestination)) return false;
         if (member.slideTarget || member.letRingDestination || member.palmMuteDestination) {
@@ -115,6 +177,24 @@ function retainsNativeLinks(targets) {
         if (member.isLetRing && ringingDuration(view) !== ringingDuration(member)) return false;
     }
     return true;
+}
+
+// Native links follow the nearest note on a string. A landing can interrupt
+// a tie on the destination string even when neither endpoint moved.
+export function interruptedFingeringLinks(notes, targets, retuned, mark) {
+    const project = projectBeats(targets);
+    const staff = targets.keys().next().value.beat.voice.bar.staff;
+    for (const note of notes) {
+        if (note.beat.voice.bar.staff !== staff || !note.isStringed) continue;
+        const severed = other => note === retuned || other === retuned || targets.has(note) !== targets.has(other);
+        if (note.tieOrigin && (severed(note.tieOrigin) || model.Note.findTieOrigin(project(note)) !== note.tieOrigin))
+            mark(note.tieOrigin, note, 'tie');
+        if (note.hammerPullDestination && (severed(note.hammerPullDestination) ||
+                model.Note.findHammerPullDestination(project(note)) !== note.hammerPullDestination))
+            mark(note, note.hammerPullDestination, 'hammer');
+        if (note.slideTarget && (severed(note.slideTarget) || model.Note.nextNoteOnSameLine(project(note)) !== note.slideTarget))
+            mark(note, note.slideTarget, 'slide');
+    }
 }
 
 export function ringingDuration(note) {

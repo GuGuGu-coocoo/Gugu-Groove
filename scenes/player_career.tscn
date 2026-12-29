@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/player_career_view.gd" id="1_career"]
 
@@ -10,6 +10,13 @@
 [ext_resource type="Script" path="res://scripts/stable_readout.gd" id="5_readout"]
 
 [ext_resource type="Shader" path="res://shaders/avatar_rim.gdshader" id="5_rim"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/share.svg" id="share"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/user-round.svg" id="manage"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/user-round-plus.svg" id="create"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/user-round-check.svg" id="switch"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/x.svg" id="close"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/arrow-left.svg" id="back"]
+[ext_resource type="PackedScene" path="res://scenes/player_share_preview.tscn" id="preview"]
 
 [sub_resource type="ShaderMaterial" id="Material_rim"]
 shader = ExtResource("5_rim")
@@ -61,6 +68,7 @@ custom_minimum_size = Vector2(560, 720)
 layout_mode = 2
 metadata/ui_panel = true
 metadata/pause_panel = true
+metadata/career_surface = true
 
 [node name="Body" type="VBoxContainer" parent="Margin/Center/Panel"]
 layout_mode = 2
@@ -68,7 +76,19 @@ theme_override_constants/separation = 12
 
 [node name="Header" type="HBoxContainer" parent="Margin/Center/Panel/Body"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 6
+
+[node name="BackToCareer" type="Button" parent="Margin/Center/Panel/Body/Header"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"ActionIcon"
+icon = ExtResource("back")
+icon_alignment = 1
+mouse_default_cursor_shape = 2
+metadata/layout_owned_width = true
+metadata/layout_owned_style = true
 
 [node name="Title" type="Label" parent="Margin/Center/Panel/Body/Header"]
 unique_name_in_owner = true
@@ -78,19 +98,39 @@ theme_override_font_sizes/font_size = 26
 text = "玩家生涯"
 metadata/ui_color_role = "accent"
 
+[node name="Share" type="Button" parent="Margin/Center/Panel/Body/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 44)
+layout_mode = 2
+theme_type_variation = &"ActionIcon"
+icon = ExtResource("share")
+icon_alignment = 1
+mouse_default_cursor_shape = 2
+metadata/layout_owned_width = true
+metadata/layout_owned_style = true
+
 [node name="Manage" type="MenuButton" parent="Margin/Center/Panel/Body/Header"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 40)
+custom_minimum_size = Vector2(44, 44)
 layout_mode = 2
-text = "管理玩家"
+focus_mode = 2
+theme_type_variation = &"ActionIcon"
+icon = ExtResource("manage")
+icon_alignment = 1
+mouse_default_cursor_shape = 2
 metadata/layout_owned_width = true
+metadata/layout_owned_style = true
 
 [node name="Close" type="Button" parent="Margin/Center/Panel/Body/Header"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(92, 40)
+custom_minimum_size = Vector2(44, 44)
 layout_mode = 2
-text = "关闭"
+theme_type_variation = &"ActionIcon"
+icon = ExtResource("close")
+icon_alignment = 1
+mouse_default_cursor_shape = 2
 metadata/layout_owned_width = true
+metadata/layout_owned_style = true
 
 [node name="Content" type="VBoxContainer" parent="Margin/Center/Panel/Body"]
 layout_mode = 2
@@ -109,6 +149,9 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(180, 48)
 layout_mode = 2
 text = "创建玩家"
+icon = ExtResource("create")
+theme_override_constants/h_separation = 10
+theme_type_variation = &"SettingsButton"
 metadata/layout_owned_width = true
 
 [node name="Profile" type="HBoxContainer" parent="Margin/Center/Panel/Body/Content"]
@@ -198,7 +241,7 @@ script = ExtResource("5_readout")
 metadata/ui_color_role = "muted"
 
 [node name="SwitchSlot" type="CenterContainer" parent="Margin/Center/Panel/Body/Content/Profile"]
-custom_minimum_size = Vector2(184, 42)
+custom_minimum_size = Vector2(44, 44)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -206,11 +249,15 @@ mouse_filter = 2
 [node name="Switch" type="Button" parent="Margin/Center/Panel/Body/Content/Profile/SwitchSlot"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(160, 42)
+custom_minimum_size = Vector2(44, 44)
 layout_mode = 2
 size_flags_vertical = 4
-text = "切换到此玩家"
+theme_type_variation = &"ActionIcon"
+icon = ExtResource("switch")
+icon_alignment = 1
+mouse_default_cursor_shape = 2
 metadata/layout_owned_width = true
+metadata/layout_owned_style = true
 
 [node name="Overview" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content"]
 unique_name_in_owner = true
@@ -354,26 +401,28 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 20
 
-[node name="DetailHeader" type="HBoxContainer" parent="Margin/Center/Panel/Body/Content/SongDetail"]
+[node name="DetailHeader" type="VBoxContainer" parent="Margin/Center/Panel/Body/Content/SongDetail"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 4
 
 [node name="DetailTitle" type="Label" parent="Margin/Center/Panel/Body/Content/SongDetail/DetailHeader"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 26
-text = "小星星"
+text = "空弦练习"
 mouse_filter = 1
 script = ExtResource("5_readout")
 metadata/ui_color_role = "accent"
 
-[node name="BackToCareer" type="Button" parent="Margin/Center/Panel/Body/Content/SongDetail/DetailHeader"]
+[node name="DetailAuthor" type="Label" parent="Margin/Center/Panel/Body/Content/SongDetail/DetailHeader"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(130, 42)
-text = "返回生涯"
-metadata/layout_owned_width = true
+theme_override_font_sizes/font_size = 18
+text = "Gugu Groove"
+mouse_filter = 1
+script = ExtResource("5_readout")
+metadata/ui_color_role = "muted"
 
 [node name="DetailSummary" type="Label" parent="Margin/Center/Panel/Body/Content/SongDetail"]
 unique_name_in_owner = true
@@ -549,6 +598,11 @@ layout_mode = 2
 autowrap_mode = 3
 
 [node name="AvatarCrop" parent="." instance=ExtResource("4_crop")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="SharePreview" parent="." instance=ExtResource("preview")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

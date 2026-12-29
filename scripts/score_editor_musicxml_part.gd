@@ -44,7 +44,7 @@ func plan(name: String) -> Dictionary:
 			attributes += "<clef><sign>G</sign><line>2</line></clef><staff-details><staff-lines>6</staff-lines>"
 			for i in STANDARD_TUNING.size():
 				attributes += '<staff-tuning line="%d"><tuning-step>%s</tuning-step><tuning-octave>%d</tuning-octave></staff-tuning>' % [i + 1, "EADGBE"[i], floori(STANDARD_TUNING[i] / 12.0) - 1]
-			attributes += "</staff-details><transpose><chromatic>0</chromatic><octave-change>-1</octave-change></transpose>"
+			attributes += "</staff-details><transpose><diatonic>0</diatonic><chromatic>0</chromatic><octave-change>-1</octave-change></transpose>"
 		var measure := '<measure number="%s"%s>' % [str(bar.number).xml_escape(true), ' implicit="yes"' if bar.implicit else ""]
 		measure += "<attributes>%s</attributes>" % attributes + str(bar.left)
 		var content := _measure_content(bar, divisions, duration)

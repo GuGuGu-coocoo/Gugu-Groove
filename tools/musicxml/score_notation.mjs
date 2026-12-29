@@ -171,6 +171,12 @@ export class MusicXmlNotation {
                 style.written_rhythm_beam = this.rhythmBeamStarts.get(beat.voice);
             if (beam === 'end') this.rhythmBeamStarts.delete(beat.voice);
             for (const notation of notations && visible(notations) ? notations.childElements() : []) {
+                if (notation.localName === 'tied' && visible(notation)) {
+                    const type = notation.getAttribute('type', '');
+                    const side = placementOf(notation).placement;
+                    if (side && type === 'start') style.tie_out_placement = side;
+                    if (side && type === 'stop') style.tie_in_placement = side;
+                }
                 if (notation.localName !== 'other-notation') continue;
                 if (notation.innerText.trim() === 'gugu-groove-isolated-eighth') {
                     style.written_rhythm_beam = beat.id;
@@ -180,7 +186,6 @@ export class MusicXmlNotation {
                 const shared = /^gugu-groove-shared-beam:([1-9]\d{0,3}):(up|down)$/.exec(notation.innerText.trim());
                 if (!shared) continue;
                 style.written_shared_beam = { group: Number(shared[1]), stem: shared[2] };
-                break;
             }
             if (notehead === 'diamond' && Number(element.getAttribute('default-y', '')) === -20) style.written_staff_middle = true;
             const arpeggio = notations && visible(notations) && child(notations, 'arpeggiate');
@@ -306,6 +311,10 @@ export class MusicXmlNotation {
                 }
                 case 'other-direction': {
                     const symbol = node.getAttribute('smufl', '');
+                    if (symbol === 'repeat1Bar') {
+                        this.mark(track, position, 'text', { text: '𝄍', explicit_repeat: true });
+                        break;
+                    }
                     if (['noteheadSlashVerticalEnds', 'noteheadDiamondWhole', 'noteheadDiamondHalf', 'restQuarter'].includes(symbol)) {
                         const signs = node.innerText.trim().split(/\s+/);
                         const optional = signs.includes('optional');

@@ -7,7 +7,7 @@ function int32(value) {
     return result;
 }
 
-export function editGpxTrackViews(archive, trackCount, remove) {
+export function editGpxTrackViews(archive, trackCount, remove, copy = -1) {
     const parts = archive.entries.get('PartConfiguration')?.content;
     const layout = archive.entries.get('LayoutConfiguration')?.content;
     if (!parts && !layout) return new Map();
@@ -30,9 +30,9 @@ export function editGpxTrackViews(archive, trackCount, remove) {
         fullScore.visibility.splice(remove, 1);
         views.splice(remove + 1, 1);
     } else {
-        fullScore.flags.push(3);
-        fullScore.visibility.push(255);
-        views.push({ multiRest: 0, flags: [3], visibility: [255] });
+        fullScore.flags.push(copy < 0 ? 3 : fullScore.flags[copy]);
+        fullScore.visibility.push(copy < 0 ? 255 : fullScore.visibility[copy]);
+        views.push(copy < 0 ? { multiRest: 0, flags: [3], visibility: [255] } : views[copy + 1]);
     }
     return new Map([
         ['PartConfiguration', Buffer.concat([int32(views.length), ...views.map(view =>

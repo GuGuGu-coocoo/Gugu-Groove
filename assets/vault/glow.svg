@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
+<defs><radialGradient id="halo"><stop stop-color="white"/><stop offset=".16" stop-color="white" stop-opacity=".75"/><stop offset=".45" stop-color="white" stop-opacity=".27"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs>
+<circle fill="url(#halo)" cx="128" cy="128" r="128"/>
+</svg>

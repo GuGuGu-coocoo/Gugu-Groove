@@ -10,6 +10,7 @@ const VERSION := 2
 const MAX_PEDALS := 13 # Two fixed stages occupy the rest of the native 15-node chain.
 const V1_MAX_PEDALS := 12
 const MAX_FILE_BYTES := 1024 * 1024
+const MAX_MODIFIED_MS := 253_402_300_799_999 # End of year 9999 UTC.
 const PEDAL_TYPES := ["gate", "volume", "compressor", "overdrive", "distortion", "fuzz", "delay", "reverb", "chorus", "chiptune", "denoise"]
 const FIXED_TYPES := ["amp", "eq"]
 
@@ -263,6 +264,12 @@ func list_presets() -> Array[Dictionary]:
 	return result
 
 
+func preset_modified_ms(id: String) -> int:
+	for preset in _users:
+		if preset.id == id: return preset.get("modified_ms", 0)
+	return 0
+
+
 func active_preference() -> Dictionary:
 	var preference := {"preset_id": current_preset_id}
 	if dirty:
@@ -310,10 +317,12 @@ func save_preset(name: String, overwrite_id := "") -> Dictionary:
 			return {"ok": false, "error": "已有同名预设，请确认是否覆盖。", "needs_overwrite": _users[index]["id"]}
 	if not overwrite_id.is_empty() and position < 0: return _failure("找不到这个效果器预设。")
 	var id := overwrite_id if position >= 0 else "user:" + OS.get_entropy(12).hex_encode()
-	var saved := {"id": id, "name": name, "builtin": false, "state": state.duplicate(true)}
 	var next := _users.duplicate(true)
-	if position >= 0: next[position] = saved
-	else: next.append(saved)
+	if position < 0 or _users[position].name != name or _users[position].state != state:
+		var saved := {"id": id, "name": name, "builtin": false, "state": state.duplicate(true),
+			"modified_ms": int(Time.get_unix_time_from_system() * 1000.0)}
+		if position >= 0: next[position] = saved
+		else: next.append(saved)
 	var result := _write_json(_storage_path, {"version": VERSION, "presets": next})
 	if not result["ok"]: return result
 	_users.assign(next)
@@ -443,7 +452,12 @@ func _load_users() -> void:
 			return
 		ids[id] = true
 		names[name] = true
-		users.append({"id": id, "name": name, "builtin": false, "state": checked["state"]})
+		var preset := {"id": id, "name": name, "builtin": false, "state": checked["state"]}
+		# A missing or invalid sync timestamp must not make a saved sound unusable.
+		var stamp: Variant = source.get("modified_ms")
+		if (stamp is int or stamp is float) and stamp > 0 and stamp <= MAX_MODIFIED_MS and stamp == floorf(stamp):
+			preset["modified_ms"] = int(stamp)
+		users.append(preset)
 	_users = users
 
 

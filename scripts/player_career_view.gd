@@ -20,13 +20,25 @@ signal closed
 const UISelection = preload("res://scripts/ui_selection.gd")
 const RehearsalStyle = preload("res://scripts/ui_rehearsal_style.gd")
 const Career = preload("res://scripts/player_career.gd")
+const ShareData = preload("res://scripts/player_share_data.gd")
 const SongRow = preload("res://scenes/player_song_row.tscn")
 const RecordRow = preload("res://scenes/player_record_row.tscn")
 const SAVE_CONFLICT_SIZE := Vector2i(620, 240)
 
 enum Action { NEW, AVATAR, CLEAR_AVATAR, IMPORT, EXPORT, DELETE }
+const MENU_ICONS := {
+	Action.NEW: preload("res://assets/ui/actions/user-round-plus.svg"),
+	Action.AVATAR: preload("res://assets/ui/actions/image.svg"),
+	Action.CLEAR_AVATAR: preload("res://assets/ui/actions/rotate-ccw.svg"),
+	Action.IMPORT: preload("res://assets/ui/actions/upload.svg"),
+	Action.EXPORT: preload("res://assets/ui/actions/download.svg"),
+	Action.DELETE: preload("res://assets/ui/actions/trash.svg"),
+}
 var selected_id := ""
 var song_title_for_id: Callable
+var song_author_for_id: Callable
+var _style_id := "staff"
+var _share_origin: Button
 var _profiles: Array[Dictionary] = []
 var _active_id := ""
 var _stats: Dictionary = {}
@@ -57,6 +69,10 @@ func _ready() -> void:
 	resized.connect(_fit_panel)
 	_fit_panel()
 	player_list.item_selected.connect(_select_player)
+	for button: Button in [%Manage, %Close, %BackToCareer, %Switch, %Share, %CreatePlayer]:
+		UISelection.bind_pointer(button)
+	%Share.pressed.connect(_share)
+	%SharePreview.closed.connect(_restore_after_share)
 	%Manage.get_popup().id_pressed.connect(_manage)
 	%Portrait.pressed.connect(_choose_avatar)
 	%Switch.minimum_size_changed.connect(_reserve_switch_slot)
@@ -102,6 +118,7 @@ func _ready() -> void:
 	_merge_button = %ConflictDialog.add_button(tr("合并演奏记录"), false, "merge")
 	visibility_changed.connect(func() -> void:
 		if not visible:
+			if %SharePreview.visible: %SharePreview.cancel()
 			if %AvatarCrop.visible: %AvatarCrop.cancel()
 			for dialog in _dialogs(): dialog.hide()
 			_avatar_crop_id = "")
@@ -140,13 +157,18 @@ func refresh(profiles: Array[Dictionary], active_id: String, stats_by_id: Dictio
 	_refresh_selected()
 
 
-func apply_colors(colors: Dictionary) -> void:
+func apply_colors(colors: Dictionary, style_id := "staff", ui_theme: Theme = null) -> void:
 	_colors = colors
+	_style_id = style_id
+	%SharePreview.theme = ui_theme
+	_tint_menu()
 	_style_conflict_dialog(colors)
 	for row in %HistoryRows.get_children(): _color_record(row)
 	for row in %SongRows.get_children():
 		if row is Button: _color_song(row)
 	player_list.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	player_list.add_theme_color_override("font_color", colors.ink)
+	player_list.add_theme_color_override("font_focus_color", colors.ink)
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = colors.panel
@@ -266,7 +288,7 @@ func _notification(what: int) -> void:
 
 
 func _dialogs() -> Array:
-	return [%NameDialog, %ImportDialog, %ExportDialog, %AvatarDialog, %DeleteDialog, %ConflictDialog, %AvatarCrop]
+	return [%NameDialog, %ImportDialog, %ExportDialog, %AvatarDialog, %DeleteDialog, %ConflictDialog, %AvatarCrop, %SharePreview]
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -281,15 +303,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _refresh_labels() -> void:
 	_refresh_message()
 	%Title.text = tr("玩家生涯")
-	%Manage.text = tr("管理玩家")
+	_icon_label(%Manage, "管理玩家")
 	%CreatePlayer.text = tr("创建玩家")
 	%SongsCaption.text = tr("我的歌曲")
-	%BackToCareer.text = tr("返回生涯")
+	_icon_label(%BackToCareer, "返回生涯")
 	%SongsEmpty.text = tr("暂无演奏记录")
 	%HistoryCaption.text = tr("成绩记录")
-	%Switch.text = tr("切换到此玩家")
+	_icon_label(%Switch, "切换到此玩家")
 	%Portrait.tooltip_text = tr("更换头像")
-	%Close.text = tr("关闭")
+	_icon_label(%Close, "关闭")
 	%NameDialog.title = tr("新增玩家")
 	%NameDialog.ok_button_text = tr("创建")
 	name_edit.placeholder_text = tr("输入玩家名称")
@@ -309,13 +331,23 @@ func _refresh_labels() -> void:
 	_refresh_conflict_labels()
 	var menu: PopupMenu = %Manage.get_popup()
 	menu.clear()
-	for item in [["新增玩家", Action.NEW], ["更换头像", Action.AVATAR], ["恢复默认头像", Action.CLEAR_AVATAR]]:
-		menu.add_item(tr(item[0]), item[1])
-	menu.add_separator()
-	menu.add_item(tr("导入存档"), Action.IMPORT)
-	menu.add_item(tr("导出存档"), Action.EXPORT)
-	menu.add_separator()
-	menu.add_item(tr("删除玩家"), Action.DELETE)
+	for item in [["新增玩家", Action.NEW], ["更换头像", Action.AVATAR], ["恢复默认头像", Action.CLEAR_AVATAR],
+			["导入存档", Action.IMPORT], ["导出存档", Action.EXPORT], ["删除玩家", Action.DELETE]]:
+		if item[1] in [Action.IMPORT, Action.DELETE]: menu.add_separator()
+		menu.add_icon_item(MENU_ICONS[item[1]], tr(item[0]), item[1])
+	_tint_menu()
+
+
+func _tint_menu() -> void:
+	var menu: PopupMenu = %Manage.get_popup()
+	for i in menu.item_count:
+		if not menu.is_item_separator(i):
+			menu.set_item_icon_modulate(i, menu.get_theme_color("font_color"))
+
+
+func _icon_label(button: Button, key: String) -> void:
+	button.tooltip_text = tr(key)
+	button.accessibility_name = button.tooltip_text
 
 
 func _select_player(index: int) -> void:
@@ -366,12 +398,17 @@ func _refresh_records() -> void:
 		if str(record.get("kind", "")) != "song": continue
 		var id := str(record.get("song_id", ""))
 		if not _song_groups.has(id):
-			_song_groups[id] = {"title": str(record.get("title", "")), "records": [], "sessions": {}, "best_rating": -1.0, "best_combo": 0}
+			_song_groups[id] = {"title": str(record.get("title", "")), "author": "", "records": [], "sessions": {},
+				"best_rating": -1.0, "best_combo": 0, "best_record": {}}
 		var group: Dictionary = _song_groups[id]
+		if group.author.is_empty(): group.author = str(record.get("song_author", "")).strip_edges()
 		group.records.append(record)
 		if Career.is_complete_song(record):
 			group.sessions[str(record.get("session_id", record.get("id", "")))] = true
-			group.best_rating = maxf(float(group.best_rating), Career.primary_rating(record))
+			var rating := Career.primary_rating(record)
+			if rating > float(group.best_rating):
+				group.best_rating = rating
+				group.best_record = record
 			group.best_combo = maxi(int(group.best_combo), int(record.get("best_combo", 0)))
 	for id: String in _song_groups:
 		var group: Dictionary = _song_groups[id]
@@ -398,7 +435,16 @@ func refresh_song_titles() -> void:
 		var title: Label = row.get_node("%SongTitle")
 		_set_song_title(title, row.get_meta("song_id"))
 		row.tooltip_text = title.text
-	if not _song_id.is_empty(): _set_song_title(%DetailTitle, _song_id)
+	if not _song_id.is_empty(): _refresh_detail_credits()
+
+
+func _refresh_detail_credits() -> void:
+	_set_song_title(%DetailTitle, _song_id)
+	var group: Dictionary = _song_groups[_song_id]
+	var author: String = group.author
+	if song_author_for_id.is_valid(): author = song_author_for_id.call(_song_id, group.title, author)
+	UIMessages.apply(%DetailAuthor, "%s", author)
+	%DetailAuthor.visible = not author.is_empty()
 
 
 func _set_song_title(label: Label, id: String) -> void:
@@ -424,6 +470,9 @@ func _show_song(id: String) -> void:
 	var previous := _song_id
 	_song_id = id if _song_groups.has(id) else ""
 	var detail := not _song_id.is_empty()
+	%BackToCareer.visible = detail
+	%Share.visible = not selected_id.is_empty()
+	_icon_label(%Share, "player.share.song" if detail else "player.share.career")
 	%Overview.visible = not detail and not selected_id.is_empty()
 	%Profile.visible = not detail and not selected_id.is_empty()
 	%EmptyPlayer.visible = selected_id.is_empty()
@@ -440,22 +489,29 @@ func _show_song(id: String) -> void:
 		history_list.scroll_vertical = 0
 		%BackToCareer.grab_focus()
 	var group: Dictionary = _song_groups[_song_id]
-	_set_song_title(%DetailTitle, _song_id)
+	_refresh_detail_credits()
 	var best := Locale.message("最高成绩 %.1f%%", float(group.best_rating)) if float(group.best_rating) >= 0.0 else tr("最高成绩 —")
 	%DetailSummary.text = best + " · " + tr("完整演奏 %d 次 · 最长连击 %d 次") % [group.sessions.size(), int(group.best_combo)]
 	for record: Dictionary in group.records:
 		var row := RecordRow.instantiate()
-		var title := tr("未完成")
-		if record.get("status", "") == "complete":
-			title = tr("片段完成") if bool(record.get("partial_song", false)) else tr("完成")
-		if bool(record.get("loop_enabled", false)) and record.has_all(["loop_round", "start_bar", "end_bar"]):
-			title += " · " + tr("第 %d 轮 · 第 %d–%d 小节") % [int(record["loop_round"]), int(record["start_bar"]), int(record["end_bar"])]
-		row.get_node("%RecordTitle").text = title
+		row.get_node("%RecordTitle").text = ShareData.status(record) + " · " + ShareData.mode(record)
+		var share: Button = row.get_node("%ShareRecord")
+		_icon_label(share, "player.share.record")
+		UISelection.bind_pointer(share)
+		share.pressed.connect(_share.bind(record, share))
+		var record_button: Button = row.get_node("%RecordButton")
+		record_button.pressed.connect(_share.bind(record, record_button))
+		record_button.accessibility_name = share.accessibility_name + " · " + Locale.date_time(str(record.get("ended_at", "")))
 		if record.get("mode", "") == "wait" and record.has("fluency_percent"):
 			row.get_node("%Result").text = Locale.message("流畅度 %.1f%% · 正确率 %.1f%%", [float(record["fluency_percent"]), float(record.get("accuracy_percent", 0.0))])
 		else:
 			row.get_node("%Result").text = Locale.message("得分 %d · 最长连击 %d · 演奏评分 %.1f%%", [int(record.get("score", 0)), int(record.get("best_combo", 0)), float(record.get("performance_percent", 0.0))])
-		row.get_node("%Conditions").text = "%s · %s" % [Locale.date_time(str(record.get("ended_at", ""))), _conditions(record)]
+		var info := PackedStringArray()
+		var date := Locale.date_time(str(record.get("ended_at", "")))
+		if not date.is_empty(): info.append(date)
+		info.append(ShareData.tempo(record, true))
+		var track := ShareData.track_label(record, true)
+		row.get_node("%Conditions").text = "  ·  ".join(info) + ("\n" + track if not track.is_empty() else "")
 		%HistoryRows.add_child(row)
 		_color_record(row)
 	%HistoryEmpty.hide()
@@ -463,45 +519,63 @@ func _show_song(id: String) -> void:
 
 
 func _color_record(row: Node) -> void:
-	_color_row(row.get_node("%RecordButton"), row.get_node("Margin/Body"))
+	_color_row(row.get_node("%RecordButton"), row.get_node("Margin/Line/Body"), row.get_node("%ShareRecord"))
 
 
-func _color_row(button: Button, captions: Control) -> void:
+func _color_row(button: Button, captions: Control, share: Button = null) -> void:
 	UISelection.bind_pointer(button)
 	var normal := get_theme_stylebox("normal", "Button")
 	var plate := normal as RehearsalStyle.Surface
 	var pressed := get_theme_stylebox("pressed", "Button") if plate != null and plate.style_id == "pedalboard" else null
 	var feedback := button.get_node("_StateFeedback")
 	feedback.configure(normal, get_theme_stylebox("hover", "Button"),
-		get_theme_stylebox("disabled", "Button"), 0.0, 0.0, pressed)
-	var refresh_ink := _refresh_row_ink.bind(button, captions)
+		get_theme_stylebox("disabled", "Button"), 0.0, 0.0, pressed, pressed != null)
+	var refresh_ink := _refresh_row_ink.bind(button, captions, share)
 	if not feedback.active_ink_changed.is_connected(refresh_ink): feedback.active_ink_changed.connect(refresh_ink)
 	refresh_ink.call(feedback.uses_active_ink)
 
 
-func _refresh_row_ink(active: bool, button: Button, captions: Control) -> void:
+func _refresh_row_ink(active: bool, button: Button, captions: Control, share: Button) -> void:
 	if _colors.is_empty(): return
-	var selected_ink := button.get_theme_color("font_hover_color")
+	var single_ink := active or _style_id == "wayfinding"
+	var ink := button.get_theme_color("font_hover_color" if active else "font_color")
+	if share != null:
+		for state in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+			var key := "icon_%s_color" % state
+			if single_ink: share.add_theme_color_override(key, ink)
+			else: share.remove_theme_color_override(key)
 	for child in captions.get_children():
+		if child is TextureRect:
+			child.modulate = ink if single_ink else _colors.muted
+			continue
 		var label := child as Label
 		if label == null: continue
-		var ink: Color = selected_ink if active else _colors[str(label.get_meta("ui_color_role", "ink"))]
-		if label.get_theme_color("font_color") != ink: label.add_theme_color_override("font_color", ink)
+		var color: Color = ink if single_ink else _colors[str(label.get_meta("ui_color_role", "ink"))]
+		if label.get_theme_color("font_color") != color: label.add_theme_color_override("font_color", color)
 
 
-func _conditions(record: Dictionary) -> String:
-	var start := float(record.get("bpm_start", 60))
-	var end := float(record.get("bpm_end", start))
-	var changes: Array = record.get("tempo_changes", [])
-	var speed := Locale.message("变速 %.1f → %.1f BPM", [start, end]) if not changes.is_empty() or not is_equal_approx(start, end) else Locale.render("%.1f BPM", start)
-	var mode := tr("普通演奏")
-	match str(record.get("mode", "normal")):
-		"loop": mode = tr("循环练习")
-		"wait": mode = tr("等待模式")
-	if bool(record.get("loop_enabled", false)) and record.get("mode", "") != "loop":
-		mode = tr("循环练习") + (" · " + mode if record.get("mode", "") == "wait" else "")
-	var track := str(record.get("track_name", ""))
-	return "%s · %s%s" % [speed, mode, (" · " + track) if not track.is_empty() else ""]
+func _share(record: Dictionary = {}, origin: Button = null) -> void:
+	if selected_id.is_empty() or %SharePreview.visible: return
+	var data: Dictionary
+	if _song_id.is_empty():
+		data = ShareData.overview(_stats.get(selected_id, {}).get("songs", {}))
+	else:
+		data = ShareData.song(_song_groups[_song_id]) if record.is_empty() else ShareData.performance(record)
+		data.title = %DetailTitle.text
+		data.author = %DetailAuthor.text
+	data.player = _player_name(selected_id)
+	data.avatar = %PortraitImage.texture
+	_share_origin = origin if origin != null else %Share
+	$Margin.hide()
+	%SharePreview.present(data, _style_id, _colors, %Panel.get_theme_stylebox("panel"))
+
+
+func _restore_after_share() -> void:
+	$Margin.show()
+	if is_visible_in_tree():
+		var target: Button = _share_origin if is_instance_valid(_share_origin) else %Share
+		target.grab_focus()
+	_share_origin = null
 
 
 func _player_name(id: String) -> String:

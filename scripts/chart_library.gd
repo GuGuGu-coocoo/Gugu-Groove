@@ -1,21 +1,22 @@
 class_name GuitarChartLibrary
 extends RefCounted
 ## One folder owns all supported score formats; import caches stay outside songs/.
+const SongMetadata := preload("res://scripts/song_metadata.gd")
 const ExternalBacking = preload("res://scripts/external_backing.gd")
 const ImportRuntime = preload("res://scripts/node_score_import.gd")
 const ScoreIssue = preload("res://scripts/score_issue.gd")
 const Midi = preload("res://scripts/midi_chart.gd")
 const GuitarPro = preload("res://scripts/guitar_pro_chart.gd")
 const MusicXML = preload("res://scripts/musicxml_chart.gd")
-const MusicXMLWriter = preload("res://scripts/score_editor_musicxml.gd")
-const GuitarProWriter = preload("res://scripts/score_editor_gp.gd")
-const LegacyGuitarProWriter = preload("res://scripts/score_editor_legacy_gp_binary.gd")
-const MidiWriter = preload("res://scripts/score_editor_midi.gd")
+const MusicXMLRecord = preload("res://scripts/musicxml_record_reader.gd")
+const GuitarProRecord = preload("res://scripts/gp_record_reader.gd")
+const LegacyGuitarProRecord = preload("res://scripts/legacy_gp_record_reader.gd")
+const MidiRecord = preload("res://scripts/score_editor_midi_revision.gd")
 const BackingPreparation = preload("res://scripts/backing_preparation.gd")
 const CollectionCatalog = preload("res://scripts/collection_catalog.gd")
 const Locale = preload("res://scripts/ui_locale.gd")
 const GUITAR_PRO_EXTENSIONS := ["gp3", "gp4", "gp5", "gpx", "gp"]
-const GUITAR_PRO_EDIT_EXTENSIONS := ["gp"] + LegacyGuitarProWriter.EXTENSIONS
+const GUITAR_PRO_EDIT_EXTENSIONS := ["gp"] + LegacyGuitarProRecord.EXTENSIONS
 const MUSICXML_EXTENSIONS := ["xml", "musicxml", "mxl"]
 const SCORE_EXTENSIONS := ["mid", "midi"] + GUITAR_PRO_EXTENSIONS + MUSICXML_EXTENSIONS
 const COVER_EXTENSIONS := ["png", "jpg", "jpeg"]
@@ -24,13 +25,20 @@ const SINGLE_SCORE_BUNDLE := "single_score_bundle"
 const TEXT_FIELDS := ["title", "subtitle", "author", "artist", "album", "genre", "description"]
 const SCORE_INFO_FIELDS := ["bpm", "tuning", "duration_seconds", "note_count"]
 const NOTATION_MODES := ["tab", "staff", "both"]
-const BUNDLED_COLLECTION_ORDER := {"热身": 0, "Custom Collection": 1}
+const Order := preload("res://scripts/library_order.gd")
+const SongTransfer := preload("res://scripts/library_song_transfer.gd")
 const LARGE_CATALOG_SIZE := 512
 const FINGERPRINT_EXTENSIONS := SCORE_EXTENSIONS + COVER_EXTENSIONS + ["wav", "mp3", "ogg", "flac", "m4a", "json"]
 
 class CatalogScan:
 	var _lock := Mutex.new()
 	var _canceled := false
+	var directories := {}
+	var caption_bytes := {}
+	var caption_budget := 0
+	# Directory timestamps have whole-second precision. Re-enumerate recent
+	# writes until a listing is stable, including rapid multi-file imports.
+	var stable_before := int(Time.get_unix_time_from_system()) - 1
 
 	func cancel() -> void:
 		_lock.lock()
@@ -43,37 +51,54 @@ class CatalogScan:
 		_lock.unlock()
 		return value
 
+	# Initial indexing needs both a file signature and the localized caption.
+	# Reuse the same bytes with a bounded budget, even in large libraries.
+	func metadata_digest(path: String) -> String:
+		if caption_budget <= 0: return FileAccess.get_sha256(path)
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file == null: return ""
+		var length := file.get_length()
+		if length == 0 or length > caption_budget: return FileAccess.get_sha256(path)
+		var data := file.get_buffer(length)
+		if data.size() != length: return FileAccess.get_sha256(path)
+		caption_budget -= length
+		caption_bytes[path] = data
+		var context := HashingContext.new()
+		context.start(HashingContext.HASH_SHA256)
+		context.update(data)
+		return context.finish().hex_encode()
+
 static func _is_score(path: String) -> bool:
 	return ExternalBacking.is_score(path)
 
 static func load_song_for_playback(path: String, cache_root := "") -> Dictionary:
-	var song := load_song(path, cache_root)
-	if song.get("ok", false): BackingPreparation.capture_source_revision(song)
-	return song
+	return load_song(path, cache_root, true)
 
 
-static func load_song(path: String, cache_root := "") -> Dictionary:
+static func load_song(path: String, cache_root := "", for_playback := false, catalog_identity := {}) -> Dictionary:
 	var extension := path.get_extension().to_lower()
 	if extension not in SCORE_EXTENSIONS: return ScoreIssue.failure("SCORE_FORMAT", "score.unsupported_format")
 	var song: Dictionary
 	if extension in ["mid", "midi"]:
 		song = Midi.load_file(path, "user://midi_cache" if cache_root.is_empty() else cache_root.path_join("midi"))
 	elif extension in MUSICXML_EXTENSIONS:
-		song = MusicXML.load_file(path, "user://musicxml_cache" if cache_root.is_empty() else cache_root.path_join("musicxml"))
+		var lazy := for_playback or not catalog_identity.is_empty()
+		song = MusicXML.load_file(path, "user://musicxml_cache" if cache_root.is_empty() else cache_root.path_join("musicxml"), lazy)
 	else:
 		song = GuitarPro.load_file(path, "user://guitar_pro_cache" if cache_root.is_empty() else cache_root.path_join("guitar_pro"))
 	if bool(song.get("ok", false)):
+		if for_playback: BackingPreparation.capture_source_revision(song)
 		song["path"] = path
-		var identity := _edited_identity(path)
-		song["_record_song_id"] = _song_id(path, str(song.get("original_sha256", "")), str(identity.get("id", "")))
+		var identity := _edited_identity(path) if catalog_identity.is_empty() else catalog_identity
+		song["_record_song_id"] = _song_id(path, str(song.get("original_sha256", song.get("source_sha256", ""))), str(identity.get("id", "")))
 		if identity.has("origins"): song["_track_song_origins"] = identity.origins
-		song["_record_track_keys"] = GuitarProWriter.read_track_record_keys(path) if extension == "gp" else identity.get("track_keys", {})
+		song["_record_track_keys"] = GuitarProRecord.read_track_record_keys(path) if extension == "gp" else identity.get("track_keys", {})
 		if extension in ["mid", "midi"]: _keep_midi_unnamed_numbers(song)
 		var sidecar := _metadata_path(path)
 		if not sidecar.is_empty():
 			var info := _read_metadata(sidecar)
 			song["metadata"] = info
-			_apply_track_translations(song, info.get("track_translations", {}))
+			apply_track_translations(song, info.get("track_translations", {}))
 			var continuous_tracks: Array = info.get("continuous_shift_slide_tracks", [])
 			if not continuous_tracks.is_empty():
 				for track: Dictionary in song.get("tracks", []):
@@ -104,7 +129,7 @@ static func _keep_midi_unnamed_numbers(song: Dictionary) -> void:
 		track["name"] = "音轨 %d" % number
 
 
-static func _apply_track_translations(song: Dictionary, translations: Dictionary) -> void:
+static func apply_track_translations(song: Dictionary, translations: Dictionary) -> void:
 	if translations.is_empty(): return
 	# Each format uses the same track ID for the notation and for its stem.
 	for track: Dictionary in song.get("tracks", []) + song.get("backing", {}).get("tracks", []):
@@ -129,12 +154,14 @@ static func catalog_history(paths: Array[String], cache_root := "") -> Dictionar
 		var id := _song_id(path, "", str(identity.get("id", "")))
 		var record := {"id": id}
 		if identity.has("origins"):
-			var song := load_song(path, cache_root)
+			# Edited scores only need part identities here, not a second
+			# revision read or every part's gameplay and notation payloads.
+			var song := load_song(path, cache_root, false, identity)
 			if song.get("ok", false):
 				var tracks: Array[Dictionary] = []
 				for track: Dictionary in song.get("tracks", []):
 					var summary := track.duplicate()
-					for key: String in ["notes", "score_bars", "score_marks", "score_spans"]: summary.erase(key)
+					for key: String in ["notes", "source_notes", "chords", "score_bars", "score_marks", "score_spans"]: summary.erase(key)
 					tracks.append(summary)
 				record["song"] = {"format": song.format, "tracks": tracks, "_track_song_origins": song._track_song_origins,
 					"_record_track_keys": song._record_track_keys,
@@ -145,10 +172,10 @@ static func catalog_history(paths: Array[String], cache_root := "") -> Dictionar
 
 static func _edited_identity(path: String) -> Dictionary:
 	var extension := path.get_extension().to_lower()
-	if extension in MUSICXML_EXTENSIONS: return MusicXMLWriter.read_record_identity(path)
-	if extension in ["mid", "midi"]: return MidiWriter.Record.read_record_identity(path)
-	if extension == "gp": return GuitarProWriter.read_record_identity(path)
-	if extension in LegacyGuitarProWriter.EXTENSIONS: return LegacyGuitarProWriter.read_record_identity(path)
+	if extension in MUSICXML_EXTENSIONS: return MusicXMLRecord.read_record_identity(path)
+	if extension in ["mid", "midi"]: return MidiRecord.read_record_identity(path)
+	if extension == "gp": return GuitarProRecord.read_record_identity(path)
+	if extension in LegacyGuitarProRecord.EXTENSIONS: return LegacyGuitarProRecord.read_record_identity(path)
 	return {}
 
 
@@ -163,16 +190,15 @@ static func _song_id(path: String, content_hash: String, edited_id: String) -> S
 	return "score:" + FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""
 
 
-## The GP cache stores only compact per-track payloads; other formats still
-## return their in-memory track unchanged.
+## Both alphaTab importers use the same per-track cache. MIDI remains in memory.
 static func load_track_chart(song: Dictionary, track: Dictionary) -> Dictionary:
-	if str(song.get("format", "")) == "guitar_pro": return GuitarPro.load_track_chart(song, track)
+	if song.get("format") in ["guitar_pro", "musicxml"]: return ImportRuntime.load_track_chart(song, track)
 	return track.duplicate()
 
 
 static func load_track_score(song: Dictionary, track: Dictionary) -> Dictionary:
-	if str(song.get("format", "")) == "guitar_pro":
-		var loaded := GuitarPro.load_track_score(song, track)
+	if song.get("format") in ["guitar_pro", "musicxml"]:
+		var loaded := ImportRuntime.load_track_score(song, track)
 		if not track.has("score_marks"):
 			apply_score_labels(loaded, song.get("metadata", {}))
 		return loaded
@@ -375,18 +401,17 @@ static func _label_translations(value: Variant) -> Dictionary:
 
 
 static func _read_metadata(path: String) -> Dictionary:
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
+	var data: Variant = SongMetadata.decode(FileAccess.get_file_as_string(path))
+	if not data is Dictionary:
 		push_warning("Ignoring invalid song metadata: " + path)
 		return {}
-	var data: Dictionary = json.data
 	# A legacy empty introduction explicitly clears source prose. Blank
 	# translated entries are missing values and participate in fallback.
 	var info := _metadata_text(data, true)
 	var record_ids: Variant = data.get("musicxml_track_records")
 	if record_ids is Dictionary:
 		var ids := {}
-		var valid := RegEx.create_from_string("^(gp-track-[0-9]+|xml-track:[0-9a-f]{64})$")
+		var valid := RegEx.create_from_string("^(gp-track-[0-9]+|xml-track:[0-9a-f]{64}|midi-track-[0-9]+-channel-(?:[0-9]|1[0-5]))$")
 		for part: String in record_ids:
 			if record_ids[part] is String and valid.search(record_ids[part]): ids[part] = record_ids[part]
 		if not ids.is_empty(): info["musicxml_track_records"] = ids
@@ -408,6 +433,17 @@ static func _read_metadata(path: String) -> Dictionary:
 	var notation: Variant = data.get("default_notation")
 	if notation is String and notation in NOTATION_MODES:
 		info["default_notation"] = notation
+	var practice: Variant = data.get("default_practice_mode")
+	if practice is String and practice in ["normal", "wait"]:
+		info["default_practice_mode"] = practice
+	if data.get("allow_transpose") is bool:
+		info["allow_transpose"] = data.allow_transpose
+	var scale: Variant = data.get("position_scale")
+	if data.get("default_key") is String and scale is Dictionary and scale.get("source_sha256") is String:
+		var position: Variant = scale.get("position")
+		if (position is float or position is int) and position == int(position):
+			info["default_key"] = data.default_key
+			info["position_scale"] = {"position": int(position), "source_sha256": scale.source_sha256}
 	var slide_tracks: Variant = data.get("continuous_shift_slide_tracks")
 	if slide_tracks is Array and slide_tracks.all(func(id: Variant) -> bool: return id is String and not id.is_empty()):
 		info["continuous_shift_slide_tracks"] = slide_tracks
@@ -437,7 +473,7 @@ static func _read_metadata(path: String) -> Dictionary:
 				image.resize(maxi(1, roundi(size.x * 512.0 / longest)), maxi(1, roundi(size.y * 512.0 / longest)))
 			info["cover"] = image
 	var invalid: PackedStringArray = []
-	for field in TEXT_FIELDS + ["cover", "default_notation", "continuous_shift_slide_tracks"] + SCORE_INFO_FIELDS:
+	for field in TEXT_FIELDS + ["cover", "default_notation", "default_practice_mode", "continuous_shift_slide_tracks"] + SCORE_INFO_FIELDS:
 		if data.has(field) and not info.has(field): invalid.append(field)
 	if not invalid.is_empty(): push_warning("Ignoring invalid fields in %s: %s" % [path, ", ".join(invalid)])
 	return info
@@ -479,36 +515,118 @@ static func can_read_small_catalog(path: String) -> bool:
 
 static func list_entries(root: String, collection := "") -> Array[Dictionary]:
 	if not collection.is_empty(): return collection_entries(collection, score_paths(collection))
+	var relative: Array[String] = []
+	for path: String in score_paths(root):
+		relative.append(path.trim_prefix(root).trim_prefix("/"))
+	return _catalog_entries(root, relative)
+
+
+## Both the synchronous picker and the background scan publish the same order.
+## The preview reuses the sorted child paths, including the book collection.
+static func _catalog_entries(root: String, relative: Array[String], scan: CatalogScan = null) -> Array[Dictionary]:
+	var table := Order.read_table(root)
 	var entries: Array[Dictionary] = []
-	var directory := DirAccess.open(root)
-	if directory == null: return entries
-	for folder in directory.get_directories():
-		if folder.begins_with("."): continue
-		var path := root.path_join(folder)
-		var files := score_paths(path)
-		if files.is_empty(): continue
-		if files.size() == 1 and files[0].get_base_dir() == path and _is_single_score_bundle(path):
-			var score: String = files[0]
-			entries.append({"kind": "song", "path": score, "title": score.get_file().get_basename()})
-		else:
-			entries.append({"kind": "collection", "path": path, "title": folder, "files": files,
-				"metadata": collection_metadata(path)})
-	for filename in directory.get_files():
-		if _is_score(root.path_join(filename)):
-			entries.append({"kind": "song", "path": root.path_join(filename), "title": filename.get_basename()})
-	_sort_catalog_entries(entries, root)
+	var collections := {}
+	for name: String in relative:
+		if scan != null and scan.canceled(): return []
+		var path := root.path_join(name)
+		if not name.contains("/"):
+			entries.append(song_entry(path, root, table, true))
+			continue
+		var folder := root.path_join(name.get_slice("/", 0))
+		if not collections.has(folder):
+			var group: Array[String] = []
+			collections[folder] = group
+		collections[folder].append(path)
+	# Moving the final song out must leave a drop target for moving it back.
+	for name in DirAccess.get_directories_at(root):
+		var folder := root.path_join(name)
+		if name.begins_with(".") or collections.has(folder): continue
+		if FileAccess.file_exists(folder.path_join(Order.FILE)):
+			var empty: Array[String] = []
+			collections[folder] = empty
+	for folder: String in collections:
+		if scan != null and scan.canceled(): return []
+		var files: Array[String] = collections[folder]
+		if is_root_song(folder, files, table):
+			entries.append(song_entry(files[0], root, table, true))
+			continue
+		var name := folder.get_file()
+		var metadata := collection_metadata(folder)
+		var rows := collection_entries(folder, files, metadata.get("order", {}))
+		metadata.erase("order")
+		var entry := {"kind": "collection", "path": folder, "title": name,
+			"metadata": metadata, "order": Order.number(table.get(name)), "sort_name": name, "rows": rows}
+		sync_collection_paths(entry)
+		entries.append(entry)
+	entries.sort_custom(Order.before)
 	return entries
 
 
-static func _sort_catalog_entries(entries: Array[Dictionary], root: String) -> void:
-	var bundled_root := GuguGrooveIdentity.project_path(root).trim_suffix("/") == "res://songs"
-	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if a.kind != b.kind: return a.kind == "collection"
-		if bundled_root and a.kind == "collection":
-			var a_order: int = BUNDLED_COLLECTION_ORDER.get(a.title, BUNDLED_COLLECTION_ORDER.size())
-			var b_order: int = BUNDLED_COLLECTION_ORDER.get(b.title, BUNDLED_COLLECTION_ORDER.size())
-			if a_order != b_order: return a_order < b_order
-		return str(a.title).naturalnocasecmp_to(str(b.title)) < 0)
+static func sync_collection_paths(entry: Dictionary) -> void:
+	var files: Array[String] = []
+	for row: Dictionary in entry.rows: files.append(row.path)
+	entry["files"] = files
+
+
+static func song_entry(path: String, folder: String, table: Dictionary, at_root := false) -> Dictionary:
+	var key := Order.key_for(folder, path)
+	var stem := path.get_file().get_basename()
+	return {"kind": "song", "path": path, "title": CollectionCatalog.score(path).get("title", stem),
+		"order": Order.number(table.get(key)), "sort_name": stem if at_root else key}
+
+
+## Only songs can change parent. Both endpoints must be present in the
+## catalog that owns the drag. Never interpret an arbitrary drop as a path.
+static func transfer_song(root: String, roots: Array[Dictionary], source: String, destination: String,
+		target := "", after := false) -> Dictionary:
+	var result := transfer_songs(root, roots, [source], destination, target, after)
+	result.path = result.paths.get(source, source)
+	return result
+
+
+static func transfer_songs(root: String, roots: Array[Dictionary], sources: Array[String], destination: String,
+		target := "", after := false) -> Dictionary:
+	var invalid := {"ok": false, "error": ERR_INVALID_PARAMETER, "paths": {}}
+	if sources.is_empty(): return invalid
+	var origin := ""
+	var dest := root if destination.is_empty() else destination
+	var from_rows := roots
+	var to_rows := roots
+	var owners := {}
+	for entry in roots:
+		if entry.kind == "song":
+			if entry.path == sources[0]: origin = root
+			continue
+		if entry.files.has(sources[0]):
+			origin = entry.path
+			from_rows = entry.rows
+			owners[origin] = entry
+		if entry.path == dest:
+			to_rows = entry.rows
+			owners[dest] = entry
+	if origin.is_empty() or origin == dest or (dest != root and not owners.has(dest)):
+		return invalid
+	# Keep the source order regardless of the order in which rows were clicked.
+	var selected := {}
+	for source in sources: selected[source] = true
+	var ordered: Array[String] = []
+	var remaining: Array[Dictionary] = []
+	for entry in from_rows:
+		if entry.kind == "song" and selected.has(entry.path): ordered.append(entry.path)
+		else: remaining.append(entry)
+	if ordered.size() != sources.size(): return invalid
+	var save := func(paths: Dictionary) -> Error:
+		return Order.transfer_many(origin, dest, to_rows, target, after, paths)
+	var result := SongTransfer.move_many(root, origin, ordered, dest, save)
+	if not result.ok: return result
+	from_rows.assign(remaining)
+	var table := Order.read_table(dest)
+	for entry in to_rows: entry.order = Order.number(table.get(Order.key_for(dest, entry.path)))
+	for source in ordered: to_rows.append(song_entry(result.paths[source], dest, table, dest == root))
+	to_rows.sort_custom(Order.before)
+	for entry: Dictionary in owners.values(): sync_collection_paths(entry)
+	return result
 
 
 ## Discover candidate scores and their change stamp without walking the tree twice.
@@ -516,69 +634,69 @@ static func catalog_snapshot(root: String, previous_stamp: String, force: bool, 
 		publish_entries := Callable()) -> Dictionary:
 	var scores: Array[String] = []
 	var signatures := PackedStringArray()
+	if previous_stamp.is_empty() or force: scan.caption_budget = 16 * 1024 * 1024
 	_catalog_scan_folder(root, "", scores, signatures, scan, 0)
 	if scan.canceled(): return {"canceled": true, "force": force}
 	signatures.sort()
 	var stamp := "|".join(signatures).sha256_text()
 	var result := {"folder": root, "stamp": stamp, "force": force}
 	if not force and stamp == previous_stamp: return result
-	var collections := {}
-	var entries: Array[Dictionary] = []
+	var valid: Array[String] = []
 	for score: String in scores:
-		if not _is_score(root.path_join(score)): continue
-		var path := root.path_join(score)
-		if not score.contains("/"):
-			entries.append({"kind": "song", "path": path, "title": score.get_basename()})
-			continue
-		var folder := root.path_join(score.get_slice("/", 0))
-		if not collections.has(folder):
-			var group: Array[String] = []
-			collections[folder] = group
-		collections[folder].append(path)
-	for folder: String in collections:
-		var files: Array[String] = collections[folder]
-		files.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
-		if files.size() == 1 and files[0].get_base_dir() == folder and _is_single_score_bundle(folder):
-			entries.append({"kind": "song", "path": files[0], "title": files[0].get_file().get_basename()})
-		else:
-			entries.append({"kind": "collection", "path": folder, "title": folder.get_file(), "files": files,
-				"metadata": collection_metadata(folder)})
+		if scan.canceled(): return {"canceled": true, "force": force}
+		if _is_score(root.path_join(score)): valid.append(score)
+	var entries := _catalog_entries(root, valid, scan)
 	if scan.canceled(): return {"canceled": true, "force": force}
-	_sort_catalog_entries(entries, root)
 	result["entries"] = entries
-	# Captions enrich the index in the background. Browsing can use filenames immediately.
-	if publish_entries.is_valid(): publish_entries.call(entries)
+	if publish_entries.is_valid(): publish_entries.call(entries.duplicate(true))
 	result.merge(catalog_captions(entries, locale, scan))
 	return {"canceled": true, "force": force} if scan.canceled() else result
 
 
-static func _catalog_scan_folder(root: String, relative: String, scores: Array[String], signatures: PackedStringArray, scan: CatalogScan, depth: int) -> void:
-	if depth > 16 or scan.canceled(): return
-	var path := root.path_join(relative) if not relative.is_empty() else root
+static func _catalog_listing(path: String, scan: CatalogScan) -> Dictionary:
+	var modified := FileAccess.get_modified_time(path)
+	var saved: Dictionary = scan.directories.get(path, {})
+	if modified > 0 and modified == saved.get("modified"): return saved
+	scan.directories.erase(path)
 	var directory := DirAccess.open(path)
-	if directory == null or directory.list_dir_begin() != OK: return
+	if directory == null or directory.list_dir_begin() != OK: return {}
 	var folders := PackedStringArray()
 	var files := PackedStringArray()
 	var name := directory.get_next()
 	while not name.is_empty():
-		if scan.canceled(): return
-		if name == IMPORT_PENDING: return
+		if scan.canceled() or name == IMPORT_PENDING: return {}
 		if directory.current_is_dir():
 			if not name.begins_with("."): folders.append(name)
 		elif name.get_extension().to_lower() in FINGERPRINT_EXTENSIONS:
 			files.append(name)
 		name = directory.get_next()
-	for file: String in files:
+	var listing := {"modified": modified, "files": files, "folders": folders}
+	if modified > 0 and modified < scan.stable_before: scan.directories[path] = listing
+	return listing
+
+
+static func _catalog_scan_folder(root: String, relative: String, scores: Array[String], signatures: PackedStringArray, scan: CatalogScan, depth: int) -> void:
+	if depth > 16 or scan.canceled(): return
+	var path := root.path_join(relative) if not relative.is_empty() else root
+	var listing := _catalog_listing(path, scan)
+	if listing.is_empty(): return
+	# Editing a file in place need not touch its directory. Keep checking the
+	# original file signatures, including JSON contents, on every watch pass.
+	for file: String in listing.files:
 		if scan.canceled(): return
 		var local := relative.path_join(file) if not relative.is_empty() else file
 		var full := root.path_join(local)
 		var extension := file.get_extension().to_lower()
 		if extension in SCORE_EXTENSIONS: scores.append(local)
-		var content_fingerprint := file in ["song.json", "collection.json"] or file.to_lower().ends_with(".backing.json") \
-			or (extension == "json" and file.get_basename().get_extension().to_lower() in SCORE_EXTENSIONS)
-		var signature := FileAccess.get_sha256(full) if content_fingerprint else str(FileAccess.get_modified_time(full))
+		var signature: String
+		if file == "song.json" or (extension == "json" and file.get_basename().get_extension().to_lower() in SCORE_EXTENSIONS):
+			signature = scan.metadata_digest(full)
+		elif file == "collection.json" or file.to_lower().ends_with(".backing.json"):
+			signature = FileAccess.get_sha256(full)
+		else:
+			signature = str(FileAccess.get_modified_time(full))
 		signatures.append(local + "\n" + signature)
-	for folder: String in folders:
+	for folder: String in listing.folders:
 		if scan.canceled(): break
 		var child := relative.path_join(folder) if not relative.is_empty() else folder
 		_catalog_scan_folder(root, child, scores, signatures, scan, depth + 1)
@@ -590,9 +708,15 @@ static func collection_metadata(folder: String) -> Dictionary:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary: return {}
 	var metadata := _metadata_text(data, false, ["title"])
+	if data.get("order") is Dictionary: metadata["order"] = data.order
 	var translations := _metadata_translations(data.get("translations"), ["title"])
 	if not translations.is_empty(): metadata["translations"] = translations
 	return metadata
+
+
+static func is_root_song(folder: String, files: Array[String], table: Dictionary) -> bool:
+	return files.size() == 1 and files[0].get_base_dir() == folder and (
+		table.has(Order.key_for(folder.get_base_dir(), files[0])) or _is_single_score_bundle(folder))
 
 
 static func _is_single_score_bundle(folder: String) -> bool:
@@ -604,18 +728,12 @@ static func _is_single_score_bundle(folder: String) -> bool:
 	return bundled is bool and bundled
 
 
-static func collection_entries(collection: String, paths: Array[String]) -> Array[Dictionary]:
+static func collection_entries(collection: String, paths: Array[String],
+		table := Order.read_table(collection)) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	var book_collection := GuguGrooveIdentity.project_path(collection) == CollectionCatalog.COLLECTION
-	for path in paths:
-		var book_score := CollectionCatalog.score(path) if book_collection else {}
-		var entry := {"kind": "song", "path": path, "title": book_score.get("title", path.get_file().get_basename())}
-		if book_collection: entry["order"] = int(book_score.get("order", 2147483647))
-		entries.append(entry)
-	if book_collection:
-		entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			if a.order != b.order: return int(a.order) < int(b.order)
-			return str(a.path).naturalnocasecmp_to(str(b.path)) < 0)
+	for path: String in paths:
+		entries.append(song_entry(path, collection, table))
+	entries.sort_custom(Order.before)
 	return entries
 
 
@@ -628,7 +746,8 @@ static func catalog_captions(entries: Array[Dictionary], locale := "", scan: Cat
 	var collection_lists := {}
 	for entry: Dictionary in entries:
 		var paths: Array = entry.files if entry.kind == "collection" else [str(entry.path)]
-		if entry.kind == "collection": collection_lists[entry.path] = collection_entries(entry.path, entry.files)
+		if entry.kind == "collection":
+			collection_lists[entry.path] = entry.rows if entry.has("rows") else collection_entries(entry.path, entry.files)
 		for path: String in paths:
 			var folder := path.get_base_dir()
 			single_folders[folder] = not single_folders.has(folder)
@@ -637,11 +756,13 @@ static func catalog_captions(entries: Array[Dictionary], locale := "", scan: Cat
 		for path: String in paths:
 			if scan != null and scan.canceled(): return {}
 			var sidecar := path + ".json"
-			if not FileAccess.file_exists(sidecar) and single_folders[path.get_base_dir()]:
+			var sources: Dictionary = scan.caption_bytes if scan != null else {}
+			if not sources.has(sidecar) and not FileAccess.file_exists(sidecar) and single_folders[path.get_base_dir()]:
 				sidecar = path.get_base_dir().path_join("song.json")
 			var metadata := {}
-			if FileAccess.file_exists(sidecar):
-				var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(sidecar))
+			if sources.has(sidecar) or FileAccess.file_exists(sidecar):
+				var contents: String = sources[sidecar].get_string_from_utf8() if sources.has(sidecar) else FileAccess.get_file_as_string(sidecar)
+				var data: Variant = JSON.parse_string(contents)
 				if data is Dictionary:
 					metadata = _metadata_text(data, false, ["title", "author"])
 					var translations := _metadata_translations(data.get("translations"), ["title", "author"])
@@ -718,16 +839,16 @@ static func _catalog_source_title(path: String) -> String:
 static func _read_catalog_archive(path: String, extension: String) -> PackedByteArray:
 	if extension == "mxl":
 		var input := FileAccess.open(path, FileAccess.READ)
-		if input == null or input.get_length() > MusicXMLWriter.MAX_SOURCE_BYTES: return []
-		return MusicXMLWriter._read_archive_score(path, input.get_buffer(input.get_length()))
-	var sizes := GuitarProWriter._zip_entry_sizes(path)
+		if input == null or input.get_length() > MusicXMLRecord.MAX_SOURCE_BYTES: return []
+		return MusicXMLRecord._read_archive_score(path, input.get_buffer(input.get_length()))
+	var sizes := GuitarProRecord._zip_entry_sizes(path)
 	if sizes.is_empty(): return []
 	var zip := ZIPReader.new()
 	if zip.open(path) != OK: return []
 	var members := zip.get_files()
-	var index := members.find(GuitarProWriter.GPIF)
-	if index < 0 or members.size() != sizes.size() or members.rfind(GuitarProWriter.GPIF) != index: return []
-	var data := zip.read_file(GuitarProWriter.GPIF, true)
+	var index := members.find(GuitarProRecord.GPIF)
+	if index < 0 or members.size() != sizes.size() or members.rfind(GuitarProRecord.GPIF) != index: return []
+	var data := zip.read_file(GuitarProRecord.GPIF, true)
 	return data if data.size() == sizes[index] else PackedByteArray()
 
 

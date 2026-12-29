@@ -10,6 +10,10 @@ const DEPENDENCIES := "res://tools/backing_dependencies.json"
 # alignment results. Unlisted source hashes still invalidate ready manifests.
 const EQUIVALENT_OUTPUT_HASHES := {
 	"tools/prepare_backing.py": {
+		"a739f481196bad50309575ff5b46678c3d242f9bbd4cb6bef67b968239b99ec2":
+			"df7b1b435bf1cbb7f397ab279d3bdada464c24451fbdf0fcb99058cf98f22cf9",
+		"8bd7c4fef960afe81120c82000ba8c8b8e73276017c7e24842d0844f8cea3471":
+			"df7b1b435bf1cbb7f397ab279d3bdada464c24451fbdf0fcb99058cf98f22cf9",
 		"7557f4d66f199dcdc500e07d273630fa82b07069a5f7ac056ef471f395019caf":
 			"1f47b1cf0f36839126aad7b7a1ccf479061b3e7a9906a0fe0116788d3001c97d",
 		"a78d7277aafb11dc0d8278f4d9b67dad2a7633e03c12ddf4a869a3ed1e869877":
@@ -38,6 +42,8 @@ const EQUIVALENT_OUTPUT_HASHES := {
 			"85fcdcf098f6134511923bc75075b6e6f5c752cfe07aa3f795271d94522b0517",
 	},
 	"tools/backing_render.c": {
+		"93e6553380d9fa15f548e863188fd0e388c324fa7a496b99539ecfaec839c1a6":
+			"7fae5ea82841dc11a1443a2db19a1ccb6e4fed6216ae57f8cbdff4d192002faf",
 		"fb38573ef910d6fbc1b74f2aa467ec865f39c55dd389116028be128f40eaec30":
 			"7fae5ea82841dc11a1443a2db19a1ccb6e4fed6216ae57f8cbdff4d192002faf",
 	},
@@ -53,6 +59,7 @@ var _pid := -1
 var _prewarm_pid := -1
 var _running_key := ""
 var _running_job := {}
+var _verification: Thread
 
 
 func refresh_render_dependencies() -> void:
@@ -82,27 +89,40 @@ func refresh_render_sources(song: Dictionary) -> void:
 	var backing: Dictionary = song.get("backing", {})
 	var manifest := str(backing.get("import_manifest", ""))
 	if manifest.is_empty(): return
-	var captured: Dictionary = song.get("_backing_source_revision", {})
-	if captured.get("manifest", "") != manifest or not _source_revision_is_current(captured):
-		captured = _read_source_revision(manifest)
-	_source_revisions[manifest] = captured.digest
+	if _generation.is_empty(): refresh_render_dependencies()
+	var captured: Dictionary = song.get("_backing_source_revision", _source_revisions.get(manifest, {}))
+	_source_revisions[manifest] = _verified_revision(manifest, captured)
 
 
-## The catalog's full-import worker can parse and canonicalize the render
-## manifest before the preparation page needs its cache key.
+## Called by the import worker before applying translated stem names.
 static func capture_source_revision(song: Dictionary) -> void:
 	var manifest := str(song.get("backing", {}).get("import_manifest", ""))
-	if not manifest.is_empty(): song["_backing_source_revision"] = _read_source_revision(manifest)
+	if manifest.is_empty(): return
+	var digest := str(song.get("_backing_manifest_sha256", ""))
+	song.erase("_backing_manifest_sha256")
+	song["_backing_source_revision"] = (
+		_source_revision(manifest, song, digest) if not digest.is_empty()
+		else _read_source_revision(manifest))
+
+
+static func _verified_revision(manifest: String, captured: Dictionary) -> Dictionary:
+	if captured.get("manifest", "") == manifest and _source_revision_is_current(captured):
+		return captured
+	return _read_source_revision(manifest)
 
 
 static func _read_source_revision(manifest: String) -> Dictionary:
 	var path := ProjectSettings.globalize_path(manifest)
 	var source := FileAccess.get_file_as_string(path)
-	var digest := source.sha256_text()
-	var hashes := {path: digest if FileAccess.file_exists(path) else "-"}
-	var audio_stamps := {}
 	var json := JSON.new()
 	var imported: Variant = json.data if json.parse(source) == OK else null
+	return _source_revision(manifest, imported, source.sha256_text())
+
+
+static func _source_revision(manifest: String, imported: Variant, digest: String) -> Dictionary:
+	var path := ProjectSettings.globalize_path(manifest)
+	var hashes := {path: digest if FileAccess.file_exists(path) else "-"}
+	var audio_stamps := {}
 	if not imported is Dictionary or not imported.get("backing") is Dictionary:
 		return {"manifest": manifest, "digest": digest, "hashes": hashes, "audio_stamps": audio_stamps}
 	var render: Dictionary = imported["backing"].duplicate()
@@ -148,7 +168,7 @@ func key_for(song: Dictionary, bpm: float) -> String:
 	if manifest.is_empty(): return ""
 	if _generation.is_empty(): refresh_render_dependencies()
 	if not _source_revisions.has(manifest): refresh_render_sources(song)
-	return (manifest + "|" + str(_source_revisions.get(manifest, "")) + "|" + str(bpm) + "|" + _generation).sha256_text()
+	return (manifest + "|" + str(_source_revisions[manifest].digest) + "|" + str(bpm) + "|" + _generation).sha256_text()
 
 
 func _manifest_path(key: String) -> String:
@@ -156,6 +176,8 @@ func _manifest_path(key: String) -> String:
 
 
 func prepared_manifest(key: String) -> Dictionary:
+	# The subprocess publishes before we have verified its input snapshot.
+	if key == _running_key: return {}
 	var path := _manifest_path(key)
 	if not FileAccess.file_exists(path): return {}
 	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -193,6 +215,25 @@ func prewarm_tools() -> void:
 			break
 	if python.is_empty() or (python.is_absolute_path() and not FileAccess.file_exists(python)): return
 	_prewarm_pid = OS.create_process(python, PackedStringArray(["-B", script, "--warm-tools"]))
+	if OS.has_feature("editor") and OS.get_name() == "macOS":
+		_warm_pcm_extension(python)
+
+
+static func _warm_pcm_extension(python: String) -> void:
+	var builder := "res://tools/build_pcm_stream.py"
+	if not FileAccess.file_exists(builder): return
+	var descriptor := "res://build/pcm_stream/pcm.gdextension"
+	var built := 0
+	var config := ConfigFile.new()
+	if FileAccess.file_exists(descriptor) and config.load(descriptor) == OK:
+		var library := str(config.get_value("libraries", "macos", ""))
+		if not library.is_empty() and FileAccess.file_exists(descriptor.get_base_dir().path_join(library)):
+			built = FileAccess.get_modified_time(descriptor)
+	for path: String in [builder, "res://native/pcm_stream/mapped_stem.hpp", "res://native/pcm_stream/pcm_stream.cpp"]:
+		if FileAccess.get_modified_time(path) <= built: continue
+		OS.create_process(python, PackedStringArray(["-B", ProjectSettings.globalize_path(builder),
+			"--godot", OS.get_executable_path()]))
+		return
 
 
 func enqueue(song: Dictionary, priority := false, bpm := 0.0) -> void:
@@ -237,13 +278,30 @@ func _job_key(job: Dictionary) -> String:
 
 
 func poll() -> void:
-	if _pid <= 0 or OS.is_process_running(_pid): return
+	if _pid <= 0: return
+	var job := _running_job
+	var revision: Dictionary
+	if _verification != null:
+		if _verification.is_alive(): return
+		revision = _verification.wait_to_finish()
+		_verification = null
+	else:
+		if OS.is_process_running(_pid): return
+		# Keep the render slot occupied until the hashes have been checked.
+		# Only changed inputs require decoding the manifest again.
+		job.verifying = _source_revisions.get(job.manifest, {})
+		var verify := _verified_revision.bind(job.manifest, job.verifying)
+		_verification = Thread.new()
+		if _verification.start(verify) == OK: return
+		_verification = null
+		revision = verify.call()
 	var key := _running_key
 	_pid = -1
 	_running_key = ""
-	var job := _running_job
 	_running_job = {}
-	refresh_render_sources({"backing": {"import_manifest": job.manifest}})
+	# Don't replace a newer selection accepted while the worker was running.
+	if is_same(_source_revisions.get(job.manifest), job.verifying):
+		_source_revisions[job.manifest] = revision
 	if key != _job_key(job):
 		# The worker read a source that changed after it was queued. A stale
 		# ready marker must not be reused if the previous revision returns.
@@ -259,3 +317,9 @@ func poll() -> void:
 		var detail := str(failure.get("error", "")) if failure is Dictionary else ""
 		push_warning("Backing preparation failed (%s): %s" % [key, detail if not detail.is_empty() else "No valid prepared backing manifest."])
 	finished.emit(key, result)
+
+
+func shutdown() -> void:
+	if _verification != null:
+		_verification.wait_to_finish()
+		_verification = null

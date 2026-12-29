@@ -112,8 +112,8 @@ msgstr "Palauta oletus"
 msgid "全选联动"
 msgstr "Linkitä kaikki"
 
-msgid "恢复全部音轨默认音量 50%，保留音轨开关"
-msgstr "Palauta kaikkien raitojen äänenvoimakkuus 50 %:iin. Raitojen valinnat säilyvät."
+msgid "恢复全部音轨默认音量 0 dB，保留音轨开关"
+msgstr "Palauta kaikkien raitojen taso arvoon 0 dB muuttamatta mykistyksiä"
 
 msgid "勾选全部音轨的联动，不改音量和开关"
 msgstr "Linkitä kaikki raidat. Voimakkuudet ja raitojen valinnat säilyvät."
@@ -127,8 +127,8 @@ msgstr "Poista kaikkien raitojen linkitys. Voimakkuudet ja raitojen valinnat sä
 msgid "选中全部音轨，音量保持不变"
 msgstr "Ota kaikki raidat käyttöön nykyisillä voimakkuuksilla."
 
-msgid "恢复音量为 50%，保留音轨开关"
-msgstr "Palauta voimakkuus 50 %:iin. Raidan valinta säilyy."
+msgid "恢复音量为 0 dB，保留音轨开关"
+msgstr "Palauta tasoksi 0 dB muuttamatta mykistyksiä"
 
 msgid "试听此音轨"
 msgstr "Kuuntele raitaa"
@@ -139,8 +139,8 @@ msgstr "Lopeta kuuntelu"
 msgid "联动"
 msgstr "Linkitä"
 
-msgid "选中的音轨按相同比例调节；0% 音轨保持为 0%"
-msgstr "Linkitettyjen raitojen voimakkuus muuttuu samassa suhteessa. Mykistetty raita (0 %) pysyy mykistettynä."
+msgid "拖动时联动音轨同步增减，−∞ dB 的音轨保持不变。重置时所有联动音轨都恢复到 0 dB。"
+msgstr "Vedä liukusäädintä säätääksesi linkitettyjä raitoja yhdessä. Tasolla −∞ dB olevat raidat pysyvät äänettöminä. Palautus asettaa kaikkien linkitettyjen raitojen tasoksi 0 dB."
 
 #. Short vertical tab in the Audio Lab for looking up guitar chord fingerings alongside live input recognition.
 msgid "audio_lab.chords"
@@ -881,11 +881,11 @@ msgstr "Mittaa pohjakohina (2 s hiljaisuutta)"
 msgid "节拍器音量"
 msgstr "Metronomin voimakkuus"
 
-msgid "菜单提示音量"
-msgstr "Valikkoäänten voimakkuus"
+msgid "菜单提示音"
+msgstr "Valikkoäänet"
 
-msgid "节拍器声音"
-msgstr "Metronomin ääni"
+msgid "演奏中播放节拍器"
+msgstr "Käytä metronomia soiton aikana"
 
 msgid "本音偏差 %+.1f ms"
 msgstr "Sävelen ajoituspoikkeama %+.1f ms"
@@ -1063,6 +1063,12 @@ msgstr "Kitaratuloa ei voitu lukea. Avaa peli uudelleen."
 
 msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
 msgstr "Kitaratulon signaalissa tai ajoituksessa havaittiin katkos. Avaa peli uudelleen."
+
+msgid "识别噪声门"
+msgstr "Tunnistuksen kohinaportti"
+
+msgid "固定门限"
+msgstr "Kiinteä kynnys"
 
 msgid "音频缓冲"
 msgstr "Puskurikoko"
@@ -2696,6 +2702,9 @@ msgstr "Toisto pysähtyy kunkin nuotin kohdalla ja jatkuu, kun soitat sen oikein
 msgid "practice.play_second_string"
 msgstr "Vaihda harjoitustapaa soittamalla vapaa toinen kieli."
 
+msgid "calibration.monitor_muted"
+msgstr "Kitaran ääni on mykistetty viiveen kalibroinnin aikana."
+
 msgid "calibration.wait_mode_hint"
 msgstr "Mittaa viive valitsemalla tavallinen soitto."
 
@@ -3416,6 +3425,18 @@ msgstr "Ääni"
 msgid "音频设备"
 msgstr "Äänilaitteet"
 
+msgid "曲目伴奏"
+msgstr "Kappaleen säestys"
+
+msgid "自动平衡不同歌曲的伴奏响度"
+msgstr "Tasaa säestysten äänenvoimakkuudet"
+
+msgid "拖动调节音量，按住 Shift 微调，双击恢复 0 dB"
+msgstr "Säädä äänenvoimakkuutta vetämällä. Hienosäädä pitämällä vaihtonäppäintä painettuna. Palauta tasoksi 0 dB kaksoisnapsauttamalla."
+
+msgid "点击输入增益（dB）"
+msgstr "Syötä vahvistus (dB) napsauttamalla"
+
 msgid "总音量"
 msgstr "Päävoimakkuus"
 
@@ -3644,6 +3665,60 @@ msgstr "Toista tallennusta ei voitu säilyttää. Alkuperäinen tiedosto säilyi
 msgid "另一游戏正在保存该玩家，请稍后重试。"
 msgstr "Peli tallentaa tätä pelaajaa toisessa ikkunassa. Yritä hetken kuluttua."
 
+msgid "action.pause"
+msgstr "Tauko"
+
+msgid "player.share.career"
+msgstr "Jaa ura"
+
+msgid "player.share.song"
+msgstr "Jaa kappaleen tilastot"
+
+msgid "player.share.record"
+msgstr "Jaa esitys"
+
+msgid "player.share.save"
+msgstr "Tallenna kuva"
+
+msgid "player.share.render_error"
+msgstr "Kuvan luonti epäonnistui. Sulje esikatselu ja yritä uudelleen."
+
+msgid "player.share.save_error"
+msgstr "Kuvan tallennus epäonnistui. Kokeile toista sijaintia."
+
+msgid "player.share.saved"
+msgstr "Kuva tallennettu."
+
+msgid "player.share.songs"
+msgstr "Soitetut kappaleet"
+
+msgid "player.share.plays"
+msgstr "Kokonaiset esitykset"
+
+msgid "player.share.latest"
+msgstr "Viimeisin esitys"
+
+msgid "player.share.best_run"
+msgstr "Paras esitys"
+
+msgid "player.share.best"
+msgstr "Paras tulos"
+
+msgid "player.share.accuracy"
+msgstr "Tarkkuus"
+
+msgid "player.share.points"
+msgstr "Pisteet"
+
+msgid "player.share.track"
+msgstr "Raita  ·  {name}"
+
+msgid "player.share.notes"
+msgstr "Raidan nuotit"
+
+msgid "player.share.time"
+msgstr "Soittoaika"
+
 msgid "player.save_conflict.title"
 msgstr "Vahvista tallennus"
 
@@ -3836,6 +3911,39 @@ msgstr "Samanniminen tiedosto on jo olemassa. Nimeä tuotava tiedosto uudelleen 
 msgid "library.copy_failed"
 msgstr "Tiedostoa ei voitu kopioida. Tarkista kohdekansion kirjoitusoikeus."
 
+msgid "library.rename_collection"
+msgstr "Nimeä kokoelma uudelleen"
+
+msgid "library.rename_song"
+msgstr "Nimeä kappale uudelleen"
+
+msgid "library.move_first"
+msgstr "Siirrä alkuun"
+
+msgid "library.move_last"
+msgstr "Siirrä loppuun"
+
+msgid "library.delete_song"
+msgstr "Poista kappale"
+
+msgid "library.delete_song_question"
+msgstr "Haluatko varmasti poistaa tämän kappaleen?"
+
+msgid "library.delete_song_folder"
+msgstr "Kappale poistetaan kirjastosta. Kappaleen paikallinen kansio ja kaikki sen tiedostot siirretään roskakoriin."
+
+msgid "library.delete_song_file"
+msgstr "Kappale poistetaan kirjastosta. Vain paikallinen nuottitiedosto siirretään roskakoriin. Muut tiedostot ja kansiot säilyvät."
+
+msgid "library.delete_song_failed"
+msgstr "Kappaletta ei voitu siirtää roskakoriin. Tarkista, etteivät tiedostot ole käytössä ja että sinulla on oikeus poistaa ne."
+
+msgid "library.delete_song_unsafe"
+msgstr "Kappaleeseen kuuluvia tiedostoja ei voitu tunnistaa. Muiden tiedostojen suojaamiseksi mitään ei poistettu."
+
+msgid "library.delete_song_order_failed"
+msgstr "Kappale poistettiin, mutta kirjaston kappalejärjestystä ei voitu päivittää."
+
 msgid "library.add_scores"
 msgstr "Lisää nuottitiedostoja"
 
@@ -3846,7 +3954,7 @@ msgid "library.import_hint"
 msgstr "Valitse Lisää nuottitiedostoja tai pudota MIDI-, Guitar Pro- tai MusicXML-tiedostot tähän."
 
 msgid "exercise.open_strings.description"
-msgstr "Soita jokaista avointa kieltä neljä iskua, ohuimmasta paksuimpaan. Kuuntele, miten sävelkorkeus muuttuu kieltä vaihtaessa."
+msgstr "Opettele tunnistamaan vapaat kielet korvakuulolta. Ohuimmasta paksuimpaan ne ovat E, H, G, D, A ja E. E-kielten väli on kaksi oktaavia. Toisen ja kolmannen kielen väli on neljä puolisävelaskelta eli yksi vähemmän kuin muilla vierekkäisillä kielillä.\n\nSoita jokainen kieli neljä kertaa ohuimmasta paksuimpaan. Laula seuraava sävel ennen kielenvaihtoa ja tarkista se soittamalla."
 
 msgid "exercise.chromatic.description"
 msgstr "Soita neljä vierekkäistä nauhaa kullakin kielellä. Nouse asema kerrallaan ja vaihda kielten järjestys joka asemassa. Palaa samaa reittiä nauhoilta 12–15."
@@ -4142,6 +4250,9 @@ msgstr "Syötä kelvollinen nimi, tempo ja nuotit."
 msgid "score_editor.draft_write_failed"
 msgstr "Uusia nuotteja ei voitu tallentaa."
 
+msgid "score_editor.midi_channel_stop"
+msgstr "MIDI-kanavan vaimennus katkaisisi nuotin. Lyhennä nuottia tai siirrä se vaimennuksen jälkeen."
+
 msgid "score_editor.midi_pitch_overlap"
 msgstr "Valittu sävelkorkeus on päällekkäinen samalla MIDI-kanavalla soivan nuotin kanssa."
 
@@ -4318,6 +4429,13 @@ msgstr "Nimeä raita uudelleen"
 
 msgid "editor.track.delete"
 msgstr "Poista raita"
+
+msgid "editor.track.duplicate"
+msgstr "Kopioi raita"
+
+#. Default name for a copied score track. {"name"} is the original track name.
+msgid "editor.track.copy_name"
+msgstr "{name} (kopio)"
 
 msgid "editor.track.confirm_delete"
 msgstr "Poistetaanko ”{name}” ja sen nuotit?"
@@ -4698,7 +4816,7 @@ msgid "editor.rhythm.copy_part"
 msgstr "Käytä raidan {name} rytmiä ja otteita"
 
 msgid "editor.rhythm.repeat"
-msgstr "Toista sointu seuraavalla iskulla"
+msgstr "Lisää sointu perään"
 
 msgid "editor.rhythm.musicxml"
 msgstr "Tallenna MusicXML-muodossa säilyttääksesi sointujen rytmiset nuotinpäät."
@@ -4834,6 +4952,15 @@ msgstr "Lisää tyhjä tahti ennen nykyistä"
 
 msgid "editor.measure.delete"
 msgstr "Poista nykyinen tahti"
+
+msgid "editor.measure.insert_each %d"
+msgstr "Lisää tyhjä tahti jokaisen valitun tahdin eteen (%d)"
+
+msgid "editor.measure.delete_selected %d"
+msgstr "Poista valitut tahdit (%d)"
+
+msgid "editor.measure.selection_hint %s"
+msgstr "Valitse useita tahteja pitämällä %s painettuna ja napsauttamalla. Vaihto+napsautus laajentaa valintaa. Hiiren oikea painike avaa valikon."
 
 msgid "editor.measure.settings"
 msgstr "Tahdin asetukset"
@@ -5017,3 +5144,174 @@ msgstr "Kiertohuiluääni"
 
 msgid "editor.technique.legato_slide"
 msgstr "Legatoliuku"
+
+msgid "editor.chord.label_only"
+msgstr "Vain nimi"
+
+msgid "editor.chord.blank_label"
+msgstr "Kirjoita pelkkä sointumerkki nykyisen keston mittaisen tauon kohdalle. Ääniä ei lisätä."
+
+msgid "editor.chord.append_help"
+msgstr "Lisää valinnan perään nykyisen keston mukainen sointu. Seuraavat nuotit siirtyvät eteenpäin."
+
+msgid "editor.chord.label_help"
+msgstr "Muuta vain sointumerkintää. Iskun sävelet ja sormitus säilyvät."
+
+msgid "editor.chord.apply_help"
+msgstr "Kirjoita sointu valitulla otteella. Jos nuotti on valittuna, sointu korvaa kyseisen iskun sävelet."
+
+msgid "editor.chord.voicings"
+msgstr "Valitse sointuote"
+
+msgid "editor.chord.standard_only"
+msgstr "Sointuotteet ovat vakioviritykselle. Syötä nauhat käsin muilla virityksillä."
+
+msgid "editor.chord.no_shape"
+msgstr "Sopivaa otetta ei löytynyt. Syötä nauhat käsin."
+
+msgid "editor.chord.hear"
+msgstr "Kuuntele sointu"
+
+msgid "editor.chord.diagram_help"
+msgstr "Valitse nauha napsauttamalla ja mykistä napsauttamalla uudelleen. Vaihda vapaan ja mykistetyn kielen välillä napsauttamalla kielen yläpäätä."
+
+msgid "editor.chord.stack_hint"
+msgstr "Vaihto + A–G lisää sointuun ylemmän sävelen samalle iskulle."
+
+msgid "editor.chord.stack_first"
+msgstr "Syötä ensin sävel ja lisää sitten sointusävel painamalla Vaihto + A–G."
+
+msgid "editor.audition.loop_selection"
+msgstr "Toista valinta silmukassa"
+
+msgid "editor.audition.phrase"
+msgstr "Jakso"
+
+msgid "editor.audition.loop_help"
+msgstr "Valitse nuotit vetämällä, niin vain valittu jakso toistuu. Valitse yksi nuotti toistaaksesi koko tahdin."
+
+msgid "editor.audition.clear_loop"
+msgstr "Poista silmukka"
+
+msgid "editor.audition.drag_loop"
+msgstr "Siirrä silmukan alku- tai loppukohtaa violetista kolmiosta. Vahvista vapauttamalla."
+
+msgid "editor.audition.restore_mix"
+msgstr "Lopeta soolo ja palauta aiempi miksaus"
+
+msgid "editor.selection.repeat"
+msgstr "Toista valinta heti sen perään"
+
+msgid "editor.selection.all"
+msgstr "Valitse koko ääni"
+
+msgid "editor.selection.track"
+msgstr "Valitse koko raita"
+
+msgid "editor.selection.remove"
+msgstr "Poista valinta"
+
+msgid "editor.notes.score_limit"
+msgstr "Toisto tai liittäminen ylittäisi nuottimäärän ylärajan."
+
+msgid "editor.commands.search"
+msgstr "Etsi toimintoa…"
+
+msgid "editor.commands.placeholder"
+msgstr "Hae työkalua tai pikanäppäintä"
+
+msgid "editor.commands.empty"
+msgstr "Ei vastaavia toimintoja"
+
+msgid "editor.selection.up"
+msgstr "Nosta puolisävelaskel"
+
+msgid "editor.selection.down"
+msgstr "Laske puolisävelaskel"
+
+msgid "editor.selection.octave_up"
+msgstr "Nosta oktaavi"
+
+msgid "editor.selection.octave_down"
+msgstr "Laske oktaavi"
+
+msgid "editor.tools.scroll_left"
+msgstr "Näytä lisää työkaluja vasemmalla"
+
+msgid "editor.tools.scroll_right"
+msgstr "Näytä lisää työkaluja oikealla"
+
+msgid "editor.audition.pitch"
+msgstr "Kuuntele valittu sävel"
+
+msgid "editor.audition.chord"
+msgstr "Kuuntele iskun sointu"
+
+msgid "五线谱颜色"
+msgstr "Viivaston värit"
+
+msgid "谱线"
+msgstr "Viivat"
+
+msgid "文字与记号"
+msgstr "Teksti ja merkit"
+
+msgid "vault.entry"
+msgstr "Peli (beta)\nKaikokuilu"
+
+msgid "vault.title"
+msgstr "Kaikokuilu"
+
+msgid "vault.flask"
+msgstr "Pullo"
+
+msgid "vault.quiet"
+msgstr "Kohinan mittaus · Ole hiljaa 2 s"
+
+msgid "vault.keys"
+msgstr "Ei kitaratuloa"
+
+msgid "vault.pause"
+msgstr "Tauko"
+
+msgid "vault.won"
+msgstr "Voitto"
+
+msgid "vault.lost"
+msgstr "Häviö"
+
+msgid "performance.input_name"
+msgstr "Näytä sävelet ja soinnut"
+
+msgid "performance.spectrum"
+msgstr "Näytä reaaliaikainen spektri"
+
+msgid "performance.position"
+msgstr "Spektrin sijainti"
+
+msgid "performance.position.bottom"
+msgstr "Alhaalla"
+
+msgid "performance.position.center"
+msgstr "Keskellä"
+
+msgid "performance.position.top"
+msgstr "Ylhäällä"
+
+msgid "performance.style"
+msgstr "Spektrin tyyli"
+
+msgid "performance.style.bars"
+msgstr "Pylväät"
+
+msgid "performance.style.waveform"
+msgstr "Spektrikäyrä"
+
+msgid "performance.style.analyzer"
+msgstr "Täytetty spektri"
+
+msgid "performance.opacity"
+msgstr "Spektrin peittävyys"
+
+msgid "performance.height"
+msgstr "Spektrin enimmäiskorkeus"

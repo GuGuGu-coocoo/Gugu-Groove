@@ -2,6 +2,7 @@ extends RefCounted
 ## Native MIDI chunks are positional. Keep source slots for the open editor and
 ## stable performance IDs for the player's records when a chunk is removed.
 
+const SongMetadata := preload("res://scripts/song_metadata.gd")
 const Backing := preload("res://scripts/external_backing.gd")
 const Midi := preload("res://scripts/midi_chart.gd")
 const MAX_DELTA := 0x0fffffff
@@ -19,6 +20,78 @@ static func part_ids(tracks: Array[Dictionary]) -> Array[String]:
 		if track.editor_track_channel >= 0 and track.editor_track_channel not in channels: channels.append(track.editor_track_channel)
 		for channel: int in channels: result.append(id(track.index, channel))
 	return result
+
+
+static func copyable_parts(tracks: Array[Dictionary]) -> Dictionary:
+	var result := {}
+	for track: Dictionary in tracks:
+		if track.has_gil2 and not track.has("fingering_offsets"): continue
+		for part_id: String in part_ids([track]):
+			var channel := part_id.get_slice("-", 4).to_int()
+			var part: Dictionary = track.channels.get(channel, {})
+			if not str(part.get("reason", "")).is_empty(): continue
+			var ports: Dictionary = part.get("ports", {})
+			result[part_id] = ports.keys() if not ports.is_empty() else [0]
+	return result
+
+
+static func copy_part(tracks: Array[Dictionary], slot: int, channel: int, destination: Dictionary,
+		notes: Array, name: PackedByteArray) -> PackedByteArray:
+	var events: Array[Dictionary] = []
+	var positions := {}
+	for note: Dictionary in notes:
+		if not note._position.is_empty(): positions[note.source_note_id] = note._position
+	for track: Dictionary in tracks:
+		for event: Dictionary in track.events:
+			var data: PackedByteArray = event.data
+			if event.kind is int:
+				# Program, bend and controller state are shared across chunks in SMF1.
+				if event.channel != channel or not destination.ports.has(event.port): continue
+				if event.kind == 9 and event.has("attack") and track.index != slot: continue
+				if Midi.NoteOwnership.is_release(event) and event.get("release_owner", -1) != slot: continue
+				data = data.duplicate()
+				data[0] = (data[0] & 0xf0) | int(destination.channel)
+				events.append({"tick": event.tick, "order": events.size(), "data": data,
+					"port": destination.ports[event.port], "attack": event.get("attack", {})})
+			elif track.index == slot and event.kind == "meta" and data[1] in [1, 2, 4, 5, 6, 7]:
+				# Local text follows the part. Global timing and key events stay
+				# in their original chunks and continue to apply to both parts.
+				events.append({"tick": event.tick, "order": events.size(), "data": data})
+	events.sort_custom(Midi._event_before)
+	return _write_copied_part(events, name, destination.channel, positions, tracks[slot].end_tick)
+
+
+static func _write_copied_part(events: Array[Dictionary], name: PackedByteArray, channel: int,
+		positions: Dictionary, end_tick: int) -> PackedByteArray:
+	var output := PackedByteArray([0, 255, 3]) + Midi._vlq(name.size()) + name
+	output.append_array(PackedByteArray([0, 255, 127, 5]) + Midi.EDITOR_TRACK_MAGIC.to_ascii_buffer() + PackedByteArray([channel]))
+	var previous_tick := 0
+	var current_port := 0
+	var ordinal := 0
+	var fingerings := PackedByteArray()
+	for event: Dictionary in events:
+		var delta: int = event.tick - previous_tick
+		if delta > MAX_DELTA: return PackedByteArray()
+		var port: int = event.get("port", current_port)
+		if port != current_port:
+			output.append_array(Midi._vlq(delta) + PackedByteArray([255, 33, 1, port]))
+			current_port = port
+			delta = 0
+		output.append_array(Midi._vlq(delta) + event.data)
+		previous_tick = event.tick
+		var attack: Dictionary = event.get("attack", {})
+		if not attack.is_empty():
+			ordinal += 1
+			var position: Dictionary = positions.get(attack.midi_source_note_id, {})
+			if not position.is_empty():
+				fingerings.append_array(Midi._be(ordinal, 3) + PackedByteArray([position.string, position.fret]))
+	var end_delta := maxi(0, end_tick - previous_tick)
+	if end_delta > MAX_DELTA: return PackedByteArray()
+	var trailer := Midi._vlq(end_delta) + PackedByteArray([255, 47, 0])
+	if not fingerings.is_empty():
+		var payload := Midi.FINGERING_EDITS_MAGIC.to_ascii_buffer() + Midi._sha256(output + trailer) + fingerings
+		output.append_array(PackedByteArray([0, 255, 127]) + Midi._vlq(payload.size()) + payload)
+	return output + trailer
 
 
 static func removable(tracks: Array[Dictionary]) -> Dictionary:
@@ -120,7 +193,7 @@ static func strip_part(bytes: PackedByteArray, slot: int, channel: int, offsets:
 static func last_label_slot(path: String) -> int:
 	var sidecar := Backing.metadata_path(path)
 	if sidecar.is_empty(): return -1
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(sidecar))
+	var data: Variant = SongMetadata.decode(FileAccess.get_file_as_string(sidecar))
 	if not data is Dictionary: return 0xffff
 	var last := -1
 	for field: String in ["track_translations", "notation_occurrences"]:

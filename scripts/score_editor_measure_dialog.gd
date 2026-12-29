@@ -18,12 +18,11 @@ func _ready() -> void:
 	form.columns = 2
 	form.add_theme_constant_override("h_separation", 14)
 	form.add_theme_constant_override("v_separation", 8)
-	for field: Array in [["meter", "editor.notes.meter", _meter], ["key", "editor.notes.key", _key], ["bpm", "BPM", _tempo]]:
+	for field: Array in [["meter", _meter], ["key", _key], ["bpm", _tempo]]:
 		var label := Label.new()
-		label.text = field[1]
 		_labels[field[0]] = label
 		form.add_child(label)
-		var control: Control = field[2]
+		var control: Control = field[1]
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if control == _tempo:
 			form.add_child(_tempo_row)
@@ -43,6 +42,9 @@ func present(bar: int, changes: Dictionary, header: Dictionary, meters: Array, n
 	title = "%s · %d" % [tr("editor.measure.settings"), bar + 1]
 	ok_button_text = tr("确定")
 	cancel_button_text = tr("取消")
+	_labels.meter.text = tr("editor.notes.meter")
+	_labels.key.text = tr("editor.notes.key")
+	_labels.bpm.text = "BPM"
 	for row: Array in [["meter", _meter], ["key", _key], ["bpm", _tempo_row]]:
 		var enabled := bool(options.get(row[0], true))
 		_labels[row[0]].visible = enabled

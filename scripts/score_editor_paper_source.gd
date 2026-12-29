@@ -15,6 +15,11 @@ static func preview_written_revision(path: String, writer: GDScript, source: Dic
 		if track.get("id") != track_id: continue
 		projection = revision_projection(song, track, document)
 		break
+	# Pitch-only operations keep a compact undo delta. Use the already
+	# decoded revision for the inspector too, so a severed link disappears
+	# from both the paper and the technique menu before the user saves.
+	if not projection.is_empty() and (not source.get("_changes", {}).is_empty() or not source.get("_rhythm_changes", {}).is_empty()):
+		projection["written"] = document
 	DirAccess.remove_absolute(path)
 	return projection
 

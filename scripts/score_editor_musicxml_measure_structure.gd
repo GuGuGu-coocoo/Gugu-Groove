@@ -2,6 +2,7 @@ extends "res://scripts/score_editor_musicxml_rhythm.gd"
 ## Plan whole-bar changes in written order. Only measure numbers, the affected
 ## bars and inherited opening attributes are patched; sibling notation stays raw.
 
+const TrackMetadata := preload("res://scripts/score_editor_track_metadata.gd")
 const Clipboard := preload("res://scripts/score_editor_musicxml_measure_clipboard.gd")
 const TYPED_SPANS := ["wedge", "dashes", "bracket", "octave-shift", "pedal", "wavy-line",
 	"principal-voice", "ending", "extend", "tremolo", "measure-repeat", "beat-repeat", "other-notation"]
@@ -211,20 +212,6 @@ func _raw(span: Vector2i) -> String:
 
 static func shift_occurrences(metadata: Dictionary, bar: int, insert: bool) -> Dictionary:
 	var result := metadata.duplicate(true)
-	for positions: Variant in result.get("notation_occurrences", {}).values():
-		if not positions is Dictionary: continue
-		var shifted := {}
-		for key: String in positions:
-			var address: Variant = JSON.parse_string(key)
-			if not address is Array or address.size() != 8 or not (address[0] is float or address[0] is int) or int(address[0]) < bar:
-				shifted[key] = positions[key]
-				continue
-			if not insert and int(address[0]) == bar: continue
-			# JSON parsing turns integers into floats. Use the same field types
-			# and serialization as ChartLibrary.notation_key for the new location.
-			for field: int in [0, 1, 2, 3, 6]: address[field] = int(address[field])
-			address[0] += 1 if insert else -1
-			shifted[JSON.stringify(address)] = positions[key]
-		positions.clear()
-		positions.merge(shifted)
+	if result.get("notation_occurrences") is Dictionary:
+		result.notation_occurrences = TrackMetadata.shift_occurrences(result.notation_occurrences, bar, insert)
 	return result

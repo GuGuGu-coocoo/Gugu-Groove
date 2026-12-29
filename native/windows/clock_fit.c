@@ -68,6 +68,10 @@ bool win_clock_fit_add(WinClockFit *f, uint64_t device_frame, uint32_t frame_cou
 void win_sample_clock_init(WinSampleClock *clock, uint32_t nominal_rate) {
     memset(clock, 0, sizeof(*clock)); win_clock_fit_init(&clock->fit, nominal_rate);
 }
+bool win_clock_raw_packet_available(uint32_t rate, uint32_t frames, double raw, double available) {
+    return rate && frames && isfinite(raw) && raw > 0 && isfinite(available) &&
+        raw + (frames - 1.0) / rate <= available;
+}
 static void clear_sample_time(WinSampleTime *out) {
     memset(out, 0, sizeof(*out));
     out->first_seconds = out->period_seconds = out->raw_residual_seconds = NAN;
@@ -93,8 +97,7 @@ bool win_sample_clock_add(WinSampleClock *clock, uint64_t frame, uint32_t frames
     // A future raw packet is not an independent clock anchor. In particular,
     // clamping its startup tail to availability makes the next queued packet
     // appear discontinuous when GetBuffer returns within one sample period.
-    double raw_period = clock->anchored ? clock->period_seconds : period;
-    if (raw + (frames - 1.0) * raw_period > available)
+    if (!win_clock_raw_packet_available(clock->fit.rate, frames, raw, available))
         return sample_failure(clock, out, "clock_waiting_for_anchor");
     WinClockEstimate estimate;
     if (!win_clock_fit_add(&clock->fit, frame, frames, raw,

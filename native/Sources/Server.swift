@@ -132,7 +132,7 @@ final class CaptureLane {
     func drain(monitor: MonitorOutput?) {
         // Bounded catch-up, keeping all DSP off the hardware callback thread.
         let capacity = UInt32(samples.count)
-        let witnessEnabled = analyzer.lowLegatoWitnessEnabled || analyzer.phaseLegatoWitnessEnabled
+        let witnessEnabled = analyzer.lowLegatoWitnessEnabled || analyzer.phaseLegatoWitnessEnabled || analyzer.bendPairArmed
         let needsPositions = monitor != nil || witnessEnabled
         for _ in 0..<8 {
             let count = samples.withUnsafeMutableBufferPointer { sampleBuffer in
@@ -203,6 +203,13 @@ final class CaptureLane {
         value["render_errors"] = info.render_errors
         value["invalid_timestamps"] = info.invalid_timestamps
         value["received_frames"] = info.received_frames
+        if recording != nil {
+            let stats = polyphonic_witness_stats(polyphonicWitness)
+            let link: [String: Any] = ["receiver": polyphonicWitness != nil,
+                "open_frames": stats.open_frames, "sent_frames": stats.sent_frames,
+                "replies": stats.replies, "snapshots": stats.snapshots]
+            value["witness_link_v1"] = link
+        }
         if analyzer.lowLegatoWitnessEnabled { value["low_legato_witness"] = true }
         if analyzer.phaseLegatoWitnessEnabled { value["phase_legato_witness"] = true }
         value["reported_input_ms"] = device.json["reported_input_ms"]
@@ -482,6 +489,16 @@ final class AudioServerProcess {
                     midi1: midis.count == 2 ? midis[1] : 0, previous_due_host_seconds: previous, due_host_seconds: due))
             }
             respond(id, ["type": "group_queries_updated", "revision": revision, "applied": lane.setGroupQueries(revision, queries)])
+        case "set_bend_pair":
+            guard message["session_id"] as? String == sessionID, !sessionID.isEmpty,
+                  let analyzer = lanes.first?.analyzer ?? demoAnalyzers.first,
+                  let revision = Self.queryNumber(message["revision"]).flatMap(Int32.init(exactly:)), revision > 0,
+                  let raw = message["bases"] as? [Any], raw.isEmpty || raw.count == 2 else {
+                respond(id, ["type": "bend_pair_updated", "applied": false]); return
+            }
+            let bases = raw.compactMap { Self.queryNumber($0).flatMap(Int32.init(exactly:)) }
+            respond(id, ["type": "bend_pair_updated", "revision": revision,
+                         "applied": bases.count == raw.count && analyzer.setBendPair(revision, bases)])
         case "set_score_points":
             let analyzers = lanes.isEmpty ? demoAnalyzers : lanes.map { $0.analyzer }
             guard message["session_id"] as? String == sessionID, !sessionID.isEmpty, !analyzers.isEmpty else {
@@ -517,6 +534,10 @@ final class AudioServerProcess {
                    (!upperSelection!.boolValue || midis.count == 1)) else {
                 respond(id, ["type": "error", "message": "Invalid upper-string expert selection."]); return
             }
+            let slideSpan = integer(message["slide_pair_span"]) ?? -1
+            guard message["slide_pair_span"] == nil || slideSpan == 0 || (3...10).contains(slideSpan) || slideSpan == 12 else {
+                respond(id, ["type": "error", "message": "Invalid slide pair selection."]); return
+            }
             for (index, analyzer) in analyzers.enumerated() {
                 guard analyzer.setScorePoints(target, revision: revision, rootPC: Int32(rootPC),
                     upperStringExpert: upperSelection?.boolValue ?? false, observer: { [weak self] observation in
@@ -528,6 +549,7 @@ final class AudioServerProcess {
                 }) else {
                     respond(id, ["type": "error", "message": "Score point tracker is unavailable."]); return
                 }
+                analyzer.slidePairSpan = max(0, slideSpan)
             }
             scorePointRevision = revision
             respond(id, ["type": "score_points_updated", "applied": true])
@@ -559,7 +581,12 @@ final class AudioServerProcess {
                 respond(id, ["type": "error", "message": "当前输入或分析模式参数无效。"]); return
             }
             let extended = message["extended_guitar"] as? Bool
-            for analyzer in analyzers { analyzer.configureAnalysisModes(chords: chords, tuning: tuning, extendedGuitar: extended) }
+            for analyzer in analyzers {
+                analyzer.configureAnalysisModes(chords: chords, tuning: tuning, extendedGuitar: extended)
+                if let enabled = message["input_display"] as? Bool { analyzer.inputDisplayEnabled = enabled }
+                if let enabled = message["input_waveform"] as? Bool { analyzer.inputWaveformEnabled = enabled }
+                if let enabled = message["input_bins"] as? Bool { analyzer.inputBinsEnabled = enabled }
+            }
             activeConfig["chords"] = chords; activeConfig["tuning"] = tuning
             activeConfig["extended_guitar"] = analyzers[0].extendedGuitarEnabled
             respond(id, ["type": "analysis_modes_updated", "chords": chords, "tuning": tuning,
@@ -598,6 +625,9 @@ final class AudioServerProcess {
                 let analyzer = SignalAnalyzer(rate: demoRate, window: 2048, gateDB: -48, chords: false,
                                               tuning: message["tuning"] as? Bool ?? false,
                                               lowLegatoWitness: lowLegatoWitness, phaseLegatoWitness: phaseLegatoWitness)
+                analyzer.inputDisplayEnabled = message["input_display"] as? Bool ?? false
+                analyzer.inputWaveformEnabled = message["input_waveform"] as? Bool ?? false
+                analyzer.inputBinsEnabled = message["input_bins"] as? Bool ?? false
                 connectEvents(analyzer, index: index, simulation: true)
                 demoAnalyzers.append(analyzer)
             }
@@ -687,6 +717,9 @@ final class AudioServerProcess {
                                            window: window, gate: pair.gate, chords: chords,
                                            automaticGate: pair.automatic, margin: pair.margin, tuning: tuning, extendedGuitar: extended,
                                            lowLegatoWitness: lowLegatoWitness, phaseLegatoWitness: phaseLegatoWitness)
+                lane.analyzer.inputDisplayEnabled = message["input_display"] as? Bool ?? false
+                lane.analyzer.inputWaveformEnabled = message["input_waveform"] as? Bool ?? false
+                lane.analyzer.inputBinsEnabled = message["input_bins"] as? Bool ?? false
                 connectEvents(lane.analyzer, index: index, simulation: false)
                 lanes.append(lane)
                 let actualBuffer = probe_capture_info(lane.handle).buffer_frames
@@ -832,9 +865,23 @@ final class AudioServerProcess {
             var event: [String: Any] = ["lane": 0, "session_id": sessionID, "discontinuities": Int(evidence.epoch),
                 "gate_open": true, "source_host_seconds": evidence.sample_host_seconds,
                 "available_host_seconds": evidence.available_host_seconds, "decision_host_seconds": evidence.available_host_seconds]
-            if evidence.joint_pitch_mask != 0 {
+            if evidence.presence_snapshot || evidence.joint_pitch_mask != 0 {
+                if evidence.presence_snapshot {
+                    event["presence_snapshot"] = true
+                    if evidence.wave_midi != 0 {
+                        event["wave_midi"] = Int(evidence.wave_midi)
+                        event["wave_pick"] = Int(evidence.wave_pick)
+                        if evidence.wave_repeat { event["wave_repeat"] = true }
+                        let ready = probe_host_seconds()
+                        event["available_host_seconds"] = ready
+                        event["decision_host_seconds"] = ready
+                    }
+                    if evidence.corroborated_midi != 0 { event["corroborated_midi"] = Int(evidence.corroborated_midi) }
+                }
                 event["type"] = "joint_pitch_set"
-                event["onset_notes"] = (0..<54).compactMap { index in
+                if evidence.stream_expert { event["stream_expert"] = true }
+                if evidence.rival_inside != 0 { event["rival_inside"] = Int(evidence.rival_inside) }
+                event[evidence.presence_snapshot ? "present_midis" : "onset_notes"] = (0..<54).compactMap { index in
                     evidence.joint_pitch_mask & (UInt64(1) << index) != 0 ? index + 35 : nil
                 }
                 event["onset_host_seconds"] = evidence.estimated_host_seconds

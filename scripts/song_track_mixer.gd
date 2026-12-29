@@ -1,7 +1,7 @@
 class_name GuitarSongTrackMixer
 extends VBoxContainer
 
-const Locale = preload("res://scripts/ui_locale.gd")
+const Fader = preload("res://scripts/mixer_fader.gd")
 ## Both views share effective mix values. Only explicit user edits are saved.
 signal mix_changed(track_id: String, enabled: bool, volume: float)
 signal mix_edited(changes: Dictionary)
@@ -13,6 +13,7 @@ signal preview_stop_requested
 const Row = preload("res://scenes/song_track_mixer_row.tscn")
 const CompactRow = preload("res://scenes/song_track_mixer_compact_row.tscn")
 const Instruments = preload("res://scripts/midi_instruments.gd")
+const SongMix = preload("res://scripts/song_mix.gd")
 const AudioVolume = preload("res://scripts/audio_volume.gd")
 const FLAT_IDLE := Color(0.72, 0.68, 0.61, 0.9)
 const FLAT_BRIGHT := Color(1.0, 0.92, 0.78, 1.0)
@@ -27,7 +28,6 @@ var _preview_available := false
 var _mix_preview_active := false
 var _panel_expanded := false
 var _was_visible := false
-var _volume_only := false
 var _mix_preview: Button
 var _reset_all: Button
 var _link_all: Button
@@ -63,9 +63,10 @@ func _ensure_toolbar() -> void:
 		var caption: Label = %Caption
 		caption.reparent(heading)
 		caption.size_flags_horizontal = Control.SIZE_FILL
-		# The pause mixer keeps the master icon aligned with its track audition icons.
+		# Align the master audition button with each track's audition button.
 		caption.custom_minimum_size.x = 298
-		$Scroll.custom_minimum_size.y = 96
+		# Leave room for the translated toolbar to wrap in a short pause panel.
+		$Scroll.custom_minimum_size.y = 68
 		_mix_preview = _flat_button("MixPreview")
 		heading.add_child(_mix_preview)
 		_mix_preview.pressed.connect(func() -> void:
@@ -136,7 +137,7 @@ func _set_flat_active(button: Button, active: bool) -> void:
 
 func set_tracks(tracks: Array, settings: Dictionary = {}) -> void:
 	_ensure_toolbar()
-	var mix := GuitarBackingPlayer.mix_for_tracks(tracks, settings)
+	var mix := SongMix.mix_for_tracks(tracks, settings)
 	if mix == _mix and _drag_track.is_empty() and tracks.size() == _rows.size():
 		var matched := true
 		var ids := _rows.keys()
@@ -162,12 +163,15 @@ func set_tracks(tracks: Array, settings: Dictionary = {}) -> void:
 		var row := (CompactRow if compact else Row).instantiate()
 		%Rows.add_child(row)
 		var enabled: CheckBox = row.get_node("%Enabled")
-		var volume: HSlider = row.get_node("%Volume")
+		var volume: Fader = row.get_node("%Volume")
 		var value: Label = row.get_node("%Value")
+		volume.bind_display(value)
+		volume.reset_requested.connect(reset_track_volume.bind(id))
 		var instrument: Label = row.get_node("%Instrument")
 		enabled.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		enabled.text = Instruments.part_name(track)
 		enabled.tooltip_text = enabled.text
+		_bind_track_switch(enabled, instrument)
 		var track_row: HBoxContainer = row.get_node("Track")
 		var preview := _flat_button("Preview")
 		preview.toggle_mode = true
@@ -211,6 +215,21 @@ func set_tracks(tracks: Array, settings: Dictionary = {}) -> void:
 	refresh_translation()
 
 
+func _bind_track_switch(enabled: CheckBox, instrument: Label) -> void:
+	# Both parts of the track label control the same checkbox. Keep the
+	# neighbouring audition button independent, even for muted tracks.
+	enabled.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	instrument.mouse_filter = MOUSE_FILTER_PASS
+	instrument.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	instrument.mouse_entered.connect(func() -> void: instrument.self_modulate.a = 0.72)
+	instrument.mouse_exited.connect(func() -> void: instrument.self_modulate.a = 1.0)
+	instrument.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT \
+				and not event.pressed and Rect2(Vector2.ZERO, instrument.size).has_point(event.position):
+			enabled.button_pressed = not enabled.button_pressed
+			instrument.accept_event())
+
+
 func set_panel_expanded(expanded: bool) -> void:
 	_panel_expanded = expanded
 	_refresh_panel_visibility()
@@ -228,9 +247,12 @@ func set_track_state(id: String, enabled: bool, volume: float, last_nonzero_volu
 	_mix[id]["volume"] = volume
 	if last_nonzero_volume > 0: _mix[id]["last_nonzero_volume"] = AudioVolume.clamp_gain(track, last_nonzero_volume)
 	_rows[id]["enabled"].set_pressed_no_signal(enabled)
-	var percent := AudioVolume.percent_for_gain(track, volume)
-	_rows[id]["volume"].set_value_no_signal(percent)
-	_rows[id]["value"].text = "—" if AudioVolume.prepared_peak(track) < 0 else Locale.percent(percent, 0 if is_equal_approx(percent, roundf(percent)) else 1)
+	_rows[id].volume.set_gain(volume, AudioVolume.prepared_peak(track) >= 0.0)
+
+
+func set_meter_levels(levels: Dictionary) -> void:
+	for id: String in _rows:
+		_rows[id].volume.set_peak(float(levels.get(id, 0.0)), not levels.is_empty())
 
 
 func track_snapshot() -> Dictionary:
@@ -250,27 +272,10 @@ func set_preview_available(available: bool) -> void:
 	if _preview_available and not available and (not _preview_track.is_empty() or _mix_preview_active):
 		preview_stop_requested.emit()
 	_preview_available = available
-	_refresh_control_availability()
-
-
-func set_volume_only(enabled: bool) -> void:
-	if _volume_only == enabled: return
-	_volume_only = enabled
-	_refresh_control_availability()
-
-
-func _refresh_control_availability() -> void:
-	if not is_instance_valid(_reset_all): return
-	var can_preview := _preview_available and not _volume_only
-	if is_instance_valid(_mix_preview): _mix_preview.disabled = not can_preview
-	_reset_all.disabled = _volume_only
-	_link_all.disabled = _volume_only
+	if is_instance_valid(_mix_preview): _mix_preview.disabled = not available
 	for row: Dictionary in _rows.values():
-		row["enabled"].disabled = _volume_only
-		row["linked"].disabled = _volume_only
-		row["reset"].disabled = _volume_only
-		row["preview"].disabled = not can_preview
-		row["volume"].editable = _preview_available and AudioVolume.prepared_peak(row["track"]) > 0
+		row["preview"].disabled = not available
+		row.volume.configure_controls(available and AudioVolume.prepared_peak(row.track) > 0, true)
 
 
 func set_preview_track(id: String) -> void:
@@ -283,7 +288,7 @@ func set_preview_track(id: String) -> void:
 		var playing := key == _preview_track
 		button.text = "■" if playing else "▶"
 		button.set_pressed_no_signal(playing)
-		button.disabled = not _preview_available or _volume_only
+		button.disabled = not _preview_available
 		button.tooltip_text = tr("停止试听" if playing else "试听此音轨")
 		_set_flat_active(button, playing)
 
@@ -299,23 +304,26 @@ func set_mix_preview_active(active: bool) -> void:
 func _refresh_mix_preview_button() -> void:
 	if not is_instance_valid(_mix_preview): return
 	_mix_preview.text = "■" if _mix_preview_active else "▶"
-	_mix_preview.disabled = not _preview_available or _volume_only
+	_mix_preview.disabled = not _preview_available
 	_mix_preview.tooltip_text = tr("停止试听当前混音" if _mix_preview_active else "试听当前混音")
 	_set_flat_active(_mix_preview, _mix_preview_active)
 
 
 func reset_track_volume(id: String) -> void:
 	if not _mix.has(id): return
-	var gain := AudioVolume.default_backing_gain(_rows[id]["track"])
-	_apply_user_edits({id: {"volume": gain, "last_nonzero_volume": gain}})
+	_reset_volumes(_linked.keys() if _linked.has(id) else [id])
 
 
 func reset_all_volumes() -> void:
+	_reset_volumes(_mix.keys())
+
+
+func _reset_volumes(ids: Array) -> void:
 	var edits := {}
-	for id: String in _mix:
+	for id: String in ids:
 		var gain := AudioVolume.default_backing_gain(_rows[id]["track"])
 		edits[id] = {"volume": gain, "last_nonzero_volume": gain}
-	_apply_user_edits(edits)
+	_apply_user_edits(edits, true)
 
 
 func toggle_all_linked() -> void:
@@ -363,8 +371,8 @@ func _begin_volume_drag(id: String) -> void:
 	for key: String in _mix: _drag_volumes[key] = float(_mix[key]["volume"])
 
 
-func _volume_changed(percent: float, id: String) -> void:
-	var volume := AudioVolume.gain_for_percent(_rows[id]["track"], percent)
+func _volume_changed(position: float, id: String) -> void:
+	var volume := AudioVolume.gain_for_fader(position, _rows[id].volume.ceiling)
 	var edits := {}
 	if _linked.has(id) and _linked.size() > 1:
 		var baseline := _drag_volumes if _drag_track == id else {}
@@ -375,7 +383,7 @@ func _volume_changed(percent: float, id: String) -> void:
 		var ratio := volume / original
 		for key: String in _linked:
 			var level := float(baseline.get(key, _mix[key]["volume"]))
-			if level > 0: ratio = minf(ratio, AudioVolume.max_gain(_rows[key]["track"]) / level)
+			if level > 0: ratio = minf(ratio, _rows[key].volume.ceiling / level)
 		for key: String in _linked:
 			var level := float(baseline.get(key, _mix[key]["volume"]))
 			edits[key] = _volume_edit(key, level * ratio)
@@ -392,12 +400,15 @@ func _volume_edit(id: String, volume: float) -> Dictionary:
 	return edit
 
 
-func _apply_user_edits(edits: Dictionary) -> void:
+func _apply_user_edits(edits: Dictionary, resetting_volume := false) -> void:
 	if edits.is_empty(): return
 	for id: String in edits:
 		_mix[id].merge(edits[id], true)
 		var state: Dictionary = _mix[id]
 		set_track_state(id, bool(state["enabled"]), float(state["volume"]))
+		# A reset before PCM loads should also clear any legacy volume override.
+		if resetting_volume and AudioVolume.prepared_peak(_rows[id]["track"]) < 0:
+			edits[id]["use_default_volume"] = true
 	# One batch lets the host persist a linked gesture without saving defaults.
 	mix_edited.emit(edits.duplicate(true))
 	for id: String in edits:
@@ -415,16 +426,16 @@ func refresh_translation() -> void:
 	%Caption.text = tr("伴奏音轨")
 	if is_instance_valid(_reset_all):
 		_reset_all.text = tr("恢复默认")
-		_reset_all.tooltip_text = tr("恢复全部音轨默认音量 50%，保留音轨开关")
+		_reset_all.tooltip_text = tr("恢复全部音轨默认音量 0 dB，保留音轨开关")
 	_refresh_link_all_button()
 	for row: Dictionary in _rows.values():
 		row["enabled"].text = Instruments.part_name(row["track"])
 		row["enabled"].tooltip_text = row["enabled"].text
-		row["volume"].tooltip_text = tr("音轨音量")
+		row.volume.refresh_translation()
 		row["instrument"].text = Instruments.track_name(row["track"])
 		row["instrument"].tooltip_text = row["instrument"].text
-		row["reset"].tooltip_text = tr("恢复音量为 50%，保留音轨开关")
+		row["reset"].tooltip_text = tr("恢复音量为 0 dB，保留音轨开关")
 		row["linked"].text = tr("联动")
-		row["linked"].tooltip_text = tr("选中的音轨按相同比例调节；0% 音轨保持为 0%")
+		row["linked"].tooltip_text = tr("拖动时联动音轨同步增减，−∞ dB 的音轨保持不变。重置时所有联动音轨都恢复到 0 dB。")
 	set_preview_track(_preview_track)
 	_refresh_mix_preview_button()

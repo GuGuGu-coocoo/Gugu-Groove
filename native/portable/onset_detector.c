@@ -17,8 +17,7 @@ void portable_onset_init(PortableOnsetDetector *d) {
     d->last_onset = d->damping_at = d->notch_since = d->notch_at = d->quiet_since = d->settled_since = -INFINITY;
     d->damping_low = INFINITY; d->quiet_armed = d->rise_armed = true;
     d->selected_band = -1; d->minimum_interval = 0.060; d->last_reason = "warming_up";
-    const char *rapid_switch = getenv("GUGU_GROOVE_RAPID_ONSET");
-    d->rapid_attack_enabled = !rapid_switch || strcmp(rapid_switch, "0") != 0;
+    d->rapid_attack_enabled = 1;
 }
 static void configure_band(PortableOnsetBand *b, double frequency, double rate) {
     double omega = 2 * M_PI * frequency / rate, alpha = sin(omega) / 4, denom = 1 + alpha;

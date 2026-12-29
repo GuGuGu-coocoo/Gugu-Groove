@@ -4,6 +4,7 @@ extends RefCounted
 const AUDIO_EXTENSIONS := ["wav", "ogg", "mp3", "flac", "m4a"]
 const SCORE_EXTENSIONS := ["mid", "midi", "gp3", "gp4", "gp5", "gpx", "gp", "xml", "musicxml", "mxl"]
 const ScoreIssue = preload("res://scripts/score_issue.gd")
+const AudioTimeline := preload("res://scripts/score_audio_timeline.gd")
 const TrackLevel = preload("res://scripts/track_level.gd")
 
 
@@ -20,11 +21,11 @@ static func is_score(path: String) -> bool:
 
 
 static func metadata_path(score: String) -> String:
-	var paths := _metadata_paths(score)
+	var paths := metadata_paths(score)
 	return paths[0] if not paths.is_empty() else ""
 
 
-static func _metadata_paths(score: String) -> Array[String]:
+static func metadata_paths(score: String) -> Array[String]:
 	var paths: Array[String] = []
 	var specific := score + ".json"
 	if FileAccess.file_exists(specific): paths.append(specific)
@@ -40,7 +41,7 @@ static func _metadata_paths(score: String) -> Array[String]:
 static func bundle_companions(score: String, cover_allowed: Callable) -> Array[String]:
 	var root := score.get_base_dir()
 	var files: Array[String] = []
-	for path: String in _metadata_paths(score):
+	for path: String in metadata_paths(score):
 		files.append(path.get_file())
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		var cover: String = str(data.get("cover", "")) if data is Dictionary else ""
@@ -58,7 +59,7 @@ static func bundle_companions(score: String, cover_allowed: Callable) -> Array[S
 	return files
 
 
-static func attach(song: Dictionary, path: String) -> Dictionary:
+static func attach(song: Dictionary, path: String, full_document := false) -> Dictionary:
 	var resolved := _resolve_audio(path)
 	if resolved.has("issue"): return resolved
 	var audio := str(resolved.get("path", ""))
@@ -70,7 +71,19 @@ static func attach(song: Dictionary, path: String) -> Dictionary:
 	if has_levels:
 		for companion in _level_recordings(path):
 			if companion not in recordings: recordings.append(companion)
-	if recordings.is_empty(): return song
+	# Split MusicXML cues are only needed by the editor and by the external
+	# recording aligner. Restore them before writing its standalone manifest.
+	if backing.has("alignment_file") and (full_document or not recordings.is_empty()):
+		var cues := JSON.new()
+		var file := str(song.cache_directory).path_join(backing.alignment_file)
+		if not FileAccess.file_exists(file) or cues.parse(FileAccess.get_file_as_string(file)) != OK \
+				or not cues.data is Dictionary or not cues.data.get("notes") is Array or not cues.data.get("chords") is Array:
+			return ScoreIssue.failure("MUSICXML_EMPTY", "MusicXML 导入未生成有效曲谱。")
+		backing["alignment_reference"] = cues.data
+		song.erase("_backing_manifest_sha256")
+	if recordings.is_empty():
+		if AudioTimeline.attach(song, path): return _write_audio_manifest(song)
+		return song
 	var has_plain_recording := not audio.is_empty() and TrackLevel.from_name(audio.get_file()).is_empty()
 	var keep_embedded := not has_plain_recording and backing.has("external_audio")
 	has_levels = has_levels or not has_plain_recording
@@ -107,11 +120,18 @@ static func attach(song: Dictionary, path: String) -> Dictionary:
 			track["offset_seconds"] = offset
 			track["offset_mode"] = mode
 		backing["tracks"].append(track)
+	AudioTimeline.attach(song, path)
+	return _write_audio_manifest(song)
+
+
+static func _write_audio_manifest(song: Dictionary) -> Dictionary:
+	var backing: Dictionary = song.backing
 	var manifest := str(backing["import_manifest"]).get_base_dir().path_join("with_external_audio.json")
 	backing["import_manifest"] = manifest
-	var persistent := song.duplicate(true)
-	persistent.erase("cache_hit")
-	var contents := JSON.stringify(persistent)
+	# The renderer only consumes these two fields, including the alignment
+	# reference and audio timeline inside backing. Keep notation out of this file.
+	song.erase("_backing_manifest_sha256")
+	var contents := JSON.stringify({"ok": song.ok, "backing": backing})
 	if not FileAccess.file_exists(manifest) or FileAccess.get_file_as_string(manifest) != contents:
 		var file := FileAccess.open(manifest, FileAccess.WRITE)
 		if file == null: return ScoreIssue.failure("BACKING_SAVE", "无法保存伴奏关联。")
@@ -131,12 +151,12 @@ static func _level_recordings(score: String) -> Array[String]:
 
 
 static func _resolve_audio(score: String) -> Dictionary:
-	for sidecar: String in _metadata_paths(score):
+	for sidecar: String in metadata_paths(score):
 		var json := JSON.new()
 		if json.parse(FileAccess.get_file_as_string(sidecar)) != OK: continue
 		var metadata: Variant = json.data
 		# Bad descriptive JSON keeps its existing harmless fallback behaviour.
-		if metadata is Dictionary and metadata.has("backing_audio"):
+		if metadata is Dictionary and metadata.get("backing_audio") != null:
 			var value: Variant = metadata.backing_audio
 			if not value is String or value.strip_edges().is_empty():
 				return ScoreIssue.failure("BACKING_PATH", "伴奏文件配置无效，请将 backing_audio 设为曲包内的相对文件名。")

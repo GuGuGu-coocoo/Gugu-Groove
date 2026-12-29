@@ -1,5 +1,9 @@
 [gd_scene format=3]
 
+[ext_resource type="Texture2D" path="res://assets/ui/actions/chevron-right.svg" id="next"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/chevron-left.svg" id="prev"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/check.svg" id="check"]
+
 [node name="SongLibraryNavigation" type="GridContainer"]
 offset_right = 660.0
 offset_bottom = 60.0
@@ -15,6 +19,8 @@ custom_minimum_size = Vector2(0, 52)
 size_flags_horizontal = 1
 clip_text = true
 text = "下一个"
+metadata/unbound_icon = ExtResource("next")
+metadata/theme_tint_icon = true
 metadata/menu_string = 1
 
 [node name="Previous" type="Button" parent="."]
@@ -26,6 +32,8 @@ custom_minimum_size = Vector2(0, 52)
 size_flags_horizontal = 1
 clip_text = true
 text = "上一个"
+metadata/unbound_icon = ExtResource("prev")
+metadata/theme_tint_icon = true
 metadata/menu_string = 2
 
 [node name="Confirm" type="Button" parent="."]
@@ -37,4 +45,6 @@ custom_minimum_size = Vector2(0, 52)
 size_flags_horizontal = 1
 clip_text = true
 text = "确定"
+metadata/unbound_icon = ExtResource("check")
+metadata/theme_tint_icon = true
 metadata/menu_string = 3

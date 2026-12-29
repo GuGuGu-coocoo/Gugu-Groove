@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/song_detail.tscn" id="song_detail"]
+
+[node name="CalibrationSetup" instance=ExtResource("song_detail")]
+
+[node name="Title" parent="Panel/LeftLayout/Body/Info/TitleRow" index="0"]
+text = "延迟校准"
+
+[node name="TrackRow" parent="Panel/LeftLayout/Body/Info" index="1"]
+visible = false
+
+[node name="TrackInfo" parent="Panel/LeftLayout/Body/Info" index="2"]
+text = "—"
+reserved_lines = 2
+
+[node name="PracticeControls" parent="Panel/LeftLayout/Body/Info" index="5"]
+mode_only = true
+
+[node name="Start" parent="Panel/LeftLayout/Body/StartRow" index="0"]
+text = "开始校准"

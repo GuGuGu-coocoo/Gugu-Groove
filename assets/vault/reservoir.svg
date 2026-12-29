@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220">
+<defs><linearGradient id="water" x2="0" y2="1"><stop stop-color="#affff5" stop-opacity="0"/><stop offset=".16" stop-color="#469bb1" stop-opacity=".65"/><stop offset=".34" stop-color="#244c73" stop-opacity=".95"/><stop offset="1" stop-color="#060923"/></linearGradient></defs>
+<path d="M0 0H960V220H0Z" fill="url(#water)"/>
+</svg>

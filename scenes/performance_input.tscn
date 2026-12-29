@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/performance_input.gd" id="input"]
+[ext_resource type="Shader" path="res://shaders/input_spectrum.gdshader" id="spectrum"]
+
+[sub_resource type="ShaderMaterial" id="Bars"]
+resource_local_to_scene = true
+shader = ExtResource("spectrum")
+
+[node name="PerformanceInput" type="Control" unique_id=107888433]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("input")
+
+[node name="Spectrum" type="ColorRect" parent="."]
+material = SubResource("Bars")
+layout_mode = 1
+anchor_top = 0.82
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.96, 0.72, 0.36, 0.24)

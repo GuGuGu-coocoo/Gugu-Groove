@@ -1,6 +1,7 @@
 extends RefCounted
 ## Stage authored metadata when publishing an edited score under a new filename.
 
+const SongMetadata := preload("res://scripts/song_metadata.gd")
 const Library := preload("res://scripts/chart_library.gd")
 const Parts := preload("res://scripts/score_editor_extract_parts.gd")
 const XML := preload("res://scripts/score_editor_musicxml.gd")
@@ -20,25 +21,35 @@ static func plan(source: String, destination: String, score: Dictionary) -> Dict
 		for filename: String in directory.get_files():
 			var sibling := directory.get_current_dir().path_join(filename)
 			if Library._is_score(sibling) and Library.ExternalBacking.metadata_path(sibling).get_file() == "song.json":
-				files[sibling + ".json"] = FileAccess.get_file_as_bytes(directory.get_current_dir().path_join("song.json"))
+				var raw := FileAccess.get_file_as_bytes(directory.get_current_dir().path_join("song.json"))
+				var pinned: Variant = SongMetadata.decode(raw.get_string_from_utf8())
+				files[sibling + ".json"] = SongMetadata.encode(pinned).to_utf8_buffer() if pinned is Dictionary else raw
 				break
 	var original := Library.ExternalBacking.metadata_path(source)
 	var disk := {}
 	if not original.is_empty():
-		var json := JSON.new()
-		if json.parse(FileAccess.get_file_as_string(original)) != OK or not json.data is Dictionary:
-			return {"error": "editor.metadata.read_error"}
-		disk = json.data
+		var data: Variant = SongMetadata.decode(FileAccess.get_file_as_string(original))
+		if not data is Dictionary: return {"error": "editor.metadata.read_error"}
+		disk = data
+	if score.has("_measure_labels") and score._measure_labels.before != disk.get("notation_occurrences"):
+		return {"error": TrackMetadata.CHANGED}
 	if score.has("_original_parts"): disk = Parts.working_metadata(score, disk)
 	elif score.has("_original_track_refs"):
-		disk = TrackMetadata.remap_parts(disk, GP.original_metadata_track_ids(score), GP.metadata_track_map(score))
+		disk = GP.working_metadata(score, disk)
+	elif score.has("_measure_labels"):
+		# Legacy GP track indices are remapped after the writer supplies the saved slots.
+		disk = TrackMetadata.remap_parts(disk, [], {}, score._measure_labels)
 	elif score.has("_original_metadata_part_ids"):
 		disk = TrackMetadata.remap_parts(disk, Midi.original_metadata_track_ids(score), Midi.metadata_track_map(score))
-	var copied := {}
-	for key: String in Library.TEXT_FIELDS + ["composer", "translations", "track_translations", "notation_translations",
-			"notation_occurrences", "chord_diagrams", "musicxml_track_records", "continuous_shift_slide_tracks"]:
-		if disk.has(key): copied[key] = disk[key]
-	if not copied.is_empty(): files[sidecar] = (JSON.stringify(copied, "\t", false) + "\n").to_utf8_buffer()
+	# Keep author extensions, but let the new manuscript supply its own
+	# timing and tuning. Its writer handles any new history receipt.
+	var copied := disk.duplicate()
+	for key: String in Library.SCORE_INFO_FIELDS + ["legacy_gp_history", "single_score_bundle", "order"]:
+		copied.erase(key)
+	if ProjectSettings.globalize_path(source).get_base_dir() != ProjectSettings.globalize_path(destination).get_base_dir():
+		copied.erase("cover")
+		copied.erase("backing_audio")
+	files[sidecar] = SongMetadata.encode(copied).to_utf8_buffer()
 	return {"files": files}
 
 

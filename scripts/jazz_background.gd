@@ -76,7 +76,7 @@ func _select_video() -> void:
 	var sources: Array[String] = [video_path]
 	if video_path == VIDEO_PATH: sources.append(FULL_RES_VIDEO_PATH)
 	if _play_playlist(_available_clips(sources), "single"): return
-	push_warning("Local jazz-stage video is missing; see assets/jazz_stage/README.md")
+	push_warning("Local jazz-stage video is missing; run git lfs pull")
 	set_process(video_player.stream != null)
 
 

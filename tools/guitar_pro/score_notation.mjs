@@ -107,7 +107,7 @@ export function modelNotation(track) {
 export function attachNotation(game, notation) {
     const firstNotes = new Map();
     for (const bar of game.score_bars) for (const event of bar.events) for (const note of event.notes) {
-        const source = game.notes[note.note_index];
+        const source = (game.playable === false ? game.source_notes : game.notes)[note.note_index];
         const key = `${bar.number - 1}/${source.source_note_id}`;
         if (!firstNotes.has(key)) firstNotes.set(key, note.note_index);
     }

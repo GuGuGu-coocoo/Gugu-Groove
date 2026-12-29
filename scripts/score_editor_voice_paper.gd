@@ -3,6 +3,8 @@ extends RefCounted
 ## The exporter uses the same per-track ordered row arrays as this paper.
 
 const DraftWriter := preload("res://scripts/score_editor_create.gd")
+const DrumNotation := preload("res://scripts/drum_notation.gd")
+const ChordShapes := preload("res://scripts/score_editor_chord_shapes.gd")
 const Techniques := preload("res://scripts/score_editor_techniques.gd")
 const GuitarMarks := preload("res://scripts/score_editor_guitar_marks.gd")
 const Lines := preload("res://scripts/score_editor_notation_lines.gd")
@@ -120,24 +122,31 @@ static func _notes(rows: Array[Dictionary], instrument: String, tuning: Array, o
 
 
 static func _engrave(rows: Array[Dictionary], bars: Array[Dictionary], heads: Array[Vector2i], groups: int, drums: bool) -> void:
+	var symbols := ChordShapes.spelling_symbols(rows)
 	for bar: Dictionary in bars:
 		for event: Dictionary in bar.events:
+			var chord_signs := {}
+			if not drums and event.notes.size() > 1:
+				var index := heads[event.notes[0].note_index].x
+				chord_signs = ChordShapes.written_spellings(symbols.get(index, ""), Lines.pitches(rows[index]),
+					{}, int(bar.get("key_fifths", 0)))
 			for member: Dictionary in event.notes:
 				var head: Vector2i = heads[int(member.note_index)]
 				var source: Dictionary = rows[head.x]
 				if drums:
-					var step := DraftWriter.drum_staff_step(int(member.midi))
+					var step := DrumNotation.drum_staff_step(int(member.midi))
 					member.merge({"written_step": posmod(step, 7), "written_octave": floori(step / 7.0) - 1, "written_alter": 0}, true)
-					if member.midi in DraftWriter.DRUM_CYMBALS: member.written_notehead = "x"
+					if member.midi in DrumNotation.DRUM_CYMBALS: member.written_notehead = "x"
 				if source.has("rhythm_head"):
 					member.merge(DraftWriter.RhythmHeads.notation(source.rhythm_head, head.y == 0, event.duration_beats), true)
 				if not member.tie_in and source.get("beam_break", false): event.beam_break = true
 				var fingers: Dictionary = source.get("fingers", {})
 				if fingers.has(member.midi) and not member.tie_in: member.left_hand_finger = fingers[member.midi]
 				var signs: Dictionary = source.get("accidentals", {})
-				if not signs.has(member.midi): continue
-				var spelling: Vector2i = signs[member.midi]
-				member.merge({"written_step": spelling.x, "written_alter": spelling.y, "written_accidental": not member.tie_in,
+				if not signs.has(member.midi) and not chord_signs.has(member.midi): continue
+				var spelling: Vector2i = signs.get(member.midi, chord_signs.get(member.midi))
+				member.merge({"written_step": spelling.x, "written_alter": spelling.y,
+					"written_accidental": signs.has(member.midi) and not member.tie_in,
 					"accidental_parentheses": not member.tie_in and member.midi in source.get("courtesy", [])})
 			if event.notes.size() < 2: continue
 			var head := int(event.notes[0].note_index)

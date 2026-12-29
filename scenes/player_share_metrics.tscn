@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player_share_metric.tscn" id="cell"]
+
+[node name="Metrics" type="HBoxContainer"]
+offset_right = 1200.0
+offset_bottom = 200.0
+theme_override_constants/separation = 0
+auto_translate_mode = 2
+
+[node name="First" parent="." instance=ExtResource("cell")]
+layout_mode = 2
+
+[node name="Second" parent="." instance=ExtResource("cell")]
+layout_mode = 2
+
+[node name="Value" parent="Second" index="0"]
+text = "154"
+
+[node name="Caption" parent="Second" index="1"]
+text = "player.share.plays"
+
+[node name="Third" parent="." instance=ExtResource("cell")]
+layout_mode = 2
+
+[node name="Value" parent="Third" index="0"]
+text = "268"
+
+[node name="Caption" parent="Third" index="1"]
+text = "最长连击"
+
+[node name="Fourth" parent="." instance=ExtResource("cell")]
+layout_mode = 2
+visible = false
+
+[node name="Value" parent="Fourth" index="0"]
+text = "98.6%"
+
+[node name="Caption" parent="Fourth" index="1"]
+text = "生涯最高评分"
+
+[editable path="Second"]
+[editable path="Third"]
+[editable path="Fourth"]

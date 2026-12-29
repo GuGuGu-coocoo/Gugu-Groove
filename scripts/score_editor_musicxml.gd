@@ -1,12 +1,7 @@
-extends RefCounted
+extends "res://scripts/musicxml_record_reader.gd"
 ## Applies localized note and tempo edits without re-serializing the score.
 
-const TrackRevision := preload("res://scripts/score_track_revision.gd")
-const MAX_SOURCE_BYTES := 16 * 1024 * 1024
-const MAX_ARCHIVE_BYTES := 64 * 1024 * 1024
-const MAX_ARCHIVE_ENTRIES := 256
-const CONTAINER_PATH := "META-INF/container.xml"
-const Revision := preload("res://scripts/score_editor_musicxml_revision.gd")
+const AudioTimeline := preload("res://scripts/score_audio_timeline.gd")
 const TempoReader := preload("res://scripts/score_editor_musicxml_tempo.gd")
 const SourceTuplets = preload("res://scripts/score_editor_musicxml_tuplets.gd")
 const Rhythm := preload("res://scripts/score_editor_musicxml_rhythm.gd")
@@ -29,7 +24,7 @@ const PITCH_ERROR := "editor.musicxml.pitch_error"
 const TEMPO_ERROR := "score_editor.midi_tempo_error"
 const RHYTHM_ERROR := "editor.musicxml.rhythm_error"
 const STEP_CLASSES := {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-const RELATED_NOTATIONS := ["tie", "tied", "glissando", "slide", "hammer-on", "pull-off", "bend", "harmonic", "grace"]
+const NOTE_LINKS := ["tie", "tied", "slur", "glissando", "slide", "hammer-on", "pull-off"]
 
 
 static func open_score(path: String) -> Dictionary:
@@ -77,6 +72,7 @@ static func open_score(path: String) -> Dictionary:
 	elif revision["found"]:
 		parsed["history_id"] = "score:" + Revision.digest(input)
 	parsed["_track_record_ledger"] = TrackRevision.open(revision.get("track_ledger", {}) if revision.get("current", -1) == parsed.notes.size() else {}, parsed.notes, parsed._revision_inserts, parsed._revision_deleted)
+	TrackRevision.begin(parsed)
 	parsed["dirty"] = false
 	return parsed
 
@@ -144,6 +140,7 @@ static func _set_spelled_pitch(document: Dictionary, written: Dictionary, note: 
 	var patches: Array[Dictionary] = []
 	_append_pitch_patches(patches, note, midi, true, spelling, print_accidental)
 	if patches.is_empty(): return {"ok": true, "index": index}
+	if shift: patches.append_array(MeasureClipboard.note_link_patches(written.parsed.notes, {index: shift}))
 	var xml := _patched_xml(written.xml, patches)
 	var parsed := _parse_score(xml)
 	if not parsed.get("ok", false) or parsed.notes.size() != document.notes.size(): return _failure(PITCH_ERROR)
@@ -191,6 +188,8 @@ static func set_tuplet(document: Dictionary, first: int, last: int, actual: int,
 	rhythm.scan()
 	var plan := SourceTuplets.plan(rhythm, written.parsed.notes, first, last, actual, normal)
 	if plan.is_empty(): return _failure(RHYTHM_ERROR)
+	if actual > normal:
+		plan.patches.append_array(MeasureClipboard.note_link_patches(written.parsed.notes, {last: 0}, true, true))
 	var xml := _patched_xml(written.xml, plan.patches)
 	var parsed := _parse_score(xml)
 	if not parsed.get("ok", false) or parsed.notes.size() != document.notes.size(): return _failure(RHYTHM_ERROR)
@@ -217,10 +216,27 @@ static func set_duration(document: Dictionary, note_index: int, beats: float) ->
 	var edited := rhythm.duration(written.parsed.notes[note_index]._start, beats)
 	if edited.is_empty(): return _failure(RHYTHM_ERROR)
 	if edited.patches.is_empty(): return {"ok": true, "index": note_index}
+	if beats < edited.old_beats:
+		edited.patches.append_array(MeasureClipboard.note_link_patches(written.parsed.notes, {note_index: 0}, true, true))
+	var selected := note_index
+	var promotion := Vector2i(-1, -1)
+	if edited.has("promote"):
+		var move: Dictionary = edited.promote
+		promotion = Vector2i(note_index, note_index) + move.relative
+		if promotion.x >= notes.size() or promotion.y < 0 or written.parsed.notes[promotion.x]._start != move.member.start \
+				or written.parsed.notes[promotion.y]._start != move.root.start: return _failure(RHYTHM_ERROR)
+		selected = promotion.y if note_index == promotion.x else note_index + 1
+		_promote_chord_head(written.xml, edited.patches, move)
 	var xml := _patched_xml(written.xml, edited.patches)
 	var parsed := _parse_score(xml)
-	if not parsed.get("ok", false) or parsed.notes.size() != notes.size() or not is_equal_approx(float(parsed.notes[note_index].beats), beats):
-		return _failure(RHYTHM_ERROR)
+	if not parsed.get("ok", false) or parsed.notes.size() != notes.size(): return _failure(RHYTHM_ERROR)
+	for i in notes.size():
+		var prior := i
+		if i == promotion.y: prior = promotion.x
+		elif i > promotion.y and i <= promotion.x: prior -= 1
+		var expected: float = beats if prior == note_index else notes[prior].beats
+		if parsed.notes[i].midi != notes[prior].midi or not is_equal_approx(parsed.notes[i].beats, expected):
+			return _failure(RHYTHM_ERROR)
 	var changes := _revision_changes(document)
 	var baseline: Dictionary = document["_revision_rhythms"]
 	if not document["_revision_inserts"].has(note_index):
@@ -228,8 +244,41 @@ static func set_duration(document: Dictionary, note_index: int, beats: float) ->
 		if is_equal_approx(original, beats): baseline.erase(note_index)
 		else: baseline[note_index] = original
 	document["_revision_bindings"] = _revision_bindings(document)
+	if promotion.x >= 0:
+		changes = _move_revision(changes, promotion.x, promotion.y)
+		for field in ["_revision_rhythms", "_revision_inserts", "_revision_bindings", "_revision_moves", "_revision_techniques"]:
+			document[field] = _move_revision(document[field], promotion.x, promotion.y)
 	_accept_working_xml(document, xml, parsed, changes)
-	return {"ok": true, "index": note_index}
+	return {"ok": true, "index": selected}
+
+
+## Move the whole head, including lyrics and fingering, before the original
+## root. Apply all staged edits in the original coordinates before relocating.
+static func _promote_chord_head(xml: PackedByteArray, patches: Array, move: Dictionary, departing := false) -> void:
+	var root: Dictionary = move.root
+	var member: Dictionary = move.member
+	var marker: Vector2i = member.chord_span
+	var local := [Rhythm._patch(marker.x, marker.y, "")]
+	if move.transfer_beams and not member.has("beam"):
+		var beams := ""
+		for mark: Dictionary in root.get("all_beams", []):
+			beams += xml.slice(mark.from, mark.to).get_string_from_utf8()
+			if not departing: patches.append(Rhythm._patch(mark.from, mark.to, ""))
+		if not beams.is_empty(): local.append(Rhythm._patch(member.beam_at, member.beam_at, beams))
+	for i in range(patches.size() - 1, -1, -1):
+		var patch: Dictionary = patches[i]
+		if patch.from >= member.start and patch.from < member.end and patch.to <= member.end:
+			local.append(patch)
+			patches.remove_at(i)
+	for patch: Dictionary in local:
+		patch.from -= member.start
+		patch.to -= member.start
+	var head := _patched_xml(xml.slice(member.start, member.end), local)
+	patches.append(Rhythm._patch(member.start, member.end, ""))
+	patches.append(Rhythm._patch(root.start, root.start, head.get_string_from_utf8()))
+	if not departing:
+		var at := _tag_end(xml, root.start)
+		patches.append(Rhythm._patch(at, at, "<%schord/>" % root.prefix))
 
 
 static func add_guitar_part(document: Dictionary, name: String, reference_id: String) -> Dictionary:
@@ -346,15 +395,11 @@ static func repeat_context(document: Dictionary) -> Dictionary:
 	return {"count": layout.parts[0].size(), "marks": layout.marks} if not layout.is_empty() else {}
 
 
-static func measure_settings(document: Dictionary, bar: int, part: String, backing: Dictionary) -> Dictionary:
+static func measure_settings(document: Dictionary, bar: int, part: String, _backing: Dictionary) -> Dictionary:
 	if not document.get("ok", false): return {}
 	var written := _working_xml(document)
 	if not written.ok: return {}
-	var context := MeasureHeaders.inspect(written.parsed.merged({"_xml": written.xml}), bar, part)
-	if not context.is_empty() and _fixed_backing(backing):
-		context.options.meter = false
-		context.options.bpm = false
-	return context
+	return MeasureHeaders.inspect(written.parsed.merged({"_xml": written.xml}), bar, part)
 
 
 static func set_measure_settings(document: Dictionary, bar: int, part: String, chosen: Dictionary, backing: Dictionary) -> Dictionary:
@@ -363,7 +408,6 @@ static func set_measure_settings(document: Dictionary, bar: int, part: String, c
 	var context := MeasureHeaders.inspect(written.parsed.merged({"_xml": written.xml}), bar, part)
 	if context.is_empty(): return _failure(RHYTHM_ERROR)
 	var timing := MeasureHeaders.timeline_changed(context, chosen)
-	if timing and _fixed_backing(backing): return _failure(RHYTHM_ERROR)
 	var patches: Variant = MeasureHeaders.patches(written.parsed.merged({"_xml": written.xml}), context, chosen)
 	if patches == null: return _failure(RHYTHM_ERROR)
 	if patches.is_empty(): return {"ok": true, "index": -1}
@@ -380,19 +424,15 @@ static func set_measure_settings(document: Dictionary, bar: int, part: String, c
 		var original_length := _playback_duration_seconds(backing)
 		var current_length := _preview_playback_duration(xml)
 		if current_length <= 0.0 or original_length <= 0.0: return _failure(RHYTHM_ERROR)
-		duration_changed = not is_equal_approx(current_length, original_length)
+		duration_changed = TrackRevision.compare_timeline(document, original_length, current_length)
+		AudioTimeline.stage(document, backing)
 	_accept_working_xml(document, xml, parsed, _revision_changes(document))
 	document["_repeat_duration_changed"] = duration_changed
 	return {"ok": true, "index": -1}
 
 
-static func _fixed_backing(backing: Dictionary) -> bool:
-	return backing.get("tracks", []).any(func(track: Dictionary) -> bool: return track.get("kind", "") == "audio_file")
-
-
 static func edit_measure(document: Dictionary, bar: int, insert: bool, original_backing: Dictionary) -> Dictionary:
 	var error := _failure("editor.notes.structure_unavailable")
-	if _fixed_backing(original_backing): return error
 	var written := _working_xml(document)
 	if not written.ok: return written
 	var plan := MeasureStructure.new(written.xml).plan(bar, insert, written.parsed._playback_tempos, written.parsed._tempo_fields)
@@ -433,7 +473,8 @@ static func edit_measure(document: Dictionary, bar: int, insert: bool, original_
 		document["_revision_" + field] = revisions[field]
 	document["_revision_deleted"] = revisions.deleted
 	_accept_working_xml(document, xml, parsed, revisions.pitches)
-	document["_repeat_duration_changed"] = not is_equal_approx(original_seconds, current_seconds)
+	document["_repeat_duration_changed"] = TrackRevision.compare_timeline(document, original_seconds, current_seconds)
+	AudioTimeline.stage(document, original_backing, bar, insert)
 	return {"ok": true, "index": -1}
 
 
@@ -506,7 +547,6 @@ static func _measure_edit_contains(patches: Array[Dictionary], at: int) -> bool:
 
 
 static func set_repeat_marks(document: Dictionary, marks: Dictionary, original_backing: Dictionary) -> Dictionary:
-	if _fixed_backing(original_backing): return _failure(RHYTHM_ERROR)
 	var written := _working_xml(document)
 	if not written.ok: return written
 	var normalized := {}
@@ -529,7 +569,8 @@ static func set_repeat_marks(document: Dictionary, marks: Dictionary, original_b
 	var original_length := _playback_duration_seconds(original_backing)
 	if current_length <= 0.0 or original_length <= 0.0: return _failure(RHYTHM_ERROR)
 	_accept_working_xml(document, bytes, changed, _revision_changes(document))
-	document["_repeat_duration_changed"] = not is_equal_approx(current_length, original_length)
+	document["_repeat_duration_changed"] = TrackRevision.compare_timeline(document, original_length, current_length)
+	AudioTimeline.stage(document, original_backing)
 	return {"ok": true, "index": -1}
 
 
@@ -804,26 +845,48 @@ static func set_notation_line(document: Dictionary, kind: String, first: int, la
 	return {"ok": true, "index": first if kind == "tie" else plan.last}
 
 
+## Work on a detached copy. A failed drop must keep both original endpoints.
+static func _detached_for_move(document: Dictionary, index: int) -> Dictionary:
+	var written := _working_xml(document)
+	if not written.ok: return written
+	var patches := MeasureClipboard.note_link_patches(written.parsed.notes, {index: 0}, true)
+	if patches.is_empty(): return written
+	var xml := _patched_xml(written.xml, patches)
+	var parsed := _parse_score(xml)
+	if not parsed.get("ok", false) or parsed.notes.size() != document.notes.size(): return _failure(READ_ERROR)
+	return {"ok": true, "xml": xml, "parsed": parsed}
+
+
+## Lifting a chord leader may reorder the remaining heads. Reindex the
+## ledger before removing the old leader so each prior change follows its tone.
+static func _lift_revisions(document: Dictionary, index: int, promotion: Dictionary) -> Dictionary:
+	var revisions := _revision_data(document)
+	var relative := int(promotion.get("relative", Vector2i.ZERO).x)
+	if relative > 1:
+		for field in ["pitches", "rhythms", "bindings", "inserts", "moves", "techniques"]:
+			revisions[field] = _move_revision(revisions[field], index + relative, index + 1)
+	return revisions
+
+
 static func remove_note(document: Dictionary, note_index: int) -> Dictionary:
 	if note_index not in range(document.get("notes", []).size()): return _failure(RHYTHM_ERROR)
-	var written := _working_xml(document)
+	var written := _detached_for_move(document, note_index)
 	if not written.ok: return written
 	var rhythm := Rhythm.new(written.xml)
 	rhythm.scan()
-	var patches := rhythm.removal(written.parsed.notes[note_index]._start)
-	if patches.is_empty(): return _failure(RHYTHM_ERROR)
+	var cut := rhythm.lift_head(written.parsed.notes[note_index]._start)
+	if cut.is_empty(): return _failure(RHYTHM_ERROR)
+	var patches: Array = [cut.source] + cut.neighbors
+	if cut.has("promote"): _promote_chord_head(written.xml, patches, cut.promote, true)
 	var xml := _patched_xml(written.xml, patches)
 	var parsed := _parse_score(xml)
 	if not parsed.get("ok", false) or parsed.notes.size() != document.notes.size() - 1:
 		return _failure(RHYTHM_ERROR)
-	if not document["_revision_inserts"].has(note_index): document["_revision_deleted"] += 1
-	var changes := _shift_revision(_revision_changes(document), note_index, true)
-	document["_revision_rhythms"] = _shift_revision(document["_revision_rhythms"], note_index, true)
-	document["_revision_inserts"] = _shift_revision(document["_revision_inserts"], note_index, true)
-	document["_revision_bindings"] = _shift_revision(_revision_bindings(document), note_index, true)
-	document["_revision_moves"] = _shift_revision(document["_revision_moves"], note_index, true)
-	document["_revision_techniques"] = _shift_revision(document["_revision_techniques"], note_index, true)
-	_accept_working_xml(document, xml, parsed, changes)
+	var revisions := _lift_revisions(document, note_index, cut.get("promote", {}))
+	if not revisions.inserts.has(note_index): document["_revision_deleted"] += 1
+	for field in ["rhythms", "bindings", "inserts", "moves", "techniques"]:
+		document["_revision_" + field] = _shift_revision(revisions[field], note_index, true)
+	_accept_working_xml(document, xml, parsed, _shift_revision(revisions.pitches, note_index, true))
 	return {"ok": true, "index": -1}
 
 
@@ -831,7 +894,7 @@ static func move_note(document: Dictionary, note_index: int, beat: float, soundi
 		spelling := Vector2i(-1, 0)) -> Dictionary:
 	if note_index not in range(document.get("notes", []).size()) or sounding_midi not in range(128):
 		return _failure(RHYTHM_ERROR)
-	var written := _working_xml(document)
+	var written := _detached_for_move(document, note_index)
 	if not written.ok: return written
 	var notes: Array = written.parsed.notes
 	var note: Dictionary = notes[note_index]
@@ -845,21 +908,40 @@ static func move_note(document: Dictionary, note_index: int, beat: float, soundi
 	if midi not in range(12, 128) or destination.prefix != note._prefix:
 		return _failure(RHYTHM_ERROR)
 	var fields: Dictionary = note["_elements"]
-	if fields.has("fret") and int(fields.fret.text) + midi - int(note.midi) not in range(37):
-		return _failure(PITCH_ERROR)
 	var changes: Array[Dictionary] = []
+	if fields.has("fret"):
+		var fret := int(fields.fret.text) + sounding_midi - (int(note.midi) + int(move.transpose))
+		var original_string := int(fields.string.text)
+		var occupied: Array = destination.get("occupied_strings", [])
+		var tuning: Dictionary = destination.tuning
+		if tuning != move.tuning:
+			var line := int(destination.string_count) - original_string + 1
+			fret = sounding_midi - int(tuning[line]) if tuning.has(line) else -1
+		if fret not in range(37) or original_string in occupied or original_string > destination.string_count:
+			var position := _free_position(sounding_midi, int(destination.string_count), tuning, occupied)
+			if position.x < 0: return _failure(PITCH_ERROR)
+			_replace_field(changes, fields.string, str(position.x))
+			fret = position.y
+			if note.get("_printed_marks", {}).has("circle_strings"):
+				var circle: Dictionary = note._printed_marks.circle_strings
+				var digit := _xml_circle_replacement(written.xml.slice(circle.from, circle.to), circle.value, position.x)
+				if digit.is_empty(): return _failure(PITCH_ERROR)
+				changes.append({"from": circle.from, "to": circle.to, "text": digit})
+		_replace_field(changes, fields.fret, str(fret))
 	if midi != int(note.midi) or (spelling.x >= 0 and not matches_staff_spelling(note, midi, spelling)):
 		var destination_note := note.merged({"_key_fifths": destination.key_fifths}, true)
-		_append_pitch_patches(changes, destination_note, midi, true, _explicit_staff_spelling(midi, spelling), false)
+		_append_pitch_patches(changes, destination_note, midi, false, _explicit_staff_spelling(midi, spelling), false)
 	changes.append({"from": move.duration_span.x, "to": move.duration_span.y, "text": str(destination.duration_units)})
-	changes.append_array(move.beam.local)
+	changes.append_array(move.local)
 	var start: int = source.from
 	for change: Dictionary in changes:
 		change.from -= start
 		change.to -= start
 	var fragment := _patched_xml(written.xml.slice(start, source.to), changes)
 	destination["text"] = destination.before + fragment.get_string_from_utf8() + destination.after
-	var xml := _patched_xml(written.xml, [source, destination] + destination.trailing + move.beam.neighbors)
+	var patches: Array = [source, destination] + destination.trailing + move.neighbors
+	if not move.promote.is_empty(): _promote_chord_head(written.xml, patches, move.promote, true)
+	var xml := _patched_xml(written.xml, patches)
 	var parsed := _parse_score(xml)
 	if not parsed.get("ok", false) or parsed.notes.size() != notes.size(): return _failure(RHYTHM_ERROR)
 	var index := 0
@@ -868,24 +950,32 @@ static func move_note(document: Dictionary, note_index: int, beat: float, soundi
 	var moved: Dictionary = parsed.notes[index]
 	if moved.part_id != note.part_id or int(moved.midi) != midi or not is_equal_approx(float(moved.beats), float(move.beats)):
 		return _failure(RHYTHM_ERROR)
-	var pitches := _revision_changes(document)
-	var moves: Dictionary = document["_revision_moves"]
-	if not document["_revision_inserts"].has(note_index):
+	var revisions := _lift_revisions(document, note_index, move.promote)
+	var pitches: Dictionary = revisions.pitches
+	var moves: Dictionary = revisions.moves
+	if not revisions.inserts.has(note_index):
 		var original_midi: int = pitches.get(note_index, note.midi)
 		if midi == original_midi: pitches.erase(note_index)
 		else: pitches[note_index] = original_midi
 		var original_beat: float = moves.get(note_index, move.old_beat)
 		if is_equal_approx(beat, original_beat): moves.erase(note_index)
 		else: moves[note_index] = original_beat
-	var bindings := _revision_bindings(document)
+	var bindings: Dictionary = revisions.bindings
 	if bindings.has(note_index) and bindings[note_index] == _binding(moved): bindings.erase(note_index)
-	document["_revision_bindings"] = _move_revision(bindings, note_index, index)
-	document["_revision_rhythms"] = _move_revision(document["_revision_rhythms"], note_index, index)
-	document["_revision_inserts"] = _move_revision(document["_revision_inserts"], note_index, index)
-	document["_revision_moves"] = _move_revision(moves, note_index, index)
-	document["_revision_techniques"] = _move_revision(document["_revision_techniques"], note_index, index)
+	for field in ["rhythms", "bindings", "inserts", "moves", "techniques"]:
+		document["_revision_" + field] = _move_revision(revisions[field], note_index, index)
 	_accept_working_xml(document, xml, parsed, _move_revision(pitches, note_index, index))
 	return {"ok": true, "index": index}
+
+
+static func _free_position(midi: int, count: int, tuning: Dictionary, occupied: Array) -> Vector2i:
+	for number in range(1, count + 1):
+		if number in occupied: continue
+		var string := count - number
+		var base: int = tuning.get(string + 1, -1)
+		if tuning.is_empty() and count == Rhythm.STANDARD_TUNING.size(): base = Rhythm.STANDARD_TUNING[string]
+		if base >= 0 and midi - base in range(37): return Vector2i(number, midi - base)
+	return Vector2i(-1, -1)
 
 
 static func set_fingering(document: Dictionary, note_index: int, string_index: int, fret: int,
@@ -908,6 +998,9 @@ static func set_fingering(document: Dictionary, note_index: int, string_index: i
 	if int(note.midi) != midi:
 		_append_pitch_patches(changes, note, midi, false, _explicit_staff_spelling(midi, spelling), false)
 	var fields: Dictionary = note["_elements"]
+	var moved_string: bool = fields.has("string") and int(fields.string.text) != musicxml_string
+	if moved_string or midi != int(note.midi):
+		changes.append_array(MeasureClipboard.note_link_patches(written.parsed.notes, {note_index: midi - int(note.midi)}, moved_string))
 	if fields.has("fret"):
 		_replace_field(changes, fields.fret, str(fret))
 		_replace_field(changes, fields.string, str(musicxml_string))
@@ -976,42 +1069,10 @@ static func read_history_id(path: String) -> String:
 	return str(read_record_identity(path).get("id", ""))
 
 
-static func read_record_identity(path: String) -> Dictionary:
-	var extension := path.get_extension().to_lower()
-	if extension == "mxl":
-		var absolute := ProjectSettings.globalize_path(path)
-		var bytes := _read_bytes(absolute)
-		if bytes.is_empty(): return {}
-		var xml := _read_archive_score(absolute, bytes)
-		return _identity_from_xml(xml, bytes)
-	if extension not in ["xml", "musicxml"]: return {}
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null: return {}
-	var length := file.get_length()
-	if length > MAX_SOURCE_BYTES or length <= Revision.SUFFIX.length(): return {}
-	file.seek(length - Revision.SUFFIX.length())
-	if file.get_buffer(Revision.SUFFIX.length()) != Revision.SUFFIX.to_ascii_buffer(): return {}
-	var offset := maxi(0, length - Revision.MAX_FOOTER_BYTES)
-	file.seek(offset)
-	if Revision.find_footer(file.get_buffer(length - offset)) < 0: return {}
-	file.seek(0)
-	var xml := file.get_buffer(length)
-	return _identity_from_xml(xml, xml)
-
-
-static func _identity_from_xml(xml: PackedByteArray, source: PackedByteArray) -> Dictionary:
-	var split := Revision.split(xml)
-	if not split["found"]: return {}
-	if split.has("id"): return TrackRevision.identity(split)
-	# A stale footer must not fall back to a prior fixed or bundled identity.
-	return {"id": "score:" + Revision.digest(source)}
-
-
 static func record_change(document: Dictionary) -> Dictionary:
 	var revision := _revision_data(document)
 	var total: int = document.get("_revision_total", 0)
-	var duration_changed := bool(document.get("_part_duration_changed", false)) or bool(document.get("_repeat_duration_changed", false)) \
-		or not is_equal_approx(float(document.get("bpm", 0.0)), float(document.get("_saved_bpm", 0.0)))
+	var duration_changed := TrackRevision.duration_changed(document, document.get("_part_duration_changed", false) or document.get("_repeat_duration_changed", false))
 	var changed := Revision.change_count(revision)
 	return {"changed": changed, "total": total, "duration_changed": duration_changed,
 		"will_inherit": not duration_changed and Revision.inherits(changed, total)}
@@ -1064,6 +1125,7 @@ static func write_audition_copy(document: Dictionary, path: String) -> Dictionar
 	var error := _write_bytes(destination, serialized.xml) if archive.is_empty() else _write_mxl(destination, archive, serialized.xml)
 	if error == OK:
 		serialized.parsed["path"] = destination
+		serialized.parsed["_xml"] = serialized.xml
 		return serialized.parsed
 	DirAccess.remove_absolute(destination)
 	return {}
@@ -1078,14 +1140,14 @@ static func save(document: Dictionary, history_id: String = "", confirm_new_reco
 	var change := record_change(document)
 	var total: int = change.total
 	var inherit: bool = change.will_inherit
-	if change.duration_changed and id.is_empty(): id = "score:" + Revision.digest(document["_input"])
+	if (change.duration_changed or document._track_record_ledger.has("audio_timeline")) and id.is_empty(): id = "score:" + Revision.digest(document["_input"])
 	if not id.is_empty():
 		if not Revision.valid_id(id): return _failure(READ_ERROR)
 		if not inherit and not confirm_new_record: return _failure("editor.musicxml.record_confirmation")
 	var path: String = document["path"]
 	var input: PackedByteArray = document["_input"]
 	if _read_bytes(path) != input: return _failure("editor.metadata.changed")
-	var serialized := _serialize_edits(document)
+	var serialized := _serialize_edits(document, true)
 	if not serialized.ok: return serialized
 	var xml: PackedByteArray = serialized.xml
 	var parsed: Dictionary = serialized.parsed
@@ -1095,10 +1157,7 @@ static func save(document: Dictionary, history_id: String = "", confirm_new_reco
 		var edited := {}
 		for field: String in ["pitches", "rhythms", "bindings", "moves", "techniques", "inserts"]: edited.merge(revision[field])
 		ledger = TrackRevision.for_save(document, edited, id, not inherit, change.duration_changed)
-		if not inherit:
-			id = "score:" + ("gugu-groove-revision\n" + id + "\n" + Revision.digest(xml)).sha256_text()
-			revision = _revision_data({})
-			total = parsed.notes.size()
+		id = TrackRevision.record_id(ledger, inherit, Revision.digest(xml))
 		contents = Revision.attach(xml, id, total, revision, ledger)
 		if contents.is_empty(): return _failure("editor.metadata.write_error")
 	var temporary := path + ".%d.tmp" % Time.get_ticks_usec()
@@ -1124,7 +1183,7 @@ static func save(document: Dictionary, history_id: String = "", confirm_new_reco
 	document["_input"] = written
 	document["_archive"] = written_archive
 	document["_original_parts"] = parsed.parts
-	for field: String in ["_track_source_hash", "_part_duration_changed", "_before_part_length", "_before_part_tempos"]: document.erase(field)
+	for field: String in ["_track_source_hash", "_part_duration_changed", "_before_part_length", "_before_part_tempos", "_duplicated_parts"]: document.erase(field)
 	document.erase("_harmony_index")
 	document.erase("_guitar_link_index")
 	document.erase("_beam_reader")
@@ -1154,8 +1213,8 @@ static func _archive_matches(original: Dictionary, written: Dictionary, xml: Pac
 	return true
 
 
-static func _serialize_edits(document: Dictionary) -> Dictionary:
-	var xml := _write_xml(document)
+static func _serialize_edits(document: Dictionary, for_save := false) -> Dictionary:
+	var xml := _write_xml(document, for_save)
 	var parsed := _parse_score(xml)
 	if not parsed.get("ok", false) or parsed["notes"].size() != document["notes"].size(): return _failure(PITCH_ERROR)
 	for index: int in document["_changes"]:
@@ -1182,7 +1241,6 @@ static func _parse_score(xml: PackedByteArray) -> Dictionary:
 	var names := {}
 	var listed_parts := PackedStringArray()
 	var part_order := PackedStringArray()
-	var multiple_staves := {}
 	var note: Dictionary = {}
 	var part_id := ""
 	var measure := ""
@@ -1190,6 +1248,7 @@ static func _parse_score(xml: PackedByteArray) -> Dictionary:
 	var onset_marks := {}
 	var next_position := {}
 	var printed_rests := {}
+	var octave_defaults: Array[Dictionary] = []
 	var divisions := 1.0
 	var fifths := 0
 	var saw_root := false
@@ -1243,13 +1302,12 @@ static func _parse_score(xml: PackedByteArray) -> Dictionary:
 				note["_position_notations"] = parser.get_node_offset()
 			var sound_end := _tag_end(xml, parser.get_node_offset()) if name == "sound" and parser.has_attribute("tempo") else -1
 			tempo.begin(name, parent, parser, sound_end)
-			if not note.is_empty() and ((name == "tie" and parent == "note") or (name in ["tied", "slur"] and parent == "notations")):
+			if not note.is_empty() and name in NOTE_LINKS and parent in ["note", "notations", "technical"]:
 				if not note.has("_line_marks"): note["_line_marks"] = []
 				var offset := parser.get_node_offset()
 				note._line_marks.append({"tag": name, "type": parser.get_named_attribute_value_safe("type"),
 					"number": int(parser.get_named_attribute_value("number")) if parser.has_attribute("number") else 1,
 					"from": offset, "to": _tag_end(xml, offset) if parser.is_empty() else -1})
-			if not note.is_empty() and name in RELATED_NOTATIONS: note["_unsafe"] = true
 			if not parser.is_empty():
 				stack.append({"name": name, "full_name": full_name, "start": parser.get_node_offset(), "text": "",
 					"id": parser.get_named_attribute_value_safe("id") if name == "score-part" else ""})
@@ -1267,6 +1325,20 @@ static func _parse_score(xml: PackedByteArray) -> Dictionary:
 			var text := str(element["text"]).strip_edges()
 			var tempo_body := _tag_end(xml, element["start"]) if name == "per-minute" and parent == "metronome" else -1
 			tempo.finish(name, parent, text, tempo_body, parser.get_node_offset())
+			# Some readers (including music21) require explicit diatonic steps for
+			# octave shifts. Zero is unambiguous only for a pure octave transposition.
+			if parent == "transpose":
+				match name:
+					"diatonic": stack.back()["diatonic"] = true
+					"chromatic":
+						if text.is_valid_int() and int(text) == 0:
+							stack.back()["zero_chromatic"] = element
+					"octave-change": stack.back()["octave"] = true
+			elif name == "transpose" and parent == "attributes" and element.has("octave") \
+					and element.has("zero_chromatic") and not element.has("diatonic"):
+				var chromatic: Dictionary = element.zero_chromatic
+				var tag := str(chromatic.full_name).trim_suffix("chromatic") + "diatonic"
+				octave_defaults.append({"from": chromatic.start, "to": chromatic.start, "text": "<%s>0</%s>" % [tag, tag]})
 			if name == "direction" and parent == "measure":
 				var direction := GuitarMarks.read_direction(xml, element.start, _tag_end(xml, parser.get_node_offset()))
 				match direction.get("field", ""):
@@ -1277,8 +1349,6 @@ static func _parse_score(xml: PackedByteArray) -> Dictionary:
 			if name == "fifths" and parent == "key" and text.is_valid_int(): fifths = clampi(int(text), -7, 7)
 			if name == "divisions" and parent == "attributes" and text.is_valid_float() and float(text) > 0.0:
 				divisions = float(text)
-			if (name == "staves" or (name == "staff" and parent == "note")) and not part_id.is_empty() and int(text) > 1:
-				multiple_staves[part_id] = true
 			if not note.is_empty():
 				if name == "note" and parent == "measure":
 					if onset_marks.is_empty() or not note.get("_chord", false):
@@ -1300,7 +1370,9 @@ static func _parse_score(xml: PackedByteArray) -> Dictionary:
 				elif name == "duration" and parent == "note" and text.is_valid_float():
 					note["beats"] = float(text) / divisions
 					note["_after_duration"] = _tag_end(xml, parser.get_node_offset())
-				elif name in ["tie", "tied", "slur"] and note.has("_line_marks") and note._line_marks[-1].from == element.start:
+				elif parent == "note" and name in ["staff", "voice"]:
+					note["_" + name] = text
+				elif name in NOTE_LINKS and note.has("_line_marks") and note._line_marks[-1].from == element.start:
 					note._line_marks[-1].to = _tag_end(xml, parser.get_node_offset())
 				elif name == "notations" and parent == "note":
 					note["_notation_end"] = parser.get_node_offset()
@@ -1318,11 +1390,11 @@ static func _parse_score(xml: PackedByteArray) -> Dictionary:
 	if not saw_root or not stack.is_empty() or result != ERR_FILE_EOF: return _failure(READ_ERROR)
 	for row: Dictionary in notes:
 		row["part_name"] = names.get(row["part_id"], row["part_id"])
-		if multiple_staves.has(row["part_id"]): row["editable"] = false
 	# The importer assigns track numbers from part-list. The XML bodies can be in another order.
 	if listed_parts.size() == part_order.size() and Array(listed_parts).all(func(id: String) -> bool: return part_order.has(id)):
 		part_order = listed_parts
 	var parsed := {"ok": true, "notes": notes, "parts": part_order, "part_names": names, "_print_rests": printed_rests}
+	parsed["_octave_defaults"] = octave_defaults
 	parsed.merge(tempo.data(not notes.is_empty()))
 	return parsed
 
@@ -1369,12 +1441,16 @@ static func _finish_note(note: Dictionary, notes: Array[Dictionary]) -> void:
 	notes.append(note)
 
 
-static func _write_xml(document: Dictionary) -> PackedByteArray:
+static func _write_xml(document: Dictionary, for_save := false) -> PackedByteArray:
 	var replacements: Array[Dictionary] = []
 	replacements.assign(document["_tempo_edits"])
+	if for_save: replacements.append_array(document.get("_octave_defaults", []))
+	var offsets := {}
 	for index: int in document["_changes"]:
 		var note: Dictionary = document["notes"][index]
 		_append_pitch_patches(replacements, note, note.midi, true)
+		if note.has("_line_marks"): offsets[index] = int(note.midi) - int(note._original_midi)
+	replacements.append_array(MeasureClipboard.note_link_patches(document.notes, offsets))
 	return _patched_xml(document["_xml"], replacements)
 
 
@@ -1438,10 +1514,6 @@ static func _pitch_name(pitch: Dictionary) -> String:
 	return str(pitch["step"]) + ("♯" if alter > 0 else "♭").repeat(absi(alter)) + str(pitch["octave"])
 
 
-static func _local_name(name: String) -> String:
-	return name.get_slice(":", name.get_slice_count(":") - 1)
-
-
 static func _tag_end(xml: PackedByteArray, start: int) -> int:
 	var quote := 0
 	for index in range(start + 1, xml.size()):
@@ -1456,12 +1528,6 @@ static func _tag_end(xml: PackedByteArray, start: int) -> int:
 static func _has_internal_subset(xml: PackedByteArray, start: int) -> bool:
 	var end := _tag_end(xml, start)
 	return end == -1 or xml.slice(start, end).has(91)
-
-
-static func _read_bytes(path: String) -> PackedByteArray:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null or file.get_length() > MAX_SOURCE_BYTES: return PackedByteArray()
-	return file.get_buffer(file.get_length())
 
 
 static func _write_bytes(path: String, bytes: PackedByteArray) -> Error:
@@ -1492,66 +1558,6 @@ static func _read_mxl(path: String, input: PackedByteArray) -> Dictionary:
 	var root := _mxl_root(files[CONTAINER_PATH])
 	if root.is_empty() or not files.has(root) or root == CONTAINER_PATH or root.ends_with("/"): return {}
 	return {"root": root, "paths": paths, "files": files, "zip": input}
-
-
-static func _read_archive_score(path: String, input: PackedByteArray) -> PackedByteArray:
-	# History lookup only needs the main XML member, not backing or extras.
-	var sizes := _zip_sizes(input)
-	if not sizes.has(CONTAINER_PATH): return PackedByteArray()
-	var reader := ZIPReader.new()
-	if reader.open(path) != OK: return PackedByteArray()
-	var container := reader.read_file(CONTAINER_PATH, true)
-	if container.size() != sizes[CONTAINER_PATH]: return PackedByteArray()
-	var root := _mxl_root(container)
-	if root.is_empty() or not sizes.has(root) or root == CONTAINER_PATH: return PackedByteArray()
-	var contents := reader.read_file(root, true)
-	return contents if contents.size() == sizes[root] else PackedByteArray()
-
-
-static func _zip_sizes(input: PackedByteArray) -> Dictionary:
-	# Inspect sizes before ZIPReader allocates uncompressed entries.
-	var end := _zip_end_offset(input)
-	if end < 0 or input.decode_u32(end + 4) != 0: return {}
-	var total := input.decode_u16(end + 10)
-	var size := input.decode_u32(end + 12)
-	var cursor := input.decode_u32(end + 16)
-	if total != input.decode_u16(end + 8) or total > MAX_ARCHIVE_ENTRIES or cursor + size != end: return {}
-	var length_sum := 0
-	var sizes := {}
-	for _index in range(total):
-		if cursor + 46 > end or input.decode_u32(cursor) != 0x02014b50: return {}
-		var flags := input.decode_u16(cursor + 8)
-		var method := input.decode_u16(cursor + 10)
-		var length := input.decode_u32(cursor + 24)
-		var name_size := input.decode_u16(cursor + 28)
-		var next := cursor + 46 + name_size + input.decode_u16(cursor + 30) + input.decode_u16(cursor + 32)
-		length_sum += length
-		if flags & 1 or method not in [0, 8] or next > end or length_sum > MAX_ARCHIVE_BYTES: return {}
-		var name := input.slice(cursor + 46, cursor + 46 + name_size).get_string_from_utf8()
-		if not _safe_archive_path(name) or sizes.has(name): return {}
-		sizes[name] = length
-		cursor = next
-	return sizes if cursor == end else {}
-
-
-static func _zip_end_offset(input: PackedByteArray) -> int:
-	for offset in range(input.size() - 22, maxi(0, input.size() - 65557) - 1, -1):
-		if input.decode_u32(offset) == 0x06054b50 and offset + 22 + input.decode_u16(offset + 20) == input.size(): return offset
-	return -1
-
-
-static func _safe_archive_path(path: String) -> bool:
-	if path.is_empty() or path.begins_with("/") or "\\" in path or ":" in path: return false
-	return not ".." in path.split("/")
-
-
-static func _mxl_root(container: PackedByteArray) -> String:
-	var parser := XMLParser.new()
-	if parser.open_buffer(container) != OK: return ""
-	while parser.read() == OK:
-		if parser.get_node_type() == XMLParser.NODE_ELEMENT and _local_name(parser.get_node_name()) == "rootfile":
-			return parser.get_named_attribute_value_safe("full-path")
-	return ""
 
 
 static func _write_mxl(path: String, archive: Dictionary, xml: PackedByteArray) -> Error:

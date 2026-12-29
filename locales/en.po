@@ -112,8 +112,8 @@ msgstr "Reset"
 msgid "全选联动"
 msgstr "Link all"
 
-msgid "恢复全部音轨默认音量 50%，保留音轨开关"
-msgstr "Reset all track volumes to 50%, keep track switches unchanged"
+msgid "恢复全部音轨默认音量 0 dB，保留音轨开关"
+msgstr "Reset all tracks to 0 dB without changing which tracks are on"
 
 msgid "勾选全部音轨的联动，不改音量和开关"
 msgstr "Link all tracks without changing volume or switches"
@@ -127,8 +127,8 @@ msgstr "Unlink all tracks without changing volume or switches"
 msgid "选中全部音轨，音量保持不变"
 msgstr "Enable all tracks; volumes stay unchanged"
 
-msgid "恢复音量为 50%，保留音轨开关"
-msgstr "Reset volume to 50% and keep track switches unchanged"
+msgid "恢复音量为 0 dB，保留音轨开关"
+msgstr "Reset to 0 dB without changing which tracks are on"
 
 msgid "试听此音轨"
 msgstr "Preview this track"
@@ -139,8 +139,8 @@ msgstr "Stop preview"
 msgid "联动"
 msgstr "Link"
 
-msgid "选中的音轨按相同比例调节；0% 音轨保持为 0%"
-msgstr "Adjust linked tracks by the same ratio; tracks at 0% stay at 0%"
+msgid "拖动时联动音轨同步增减，−∞ dB 的音轨保持不变。重置时所有联动音轨都恢复到 0 dB。"
+msgstr "Drag to adjust linked tracks together. Tracks at −∞ dB stay silent. Reset returns all linked tracks to 0 dB."
 
 #. Short vertical tab in the Audio Lab for looking up guitar chord fingerings alongside live input recognition.
 msgid "audio_lab.chords"
@@ -882,11 +882,11 @@ msgstr "Auto noise floor (stay quiet for 2 s)"
 msgid "节拍器音量"
 msgstr "Metronome volume"
 
-msgid "菜单提示音量"
-msgstr "Menu cue volume"
+msgid "菜单提示音"
+msgstr "Menu sounds"
 
-msgid "节拍器声音"
-msgstr "Metronome sound"
+msgid "演奏中播放节拍器"
+msgstr "Play metronome during songs"
 
 msgid "本音偏差 %+.1f ms"
 msgstr "Note offset %+.1f ms"
@@ -1064,6 +1064,12 @@ msgstr "The guitar input device could not be read; capture stopped. Reopen the g
 
 msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
 msgstr "Continuity of the guitar input samples or timing could not be verified; capture stopped. Reopen the game."
+
+msgid "识别噪声门"
+msgstr "Recognition noise gate"
+
+msgid "固定门限"
+msgstr "Fixed threshold"
 
 msgid "音频缓冲"
 msgstr "Buffer size"
@@ -2698,6 +2704,9 @@ msgstr "Note by note waits until you play the target."
 msgid "practice.play_second_string"
 msgstr "Play the open second string to switch practice modes."
 
+msgid "calibration.monitor_muted"
+msgstr "Guitar sound is muted during latency calibration."
+
 msgid "calibration.wait_mode_hint"
 msgstr "Choose Normal Play to measure latency."
 
@@ -3418,6 +3427,18 @@ msgstr "Audio"
 msgid "音频设备"
 msgstr "Audio devices"
 
+msgid "曲目伴奏"
+msgstr "Song backing"
+
+msgid "自动平衡不同歌曲的伴奏响度"
+msgstr "Match backing volume across songs"
+
+msgid "拖动调节音量，按住 Shift 微调，双击恢复 0 dB"
+msgstr "Drag to adjust volume. Hold Shift for fine control. Double-click to reset to 0 dB."
+
+msgid "点击输入增益（dB）"
+msgstr "Click to enter gain (dB)"
+
 msgid "总音量"
 msgstr "Master volume"
 
@@ -3648,6 +3669,60 @@ msgstr "The other save could not be preserved. The original file was not replace
 msgid "另一游戏正在保存该玩家，请稍后重试。"
 msgstr "Another game instance is saving this player. Please try again shortly."
 
+msgid "action.pause"
+msgstr "Pause"
+
+msgid "player.share.career"
+msgstr "Share career"
+
+msgid "player.share.song"
+msgstr "Share song stats"
+
+msgid "player.share.record"
+msgstr "Share performance"
+
+msgid "player.share.save"
+msgstr "Save image"
+
+msgid "player.share.render_error"
+msgstr "Couldn’t create the image. Close the preview and try again."
+
+msgid "player.share.save_error"
+msgstr "Couldn’t save the image. Try a different location."
+
+msgid "player.share.saved"
+msgstr "Image saved."
+
+msgid "player.share.songs"
+msgstr "Songs played"
+
+msgid "player.share.plays"
+msgstr "Full performances"
+
+msgid "player.share.latest"
+msgstr "Latest performance"
+
+msgid "player.share.best_run"
+msgstr "Best performance"
+
+msgid "player.share.best"
+msgstr "Best rating"
+
+msgid "player.share.accuracy"
+msgstr "Accuracy"
+
+msgid "player.share.points"
+msgstr "Score"
+
+msgid "player.share.track"
+msgstr "Track  ·  {name}"
+
+msgid "player.share.notes"
+msgstr "Notes in track"
+
+msgid "player.share.time"
+msgstr "Playing time"
+
 msgid "player.save_conflict.title"
 msgstr "Confirm save"
 
@@ -3842,6 +3917,39 @@ msgstr "A file with this name already exists. Rename the file you want to import
 msgid "library.copy_failed"
 msgstr "Could not copy the file. Check that you can write to the destination folder."
 
+msgid "library.rename_collection"
+msgstr "Rename collection"
+
+msgid "library.rename_song"
+msgstr "Rename song"
+
+msgid "library.move_first"
+msgstr "Move to top"
+
+msgid "library.move_last"
+msgstr "Move to bottom"
+
+msgid "library.delete_song"
+msgstr "Delete song"
+
+msgid "library.delete_song_question"
+msgstr "Are you sure you want to delete this song?"
+
+msgid "library.delete_song_folder"
+msgstr "The song will be removed from your library. Its local folder and all files inside will be moved to the trash."
+
+msgid "library.delete_song_file"
+msgstr "The song will be removed from your library. Only the local score file will be moved to the trash. All other files and folders will be kept."
+
+msgid "library.delete_song_failed"
+msgstr "Could not move the song to the trash. Check that the files are not in use and that you have permission to delete them."
+
+msgid "library.delete_song_unsafe"
+msgstr "Could not identify which files belong to this song. To protect other files, nothing was deleted."
+
+msgid "library.delete_song_order_failed"
+msgstr "The song was deleted, but the library order could not be updated."
+
 msgid "library.add_scores"
 msgstr "Add scores"
 
@@ -3852,7 +3960,7 @@ msgid "library.import_hint"
 msgstr "Select Add scores or drop MIDI, Guitar Pro or MusicXML files here."
 
 msgid "exercise.open_strings.description"
-msgstr "Play four beats on each open string, from the first to the sixth. Listen to the pitches as you change strings."
+msgstr "Recognize the open strings by ear. From string 1 to 6 they are E, B, G, D, A, E. The two E strings are two octaves apart. Strings 2 and 3 are four semitones apart, one fewer than the other adjacent pairs.\n\nPick four times per string from the first to the sixth. Sing the next pitch before you change strings and check it as you play."
 
 msgid "exercise.chromatic.description"
 msgstr "Play four adjacent frets per string. Move up one position at a time and reverse the string order in each position. At frets 12–15, retrace your route."
@@ -4148,6 +4256,9 @@ msgstr "Enter a valid title, tempo and notes."
 msgid "score_editor.draft_write_failed"
 msgstr "Could not save the new score."
 
+msgid "score_editor.midi_channel_stop"
+msgstr "A MIDI channel stop would cut this note short. Shorten the note or move it past the stop."
+
 msgid "score_editor.midi_pitch_overlap"
 msgstr "The pitch overlaps another sounding note on the same MIDI channel."
 
@@ -4324,6 +4435,13 @@ msgstr "Rename track"
 
 msgid "editor.track.delete"
 msgstr "Delete track"
+
+msgid "editor.track.duplicate"
+msgstr "Duplicate Track"
+
+#. Default name for a copied score track. {"name"} is the original track name.
+msgid "editor.track.copy_name"
+msgstr "{name} Copy"
 
 msgid "editor.track.confirm_delete"
 msgstr "Delete “{name}” and its notes?"
@@ -4704,7 +4822,7 @@ msgid "editor.rhythm.copy_part"
 msgstr "Use rhythm and voicings from {name}"
 
 msgid "editor.rhythm.repeat"
-msgstr "Repeat chord on next beat"
+msgstr "Insert chord after"
 
 msgid "editor.rhythm.musicxml"
 msgstr "Save as MusicXML to keep chord rhythm noteheads."
@@ -4840,6 +4958,15 @@ msgstr "Insert Blank Measure Before"
 
 msgid "editor.measure.delete"
 msgstr "Delete Current Measure"
+
+msgid "editor.measure.insert_each %d"
+msgstr "Insert a blank before each selected measure (%d)"
+
+msgid "editor.measure.delete_selected %d"
+msgstr "Delete %d selected measures"
+
+msgid "editor.measure.selection_hint %s"
+msgstr "Hold %s and click measures to toggle them. Shift-click to extend the selection. Right-click for actions."
 
 msgid "editor.measure.settings"
 msgstr "Measure Settings"
@@ -5023,3 +5150,174 @@ msgstr "Feedback harmonic"
 
 msgid "editor.technique.legato_slide"
 msgstr "Legato slide"
+
+msgid "editor.chord.label_only"
+msgstr "Label only"
+
+msgid "editor.chord.blank_label"
+msgstr "Write only the symbol on a rest of the current duration. No notes will sound."
+
+msgid "editor.chord.append_help"
+msgstr "Insert the chord after the selected event using the current duration. Later notes move along."
+
+msgid "editor.chord.label_help"
+msgstr "Change just the chord symbol. Keep the notes and fingering on this beat."
+
+msgid "editor.chord.apply_help"
+msgstr "Write the chosen voicing. If a note is selected, replace the notes on its beat."
+
+msgid "editor.chord.voicings"
+msgstr "Choose a voicing"
+
+msgid "editor.chord.standard_only"
+msgstr "The voicing library uses standard tuning. Enter frets manually for other tunings."
+
+msgid "editor.chord.no_shape"
+msgstr "No matching voicing. Enter frets manually."
+
+msgid "editor.chord.hear"
+msgstr "Play chord"
+
+msgid "editor.chord.diagram_help"
+msgstr "Click a fret to select it, or click again to mute. Click above the string to switch between open and muted."
+
+msgid "editor.chord.stack_hint"
+msgstr "Shift + A–G adds a chord tone above the current note."
+
+msgid "editor.chord.stack_first"
+msgstr "Enter a note first, then press Shift + A–G to add a chord tone."
+
+msgid "editor.audition.loop_selection"
+msgstr "Loop selection"
+
+msgid "editor.audition.phrase"
+msgstr "Phrase loop"
+
+msgid "editor.audition.loop_help"
+msgstr "Drag across notes to loop just that phrase. Select one note to loop its measure."
+
+msgid "editor.audition.clear_loop"
+msgstr "Turn off loop"
+
+msgid "editor.audition.drag_loop"
+msgstr "Drag either purple triangle to adjust the loop. Release to apply."
+
+msgid "editor.audition.restore_mix"
+msgstr "End solo and restore the previous mix"
+
+msgid "editor.selection.repeat"
+msgstr "Repeat selection after itself"
+
+msgid "editor.selection.all"
+msgstr "Select all in voice"
+
+msgid "editor.selection.track"
+msgstr "Select all in track"
+
+msgid "editor.selection.remove"
+msgstr "Delete selection"
+
+msgid "editor.notes.score_limit"
+msgstr "Repeating or pasting would exceed the score’s note limit."
+
+msgid "editor.commands.search"
+msgstr "Find a command…"
+
+msgid "editor.commands.placeholder"
+msgstr "Search tools or shortcuts"
+
+msgid "editor.commands.empty"
+msgstr "No matching commands"
+
+msgid "editor.selection.up"
+msgstr "Raise by a semitone"
+
+msgid "editor.selection.down"
+msgstr "Lower by a semitone"
+
+msgid "editor.selection.octave_up"
+msgstr "Raise by an octave"
+
+msgid "editor.selection.octave_down"
+msgstr "Lower by an octave"
+
+msgid "editor.tools.scroll_left"
+msgstr "Show more tools to the left"
+
+msgid "editor.tools.scroll_right"
+msgstr "Show more tools to the right"
+
+msgid "editor.audition.pitch"
+msgstr "Hear selected note"
+
+msgid "editor.audition.chord"
+msgstr "Hear chord at this beat"
+
+msgid "五线谱颜色"
+msgstr "Staff colors"
+
+msgid "谱线"
+msgstr "Lines"
+
+msgid "文字与记号"
+msgstr "Text and symbols"
+
+msgid "vault.entry"
+msgstr "Game (Beta)\nEcho Vault"
+
+msgid "vault.title"
+msgstr "Echo Vault"
+
+msgid "vault.flask"
+msgstr "Flask"
+
+msgid "vault.quiet"
+msgstr "Measuring noise · Keep quiet for 2 s"
+
+msgid "vault.keys"
+msgstr "No guitar input"
+
+msgid "vault.pause"
+msgstr "Paused"
+
+msgid "vault.won"
+msgstr "Vault cleared"
+
+msgid "vault.lost"
+msgstr "Defeated"
+
+msgid "performance.input_name"
+msgstr "Show notes and chords"
+
+msgid "performance.spectrum"
+msgstr "Show live spectrum"
+
+msgid "performance.position"
+msgstr "Spectrum position"
+
+msgid "performance.position.bottom"
+msgstr "Bottom"
+
+msgid "performance.position.center"
+msgstr "Center"
+
+msgid "performance.position.top"
+msgstr "Top"
+
+msgid "performance.style"
+msgstr "Spectrum style"
+
+msgid "performance.style.bars"
+msgstr "Bars"
+
+msgid "performance.style.waveform"
+msgstr "Spectrum line"
+
+msgid "performance.style.analyzer"
+msgstr "Filled spectrum"
+
+msgid "performance.opacity"
+msgstr "Spectrum opacity"
+
+msgid "performance.height"
+msgstr "Max spectrum height"

@@ -104,7 +104,8 @@ func _record(id: String, status: String, summary: Dictionary, reason: String) ->
 	var record := attempt.duplicate(true)
 	record.merge(summary.duplicate(true), true)
 	# Start context owns identity, while the mode and BPM can change during play.
-	for key in ["session_id", "player_id", "kind", "song_id", "title", "started_at", "bpm_start", "track_id", "track_name", "track_song_id"]:
+	for key in ["session_id", "player_id", "kind", "song_id", "title", "song_author", "started_at", "bpm_start",
+			"track_id", "track_name", "track_song_id", "track_note_count", "track_number", "track_channel"]:
 		if attempt.has(key): record[key] = attempt[key]
 	record["tempo_changes"] = attempt["tempo_changes"].duplicate(true)
 	record.merge({"id": id, "status": status, "reason": reason, "ended_at": Time.get_datetime_string_from_system()}, true)

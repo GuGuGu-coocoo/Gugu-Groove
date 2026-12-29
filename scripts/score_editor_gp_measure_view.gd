@@ -39,7 +39,7 @@ const DRAWINGS := ["system drawing", "annotation", "positioned mark"]
 
 static func rebase(bytes: PackedByteArray, count: int, bar: int, insert: bool) -> Dictionary:
 	var view: Variant = _message(bytes, {2: 2, 3: 2, 4: 2, 5: 2})
-	if view == null or count < 1 or bar <= 0 or bar >= count: return {}
+	if view == null or count < 1 or bar < 0 or bar >= count: return {}
 	var geometry: Variant = _geometry_plan(view, bar, insert)
 	if geometry == null: return {}
 	var layouts := 0
@@ -49,9 +49,6 @@ static func rebase(bytes: PackedByteArray, count: int, bar: int, insert: bool) -
 	for field: Dictionary in view:
 		var payload: Variant
 		match int(field.number):
-			2:
-				output.append_array(field.bytes)
-				continue
 			3:
 				if insert and layouts == bar:
 					var blank := _number_field(1, bar) + _number_field(2, bar + 1)
@@ -68,6 +65,9 @@ static func rebase(bytes: PackedByteArray, count: int, bar: int, insert: bool) -
 			5:
 				payload = _staff(field.payload, count, bar, insert)
 				staff_count += 1
+			_:
+				output.append_array(field.bytes)
+				continue
 		if payload == null: return {}
 		if payload.is_empty(): continue
 		output.append_array(_replace(field, payload))
@@ -115,9 +115,6 @@ static func _system(bytes: PackedByteArray, expected_start: int, count: int, bar
 				if staff == null: return {}
 				output.append_array(_replace(field, staff.bytes))
 				staves += 1
-			15, 16:
-				if not field.payload.is_empty(): return {}
-				output.append_array(field.bytes)
 			_:
 				output.append_array(field.bytes)
 	if anchors != 1 or staves == 0: return {}
@@ -146,7 +143,7 @@ static func _staff(bytes: PackedByteArray, count: int, bar: int, insert: bool) -
 	var ordinal := 0
 	var output := PackedByteArray()
 	for field: Dictionary in fields:
-		if field.number == 1:
+		if field.number != 2:
 			output.append_array(field.bytes)
 			continue
 		var source := _staff_bar_address(field.payload)
@@ -191,11 +188,14 @@ static func _rewrite(bytes: PackedByteArray, kind: String, count: int, bar: int,
 		var type := Wire._unique(fields, 1)
 		if type.is_empty(): return null
 		var name: String = type.payload.get_string_from_utf8()
-		if not name.begins_with(DRAWING_PREFIX) or name.trim_prefix(DRAWING_PREFIX) not in DRAWING_TYPES: return null
+		# A drawing's GPIF address belongs to the containing record. A new
+		# drawing type can follow that address without decoding its shape.
+		if not name.begins_with(DRAWING_PREFIX) or name.trim_prefix(DRAWING_PREFIX) not in DRAWING_TYPES:
+			return {"bytes": bytes}
 	if kind == "point" and not geometry.is_empty(): return _move_point(fields, geometry)
 	var output := PackedByteArray()
 	for field: Dictionary in fields:
-		var target: Variant = schema[int(field.number)]
+		var target: Variant = schema.get(int(field.number), -1)
 		if target is int:
 			output.append_array(field.bytes)
 			continue
@@ -292,7 +292,10 @@ static func _message(bytes: PackedByteArray, schema: Dictionary) -> Variant:
 	var fields: Variant = Wire._fields(bytes)
 	if fields == null: return null
 	for field: Dictionary in fields:
-		var expected: Variant = schema.get(int(field.number), -1)
+		# Protobuf extensions travel with their owner. Only interpret fields
+		# whose role is known, and verify their wire type before decoding.
+		if not schema.has(int(field.number)): continue
+		var expected: Variant = schema[int(field.number)]
 		if int(field.wire) != (expected if expected is int else 2): return null
 	return fields
 

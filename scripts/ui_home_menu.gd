@@ -14,6 +14,7 @@ const Rehearsal = preload("res://scripts/ui_rehearsal_home.gd")
 			for child in get_children():
 				if child is Label: child.self_modulate = Color.WHITE
 		style_id = value
+		_rehearsal.pressed_slot = -1
 		if style_id == "external":
 			$Title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			for button in _buttons():
@@ -291,6 +292,9 @@ func _align_caption(button: Button) -> void:
 		var inset: float = library.ticket_button_geometry(button.size, library.ticket_badge_diameter(button.size)).text_start
 		base.set_content_margin(SIDE_LEFT, inset)
 		base.set_content_margin(SIDE_RIGHT, inset)
+	elif style_id == "staff":
+		var badge := button.get_node("StringBadge") as Control
+		base.set_content_margin(SIDE_LEFT, badge.get_rect().end.x + 22.0 * reference_scale())
 	elif style_id == "vinyl":
 		var geometry := _vinyl_geometry(_buttons())
 		var badge := button.get_node("StringBadge") as Control
@@ -406,10 +410,10 @@ func _apply_arc_layout() -> void:
 				var y: float = VINYL_REFERENCE_ROWS[i] * layout_scale - global_position.y
 				var dy := y - badge_center.y
 				var badge_x := badge_center.x + sqrt(maxf(0.0, badge_radius * badge_radius - dy * dy))
-				button.position = Vector2(badge_x - 36.0 * layout_scale, y - button.size.y * 0.5)
+				var badge := button.get_node("StringBadge") as Control
+				button.position = Vector2(badge_x - badge.get_rect().get_center().x, y - button.size.y * 0.5)
 				var circle: Vector2 = geometry.outer_center
 				var right: float = circle.x + sqrt(maxf(0, pow(float(geometry.outer_radius), 2) - pow(y - circle.y, 2)))
-				var badge := button.get_node("StringBadge") as Control
 				var available: float = right - button.position.x - badge.position.x - badge.size.x - 24.0 * layout_scale
 				var font := button.get_theme_font("font")
 				var font_size := maxi(1, floori(20.0 * layout_scale))
@@ -484,6 +488,16 @@ func _draw() -> void:
 
 func uses_rehearsal_layout() -> bool:
 	return style_id in Rehearsal.STYLES
+
+
+func set_home_press(button: Button, motion: Transform2D) -> void:
+	if not uses_rehearsal_layout(): return
+	# The plates use the reference frame, while the captions use button-local units.
+	_rehearsal.pressed_slot = int(button.get_meta("menu_string")) - 1 if motion != Transform2D.IDENTITY else -1
+	var frame := Transform2D(0.0, Vector2.ONE * reference_scale(), 0.0,
+		Rehearsal.reference_origin(get_viewport_rect().size) - global_position - button.position)
+	_rehearsal.plate_motion = frame.affine_inverse() * motion * frame
+	queue_redraw()
 
 
 func set_rehearsal_typography(scale_factor: float, default_font: bool) -> void:

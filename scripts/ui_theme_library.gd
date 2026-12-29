@@ -16,6 +16,16 @@ const STYLE_CAPTIONS := {
 }
 const BADGE_NOTCH_RATIO := 1.4
 const PANEL_FILL_OPACITY := 0.76
+# TAB, the staff and the settings example use the same colors in every theme.
+const STRING_COLORS := [
+	Color("f18b9c"), Color("e4ca77"), Color("88b9f0"), Color("efb681"),
+	Color("75d4b7"), Color("bba4ef"), Color("77d9e5"), Color("e7a6d6"),
+]
+
+
+static func string_color(index: int) -> Color:
+	return STRING_COLORS[clampi(index, 0, STRING_COLORS.size() - 1)]
+
 
 static func ticket_badge_diameter(size: Vector2) -> float:
 	return minf(size.y * 0.22, size.x * 0.08) * BADGE_NOTCH_RATIO * 2.0 + 2.0
@@ -1044,12 +1054,14 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	result.set_type_variation("NavigationButton", navigation_base)
 	for state in result.get_stylebox_list(navigation_base):
 		result.set_stylebox(state, "NavigationButton", result.get_stylebox(state, navigation_base))
+	_add_tooltips(result, style_id, p)
 	if style_id == "vinyl": _apply_vinyl_outlines(result, overrides)
 	if style_id in RehearsalStyle.IDS: _add_rehearsal_controls(result, style_id, p, overrides)
 	_add_song_search_field(result, p.muted, p.ink, p.focus)
 	_add_preparation_mode_option(result, 42 if style_id == "ticket" else 16)
 	_add_score_preview_track_style(result)
 	_add_score_editor_controls(result, p)
+	_add_action_icons(result, p)
 	result.set_type_variation("OnboardingPrimary", "SettingsButton")
 	var primary_fill := Color(p.accent, 1.0)
 	var light_fill := primary_fill.srgb_to_linear().get_luminance() >= 0.27
@@ -1066,6 +1078,68 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		result.set_color(state, "OnboardingPrimary", primary_ink)
 	return result
+
+
+static func _add_tooltips(theme: Theme, style_id: String, p: Dictionary) -> void:
+	# Use the same small surface for native hover text and the avatar's live stats.
+	# Keep dense pages from showing through the text, even with a transparent UI.
+	var fill := Color(p.panel, 0.97)
+	var rim := Color(p.accent, 0.78)
+	var box: StyleBox
+	if style_id == "staff":
+		var rails := _flat(fill, rim, 10.0, 0)
+		rails.border_width_left = 0
+		rails.border_width_right = 0
+		rails.border_width_top = 2
+		rails.border_width_bottom = 2
+		box = rails
+	elif style_id == "laminated":
+		box = RehearsalStyle.settings_glass_panel(p.panel, p.line, p.ink)
+		box.backing.a = 0.96
+		box.set_content_margin_all(10.0)
+	else:
+		box = _shape(style_id, fill, rim, 10.0, false, style_id == "ticket")
+	box.content_margin_left = 28.0 if style_id == "ticket" else 15.0
+	box.content_margin_right = 20.0 if style_id == "ticket" else 15.0
+	theme.set_type_variation("TooltipPanel", "PopupPanel")
+	theme.set_type_variation("HoverPreview", "PanelContainer")
+	theme.set_stylebox("panel", "TooltipPanel", box)
+	theme.set_stylebox("panel", "HoverPreview", box)
+	theme.set_type_variation("TooltipLabel", "Label")
+	theme.set_color("font_color", "TooltipLabel", p.ink)
+	theme.set_color("font_shadow_color", "TooltipLabel", Color.TRANSPARENT)
+	theme.set_constant("line_spacing", "TooltipLabel", 4)
+
+
+## Compact tools use a centered glyph. A full ticket's stub or an asymmetric
+## metal plate would move the mark off center at this size.
+static func _add_action_icons(theme: Theme, p: Dictionary) -> void:
+	theme.set_type_variation("ActionIcon", "Button")
+	theme.set_type_variation("TransportIcon", "Button")
+	var bare := StyleBoxEmpty.new()
+	var ink: Color = p.ink
+	var accent: Color = p.accent
+	if absf(accent.get_luminance() - Color(p.panel).get_luminance()) < 0.24:
+		accent = accent.lerp(ink, 0.72)
+	for state: String in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
+		var pressed := state in ["pressed", "hover_pressed"]
+		var active := pressed or state in ["hover", "focus"]
+		var box := _flat(Color(accent, (0.24 if pressed else 0.13) if active else 0.0),
+			Color(accent, 0.66 if active else 0.0), 4.0, 4)
+		theme.set_stylebox(state, "ActionIcon", box)
+		theme.set_color("icon_" + state + "_color", "ActionIcon",
+			p.disabled if state == "disabled" else (accent if active else ink))
+		# The transport keeps its full hit area, with feedback on the glyph only.
+		theme.set_stylebox(state, "TransportIcon", bare)
+		var tint := accent if active else ink
+		if state == "focus": tint = ink.lerp(accent, 0.4)
+		if pressed: tint = Color(accent, 0.65)
+		if state == "disabled": tint = Color(ink, 0.35)
+		theme.set_color("icon_" + state + "_color", "TransportIcon", tint)
+		var font_key := "font_color" if state == "normal" else "font_" + state + "_color"
+		for type in ["NavigationButton", "SettingsButton", "ScoreEditorButton"]:
+			var base := "Button" if type == "NavigationButton" or not theme.has_color(font_key, "SettingsButton") else "SettingsButton"
+			theme.set_color("icon_" + state + "_color", type, theme.get_color(font_key, base))
 
 
 # Keep the theme's actual drawing object. Duplicating a scripted StyleBox drops

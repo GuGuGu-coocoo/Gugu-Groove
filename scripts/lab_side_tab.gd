@@ -5,14 +5,16 @@ const RehearsalStyle = preload("res://scripts/ui_rehearsal_style.gd")
 @export var page: Control
 @export var caption_key := ""
 @onready var caption: Label = $Caption
-@onready var tabs := page.get_parent() as TabContainer
+@onready var tabs: TabContainer = page.get_parent() as TabContainer if page else null
 
 
 func _ready() -> void:
-	pressed.connect(func(): tabs.current_tab = tabs.get_tab_idx_from_control(page))
-	tabs.tab_changed.connect(_sync_selection)
+	# An entry that opens a separate workspace has a caption but no local page.
+	if tabs:
+		pressed.connect(func(): tabs.current_tab = tabs.get_tab_idx_from_control(page))
+		tabs.tab_changed.connect(_sync_selection)
+		_sync_selection(tabs.current_tab)
 	draw.connect(_sync_caption_ink)
-	_sync_selection(tabs.current_tab)
 	resized.connect(_place_caption)
 	_update_title()
 

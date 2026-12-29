@@ -7,6 +7,7 @@
 typedef struct WinCaptureWorker WinCaptureWorker;
 typedef struct {
     uint32_t capacity_packets, queued_packets, high_water_packets, overflow_frames;
+    uint32_t clock_wait_packets, max_clock_wait_packets;
     uint64_t queued_frames, storage_bytes;
     // Reserved capacity at the negotiated period, not an initial playback delay.
     double reserve_seconds;

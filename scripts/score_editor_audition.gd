@@ -30,6 +30,7 @@ var _selection_uses_written_beats := false
 var _snapshot_only := false
 var _manifest_tracks: Array = []
 var _metronome_level: Callable
+var _loudness_root: Callable
 var _click := AudioStreamPlayer.new()
 var _accent: AudioStreamWAV
 var _ordinary: AudioStreamWAV
@@ -56,9 +57,10 @@ func _ready() -> void:
 	set_process(false)
 
 
-func setup(preparation: BackingPreparation, metronome_level := Callable()) -> void:
+func setup(preparation: BackingPreparation, metronome_level := Callable(), loudness_root := Callable()) -> void:
 	_preparation = preparation
 	_metronome_level = metronome_level
+	_loudness_root = loudness_root
 	_preparation.finished.connect(_take_manifest)
 	_preparation.launch_failed.connect(func(key: String) -> void: _take_manifest(key, {}))
 
@@ -228,7 +230,9 @@ func _prepare_song(song: Dictionary, track: Dictionary, beat := 0.0, use_bar_sel
 	_view.set_editor_playback_timing(song, track, _bpm)
 	_loop = _view.editor_loop_seconds()
 	var seconds := _view.selected_start_seconds() if use_bar_selection else _selection_seconds(beat)
-	_start_seconds = _in_loop(maxf(0.0, seconds))
+	# Extending a selection leaves the caret on its last note. A selection
+	# loop should still play the entire phrase on the very first pass.
+	_start_seconds = _loop.x if _loop.x >= 0.0 and _view.editor_loop_from_selection() else _in_loop(maxf(0.0, seconds))
 	_cursor_seconds = _start_seconds
 	_prepare_render()
 
@@ -279,13 +283,14 @@ func _retime() -> void:
 func _change_loop() -> void:
 	var range_seconds := _view.editor_loop_seconds()
 	if range_seconds.is_equal_approx(_loop): return
+	var start_at_first := range_seconds.x >= 0.0 and _view.editor_loop_from_selection()
 	if _player.mix_preview_active:
 		_update_playhead()
 		_loop = range_seconds
-		_restart_at_seconds(_cursor_seconds, _player.is_mix_preview_paused())
+		_restart_at_seconds(_loop.x if start_at_first else _cursor_seconds, _player.is_mix_preview_paused())
 	else:
 		_loop = range_seconds
-		_start_seconds = _in_loop(_start_seconds)
+		_start_seconds = _loop.x if start_at_first else _in_loop(_start_seconds)
 		_cursor_seconds = _start_seconds
 
 
@@ -313,7 +318,7 @@ func _apply_mix() -> void:
 		var id := str(stem.id)
 		var state: Dictionary = options.get(id, {})
 		mix[id]["enabled"] = bool(state.get("enabled", true))
-		if state.has("percent"): mix[id]["volume"] = AudioVolume.gain_for_percent(stem, float(state.percent))
+		if state.has("gain"): mix[id]["volume"] = float(state.gain)
 	_player.set_mix(mix)
 
 
@@ -329,12 +334,18 @@ func _process(_delta: float) -> void:
 	if _view == null:
 		set_process(_source_worker != null)
 	elif _player.mix_preview_active:
+		_player.update_preview_meter(_view.editor_meter_sink())
 		_update_playhead()
 		if not _player.is_mix_preview_paused(): _play_metronome(_cursor_seconds)
 	elif (_source_worker == null or _source_abandoned) and not _rendering and not _player.is_loading():
 		if not _player.is_prepared_for(_bpm):
 			stop("editor.audition.error")
 			return
+		if _loudness_root.is_valid():
+			# The editor starts with all parts. Temporary solos do not re-balance it.
+			var reference := PackedStringArray()
+			for stem: Dictionary in _manifest_tracks: reference.append(str(stem.id))
+			_player.set_loudness_reference(_loudness_root.call(), reference)
 		var paused := _resume_paused
 		_resume_paused = false
 		_restart_at_seconds(_start_seconds, paused)

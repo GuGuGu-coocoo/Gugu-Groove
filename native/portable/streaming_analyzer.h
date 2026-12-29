@@ -102,6 +102,12 @@ typedef struct {
     bool phase_legato_available;
     PhaseHarmonicObservation phase_legato;
     double phase_legato_start_host, phase_legato_end_host;
+    uint64_t slide_pair_end_frame;
+    double slide_pair_window_ms;
+    ProbeSlidePair slide_pair;
+    int bend_pair_revision;
+    BendPairObservation bend_pair;
+    double bend_pair_sample_host_seconds;
     const char *pitch_estimation_method;
     double periodic_recovery_dsp_ms;
     double analysis_age_ms, sample_host_seconds, available_host_seconds;
@@ -146,8 +152,8 @@ typedef struct {
 typedef void (*StreamingOnsetCallback)(void *context, int onset_id, const PortableOnset *onset);
 typedef void (*StreamingPitchCallback)(void *context, const StreamingPitch *pitch);
 
-// Lane status sampled by the consumer at its chosen frame rate. Its gate and
-// onset pointers are borrowed and valid until the analyzer is destroyed.
+// Lane status sampled by the consumer at its chosen frame rate. Pointers
+// are borrowed from the analyzer. Consume before its next update.
 typedef struct {
     double rate, polyphonic_dsp_ms, fast_polyphonic_dsp_ms;
     bool has_pitch, chords_enabled, extended_guitar;
@@ -156,6 +162,10 @@ typedef struct {
     StreamingChord chord;
     const PortableNoiseGate *gate;
     const PortableOnsetDetector *onset;
+    int input_bins[PROBE_LINE_CAPACITY];
+    int input_bin_count;
+    bool has_input_spectrum;
+    double input_spectrum[PROBE_INPUT_BANDS];
     StreamingVoice polyphony[PROBE_POLY_NOTES];
     int polyphony_count;
     float waveform[256];
@@ -172,6 +182,9 @@ bool streaming_analyzer_set_low_legato_witness(StreamingAnalyzer *a, bool enable
 bool streaming_analyzer_low_legato_witness_enabled(const StreamingAnalyzer *a);
 bool streaming_analyzer_set_phase_legato_witness(StreamingAnalyzer *a, bool enabled);
 bool streaming_analyzer_phase_legato_witness_enabled(const StreamingAnalyzer *a);
+// Arm two ascending score bases for this revision, or disarm with no bases.
+void streaming_analyzer_set_slide_pair_span(StreamingAnalyzer *a, int span);
+bool streaming_analyzer_set_bend_pair(StreamingAnalyzer *a, int revision, const int *bases, int count);
 // Development observer, independent of ordinary pitch/score decisions. NULL
 // disables it, releasing its state. Creation is on the consumer thread only.
 bool streaming_analyzer_observe_guitar_attacks(StreamingAnalyzer *a, double confidence,
@@ -184,6 +197,7 @@ bool streaming_analyzer_prepare_modes(StreamingAnalyzer *a);
 bool streaming_analyzer_modes_ready(const StreamingAnalyzer *a);
 // Configuration is consumer-thread only. Returns false on DSP allocation failure.
 bool streaming_analyzer_set_modes(StreamingAnalyzer *a, bool chords, bool tuning, bool extended);
+void streaming_analyzer_set_input_display(StreamingAnalyzer *a, bool enabled, bool bins);
 void streaming_analyzer_set_gate(StreamingAnalyzer *a, double gate_db, bool automatic,
     double margin_db, bool recalibrate);
 // Returns false on allocation failure (e.g. during automatic calibration).
@@ -197,6 +211,7 @@ const PortableOnsetDetector *streaming_analyzer_onset_diagnostics(const Streamin
 // Returns number written, following Swift window/180 stride. Zero when the
 // first window is not yet available; the caller supplies room for 256 floats.
 size_t streaming_analyzer_waveform(const StreamingAnalyzer *a, float *out, size_t capacity);
+void streaming_analyzer_scope(const StreamingAnalyzer *a, int out[PROBE_SCOPE_POINTS]);
 bool streaming_analyzer_frame(const StreamingAnalyzer *a, StreamingFrame *frame);
 int streaming_analyzer_onset_id(const StreamingAnalyzer *a);
 #ifdef STREAMING_TESTING

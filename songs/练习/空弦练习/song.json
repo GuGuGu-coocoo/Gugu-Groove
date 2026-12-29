@@ -1,0 +1,63 @@
+{
+  "title": "空弦练习",
+  "subtitle": null,
+  "author": "Gugu Groove",
+  "composer": null,
+  "artist": null,
+  "album": null,
+  "genre": null,
+  "description": "听出六根空弦的相对音高。从一弦到六弦依次是 E、B、G、D、A、E。两端同名的 E 相隔两个八度，二弦到三弦只差四个半音，比其他相邻弦少一个。\n\n从一弦弹到六弦，每弦拨四下。换弦前先哼出下一根弦，再弹出来核对。",
+  "cover": null,
+  "backing_audio": null,
+  "bpm": 60,
+  "tuning": null,
+  "duration_seconds": null,
+  "note_count": null,
+  "default_notation": null,
+  "default_practice_mode": null,
+  "allow_transpose": null,
+  "default_key": null,
+  "position_scale": null,
+  "chord_diagrams": null,
+  "continuous_shift_slide_tracks": null,
+  "musicxml_track_records": {
+    "P1": "midi-track-0-channel-0"
+  },
+  "translations": {
+    "zh_CN": {
+      "description": "听出六根空弦的相对音高。从一弦到六弦依次是 E、B、G、D、A、E。两端同名的 E 相隔两个八度，二弦到三弦只差四个半音，比其他相邻弦少一个。\n\n从一弦弹到六弦，每弦拨四下。换弦前先哼出下一根弦，再弹出来核对。"
+    },
+    "zh_TW": {
+      "description": "聽出六根空弦的相對音高。從一弦到六弦依序是 E、B、G、D、A、E。兩端同名的 E 相隔兩個八度，二弦到三弦只差四個半音，比其他相鄰弦少一個。\n\n從一弦彈到六弦，每弦撥四下。換弦前先哼出下一根弦，再彈出來核對。"
+    },
+    "en": {
+      "description": "Recognize the open strings by ear. From string 1 to 6 they are E, B, G, D, A, E. The two E strings are two octaves apart. Strings 2 and 3 are four semitones apart, one fewer than the other adjacent pairs.\n\nPick four times per string from the first to the sixth. Sing the next pitch before you change strings and check it as you play."
+    },
+    "ja": {
+      "description": "開放弦の音程を聴き分けましょう。1弦から順に E、B、G、D、A、E です。両端の E は2オクターブ離れています。2弦と3弦の間は半音4つ分で、ほかの隣り合う弦より半音1つ分狭くなります。\n\n1弦から6弦まで各弦を4回ずつ弾きます。弦を移る前に次の音を歌い、実際の音と比べましょう。"
+    },
+    "es": {
+      "description": "Reconoce de oído las cuerdas al aire. De la primera a la sexta son mi, si, sol, re, la y mi. Los dos mi están separados por dos octavas. Entre la segunda y la tercera hay cuatro semitonos, uno menos que entre los demás pares vecinos.\n\nToca cada cuerda cuatro veces, de la primera a la sexta. Antes de cambiar de cuerda, canta la nota siguiente y comprueba si coincide."
+    },
+    "fr": {
+      "description": "Reconnaissez les cordes à vide à l’oreille. De la première à la sixième : mi, si, sol, ré, la, mi. Les deux mi sont séparés par deux octaves. Entre la deuxième et la troisième corde, il y a quatre demi-tons, un de moins qu’entre les autres cordes voisines.\n\nJouez chaque corde quatre fois, de la première à la sixième. Chantez la note suivante avant de changer de corde, puis vérifiez la hauteur en la jouant."
+    },
+    "fi": {
+      "description": "Opettele tunnistamaan vapaat kielet korvakuulolta. Ohuimmasta paksuimpaan ne ovat E, H, G, D, A ja E. E-kielten väli on kaksi oktaavia. Toisen ja kolmannen kielen väli on neljä puolisävelaskelta eli yksi vähemmän kuin muilla vierekkäisillä kielillä.\n\nSoita jokainen kieli neljä kertaa ohuimmasta paksuimpaan. Laula seuraava sävel ennen kielenvaihtoa ja tarkista se soittamalla."
+    }
+  },
+  "track_translations": {
+    "gp-track-0": {
+      "zh_CN": "吉他",
+      "zh_TW": "吉他",
+      "en": "Guitar",
+      "ja": "ギター",
+      "es": "Guitarra",
+      "fr": "Guitare",
+      "fi": "Kitara"
+    }
+  },
+  "notation_translations": null,
+  "notation_occurrences": null,
+  "single_score_bundle": null
+}

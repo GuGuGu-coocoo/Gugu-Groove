@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import * as alphaTab from '@coderline/alphatab';
 import { modelNotation, attachNotation, modelLeftHandFingering } from './score_notation.mjs';
 
-export const IMPORT_VERSION = 'gp-1.8.4-v16';
+export const IMPORT_VERSION = 'gp-1.8.4-v17';
 export const PPQN = 960;
 const MAX_EVENTS = 500000;
 const MAX_PLAYBACK_BARS = 16000;
@@ -25,6 +25,24 @@ class BoundedGenerator extends alphaTab.midi.MidiFileGenerator {
     letRingDurationTicks = null;
     releaseDurationTicks = null;
     performedDurationTicks = null;
+    // Resolve ties before emitting MIDI, using the same bounded repeat/jump
+    // traversal as generation. Most scores have no ties into alternate endings.
+    prepareEndingTies(score, ties) {
+        if (!ties?.size) return;
+        this.endingTies = ties;
+        this.order = [];
+        alphaTab.midi.MidiFileGenerator._playThroughSong(score, [], false, bar => {
+            if (this.order.length >= MAX_PLAYBACK_BARS) throw new Error('TOO_MANY_EVENTS');
+            this.order.push(bar.index);
+        }, () => {}, () => {});
+    }
+    _tieDestination(note) {
+        const endings = this.endingTies?.get(note);
+        if (!endings) return note.tieDestination;
+        // Recursive duration queries can start earlier in the tied chain.
+        const offset = note.beat.voice.bar.index - this.order[this.playedBars - 1];
+        return endings.get(this.order[this.playedBars + offset]) ?? null;
+    }
     _notePlayDuration(note, beatDuration) {
         const duration = this.noteDurationTicks?.(note);
         if (duration === undefined || duration === null || note.beat.playbackDuration <= 0) return beatDuration;
@@ -32,8 +50,36 @@ class BoundedGenerator extends alphaTab.midi.MidiFileGenerator {
         // source duration while applying the generator's swing timing ratio.
         return duration * beatDuration / note.beat.playbackDuration;
     }
+    _swingTiming(beat) {
+        if (!this.noteDurationTicks || !this._settings.player.playTripletFeel ||
+            beat.voice.bar.masterBar.tripletFeel === alphaTab.model.TripletFeel.NoTripletFeel) return null;
+        const timing = alphaTab.midi.MidiFileGenerator._calculateTripletFeelInfo;
+        const first = timing(beat.playbackStart, beat.playbackDuration, beat);
+        if (first) return { offset: 0, duration: first.firstBeatDuration };
+        const prev = beat.previousBeat;
+        const pair = prev && timing(prev.playbackStart, prev.playbackDuration, prev);
+        return pair ? { offset: -pair.secondBeatStartOffset, duration: pair.secondBeatDuration } : null;
+    }
     _getNoteDuration(note, beatDuration, tempo) {
-        const result = super._getNoteDuration(note, this._notePlayDuration(note, beatDuration), tempo);
+        // Recursive tie calls receive straight durations, even though the
+        // actual MusicXML attacks have already been swung by the generator.
+        const timing = note.isTieDestination || note.isTieOrigin ? this._swingTiming(note.beat) : null;
+        const played = this._notePlayDuration(note, timing?.duration ?? beatDuration);
+        const result = super._getNoteDuration(note, played, tempo);
+        if (this.endingTies?.has(note)) {
+            // Written offsets include skipped endings. Count just the actual
+            // continuation, or end at the barline for an untied alternative.
+            const end = this._tieDestination(note);
+            const tail = end ? this._getNoteDuration(end, end.beat.playbackDuration, tempo).untilTieOrSlideEnd : 0;
+            result.letRingEnd = result.untilTieOrSlideEnd = result.noteOnly + tail;
+        } else if (note.tieDestination && !note.isDead && !note.isPalmMute && !note.isStaccato) {
+            // alphaTab subtracts written beat starts. Include the change in
+            // swing offset between these two heads without closing written gaps.
+            const end = this._swingTiming(note.tieDestination.beat);
+            const offset = (end?.offset ?? 0) - (timing?.offset ?? 0);
+            result.untilTieOrSlideEnd += offset;
+            result.letRingEnd += offset;
+        }
         const ringTicks = this.letRingDurationTicks?.(note);
         if (ringTicks !== undefined && ringTicks !== null) {
             // MusicXML can explicitly bound a ringing passage. Extend its
@@ -101,7 +147,7 @@ class BoundedGenerator extends alphaTab.midi.MidiFileGenerator {
     _generateNote(note, beatStart, beatDuration, tempo, brushInfo, rasgueadoInfo) {
         const brushOffset = !rasgueadoInfo && note.isStringed && note.string <= brushInfo.length ? brushInfo[note.string - 1] : 0;
         const duration = this._getNoteDuration(note, beatDuration, tempo).noteOnly;
-        const entry = { source: note, start: beatStart + brushOffset + this._handler.tickShift,
+        const entry = { source: note, tieDestination: this._tieDestination(note), start: beatStart + brushOffset + this._handler.tickShift,
             duration: Math.max(1, duration - brushOffset), beatDuration: this._notePlayDuration(note, beatDuration),
             group: `gp-track-${note.beat.voice.bar.staff.track.index}@${beatStart + this._handler.tickShift}`,
             playbackBar: this.playedBars - 1, barStart: this.currentBarStart,
@@ -149,7 +195,7 @@ class EventHandler extends alphaTab.midi.AlphaSynthMidiFileHandler {
     }
 }
 
-function techniqueFlags(note) {
+function techniqueFlags(note, tieDestination) {
     const beat = note.beat;
     const flags = [];
     const add = (value, name) => { if (value) flags.push(name); };
@@ -165,7 +211,7 @@ function techniqueFlags(note) {
         const outgoing = note.hammerPullDestination.realValue >= note.realValue ? 'hammer_on' : 'pull_off';
         if (!flags.includes(outgoing)) flags.push(outgoing);
     }
-    add(note.isTieDestination || note.isTieOrigin, 'tie');
+    add(note.isTieDestination || tieDestination, 'tie');
     add(note.vibrato || beat.vibrato, 'vibrato');
     add(note.isPalmMute, 'palm_mute');
     add(note.isDead || beat.deadSlapped, 'dead_note');
@@ -200,12 +246,13 @@ function sampleCurve(points, tick, fallback) {
 
 function pitchCurve(entry) {
     const note = entry.source;
+    const inherited = note.bendOrigin?.bendPoints?.at(-1)?.value ?? 0;
+    const fallback = entry.midi + inherited / 2;
+    if (!entry.curves.length) return [{ beat: 0, midi: fallback }, { beat: entry.duration / PPQN, midi: fallback }];
     // Initial wheel reset and first bend/slide point may share a tick: the
     // final event at that tick is the audible/expected pitch.
     const atTick = new Map(entry.curves.map(point => [point.tick, point]));
     const points = [...atTick.values()].sort((a, b) => a.tick - b.tick);
-    const inherited = note.bendOrigin?.bendPoints?.at(-1)?.value ?? 0;
-    const fallback = entry.midi + inherited / 2;
     const curve = [{ beat: 0, midi: sampleCurve(points, entry.start, fallback) }];
     for (const point of points) {
         if (point.tick > entry.start && point.tick < entry.start + entry.duration) {
@@ -225,23 +272,23 @@ function sourceNote(entry, index, leftHandFingering, alternateFrets) {
     const frets = valid && alternateFrets?.(note);
     const alternateMidis = frets ? Array.from(frets, fret => entry.midi + fret - note.fret)
         .filter(midi => midi >= 0 && midi <= 127) : null;
-    return {
+    // Build the common shape once. A spread in the middle of this large
+    // literal turns every note into a dictionary, even without fingerings.
+    const head = {
         id: `gp-track-${staff.track.index}-note-${index}`, source_note_id: note.id, staff_id: staff.index,
         source_bar_index: beat.voice.bar.index, playback_bar_index: entry.playbackBar,
         source_beat_index: beat.index, source_voice_index: beat.voice.index,
         attack_group: entry.group, beat: entry.start / PPQN,
         duration_beats: entry.duration / PPQN, source_duration_beats: entry.beatDuration / PPQN,
         midi: entry.midi, string: note.string - 1, fret: note.fret,
-        ...(alternateMidis?.length ? { alternate_midis: alternateMidis } : {}),
-        ...leftHandFingering(note),
         open_midi: note.isStringed ? note.stringTuning - staff.transpositionPitch : null,
         capo: staff.capo, string_count: staff.tuning.length,
         attack_required: !note.isTieDestination && !note.isHammerPullDestination && note.slideOrigin?.slideOutType !== 2,
         tie_continuation: note.isTieDestination,
         pitch_required: !note.isDead && !beat.deadSlapped,
-        judgeable: valid, techniques: techniqueFlags(note), pitch_curve: pitchCurve(entry),
+        judgeable: valid, techniques: techniqueFlags(note, entry.tieDestination), pitch_curve: pitchCurve(entry),
         pitch_curve_source: 'alphatab_playback',
-        tie_origin_id: note.tieOrigin?.id ?? null, tie_destination_id: note.tieDestination?.id ?? null,
+        tie_origin_id: note.tieOrigin?.id ?? null, tie_destination_id: entry.tieDestination?.id ?? null,
         hammer_origin_id: note.hammerPullOrigin?.id ?? null, hammer_destination_id: note.hammerPullDestination?.id ?? null,
         slide_origin_id: note.slideOrigin?.id ?? null, slide_target_id: note.slideTarget?.id ?? null,
         slide_target_midi: note.slideTarget?.realValue ?? null,
@@ -252,10 +299,13 @@ function sourceNote(entry, index, leftHandFingering, alternateFrets) {
         vibrato_type: note.vibrato || beat.vibrato,
         trill_midi: note.isTrill ? note.trillValue : null,
         chord_name: beat.chord?.name ?? '', chord_id: beat.chordId,
-        ...(entry.generated ? { generated_from: entry.generated } : {}),
         grace_type: beat.graceType, brush_type: beat.brushType,
         whammy_points: (beat.whammyBarPoints || []).map(point => ({ offset: point.offset, semitones: point.value / 2 }))
     };
+    if (alternateMidis?.length) head.alternate_midis = alternateMidis;
+    Object.assign(head, leftHandFingering(note));
+    if (entry.generated) head.generated_from = entry.generated;
+    return head;
 }
 
 function instrumentMetadata(track) {
@@ -282,11 +332,11 @@ function crossesWrittenRest(from, to, isWrittenRest) {
 
 // A tie holds one pitch. The conflict is an actual rest inside that written
 // voice, independent of swing, another voice, or the expanded playback clock.
-function assistedTieTargets(entries, eventsByHead, isWrittenRest) {
+function assistedTieTargets(entries, eventsByHead, isWrittenRest, endingTies) {
     const assisted = new Map(), continuations = new Map();
     for (const entry of entries) {
         const note = entry.source;
-        if (!note.tieOrigin && !note.tieDestination) continue;
+        if (!note.tieOrigin && !entry.tieDestination) continue;
         const sounds = eventsByHead.get(entry) || [];
         let chain;
         if (note.tieOrigin) {
@@ -294,16 +344,19 @@ function assistedTieTargets(entries, eventsByHead, isWrittenRest) {
             continuations.delete(note);
             // A new attack (including an ornament) interrupts the held sound.
             if (!chain || sounds.length || entry.midi !== chain.sound.midi) continue;
-            const previous = chain.members.at(-1).source.beat;
+            const prior = chain.members.at(-1), previous = prior.source.beat;
             if (note.beat.voice.index !== previous.voice.index || note.beat.voice.bar.staff !== previous.voice.bar.staff) continue;
-            chain.conflict ||= crossesWrittenRest(previous, note.beat, isWrittenRest);
+            // Rests in a skipped volta do not interrupt the played tie.
+            const skippedEnding = endingTies?.has(prior.source) && entry.playbackBar === prior.playbackBar + 1 &&
+                note.beat.voice.bar.index > previous.voice.bar.index + 1;
+            if (!skippedEnding) chain.conflict ||= crossesWrittenRest(previous, note.beat, isWrittenRest);
         } else {
             if (sounds.length !== 1 || sounds[0].midi !== entry.midi) continue;
             chain = { members: [], sound: sounds[0], conflict: false };
         }
         chain.members.push(entry);
-        if (note.tieDestination) {
-            continuations.set(note.tieDestination, chain);
+        if (entry.tieDestination) {
+            continuations.set(entry.tieDestination, chain);
         } else if (chain.conflict && chain.sound.end >= entry.start + entry.duration) {
             for (const member of chain.members) assisted.set(member, { score_assist: true });
             assisted.get(chain.members[0]).score_assist_end_beat = chain.sound.end / PPQN;
@@ -312,9 +365,8 @@ function assistedTieTargets(entries, eventsByHead, isWrittenRest) {
     return assisted;
 }
 
-function gameTrack(track, barStarts, tempoMap, meterMap, lengthBeats, sourceEntries, playedNotes,
-    { isWrittenRest = beat => beat.isRest && !beat.isEmpty, leftHandFingering = modelLeftHandFingering, alternateFrets }) {
-    const entries = sourceEntries.filter(entry => entry.source.beat.voice.bar.staff.track === track);
+function gameTrack(track, barStarts, tempoMap, meterMap, lengthBeats, entries, eventsByHead,
+    { isWrittenRest = beat => beat.isRest && !beat.isEmpty, leftHandFingering = modelLeftHandFingering, alternateFrets, endingTies }) {
     const latest = new Map();
     for (const entry of entries) {
         if (entry.source.isTieDestination && entry.curves.length === 0) {
@@ -324,17 +376,19 @@ function gameTrack(track, barStarts, tempoMap, meterMap, lengthBeats, sourceEntr
         latest.set(entry.source, entry);
     }
     const raw = entries.map((entry, index) => sourceNote(entry, index, leftHandFingering, alternateFrets));
-    const eventsByHead = new Map();
-    for (const event of playedNotes) {
-        if (!eventsByHead.has(event.occurrence)) eventsByHead.set(event.occurrence, []);
-        eventsByHead.get(event.occurrence).push(event);
-    }
-    const assisted = assistedTieTargets(entries, eventsByHead, isWrittenRest);
+    const assisted = assistedTieTargets(entries, eventsByHead, isWrittenRest, endingTies);
     const notes = [];
     let omittedSubdivisions = 0;
     for (let index = 0; index < entries.length; index++) {
         const entry = entries[index], source = entry.source;
-        if (!raw[index].judgeable) continue;
+        if (!raw[index].judgeable) {
+            // GP drum numbers can be articulation indices. Use the actual GM key.
+            if (source.beat.voice.bar.staff.isPercussion) {
+                const articulation = track.percussionArticulations[source.percussionArticulation];
+                raw[index].midi = articulation?.outputMidiNumber ?? eventsByHead.get(entry)?.[0]?.midi ?? raw[index].midi;
+            }
+            continue;
+        }
         const head = assisted.has(entry) ? { ...raw[index], ...assisted.get(entry) } : raw[index];
         if (!source.isTrill && !source.beat.isTremolo && !source.beat.hasRasgueado && source.ornament === 0) { notes.push(head); continue; }
         const subdivisions = eventsByHead.get(entry) || [];
@@ -416,17 +470,11 @@ function gameTrack(track, barStarts, tempoMap, meterMap, lengthBeats, sourceEntr
 // Keep the written bar order while using the actual practice targets (including
 // ornament subdivisions). Playback timing can swing or brush a notated chord.
 function scoreBars(track, playbackBars, game, { writtenSignatures = guitarProSignatures, writtenPitch,
-    noteDurationTicks, writtenGrace, isHiddenRest = () => false }, sourceEntries) {
+    noteDurationTicks, writtenGrace, restStep, isHiddenRest = () => false }, sourceEntries) {
     const primary = primaryStaff(game.staves);
     if (!primary) return [];
-    // A saved empty fretted part still has a written staff in the editor.
-    // Keep its key, meter and rests without assigning it a practice target.
-    if (!game.playable) {
-        if (game.source_note_count !== 0 || game.percussion || primary.percussion ||
-            primary.string_count < 1 || primary.string_count > 8) return [];
-        if (track.staves.some(staff => staff.bars.some(bar =>
-            bar.voices.some(voice => voice.beats.some(beat => beat.notes.length > 0))))) return [];
-    }
+    // Keep written accompaniment independent of guitar target eligibility.
+    const printedNotes = game.playable ? game.notes : game.source_notes;
     const firstPass = new Map();
     playbackBars.forEach(({ masterBar }, index) => {
         if (!firstPass.has(masterBar.index)) firstPass.set(masterBar.index, index);
@@ -451,7 +499,7 @@ function scoreBars(track, playbackBars, game, { writtenSignatures = guitarProSig
         return { denominator: beat.duration, dots: beat.dots,
             tuplet_numerator: beat.tupletNumerator, tuplet_denominator: beat.tupletDenominator };
     }
-    for (const [noteIndex, note] of game.notes.entries()) {
+    for (const [noteIndex, note] of printedNotes.entries()) {
         const barIndex = playbackBars[note.playback_bar_index].masterBar.index;
         if (firstPass.get(barIndex) !== note.playback_bar_index) continue;
         const source = sourceNotes.get(note.source_note_id), beat = source.beat;
@@ -500,7 +548,7 @@ function scoreBars(track, playbackBars, game, { writtenSignatures = guitarProSig
     for (const [index, measure] of written.entries()) {
         let hasHiddenRest = false;
         for (const staff of track.staves) {
-            if (staff.isPercussion || !staff.tuning.length) continue;
+            if (game.playable && (staff.isPercussion || !staff.tuning.length)) continue;
             const bar = sourceStaves[index].get(staff.index) ?? staff.bars[index];
             for (const voice of bar?.voices ?? []) {
                 if (voice.isEmpty) continue;
@@ -510,14 +558,22 @@ function scoreBars(track, playbackBars, game, { writtenSignatures = guitarProSig
                         continue;
                     }
                     if (!beat.isRest || beat.isEmpty) continue;
+                    const position = restStep?.(beat);
                     measure.events.push({ beat: beat.displayStart / PPQN, duration_beats: beat.displayDuration / PPQN,
-                        ...rhythm(beat), voice: voice.index, staff: staff.index, notes: [] });
+                        ...rhythm(beat), voice: voice.index, staff: staff.index, notes: [],
+                        ...(position === undefined ? {} : { rest_step: position }) });
                 }
             }
         }
         // A merged fretted part can outlast its primary staff.
         const notationBar = notationStaff.bars[index] ?? track.staves[measure.events[0]?.staff]?.bars[index];
-        if (notationBar) Object.assign(measure, writtenSignatures(notationBar));
+        if (notationBar) {
+            Object.assign(measure, writtenSignatures(notationBar));
+            // A combined part can have an independently written second staff.
+            const isRepeat = bar => bar?.simileMark === alphaTab.model.SimileMark.Simple || bar?.paperRepeat;
+            if (isRepeat(notationBar) && measure.events.every(event => isRepeat(track.staves[event.staff]?.bars[index])))
+                measure.paper_repeat = true;
+        }
         if (!measure.events.length) {
             if (hasHiddenRest) measure.hide_default_rest = true;
             else measure.events.push({ beat: 0, duration_beats: measure.length_beats, voice: 0, notes: [] });
@@ -546,6 +602,33 @@ function writeMidi(file, filename) {
 
 function eventJson(event) {
     return { ...event, type_name: MT[event.type], beat: event.tick / PPQN };
+}
+
+function splitMidi(score, midi, endTick) {
+    const parts = score.tracks.map(track => {
+        const { primaryChannel, secondaryChannel } = track.playbackInfo;
+        return {
+            percussion: track.staves.some(staff => staff.isPercussion) || primaryChannel === 9,
+            channels: new Set([primaryChannel, secondaryChannel]), events: []
+        };
+    });
+    const clock = [];
+    let lengthTicks = endTick, count = 0;
+    // The generator maintains tick order within each track. Only clock
+    // events from different tracks need to be merged on a common timeline.
+    for (const track of midi.tracks) for (const event of track.events) {
+        if (++count > MAX_EVENTS) throw new Error('TOO_MANY_EVENTS');
+        if (event.type === MT.TimeSignature || event.type === MT.TempoChange) clock.push(event);
+        else if (event.type !== MT.EndOfTrack) {
+            if (event.type === MT.NoteOff) lengthTicks = Math.max(lengthTicks, event.tick);
+            const part = parts[event.track];
+            if (!part) continue;
+            part.events.push(event);
+            if (typeof event.channel === 'number') part.channels.add(event.channel);
+        }
+    }
+    clock.sort((a, b) => a.tick - b.tick);
+    return { parts, clock, lengthTicks };
 }
 
 function alignmentReference(score, bars, tickShift, playedNotes) {
@@ -585,7 +668,7 @@ function guitarProSignatures(bar) {
     return signature;
 }
 
-export function convertScore(score, inputPath, outputDirectory, notation = {}) {
+export function convertScore(score, inputPath, outputDirectory, notation = {}, { publishManifest = true } = {}) {
     if (score.tracks.length === 0 || score.masterBars.length === 0) throw new Error('EMPTY_SCORE');
     if (score.tracks.length > 128 || score.masterBars.length > MAX_PLAYBACK_BARS) throw new Error('TOO_MANY_EVENTS');
     const midi = new alphaTab.midi.MidiFile();
@@ -596,15 +679,19 @@ export function convertScore(score, inputPath, outputDirectory, notation = {}) {
     generator.letRingDurationTicks = notation.letRingDurationTicks ?? null;
     generator.releaseDurationTicks = notation.releaseDurationTicks ?? null;
     generator.performedDurationTicks = notation.performedDurationTicks ?? null;
+    generator.prepareEndingTies(score, notation.endingTies);
     generator.generate();
     const bars = generator.tickLookup.masterBars;
     if (bars.length === 0) throw new Error('EMPTY_SCORE');
     // Do not use alphaTab 1.8.4 MidiFile.events for a multi-track file: its getter recurses.
-    const allEvents = midi.tracks.flatMap(track => track.events).sort((a, b) => a.tick - b.tick);
-    if (allEvents.length > MAX_EVENTS) throw new Error('TOO_MANY_EVENTS');
-    let globalEvents = allEvents.filter(event => [MT.TempoChange, MT.TimeSignature].includes(event.type));
+    const { parts, clock, lengthTicks } = splitMidi(score, midi, bars.at(-1).end + midi.tickShift);
+    let globalEvents = clock;
     const embedded = score.backingTrack?.rawAudioFile;
-    const nativeSync = embedded?.length ? alphaTab.midi.MidiFileGenerator.generateSyncPoints(score) : [];
+    // A structural edit can skip, revisit or insert time within one recording.
+    // The editor retains its original clock separately. Do not re-time the
+    // new score from the old GP sync points as well as moving the recording.
+    const mapped = Number.isFinite(notation.nativeOffset);
+    const nativeSync = embedded?.length && !mapped ? alphaTab.midi.MidiFileGenerator.generateSyncPoints(score) : [];
     const validSync = nativeSync.length > 1 && nativeSync[0].synthTick === 0 && nativeSync.every((point, index) =>
         Number.isFinite(point.syncTime) && Number.isFinite(point.syncBpm) && (point.syncBpm > 0 || index === nativeSync.length - 1) &&
         (!index || point.synthTick > nativeSync[index - 1].synthTick && point.syncTime > nativeSync[index - 1].syncTime));
@@ -637,19 +724,26 @@ export function convertScore(score, inputPath, outputDirectory, notation = {}) {
             denominator: bar.masterBar.timeSignatureDenominator };
         if (!meterMap.length || meterMap.at(-1).numerator !== entry.numerator || meterMap.at(-1).denominator !== entry.denominator) meterMap.push(entry);
     }
-    let lengthTicks = bars.at(-1).end + midi.tickShift;
-    for (const event of allEvents) if (event.type === MT.NoteOff) lengthTicks = Math.max(lengthTicks, event.tick);
     const lengthBeats = lengthTicks / PPQN;
     if (!Number.isFinite(lengthBeats) || lengthBeats <= 0) throw new Error('EMPTY_SCORE');
+    // Keep generator order within a track (including repeated measures). A
+    // played event belongs to one occurrence, not to every pass of its note.
+    const sources = score.tracks.map(() => []);
+    for (const entry of generator.sourceNotes) sources[entry.source.beat.voice.bar.staff.track.index].push(entry);
+    const eventsByHead = new Map();
+    for (const event of handler.playedNotes) {
+        if (!eventsByHead.has(event.occurrence)) eventsByHead.set(event.occurrence, []);
+        eventsByHead.get(event.occurrence).push(event);
+    }
     const gameTracks = score.tracks.map(track => gameTrack(track, barStarts, tempoMap, meterMap, lengthBeats,
-        generator.sourceNotes, handler.playedNotes, notation));
+        sources[track.index], eventsByHead, notation));
     fs.mkdirSync(outputDirectory, { recursive: true });
     for (const track of score.tracks) {
         const game = gameTracks[track.index];
         // Display follows this exact playback route, including silent repeated
         // bars. Note-only source anchors cannot recover those occurrences.
         game.playback_bar_sources = bars.map(bar => bar.masterBar.index);
-        game.score_bars = scoreBars(track, bars, game, notation, generator.sourceNotes);
+        game.score_bars = scoreBars(track, bars, game, notation, sources[track.index]);
         game.score_bpm = game.bpm;
         const written = modelNotation(track);
         attachNotation(game, notation.trackNotation?.(track, written) ?? written);
@@ -660,25 +754,13 @@ export function convertScore(score, inputPath, outputDirectory, notation = {}) {
     for (const event of globalEvents) combined.addEvent(cloneEvent(event));
     const melodicChannels = Array.from({ length: 16 }, (_, i) => i).filter(i => i !== 9);
     let combinedChannelCount = 0;
-    let combinedAvailable = true;
+    const combinedAvailable = parts.reduce((sum, part) => sum + (part.percussion ? 0 : part.channels.size), 0) <= melodicChannels.length;
     for (const track of score.tracks) {
         const info = track.playbackInfo;
-        const percussion = track.staves.some(staff => staff.isPercussion) || info.primaryChannel === 9;
-        const ownEvents = allEvents.filter(event => event.track === track.index &&
-            ![MT.TempoChange, MT.TimeSignature, MT.EndOfTrack].includes(event.type));
+        const { percussion, channels, events: ownEvents } = parts[track.index];
         const isolated = new alphaTab.midi.MidiFile();
         isolated.format = alphaTab.midi.MidiFileFormat.SingleTrack;
-        const channels = new Set([info.primaryChannel, info.secondaryChannel,
-            ...ownEvents.filter(event => typeof event.channel === 'number').map(event => event.channel)]);
         const channelMap = new Map([...channels].map((channel, index) => [channel, percussion ? 9 : index]));
-        const combinedMap = new Map();
-        for (const channel of channels) {
-            if (percussion) combinedMap.set(channel, 9);
-            else {
-                if (combinedChannelCount >= melodicChannels.length) combinedAvailable = false;
-                combinedMap.set(channel, melodicChannels[combinedChannelCount++] ?? 0);
-            }
-        }
         // Generator suppresses repeated programs on shared channels. An isolated file
         // must still initialize its instrument even if another source track did it first.
         for (const channel of channels) {
@@ -686,10 +768,15 @@ export function convertScore(score, inputPath, outputDirectory, notation = {}) {
                 ownEvents.unshift(new alphaTab.midi.ProgramChangeEvent(track.index, 0, channel, info.program));
             }
         }
-        for (const event of [...globalEvents, ...ownEvents]) isolated.addEvent(cloneEvent(event, channelMap));
+        for (const event of globalEvents) isolated.addEvent(cloneEvent(event, channelMap));
+        for (const event of ownEvents) isolated.addEvent(cloneEvent(event, channelMap));
         isolated.addEvent(new alphaTab.midi.EndOfTrackEvent(0, lengthTicks));
-        for (const event of ownEvents) combined.addEvent(cloneEvent(event, combinedMap, track.index));
-        combined.addEvent(new alphaTab.midi.EndOfTrackEvent(track.index, lengthTicks));
+        if (combinedAvailable) {
+            const combinedMap = new Map();
+            for (const channel of channels) combinedMap.set(channel, percussion ? 9 : melodicChannels[combinedChannelCount++]);
+            for (const event of ownEvents) combined.addEvent(cloneEvent(event, combinedMap, track.index));
+            combined.addEvent(new alphaTab.midi.EndOfTrackEvent(track.index, lengthTicks));
+        }
         const midiPath = path.resolve(outputDirectory, `track_${track.index}.mid`);
         writeMidi(isolated, midiPath);
         const eventsPath = path.resolve(outputDirectory, `track_${track.index}.events.json`);
@@ -727,10 +814,10 @@ export function convertScore(score, inputPath, outputDirectory, notation = {}) {
             warnings: ['SMF1 pitch bends share MIDI channels; simultaneous independent bends may be approximated.',
                 ...(!combinedAvailable ? ['Combined MIDI exceeds 16 channels; use the lossless per-track MIDI files.'] : [])] }
     };
-    if (embedded?.length && validSync) {
+    if (embedded?.length && (validSync || mapped)) {
         const audioPath = path.resolve(outputDirectory, 'embedded_backing.audio');
         fs.writeFileSync(audioPath, embedded);
-        const offset = nativeSync[0].syncTime / 1000;
+        const offset = mapped ? notation.nativeOffset : nativeSync[0].syncTime / 1000;
         const sync = nativeSync.map(point => ({ beat: point.synthTick / PPQN, audio_seconds: point.syncTime / 1000 }));
         result.backing.external_audio = { path: audioPath, offset_seconds: offset, offset_mode: 'native',
             sha256: createHash('sha256').update(embedded).digest('hex'), sync_points: sync };
@@ -762,21 +849,23 @@ export function convertScore(score, inputPath, outputDirectory, notation = {}) {
         summary.score_file = scoreFile;
         return summary;
     });
-    const manifest = { ...result, cache_directory: path.resolve(outputDirectory), tracks: trackSummaries };
-    fs.writeFileSync(path.resolve(outputDirectory, 'song.json'), JSON.stringify(manifest));
+    if (publishManifest) {
+        const manifest = { ...result, cache_directory: path.resolve(outputDirectory), tracks: trackSummaries };
+        fs.writeFileSync(path.resolve(outputDirectory, 'song.json'), JSON.stringify(manifest));
+    }
     return result;
 }
 
-export function importFile(inputPath, outputDirectory) {
+export function importFile(inputPath, outputDirectory, nativeOffset = undefined) {
     if (fs.statSync(inputPath).size > MAX_BYTES) throw new Error('TOO_LARGE');
     const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(fs.readFileSync(inputPath)), new alphaTab.Settings());
-    return convertScore(score, path.resolve(inputPath), path.resolve(outputDirectory));
+    return convertScore(score, path.resolve(inputPath), path.resolve(outputDirectory), { nativeOffset });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     try {
-        if (process.argv.length !== 4) throw new Error('USAGE: node import_guitar_pro.mjs INPUT OUTPUT_DIRECTORY');
-        const result = importFile(process.argv[2], process.argv[3]);
+        if (![4, 5].includes(process.argv.length)) throw new Error('USAGE: node import_guitar_pro.mjs INPUT OUTPUT_DIRECTORY');
+        const result = importFile(process.argv[2], process.argv[3], Number(process.argv[4]));
         console.log(JSON.stringify({ ok: true, title: result.title, tracks: result.tracks.length,
             playable_tracks: result.tracks.filter(track => track.playable).length }));
     } catch (error) {

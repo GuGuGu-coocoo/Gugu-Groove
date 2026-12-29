@@ -6,9 +6,8 @@ const UNIT_SCALE := [0.0, 0.5, 1.0, 1.5, 2.0, 3.0]
 const FIELDS := ["Type", "Bar", "Position", "Value", "Linear", "Visible"]
 
 
-static func read(xml: PackedByteArray, master: Dictionary, bar_count: int, embedded_backing: bool) -> Dictionary:
+static func read(xml: PackedByteArray, master: Dictionary, bar_count: int, _embedded_backing: bool) -> Dictionary:
 	var unavailable := {"bpm": 120.0, "tempo_editable": false, "_tempo_fields": [], "_tempo_edits": []}
-	if embedded_backing: return unavailable
 	var track := xml.slice(master.begin, master.end)
 	var automations: Array = _automations(track).get("rows", [])
 	if automations.is_empty(): return unavailable
@@ -19,10 +18,6 @@ static func read(xml: PackedByteArray, master: Dictionary, bar_count: int, embed
 	for entry: Dictionary in automations:
 		var type: String = entry.get("Type", {}).get("text", "")
 		if "<" in type or "&" in type: return unavailable
-		# These markers tie the written timing to a fixed recording.
-		if type == "SyncPoint":
-			unavailable["_fixed_timing"] = true
-			return unavailable
 		if type != "Tempo": continue
 		var bar_text: String = entry.get("Bar", {}).get("text", "")
 		var position_text: String = entry.get("Position", {}).get("text", "0")

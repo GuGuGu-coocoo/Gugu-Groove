@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="840" viewBox="0 0 680 840">
+<defs>
+ <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#0b102d"/><stop offset=".5" stop-color="#162145"/><stop offset="1" stop-color="#283a62"/></linearGradient>
+ <linearGradient id="rim"><stop stop-color="#223766"/><stop offset=".5" stop-color="#151636"/><stop offset="1" stop-color="#4d7998"/></linearGradient>
+</defs>
+<path fill="url(#rock)" d="M0 0H680V840H615V428Q615 178 340 56Q65 178 65 428V840H0Z"/>
+<g fill="none" stroke="#365076">
+ <path stroke-width="10" d="M57 419Q57 157 340 44Q623 157 623 419"/>
+ <path d="M42 419Q42 132 340 30Q638 132 638 419M24 419Q24 110 340 8Q656 110 656 419" stroke-width="3"/>
+ <path stroke="#24345b" stroke-width="17" d="M0 87L90 0M0 185L156 0M680 87L590 0M680 185L524 0"/>
+</g>
+<g fill="url(#rim)">
+ <path d="M0 840V366H66V840ZM614 366H680V840H614Z"/>
+ <path d="M0 398V328H87L53 398ZM680 398V328H593L627 398Z"/>
+</g>
+<g stroke="#5283a0" fill="none">
+ <path stroke-width="4" d="M63 840V414M617 840V414M0 331H86M594 331H680"/>
+ <path d="M27 799V454L48 402V812M653 799V454L632 402V812M0 342H79M601 342H680"/>
+</g>
+<path fill="#162043" d="M0 386H67V402H0ZM680 386H613V402H680ZM0 602H73V615H0ZM680 602H607V615H680Z"/>
+<g fill="#43718d"><path d="M0 361L28 330L0 268ZM680 361L652 330L680 268ZM340 24L363 49L340 71L317 49Z"/></g>
+<path fill="#0f1736" d="M0 353L19 330L0 292ZM680 353L661 330L680 292ZM340 32L354 49L340 64L326 49Z"/>
+</svg>

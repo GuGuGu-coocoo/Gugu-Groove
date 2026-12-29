@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui_button_feedback.gd" id="1_feedback"]
+[ext_resource type="Texture2D" path="res://assets/ui/actions/share.svg" id="share"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBox_empty"]
 
@@ -28,17 +29,23 @@ script = ExtResource("1_feedback")
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 64
+theme_override_constants/margin_left = 50
 theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 40
+theme_override_constants/margin_right = 28
 theme_override_constants/margin_bottom = 16
 
-[node name="Body" type="VBoxContainer" parent="Margin"]
+[node name="Line" type="HBoxContainer" parent="Margin"]
 layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Body" type="VBoxContainer" parent="Margin/Line"]
+layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="RecordTitle" type="Label" parent="Margin/Body"]
+[node name="RecordTitle" type="Label" parent="Margin/Line/Body"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
@@ -47,7 +54,7 @@ text = "完成"
 autowrap_mode = 3
 metadata/ui_color_role = "ink"
 
-[node name="Result" type="Label" parent="Margin/Body"]
+[node name="Result" type="Label" parent="Margin/Line/Body"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
@@ -56,7 +63,7 @@ text = "得分 6280 · 最长连击 48 · 演奏评分 112.0%"
 autowrap_mode = 3
 metadata/ui_color_role = "ink"
 
-[node name="Conditions" type="Label" parent="Margin/Body"]
+[node name="Conditions" type="Label" parent="Margin/Line/Body"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
@@ -64,3 +71,15 @@ theme_override_font_sizes/font_size = 16
 text = "2026-11-04 19:20 · 60.0 BPM · 普通演奏 · 吉他"
 autowrap_mode = 3
 metadata/ui_color_role = "muted"
+
+[node name="ShareRecord" type="Button" parent="Margin/Line"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"ActionIcon"
+icon = ExtResource("share")
+icon_alignment = 1
+mouse_default_cursor_shape = 2
+metadata/layout_owned_width = true
+metadata/layout_owned_style = true

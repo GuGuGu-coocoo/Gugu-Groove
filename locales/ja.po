@@ -112,8 +112,8 @@ msgstr "既定に戻す"
 msgid "全选联动"
 msgstr "すべて連動"
 
-msgid "恢复全部音轨默认音量 50%，保留音轨开关"
-msgstr "トラックのオン・オフを保ったまま、全トラックの音量を50%に戻します"
+msgid "恢复全部音轨默认音量 0 dB，保留音轨开关"
+msgstr "全トラックの音量を 0 dB に戻し、オン／オフの状態を維持します"
 
 msgid "勾选全部音轨的联动，不改音量和开关"
 msgstr "音量やオン・オフを変えずに全トラックを連動させます"
@@ -127,8 +127,8 @@ msgstr "音量やオン・オフを変えずに全トラックの連動を解除
 msgid "选中全部音轨，音量保持不变"
 msgstr "音量を変えずに全トラックを選択します"
 
-msgid "恢复音量为 50%，保留音轨开关"
-msgstr "オン・オフを保ったまま音量を50%に戻します"
+msgid "恢复音量为 0 dB，保留音轨开关"
+msgstr "音量を 0 dB に戻し、トラックのオン／オフの状態を維持します"
 
 msgid "试听此音轨"
 msgstr "このトラックを試聴"
@@ -139,8 +139,8 @@ msgstr "試聴を停止"
 msgid "联动"
 msgstr "連動"
 
-msgid "选中的音轨按相同比例调节；0% 音轨保持为 0%"
-msgstr "選択したトラックの音量を同じ比率で調整します。0%のトラックは変化しません"
+msgid "拖动时联动音轨同步增减，−∞ dB 的音轨保持不变。重置时所有联动音轨都恢复到 0 dB。"
+msgstr "ドラッグすると連動中のトラックの音量が一緒に変わります。−∞ dB のトラックは無音のままです。リセットすると連動中の全トラックが 0 dB に戻ります。"
 
 #. Short vertical tab in the Audio Lab for looking up guitar chord fingerings alongside live input recognition.
 msgid "audio_lab.chords"
@@ -880,11 +880,11 @@ msgstr "ノイズフロアを自動測定（2秒静かに）"
 msgid "节拍器音量"
 msgstr "メトロノームの音量"
 
-msgid "菜单提示音量"
-msgstr "メニュー効果音の音量"
+msgid "菜单提示音"
+msgstr "メニュー操作音"
 
-msgid "节拍器声音"
-msgstr "メトロノーム音"
+msgid "演奏中播放节拍器"
+msgstr "演奏中にメトロノームを鳴らす"
 
 msgid "本音偏差 %+.1f ms"
 msgstr "今回のずれ %+.1f ms"
@@ -1062,6 +1062,12 @@ msgstr "ギター入力機器を読み込めなかったため、キャプチャ
 
 msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
 msgstr "ギター入力のサンプルまたは時刻情報の連続性を確認できず、キャプチャを停止しました。ゲームを開き直してください。"
+
+msgid "识别噪声门"
+msgstr "認識用ノイズゲート"
+
+msgid "固定门限"
+msgstr "固定しきい値"
 
 msgid "音频缓冲"
 msgstr "バッファサイズ"
@@ -2695,6 +2701,9 @@ msgstr "現在の音符で止まり、正しく弾くと先に進みます。"
 msgid "practice.play_second_string"
 msgstr "2弦の開放弦を弾くと練習モードが切り替わります。"
 
+msgid "calibration.monitor_muted"
+msgstr "遅延の調整中はギター音がミュートされます。"
+
 msgid "calibration.wait_mode_hint"
 msgstr "遅延を測るには通常プレイに切り替えてください。"
 
@@ -3415,6 +3424,18 @@ msgstr "音声と機器"
 msgid "音频设备"
 msgstr "オーディオ機器"
 
+msgid "曲目伴奏"
+msgstr "曲の伴奏"
+
+msgid "自动平衡不同歌曲的伴奏响度"
+msgstr "曲ごとの伴奏の音量差を自動調整"
+
+msgid "拖动调节音量，按住 Shift 微调，双击恢复 0 dB"
+msgstr "ドラッグで音量を調整し、Shift を押しながらドラッグで微調整します。ダブルクリックで 0 dB に戻します。"
+
+msgid "点击输入增益（dB）"
+msgstr "クリックしてゲインを入力（dB）"
+
 msgid "总音量"
 msgstr "マスター音量"
 
@@ -3645,6 +3666,60 @@ msgstr "もう一方のデータを保持できないため、元のファイル
 msgid "另一游戏正在保存该玩家，请稍后重试。"
 msgstr "別のゲームがこのプレイヤーを保存中です。少し待ってから再試行してください。"
 
+msgid "action.pause"
+msgstr "一時停止"
+
+msgid "player.share.career"
+msgstr "キャリアを共有"
+
+msgid "player.share.song"
+msgstr "曲の記録を共有"
+
+msgid "player.share.record"
+msgstr "この演奏を共有"
+
+msgid "player.share.save"
+msgstr "画像を保存"
+
+msgid "player.share.render_error"
+msgstr "画像を作成できませんでした。プレビューを閉じて、もう一度お試しください。"
+
+msgid "player.share.save_error"
+msgstr "画像を保存できませんでした。別の保存先をお試しください。"
+
+msgid "player.share.saved"
+msgstr "画像を保存しました。"
+
+msgid "player.share.songs"
+msgstr "演奏した曲数"
+
+msgid "player.share.plays"
+msgstr "完奏回数"
+
+msgid "player.share.latest"
+msgstr "直近の演奏"
+
+msgid "player.share.best_run"
+msgstr "ベスト演奏"
+
+msgid "player.share.best"
+msgstr "最高評価"
+
+msgid "player.share.accuracy"
+msgstr "正確率"
+
+msgid "player.share.points"
+msgstr "スコア"
+
+msgid "player.share.track"
+msgstr "トラック  ·  {name}"
+
+msgid "player.share.notes"
+msgstr "トラックの音符数"
+
+msgid "player.share.time"
+msgstr "演奏時間"
+
 msgid "player.save_conflict.title"
 msgstr "セーブデータの確認"
 
@@ -3835,6 +3910,39 @@ msgstr "同じ名前のファイルがあります。取り込むファイルの
 msgid "library.copy_failed"
 msgstr "ファイルをコピーできません。コピー先のフォルダーに書き込めるか確認してください。"
 
+msgid "library.rename_collection"
+msgstr "曲集名を変更"
+
+msgid "library.rename_song"
+msgstr "曲名を変更"
+
+msgid "library.move_first"
+msgstr "先頭に移動"
+
+msgid "library.move_last"
+msgstr "末尾に移動"
+
+msgid "library.delete_song"
+msgstr "曲を削除"
+
+msgid "library.delete_song_question"
+msgstr "次の曲を削除してもよろしいですか？"
+
+msgid "library.delete_song_folder"
+msgstr "この曲をライブラリから削除し、端末上の曲のフォルダーとその中のすべてのファイルをゴミ箱に移動します。"
+
+msgid "library.delete_song_file"
+msgstr "この曲をライブラリから削除し、端末上の楽譜ファイルだけをゴミ箱に移動します。他のファイルやフォルダーは残ります。"
+
+msgid "library.delete_song_failed"
+msgstr "曲をゴミ箱に移動できません。ファイルが使用中でないことと、削除する権限があることを確認してください。"
+
+msgid "library.delete_song_unsafe"
+msgstr "この曲に属するファイルを特定できませんでした。他のファイルを保護するため、削除を中止しました。"
+
+msgid "library.delete_song_order_failed"
+msgstr "曲は削除されましたが、ライブラリの曲順を更新できませんでした。"
+
 msgid "library.add_scores"
 msgstr "楽譜を追加"
 
@@ -3845,7 +3953,7 @@ msgid "library.import_hint"
 msgstr "「楽譜を追加」を選ぶか、MIDI、Guitar Pro、MusicXML のファイルをここにドロップしてください。"
 
 msgid "exercise.open_strings.description"
-msgstr "1弦から6弦へ、開放弦を1本ずつ4拍弾きます。各弦の音の高さを聴きながら弦を移りましょう。"
+msgstr "開放弦の音程を聴き分けましょう。1弦から順に E、B、G、D、A、E です。両端の E は2オクターブ離れています。2弦と3弦の間は半音4つ分で、ほかの隣り合う弦より半音1つ分狭くなります。\n\n1弦から6弦まで各弦を4回ずつ弾きます。弦を移る前に次の音を歌い、実際の音と比べましょう。"
 
 msgid "exercise.chromatic.description"
 msgstr "各弦で隣り合う4フレットを弾きます。ポジションを一つ上げるたびに弦を移る向きを逆にし、12〜15フレットまで来たら同じ道順を逆にたどります。"
@@ -4141,6 +4249,9 @@ msgstr "有効な曲名、テンポ、音符を入力してください。"
 msgid "score_editor.draft_write_failed"
 msgstr "新しい譜面を保存できませんでした。"
 
+msgid "score_editor.midi_channel_stop"
+msgstr "MIDI チャンネルの一括消音で音が途切れます。音符を短くするか、消音の後に移動してください。"
+
 msgid "score_editor.midi_pitch_overlap"
 msgstr "選んだ音高は同じ MIDI チャンネルで鳴っている音と重なります。"
 
@@ -4317,6 +4428,13 @@ msgstr "トラック名を変更"
 
 msgid "editor.track.delete"
 msgstr "トラックを削除"
+
+msgid "editor.track.duplicate"
+msgstr "トラックを複製"
+
+#. Default name for a copied score track. {"name"} is the original track name.
+msgid "editor.track.copy_name"
+msgstr "{name} のコピー"
 
 msgid "editor.track.confirm_delete"
 msgstr "「{name}」とその音符を削除しますか？"
@@ -4697,7 +4815,7 @@ msgid "editor.rhythm.copy_part"
 msgstr "「{name}」のリズムと運指を使う"
 
 msgid "editor.rhythm.repeat"
-msgstr "次の拍にも同じコードを入力"
+msgstr "後ろにコードを挿入"
 
 msgid "editor.rhythm.musicxml"
 msgstr "コードのリズム符頭を保持するには MusicXML で保存してください。"
@@ -4832,6 +4950,15 @@ msgstr "前に空の小節を挿入"
 
 msgid "editor.measure.delete"
 msgstr "現在の小節を削除"
+
+msgid "editor.measure.insert_each %d"
+msgstr "選択した各小節の前に空の小節を挿入（計 %d 小節）"
+
+msgid "editor.measure.delete_selected %d"
+msgstr "選択した %d 小節を削除"
+
+msgid "editor.measure.selection_hint %s"
+msgstr "%s を押しながらクリックすると複数の小節を選択できます。Shift＋クリックで範囲を広げ、右クリックでメニューを開きます。"
 
 msgid "editor.measure.settings"
 msgstr "小節設定"
@@ -5015,3 +5142,174 @@ msgstr "フィードバックハーモニクス"
 
 msgid "editor.technique.legato_slide"
 msgstr "レガートスライド"
+
+msgid "editor.chord.label_only"
+msgstr "名前のみ"
+
+msgid "editor.chord.blank_label"
+msgstr "現在の音価の休符を置き、その上にコード名だけを書きます。音は鳴りません。"
+
+msgid "editor.chord.append_help"
+msgstr "選んだ音符や休符の後ろに、現在の音価でコードを挿入します。以降の音符は後ろにずれます。"
+
+msgid "editor.chord.label_help"
+msgstr "コード名だけを変更します。音符と運指はそのままです。"
+
+msgid "editor.chord.apply_help"
+msgstr "選んだ押さえ方でコードを書き込みます。音符を選択している場合は、その拍の音を置き換えます。"
+
+msgid "editor.chord.voicings"
+msgstr "押さえ方を選択"
+
+msgid "editor.chord.standard_only"
+msgstr "標準チューニング以外ではフレット番号を手入力してください。"
+
+msgid "editor.chord.no_shape"
+msgstr "候補がありません。フレット番号を手入力できます。"
+
+msgid "editor.chord.hear"
+msgstr "コードを試聴"
+
+msgid "editor.chord.diagram_help"
+msgstr "マスをクリックしてフレットを選び、もう一度クリックするとミュートします。弦の上端で開放とミュートを切り替えます。"
+
+msgid "editor.chord.stack_hint"
+msgstr "Shift + A–G で同じ拍に上の音を重ねます。"
+
+msgid "editor.chord.stack_first"
+msgstr "最初の音を入力してから Shift + A–G で音を重ねます。"
+
+msgid "editor.audition.loop_selection"
+msgstr "選択範囲をループ"
+
+msgid "editor.audition.phrase"
+msgstr "区間ループ"
+
+msgid "editor.audition.loop_help"
+msgstr "複数の音符をドラッグで選ぶとその範囲だけを、1 音だけ選ぶとその小節を繰り返します。"
+
+msgid "editor.audition.clear_loop"
+msgstr "ループを解除"
+
+msgid "editor.audition.drag_loop"
+msgstr "紫色の三角をドラッグしてループの始点・終点を調整し、離すと反映されます。"
+
+msgid "editor.audition.restore_mix"
+msgstr "ソロを解除して元のミックスに戻す"
+
+msgid "editor.selection.repeat"
+msgstr "選択範囲を直後に複製"
+
+msgid "editor.selection.all"
+msgstr "現在の声部をすべて選択"
+
+msgid "editor.selection.track"
+msgstr "現在のトラックをすべて選択"
+
+msgid "editor.selection.remove"
+msgstr "選択範囲を削除"
+
+msgid "editor.notes.score_limit"
+msgstr "複製または貼り付けると音符数の上限を超えます。"
+
+msgid "editor.commands.search"
+msgstr "コマンドを検索…"
+
+msgid "editor.commands.placeholder"
+msgstr "ツール名やショートカットで検索"
+
+msgid "editor.commands.empty"
+msgstr "該当するコマンドがありません"
+
+msgid "editor.selection.up"
+msgstr "半音上げる"
+
+msgid "editor.selection.down"
+msgstr "半音下げる"
+
+msgid "editor.selection.octave_up"
+msgstr "1 オクターブ上げる"
+
+msgid "editor.selection.octave_down"
+msgstr "1 オクターブ下げる"
+
+msgid "editor.tools.scroll_left"
+msgstr "左側のツールを表示"
+
+msgid "editor.tools.scroll_right"
+msgstr "右側のツールを表示"
+
+msgid "editor.audition.pitch"
+msgstr "選択した音を試聴"
+
+msgid "editor.audition.chord"
+msgstr "同じ拍の和音を試聴"
+
+msgid "五线谱颜色"
+msgstr "五線譜の色"
+
+msgid "谱线"
+msgstr "五線"
+
+msgid "文字与记号"
+msgstr "文字と記号"
+
+msgid "vault.entry"
+msgstr "ゲーム（ベータ）\n残響の井戸"
+
+msgid "vault.title"
+msgstr "残響の井戸"
+
+msgid "vault.flask"
+msgstr "回復薬"
+
+msgid "vault.quiet"
+msgstr "ノイズ測定中 · 2 秒間静かにしてください"
+
+msgid "vault.keys"
+msgstr "ギター入力なし"
+
+msgid "vault.pause"
+msgstr "一時停止"
+
+msgid "vault.won"
+msgstr "クリア"
+
+msgid "vault.lost"
+msgstr "敗北"
+
+msgid "performance.input_name"
+msgstr "音名とコードを表示"
+
+msgid "performance.spectrum"
+msgstr "リアルタイムスペクトルを表示"
+
+msgid "performance.position"
+msgstr "スペクトルの位置"
+
+msgid "performance.position.bottom"
+msgstr "下部"
+
+msgid "performance.position.center"
+msgstr "中央"
+
+msgid "performance.position.top"
+msgstr "上部"
+
+msgid "performance.style"
+msgstr "スペクトル表示"
+
+msgid "performance.style.bars"
+msgstr "バー"
+
+msgid "performance.style.waveform"
+msgstr "ラインスペクトラム"
+
+msgid "performance.style.analyzer"
+msgstr "塗りつぶしスペクトル"
+
+msgid "performance.opacity"
+msgstr "スペクトルの不透明度"
+
+msgid "performance.height"
+msgstr "スペクトルの最大高さ"

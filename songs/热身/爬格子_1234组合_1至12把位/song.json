@@ -1,0 +1,41 @@
+{
+  "title": "爬格子 · 1234组合（1–12把位）",
+  "subtitle": null,
+  "author": "Gugu Groove",
+  "composer": null,
+  "artist": null,
+  "album": null,
+  "genre": null,
+  "description": "每根弦依次弹奏 1234、4321、1434、2434，逐把位上移并交替换弦方向，完成 12–15 品后结束。",
+  "cover": null,
+  "backing_audio": null,
+  "bpm": 60,
+  "tuning": null,
+  "duration_seconds": null,
+  "note_count": null,
+  "default_notation": null,
+  "default_practice_mode": null,
+  "allow_transpose": null,
+  "default_key": null,
+  "position_scale": null,
+  "chord_diagrams": null,
+  "continuous_shift_slide_tracks": null,
+  "musicxml_track_records": {
+    "P1": "midi-track-0-channel-0"
+  },
+  "translations": null,
+  "track_translations": {
+    "gp-track-0": {
+      "zh_CN": "吉他",
+      "zh_TW": "吉他",
+      "en": "Guitar",
+      "ja": "ギター",
+      "es": "Guitarra",
+      "fr": "Guitare",
+      "fi": "Kitara"
+    }
+  },
+  "notation_translations": null,
+  "notation_occurrences": null,
+  "single_score_bundle": null
+}

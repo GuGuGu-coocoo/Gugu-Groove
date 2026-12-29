@@ -24,13 +24,16 @@ static func event_range(events: Array[Dictionary], begin: float, end: float) -> 
 static func edit_measure(events: Array[Dictionary], begin: float, width: float, insert: bool) -> Variant:
 	var result := events.duplicate(true)
 	var first := _split_rest_at(result, begin)
-	if first < 0 or Phrase.links_next(result, first) or Tuplets.crosses(result, first): return null
+	if first < 0 or Tuplets.crosses(result, first): return null
 	if insert:
 		var rests := _rests(width)
+		if rests.is_empty(): return null
+		Phrase.split_boundary(result, first)
 		for index in rests.size(): result.insert(first + index, rests[index])
 	else:
 		var last := _split_rest_at(result, begin + width)
 		if last < 0 or Tuplets.crosses(result, last): return null
+		Phrase.detach_range(result, first, last)
 		for index in range(last - 1, first - 1, -1): result.remove_at(index)
 	return result
 
@@ -58,12 +61,34 @@ static func _split_rest_at(events: Array[Dictionary], beat: float) -> int:
 	return events.size()
 
 
-static func place(events: Array[Dictionary], event: Dictionary, at: float) -> int:
+## Paste onto a written rest (or blank measure) in time. Refuse to cover live
+## music or a separate written instruction. Normal insert-after stays in Phrase.
+static func fill_rests(events: Array[Dictionary], phrase: Array[Dictionary], at: float) -> Dictionary:
+	var end := at
+	for event in phrase: end += float(event.beats)
+	var result := events.duplicate(true)
+	var first := _split_rest_at(result, at)
+	if first < 0: return {}
+	var last := _split_rest_at(result, end)
+	if last <= first or Tuplets.crosses(result, first) or Tuplets.crosses(result, last): return {}
+	for i in range(first, last):
+		var row: Dictionary = result[i]
+		if int(row.midi) >= 0: return {}
+		for field in row:
+			if field not in ["midi", "beats", "written_beats", "tuplet_stack"]: return {}
+	var inserted := Phrase.for_insertion(phrase, result)
+	Tuplets.remap_for_insertion(inserted, result)
+	return {"events": result.slice(0, first) + inserted + result.slice(last), "first": first}
+
+
+static func place(events: Array[Dictionary], event: Dictionary, at: float, stack_tone := false) -> int:
 	var cursor := 0.0
 	for index in events.size():
 		var existing: Dictionary = events[index]
 		var ending := cursor + float(existing.beats)
 		if at < ending - 0.0001:
+			if stack_tone and int(existing.midi) >= 0 and is_equal_approx(at, cursor):
+				return index if Phrase.add_tone(existing, event) else -1
 			if existing.has("tuplet_stack"):
 				if int(existing.midi) >= 0 or not is_equal_approx(at, cursor): return -1
 				var member := event.duplicate(true)

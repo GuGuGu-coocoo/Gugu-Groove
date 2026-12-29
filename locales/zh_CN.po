@@ -112,8 +112,8 @@ msgstr "恢复默认"
 msgid "全选联动"
 msgstr "全选联动"
 
-msgid "恢复全部音轨默认音量 50%，保留音轨开关"
-msgstr "恢复全部音轨默认音量 50%，保留音轨开关"
+msgid "恢复全部音轨默认音量 0 dB，保留音轨开关"
+msgstr "恢复全部音轨默认音量 0 dB，保留音轨开关"
 
 msgid "勾选全部音轨的联动，不改音量和开关"
 msgstr "勾选全部音轨的联动，不改音量和开关"
@@ -127,8 +127,8 @@ msgstr "取消全部音轨的联动，不改音量和开关"
 msgid "选中全部音轨，音量保持不变"
 msgstr "选中全部音轨，音量保持不变"
 
-msgid "恢复音量为 50%，保留音轨开关"
-msgstr "恢复音量为 50%，保留音轨开关"
+msgid "恢复音量为 0 dB，保留音轨开关"
+msgstr "恢复音量为 0 dB，保留音轨开关"
 
 msgid "试听此音轨"
 msgstr "试听此音轨"
@@ -139,8 +139,8 @@ msgstr "停止试听"
 msgid "联动"
 msgstr "联动"
 
-msgid "选中的音轨按相同比例调节；0% 音轨保持为 0%"
-msgstr "选中的音轨按相同比例调节；0% 音轨保持为 0%"
+msgid "拖动时联动音轨同步增减，−∞ dB 的音轨保持不变。重置时所有联动音轨都恢复到 0 dB。"
+msgstr "拖动时联动音轨同步增减，−∞ dB 的音轨保持不变。重置时所有联动音轨都恢复到 0 dB。"
 
 #. Short vertical tab in the Audio Lab for looking up guitar chord fingerings alongside live input recognition.
 msgid "audio_lab.chords"
@@ -880,11 +880,11 @@ msgstr "自动识别底噪（安静 2 秒）"
 msgid "节拍器音量"
 msgstr "节拍器音量"
 
-msgid "菜单提示音量"
-msgstr "菜单提示音量"
+msgid "菜单提示音"
+msgstr "菜单提示音"
 
-msgid "节拍器声音"
-msgstr "节拍器声音"
+msgid "演奏中播放节拍器"
+msgstr "演奏中播放节拍器"
 
 msgid "本音偏差 %+.1f ms"
 msgstr "本音偏差 %+.1f ms"
@@ -1062,6 +1062,12 @@ msgstr "吉他输入设备读取失败，采集已停止。请重新打开游戏
 
 msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
 msgstr "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
+
+msgid "识别噪声门"
+msgstr "识别噪声门"
+
+msgid "固定门限"
+msgstr "固定门限"
 
 msgid "音频缓冲"
 msgstr "缓冲区大小"
@@ -2695,6 +2701,9 @@ msgstr "逐音符模式会在当前音符停下，弹对后继续。"
 msgid "practice.play_second_string"
 msgstr "弹二弦空弦切换演奏模式。"
 
+msgid "calibration.monitor_muted"
+msgstr "延迟校准期间，吉他声音保持静音。"
+
 msgid "calibration.wait_mode_hint"
 msgstr "切回普通演奏可测延迟。"
 
@@ -3415,6 +3424,18 @@ msgstr "声音与设备"
 msgid "音频设备"
 msgstr "音频设备"
 
+msgid "曲目伴奏"
+msgstr "曲目伴奏"
+
+msgid "自动平衡不同歌曲的伴奏响度"
+msgstr "自动平衡不同歌曲的伴奏响度"
+
+msgid "拖动调节音量，按住 Shift 微调，双击恢复 0 dB"
+msgstr "拖动调节音量，按住 Shift 微调，双击恢复 0 dB"
+
+msgid "点击输入增益（dB）"
+msgstr "点击输入增益（dB）"
+
 msgid "总音量"
 msgstr "总音量"
 
@@ -3645,6 +3666,60 @@ msgstr "无法保留另一份存档，未替换原文件。"
 msgid "另一游戏正在保存该玩家，请稍后重试。"
 msgstr "另一游戏正在保存该玩家，请稍后重试。"
 
+msgid "action.pause"
+msgstr "暂停"
+
+msgid "player.share.career"
+msgstr "分享生涯卡"
+
+msgid "player.share.song"
+msgstr "分享单曲卡"
+
+msgid "player.share.record"
+msgstr "分享这次演奏"
+
+msgid "player.share.save"
+msgstr "保存图片"
+
+msgid "player.share.render_error"
+msgstr "无法生成图片，请关闭预览后重试。"
+
+msgid "player.share.save_error"
+msgstr "未能保存图片，请换个位置重试。"
+
+msgid "player.share.saved"
+msgstr "图片已保存。"
+
+msgid "player.share.songs"
+msgstr "生涯歌曲"
+
+msgid "player.share.plays"
+msgstr "完整演奏次数"
+
+msgid "player.share.latest"
+msgstr "最近演奏"
+
+msgid "player.share.best_run"
+msgstr "最佳演奏"
+
+msgid "player.share.best"
+msgstr "最高成绩"
+
+msgid "player.share.accuracy"
+msgstr "正确率"
+
+msgid "player.share.points"
+msgstr "得分"
+
+msgid "player.share.track"
+msgstr "音轨  ·  {name}"
+
+msgid "player.share.notes"
+msgstr "全轨音符数"
+
+msgid "player.share.time"
+msgstr "演奏时长"
+
 msgid "player.save_conflict.title"
 msgstr "存档需要确认"
 
@@ -3835,6 +3910,39 @@ msgstr "已有同名文件。请重命名要导入的文件后再试。"
 msgid "library.copy_failed"
 msgstr "无法复制文件。请检查目标文件夹是否可写。"
 
+msgid "library.rename_collection"
+msgstr "重命名曲集"
+
+msgid "library.rename_song"
+msgstr "重命名歌曲"
+
+msgid "library.move_first"
+msgstr "移至最前"
+
+msgid "library.move_last"
+msgstr "移至最后"
+
+msgid "library.delete_song"
+msgstr "删除歌曲"
+
+msgid "library.delete_song_question"
+msgstr "确定要删除以下歌曲吗？"
+
+msgid "library.delete_song_folder"
+msgstr "这首歌曲将从曲库中移除。本地歌曲文件夹及其中的所有文件将移至系统回收站。"
+
+msgid "library.delete_song_file"
+msgstr "这首歌曲将从曲库中移除。仅将本地曲谱文件移至系统回收站，保留其他文件和文件夹。"
+
+msgid "library.delete_song_failed"
+msgstr "无法将歌曲移至系统回收站。请检查文件是否被占用，以及您是否有权限删除文件。"
+
+msgid "library.delete_song_unsafe"
+msgstr "无法确认哪些文件属于这首歌曲。为保护其他文件，已取消删除。"
+
+msgid "library.delete_song_order_failed"
+msgstr "歌曲已删除，但无法更新曲库排序。"
+
 msgid "library.add_scores"
 msgstr "添加曲谱"
 
@@ -3845,7 +3953,7 @@ msgid "library.import_hint"
 msgstr "点击「添加曲谱」，或将 MIDI、Guitar Pro、MusicXML 文件拖到这里。"
 
 msgid "exercise.open_strings.description"
-msgstr "从一弦到六弦，每根空弦弹四拍。练习听辨音高和换弦。"
+msgstr "听出六根空弦的相对音高。从一弦到六弦依次是 E、B、G、D、A、E。两端同名的 E 相隔两个八度，二弦到三弦只差四个半音，比其他相邻弦少一个。\n\n从一弦弹到六弦，每弦拨四下。换弦前先哼出下一根弦，再弹出来核对。"
 
 msgid "exercise.chromatic.description"
 msgstr "每根弦连弹四个品位，逐把上移，每把反向换弦。到第 12–15 品后，按原路返回。"
@@ -4141,6 +4249,9 @@ msgstr "请输入有效的曲名、速度和音符。"
 msgid "score_editor.draft_write_failed"
 msgstr "无法保存新曲谱。"
 
+msgid "score_editor.midi_channel_stop"
+msgstr "这个音会被 MIDI 通道的统一止音截断。请缩短时值，或把音移到止音之后。"
+
 msgid "score_editor.midi_pitch_overlap"
 msgstr "所选音高与同一 MIDI 通道中正在发声的音符重叠。"
 
@@ -4317,6 +4428,13 @@ msgstr "重命名音轨"
 
 msgid "editor.track.delete"
 msgstr "删除音轨"
+
+msgid "editor.track.duplicate"
+msgstr "复制音轨"
+
+#. Default name for a copied score track. {"name"} is the original track name.
+msgid "editor.track.copy_name"
+msgstr "{name} 副本"
 
 msgid "editor.track.confirm_delete"
 msgstr "删除「{name}」及其中的音符？"
@@ -4697,7 +4815,7 @@ msgid "editor.rhythm.copy_part"
 msgstr "沿用「{name}」的节奏与指法"
 
 msgid "editor.rhythm.repeat"
-msgstr "再写一拍和弦"
+msgstr "后接和弦"
 
 msgid "editor.rhythm.musicxml"
 msgstr "保存为 MusicXML 可保留和弦节奏符头。"
@@ -4832,6 +4950,15 @@ msgstr "在当前小节前插入空小节"
 
 msgid "editor.measure.delete"
 msgstr "删除当前小节"
+
+msgid "editor.measure.insert_each %d"
+msgstr "在每个所选小节前插入空小节（共 %d 个）"
+
+msgid "editor.measure.delete_selected %d"
+msgstr "删除所选的 %d 个小节"
+
+msgid "editor.measure.selection_hint %s"
+msgstr "按住 %s 点击可多选小节，再按 Shift 点击可连续选择。右键查看可用操作。"
 
 msgid "editor.measure.settings"
 msgstr "小节设置"
@@ -5015,3 +5142,174 @@ msgstr "反馈泛音"
 
 msgid "editor.technique.legato_slide"
 msgstr "连奏滑弦"
+
+msgid "editor.chord.label_only"
+msgstr "只写名称"
+
+msgid "editor.chord.blank_label"
+msgstr "在空拍写和弦名，用当前时值的休止符占位，不加入发声的音符。"
+
+msgid "editor.chord.append_help"
+msgstr "在选中位置之后插入和弦，沿用当前时值，后续音符顺延。"
+
+msgid "editor.chord.label_help"
+msgstr "只改谱上方的和弦名，保留这一拍的音符和指法。"
+
+msgid "editor.chord.apply_help"
+msgstr "按所选指法写入和弦。选中音符时会替换这一拍的音。"
+
+msgid "editor.chord.voicings"
+msgstr "选择指法"
+
+msgid "editor.chord.standard_only"
+msgstr "指法库仅用于标准调弦。其他调弦可手填品号。"
+
+msgid "editor.chord.no_shape"
+msgstr "暂无匹配指法，可手填品号"
+
+msgid "editor.chord.hear"
+msgstr "试听和弦"
+
+msgid "editor.chord.diagram_help"
+msgstr "点格子选品，再点一次静音。点顶部切换空弦或静音。"
+
+msgid "editor.chord.stack_hint"
+msgstr "Shift + A–G 在同一拍向上叠加和弦音。"
+
+msgid "editor.chord.stack_first"
+msgstr "请先输入一个音，再按 Shift + A–G 叠加和弦音。"
+
+msgid "editor.audition.loop_selection"
+msgstr "循环选段"
+
+msgid "editor.audition.phrase"
+msgstr "选段循环"
+
+msgid "editor.audition.loop_help"
+msgstr "拖选多个音，只循环所选片段。点选一个音，循环所在小节。"
+
+msgid "editor.audition.clear_loop"
+msgstr "关闭循环"
+
+msgid "editor.audition.drag_loop"
+msgstr "拖动紫色三角调整循环起止，松开后生效。"
+
+msgid "editor.audition.restore_mix"
+msgstr "结束独奏，恢复之前的混音"
+
+msgid "editor.selection.repeat"
+msgstr "在后面重复选段"
+
+msgid "editor.selection.all"
+msgstr "全选当前声部"
+
+msgid "editor.selection.track"
+msgstr "全选当前音轨"
+
+msgid "editor.selection.remove"
+msgstr "删除选中内容"
+
+msgid "editor.notes.score_limit"
+msgstr "重复或粘贴后会超过曲谱的音符上限。"
+
+msgid "editor.commands.search"
+msgstr "查找命令…"
+
+msgid "editor.commands.placeholder"
+msgstr "搜索工具或快捷键"
+
+msgid "editor.commands.empty"
+msgstr "没有匹配的命令"
+
+msgid "editor.selection.up"
+msgstr "升高半音"
+
+msgid "editor.selection.down"
+msgstr "降低半音"
+
+msgid "editor.selection.octave_up"
+msgstr "升高八度"
+
+msgid "editor.selection.octave_down"
+msgstr "降低八度"
+
+msgid "editor.tools.scroll_left"
+msgstr "向左查看更多工具"
+
+msgid "editor.tools.scroll_right"
+msgstr "向右查看更多工具"
+
+msgid "editor.audition.pitch"
+msgstr "试听选中音"
+
+msgid "editor.audition.chord"
+msgstr "试听同拍和弦"
+
+msgid "五线谱颜色"
+msgstr "五线谱颜色"
+
+msgid "谱线"
+msgstr "谱线"
+
+msgid "文字与记号"
+msgstr "文字与记号"
+
+msgid "vault.entry"
+msgstr "游戏（Beta）\n回声井"
+
+msgid "vault.title"
+msgstr "回声井"
+
+msgid "vault.flask"
+msgstr "血瓶"
+
+msgid "vault.quiet"
+msgstr "正在测底噪，请保持安静 2 秒"
+
+msgid "vault.keys"
+msgstr "未连接吉他"
+
+msgid "vault.pause"
+msgstr "暂停"
+
+msgid "vault.won"
+msgstr "守卫已倒下"
+
+msgid "vault.lost"
+msgstr "挑战失败"
+
+msgid "performance.input_name"
+msgstr "显示音名与和弦"
+
+msgid "performance.spectrum"
+msgstr "显示实时频谱"
+
+msgid "performance.position"
+msgstr "频谱位置"
+
+msgid "performance.position.bottom"
+msgstr "底部"
+
+msgid "performance.position.center"
+msgstr "居中"
+
+msgid "performance.position.top"
+msgstr "顶部"
+
+msgid "performance.style"
+msgstr "频谱样式"
+
+msgid "performance.style.bars"
+msgstr "竖条"
+
+msgid "performance.style.waveform"
+msgstr "单线频谱"
+
+msgid "performance.style.analyzer"
+msgstr "填充频谱"
+
+msgid "performance.opacity"
+msgstr "频谱不透明度"
+
+msgid "performance.height"
+msgstr "频谱高度上限"

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Measured pitch path for a linked, same-string slide and its playing feedback.
 
+const Landing = preload("res://scripts/fret_landing.gd")
 const PREVIEW_USEC := 1400000
 const RELEASE_USEC := 350000
 const SAMPLE_GAP_USEC := 90000
@@ -20,6 +21,8 @@ const MIDPOINT_TIME_UNCERTAINTY_USEC := 12000
 const RETURN_GROWTH_DB := 12.0
 const FLASH_USEC := 300000
 
+var _use_landing := true
+var pairs := preload("res://scripts/paired_slide_evidence.gd").new()
 var _routes: Array[Dictionary] = []
 var _target_routes := {}
 var _turnaround_routes := {}
@@ -35,6 +38,7 @@ var _independent_windows := {}
 
 
 func configure(notes: Array[Dictionary]) -> void:
+	pairs.configure([], {})
 	_routes.clear()
 	_target_routes.clear()
 	_turnaround_routes.clear()
@@ -80,6 +84,7 @@ func configure(notes: Array[Dictionary]) -> void:
 				_turnaround_routes[int(_routes[successor].origin_index)] = [i, successor]
 		next_on_string[lane] = i
 		_target_routes[int(route.target_index)] = i
+	pairs.configure(_routes, chord_strings)
 
 
 func reset_round() -> void:
@@ -172,7 +177,7 @@ func links_target(note: Dictionary) -> bool:
 # bounds the lifetime of a measured destination.
 func settled_transition(note: Dictionary, sample_usec: int) -> Dictionary:
 	var state := _target_state(note, sample_usec)
-	if state.is_empty() or not state.get("verified_arrival", false): return {}
+	if state.is_empty() or not state.get("verified_arrival", false): return pairs.settled(note, sample_usec)
 	return {"origin_midi": int(state.route.origin.midi), "origin_onset": int(state.origin_onset),
 		"arrival_usec": int(state.arrival_usec)}
 
@@ -392,6 +397,7 @@ func routes_for_display() -> Array[Dictionary]:
 
 
 func interrupt_input() -> void:
+	pairs.clear()
 	_last_packet = -1
 	_virtual_origin.clear()
 	_independent_onset = 0
@@ -400,6 +406,7 @@ func interrupt_input() -> void:
 
 
 func _break_continuity(state: Dictionary) -> void:
+	state.erase("short_motion")
 	if state.verified_arrival: state.arrival_usec = -1
 	state.has_pitch = false
 	state.armed = false
@@ -411,6 +418,7 @@ func _break_continuity(state: Dictionary) -> void:
 	state.erase("continuous_turn")
 	state.erase("accepted_turn")
 	state.erase("sparse_approach_usec")
+	state.erase("sparse_approach_history")
 	state.erase("sparse_arrival")
 	state.verified_origin = false
 	state.verified_middle = false
@@ -504,6 +512,7 @@ func observe(pitch: Dictionary, chart_usec: int, sample_usec: int, wall_usec: in
 	var active: Array[Dictionary] = []
 	var gate: Dictionary = pitch.get("noise_gate", {})
 	if not gate.get("gate_open", false) or gate.get("calibrating", false):
+		pairs.clear()
 		if not _virtual_origin.get("conflicted", false): _virtual_origin.clear()
 	for state: Dictionary in states:
 		if not bool(gate.get("gate_open", false)) or bool(gate.get("calibrating", false)):
@@ -520,8 +529,10 @@ func observe(pitch: Dictionary, chart_usec: int, sample_usec: int, wall_usec: in
 		# string's polyphonic evidence while their written routes still overlap.
 		state["polyphonic"] = state.route.polyphonic or states.any(func(other: Dictionary) -> bool:
 			return int(other.string) != int(state.string) and maxi(int(other.origin_due_usec), int(state.origin_due_usec)) < mini(int(other.target_due_usec), int(state.target_due_usec)))
+		if chart_usec >= int(state.origin_due_usec) - early_usec: _observe_short_slide(state, pitch, sample_usec)
 		if chart_usec >= int(state.origin_due_usec) - early_usec and (int(state.arrival_usec) < 0 or state.verified_arrival): active.append(state)
 	if active.is_empty(): return
+	pairs.observe(pitch, sample_usec, wall_usec, active)
 	_remember_independent_attack(pitch)
 	var voices := _measured_voices(pitch, sample_usec)
 	var candidates: Array[Dictionary] = []
@@ -540,6 +551,7 @@ func observe(pitch: Dictionary, chart_usec: int, sample_usec: int, wall_usec: in
 						state.preexisting_target_level_db = maxf(float(state.preexisting_target_level_db), float(voice.get("level_db", -INF)))
 		elif state.preexisting_target and not voices.is_empty() and not voices.any(func(v: Dictionary) -> bool: return absf(float(v.midi) - target) <= MEASURED_ARRIVAL_CENTS / 100.0):
 			state.preexisting_target = false
+		_remember_lagging_sparse_approach(state, pitch, origin, target, sample_usec)
 		for voice_index in range(voices.size()):
 			var voice := _landing_observation(state, voices[voice_index], target)
 			if int(voice.audio_usec) <= int(state.last_valid_sample): continue
@@ -576,6 +588,14 @@ func observe(pitch: Dictionary, chart_usec: int, sample_usec: int, wall_usec: in
 				var quick_step: bool = voice.verified and state.verified_origin and forward and step <= 3.0 \
 					and int(voice.audio_usec) - int(state.last_valid_sample) <= FAST_STEP_USEC \
 					and ((position > .18 and position < .82) or state.verified_middle)
+				# A long shift may skip several frets between periodic windows.
+				# Bridge only an interior step after measured forward travel.
+				if step > 3.0 and step <= absf(target - origin) * .5 and not state.polyphonic \
+						and state.verified_origin and state.verified_middle and forward and position > .18 and position < .82 \
+						and voice.verified and voice.periodic and pitch.get("lead_observation", {}).get("source") == "mpm" \
+						and state.origin_onset > 0 and pitch.get("onset_id", 0) == state.origin_onset \
+						and int(voice.audio_usec) - int(state.last_valid_sample) <= FAST_STEP_USEC:
+					quick_step = true
 				if step > max_step and not adjacent and not quick_step and not _reacquires_periodic_slide(state, voice, pitch, target): continue
 				# A noisy lead may overshoot the landing before the independently
 				# measured sparse pitch settles. Follow that small correction
@@ -781,6 +801,45 @@ func _observe_route(state: Dictionary, voice: Dictionary, pitch: Dictionary, cha
 		state.flash_until_chart = chart_usec + FLASH_USEC
 
 
+# A long spectral window can show the right move but lag a shorter lead. Use
+# rising sparse observations as approach evidence without moving the route back.
+func _remember_lagging_sparse_approach(state: Dictionary, pitch: Dictionary, origin: float,
+		target: float, sample_usec: int) -> void:
+	if state.polyphonic or state.verified_arrival or state.preexisting_target or not state.verified_origin \
+			or not state.clear_periodic_middle or not state.has("periodic_motion_usec"): return
+	var onset := int(state.origin_onset)
+	if onset <= 0 or onset != int(pitch.get("onset_id", 0)): return
+	var attack := float(pitch.get("onset_host_seconds", 0.0))
+	if not is_finite(attack) or attack <= 0.0: return
+	var next := {}
+	var direction := signf(target - origin)
+	var prior_pitch := float(state.previous_midi)
+	var minimum := float(pitch.get("noise_gate", {}).get("close_db", -54.0)) + 6.0
+	for measured: Dictionary in pitch.get("notes", []):
+		if measured.get("source") != "sparse_template" or not measured.get("stable", false) \
+				or int(measured.get("harmonic_support", 0)) < 3 or not _verified_source(measured): continue
+		var at := _source_time(measured, sample_usec)
+		var width := roundi(float(measured.get("window_ms", 0.0)) * 1000.0)
+		if at <= int(state.periodic_motion_usec) or at - width < roundi(attack * 1e6) \
+				or absi(at - int(state.last_valid_sample)) > 25000: continue
+		var hz := float(measured.get("frequency", 0.0))
+		var level := float(measured.get("level_db", -INF))
+		if hz <= 0.0 or not is_finite(hz) or not is_finite(level) or level < minimum: continue
+		var heard := _midi(hz)
+		var remaining := (target - heard) * direction
+		var lag := (prior_pitch - heard) * direction
+		if remaining <= MEASURED_ARRIVAL_CENTS / 100.0 or remaining > 2.0 or (heard - origin) / (target - origin) <= .58 \
+				or lag < 0.0 or lag > 2.0 or level <= float(next.get("level", -INF)): continue
+		next = {"at": at, "frontier": int(measured.source_end_frame), "width": width, "midi": heard, "level": level}
+	if next.is_empty(): return
+	var previous: Dictionary = state.get("sparse_approach_history", {})
+	if not previous.is_empty() and (next.at <= previous.at or next.frontier <= previous.frontier): return
+	state["sparse_approach_history"] = next
+	if not previous.is_empty() and next.width == previous.width and next.at - previous.at <= FAST_STEP_USEC \
+			and (float(next.midi) - float(previous.midi)) * direction > .25:
+		state["sparse_approach_usec"] = maxi(int(next.at), int(state.get("sparse_approach_usec", -1)))
+
+
 func _sparse_mono_landing(state: Dictionary, voice: Dictionary, pitch: Dictionary, target: float) -> bool:
 	if state.polyphonic or voice.periodic or not voice.verified or int(voice.get("harmonics", 0)) < 2: return false
 	var onset := int(state.origin_onset)
@@ -865,3 +924,21 @@ static func _source_time(voice: Dictionary, packet_sample: int) -> int:
 
 static func _midi(frequency: float) -> float:
 	return 69.0 + 12.0 * log(frequency / 440.0) / log(2.0)
+
+
+func _observe_short_slide(state: Dictionary, pitch: Dictionary, usec: int) -> void:
+	if not _use_landing: return
+	var origin := int(state.route.origin.midi)
+	var target := int(state.route.target.midi)
+	if state.polyphonic or absi(target - origin) not in [1, 2]:
+		state.erase("short_motion")
+		return
+	if not state.has("short_motion"): state.short_motion = Landing.new()
+	state.short_motion.observe(origin, target, pitch, usec)
+
+
+func has_short_slide(note: Dictionary, usec: int) -> bool:
+	if not _use_landing: return false
+	var index := int(_target_routes.get(int(note.get("score_index", -1)), -1))
+	var state: Dictionary = _states.get(index, {})
+	return usec >= 0 and state.has("short_motion") and int(state.short_motion.proof_usec) == usec

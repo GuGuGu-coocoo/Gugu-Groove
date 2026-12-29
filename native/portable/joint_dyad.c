@@ -140,7 +140,7 @@ static void standardize(float *x, int base, int n) {
         x[i] = clampf((x[i] - ej_mean[base + i]) / ej_scale[base + i], -8, 8);
 }
 
-// Fixed production context from the held-out dyad comparison: previous=(), technique="plain".
+// Fixed production context: previous=(), technique="plain".
 static void prepare_reference(JointPlan *p, const int *midis) {
     int target[128] = {0};
     p->count = 2;

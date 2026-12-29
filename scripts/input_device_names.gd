@@ -1,7 +1,6 @@
 class_name GuitarInputDeviceNames
 extends RefCounted
 ## Official product families and documented OS aliases; not a driver whitelist.
-## Sources and exclusions: docs/input-device-names-2026-11-04.md.
 
 const INTERFACE_PATTERNS := [
 	r"scarlett\s*(?:solo|2i2|4i4|6i6|8i6|16i16|18i8|18i16|18i20)",

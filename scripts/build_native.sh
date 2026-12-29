@@ -82,6 +82,7 @@ sources=(
   native/portable/guitar_attack_bank.c
   native/portable/low_legato_witness.c
   native/portable/phase_harmonic.c
+  native/portable/bend_pair.c
   native/portable/polyphonic_witness.c
   native/portable/monitor_effects.c
   native/portable/monitor_runtime.c

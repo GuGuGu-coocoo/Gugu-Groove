@@ -129,7 +129,12 @@ func align_fields() -> void:
 			Locale.percent(100), HORIZONTAL_ALIGNMENT_LEFT, -1, value.get_theme_font_size("font_size")).x)
 	for fields in find_children("*", "VBoxContainer"):
 		if fields.get_meta("settings_aligned_rows", false):
-			_align_captions(fields.get_children())
+			if fields == %NotationSelectors or fields == %SpectrumControls: continue
+			var aligned := fields.get_children()
+			if fields == %NotationDetails:
+				aligned.append_array(%NotationSelectors.get_children())
+				aligned.append_array(%SpectrumControls.get_children())
+			_align_captions(aligned)
 
 
 func _align_captions(rows: Array[Node]) -> void:
@@ -160,19 +165,24 @@ func _sync_tab_theme() -> void:
 	# Match the Audio Lab tabs using the same live theme resources.
 	var states := {"tab_selected": "pressed", "tab_unselected": "normal",
 		"tab_hovered": "hover", "tab_disabled": "disabled", "tab_focus": "focus"}
-	var ink_states := {"font_selected_color": "font_pressed_color", "font_unselected_color": "font_color",
-		"font_hovered_color": "font_hover_color"}
+	var ink_states := {"selected": "font_pressed_color", "unselected": "font_color",
+		"hovered": "font_hover_color", "disabled": "font_disabled_color"}
 	var resource := "SettingsTab" if has_theme_stylebox("normal", "SettingsTab") else "SettingsButton"
 	for target in [_pages, bar]:
 		for state: String in states:
 			var style := _pages.get_theme_stylebox(states[state], resource)
 			if target.get_theme_stylebox(state) != style:
 				target.add_theme_stylebox_override(state, style)
-		for color_name: String in ink_states:
+		for state: String in ink_states:
 			var color := _pages.get_theme_color("font_color", "Label")
-			if resource == "SettingsTab": color = _pages.get_theme_color(ink_states[color_name], resource)
-			if target.get_theme_color(color_name) != color:
-				target.add_theme_color_override(color_name, color)
+			if resource == "SettingsTab":
+				color = _pages.get_theme_color(ink_states[state], resource)
+			elif state == "disabled":
+				color = _pages.get_theme_color("font_disabled_color", "Button")
+			for prefix in ["font_", "icon_"]:
+				var color_name: String = prefix + state + "_color"
+				if target.get_theme_color(color_name) != color:
+					target.add_theme_color_override(color_name, color)
 
 
 func _on_tab_changed(index: int) -> void:

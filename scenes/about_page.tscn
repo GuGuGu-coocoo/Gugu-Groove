@@ -127,6 +127,12 @@ text = "GuGuGu?cocoo!"
 horizontal_alignment = 1
 metadata/font_role = "body"
 
+[node name="Name63" type="Label" parent="Production/Credits/Programming/Names"]
+layout_mode = 2
+text = "GPT-6.3 Astra"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
 [node name="Name4" type="Label" parent="Production/Credits/Programming/Names"]
 layout_mode = 2
 text = "GPT-6 Astra"
@@ -226,6 +232,12 @@ theme_override_constants/separation = 4
 [node name="Name1" type="Label" parent="Production/Credits/AudioEngine/Names"]
 layout_mode = 2
 text = "GPT-6 Astra"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
+[node name="Name63" type="Label" parent="Production/Credits/AudioEngine/Names"]
+layout_mode = 2
+text = "GPT-6.3 Astra"
 horizontal_alignment = 1
 metadata/font_role = "body"
 

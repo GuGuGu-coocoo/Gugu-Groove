@@ -104,6 +104,25 @@ ProbeChord probe_chord_classify(uint16_t pitch_mask, int bass_midi) {
     return result;
 }
 
+const char *probe_input_chord(uint16_t pitch_mask, int *root) {
+    // Without a bass preference the classifier ranks a complete voicing
+    // first. E-G-B can display Em despite G6(no5), but C6/Am7 stays unnamed.
+    ProbeChord result = probe_chord_classify(pitch_mask, -1);
+    if (result.root < 0) return NULL;
+    if (result.margin == 0) {
+        if (result.score < 1) return NULL;
+        for (int pc = 0; pc < 12; ++pc) {
+            uint32_t remaining = result.alternatives.qualities[pc];
+            for (; remaining; remaining &= remaining - 1) {
+                const ChordPattern *other = &chord_patterns[__builtin_ctz(remaining)];
+                if (chord_transpose(other->required | other->optional, pc) == pitch_mask) return NULL;
+            }
+        }
+    }
+    *root = result.root;
+    return probe_chord_quality_name(result.quality);
+}
+
 enum { POLY_SUPPORT_FREQUENCIES = PROBE_POLY_CANDIDATES * 3 };
 // Window/frequency geometry only: no PCM, onset, level or voice identity.
 typedef struct {
@@ -116,7 +135,7 @@ _Static_assert(PROBE_FEATURE_CANDIDATES == PROBE_POLY_CANDIDATES, "feature dicti
 
 typedef struct { uint32_t note; float coefficients[POLY_VARIANTS]; } ResearchProtectedNote;
 #if defined(_WIN32) && defined(GUGU_PORTABLE_DSP)
-typedef struct { uint32_t bin; float value; } WindowsPolyEntry;
+typedef struct { uint32_t bin; float values[POLY_PROFILES]; } WindowsPolyEntry;
 #endif
 
 struct ProbeDSP {
@@ -144,6 +163,8 @@ struct ProbeDSP {
     const float *research_raw_source;
     double research_raw_rate, research_raw_gate;
     bool feature_cache_enabled, poly_frame_active, spectrum_cached, spectrum_accepted;
+    bool projected;
+    float projection_max;
     const float *spectrum_source;
     double spectrum_rate, spectrum_gate_db;
     ProbePoly spectrum_observation;
@@ -158,8 +179,7 @@ ProbeDSP *probe_dsp_create(uint32_t n) {
     ProbeDSP *d = calloc(1, sizeof(*d));
     if (!d) return NULL;
     d->n = n; d->fft_n = n * 2;
-    const char *feature_switch = getenv("GUGU_GROOVE_FEATURE_CACHE");
-    d->feature_cache_enabled = !feature_switch || strcmp(feature_switch, "0");
+    d->feature_cache_enabled = 1;
     d->poly_midi_min = 40; d->poly_candidates = 49; d->poly_max_notes = 6;
     d->poly_columns = 49 * POLY_VARIANTS;
     d->pitch_min_frequency = 55; d->pitch_max_frequency = 1400; d->poly_spectral_limit = 5000;
@@ -172,9 +192,8 @@ ProbeDSP *probe_dsp_create(uint32_t n) {
     d->nsdf = calloc(n, sizeof(float));
     d->window = calloc(n, sizeof(float));
     d->residual = calloc(n, sizeof(float));
-    d->templates = calloc(49 * n, sizeof(float));
     if (!d->fft || !d->real || !d->imag || !d->work || !d->prefix ||
-        !d->nsdf || !d->window || !d->residual || !d->templates) {
+        !d->nsdf || !d->window || !d->residual) {
         probe_dsp_destroy(d); return NULL;
     }
     vDSP_hann_window(d->window, n, vDSP_HANN_NORM);
@@ -201,6 +220,7 @@ static void invalidate_spectral_cache(ProbeDSP *d) {
     d->research_raw_ready = false;
     ++d->feature_stats.invalidations;
     d->spectrum_cached = false;
+    d->projected = false;
     // Generation tags invalidate cached measurements without clearing ~30 KB
     // at each MPM transform or explicit scope boundary.
     ++d->peak_generation;
@@ -238,7 +258,7 @@ ProbeFeatureCacheStats probe_dsp_feature_cache_stats(const ProbeDSP *d) {
     stats.geometry_bytes = sizeof(d->features);
     stats.peak_cache_bytes = sizeof(d->partial_peaks) + sizeof(d->spectrum_observation);
     stats.support_gram_bytes = sizeof(d->support_grams);
-    stats.legacy_template_bytes = (size_t)49 * d->n * sizeof(float);
+    if (d->templates) stats.legacy_template_bytes = (size_t)49 * d->n * sizeof(float);
     if (d->poly_templates) stats.legacy_template_bytes += (size_t)d->poly_column_capacity * d->poly_capacity * sizeof(float);
 #if defined(_WIN32) && defined(GUGU_PORTABLE_DSP)
     if (d->poly_sparse_entries) stats.legacy_template_bytes += (size_t)d->poly_sparse_count * sizeof(WindowsPolyEntry);
@@ -256,7 +276,7 @@ ProbeFeatureCacheStats probe_dsp_feature_cache_stats(const ProbeDSP *d) {
     if (d->poly_gram_count) stats.scratch_bytes += (size_t)d->poly_column_capacity * sizeof(uint32_t);
 #ifdef GUGU_PORTABLE_DSP
     stats.fft_setup_bytes_known = true;
-    stats.fft_setup_bytes = sizeof(*d->fft) + (size_t)d->fft_n * sizeof(float);
+    stats.fft_setup_bytes = sizeof(*d->fft) + (size_t)d->fft_n * (2 * sizeof(float) + sizeof(uint32_t));
 #endif
     stats.allocated_bytes_known = stats.struct_bytes + stats.legacy_template_bytes +
         stats.gram_bytes + stats.scratch_bytes + stats.fft_setup_bytes;
@@ -282,23 +302,32 @@ void probe_dsp_set_extended_guitar(ProbeDSP *d, bool enabled) {
     invalidate_spectral_cache(d);
 }
 
-static void transform_count(ProbeDSP *d, const float *x, uint32_t count, bool window) {
+static float transform_count(ProbeDSP *d, const float *x, uint32_t count, bool window) {
     invalidate_spectral_cache(d);
     ++d->feature_stats.transforms;
-    memset(d->real, 0, d->fft_n * sizeof(float));
-    memset(d->imag, 0, d->fft_n * sizeof(float));
     float mean = 0;
     vDSP_meanv(x, 1, &mean, count);
     float negative = -mean;
-    vDSP_vsadd(x, 1, &negative, d->real, 1, count);
-    if (window) vDSP_vmul(d->real, 1, d->window, 1, d->real, 1, count);
     DSPSplitComplex split = {d->real, d->imag};
-    vDSP_fft_zip(d->fft, &split, 1, d->log_n, FFT_FORWARD);
-    vDSP_zvmags(&split, 1, d->work, 1, d->fft_n);
-}
-
-static void transform(ProbeDSP *d, const float *x, bool window) {
-    transform_count(d, x, d->n, window);
+#ifdef GG_AVX2
+    if (d->fft->wide) {
+        vDSP_vsadd(x, 1, &negative, d->work, 1, count);
+        if (window) vDSP_vmul(d->work, 1, d->window, 1, d->work, 1, count);
+        memset(d->work + count, 0, (d->n - count) * sizeof(float));
+        fft_padded_real(d->fft, d->work, d->real, d->imag);
+    } else
+#endif
+    {
+        memset(d->real + count, 0, (d->fft_n - count) * sizeof(float));
+        memset(d->imag, 0, d->fft_n * sizeof(float));
+        vDSP_vsadd(x, 1, &negative, d->real, 1, count);
+        if (window) vDSP_vmul(d->real, 1, d->window, 1, d->real, 1, count);
+        vDSP_fft_zip(d->fft, &split, 1, d->log_n, FFT_FORWARD);
+    }
+    // Autocorrelation needs both halves. Windowed spectral readers only use
+    // nonnegative frequencies, including the Nyquist bin.
+    vDSP_zvmags(&split, 1, d->work, 1, window ? d->n + 1 : d->fft_n);
+    return mean;
 }
 
 ProbePitch probe_pitch(ProbeDSP *d, const float *x, double rate, double gate_db) {
@@ -315,17 +344,12 @@ ProbePitch probe_pitch_count(ProbeDSP *d, const float *x, uint32_t sample_count,
     p.rms_db = fmax(-120, 20 * log10(fmax(rms, 1e-6)));
     p.peak = peak;
     if (p.rms_db < gate_db) return p;
-    transform_count(d, x, sample_count, false);
+    float mean = transform_count(d, x, sample_count, false);
     // FFT capacity remains 2N, giving a linear autocorrelation of the valid
     // samples. Padding contributes neither mean/RMS nor NSDF overlap energy.
-    memcpy(d->real, d->work, d->fft_n * sizeof(float));
     memset(d->imag, 0, d->fft_n * sizeof(float));
-    DSPSplitComplex split = {d->real, d->imag};
+    DSPSplitComplex split = {d->work, d->imag};
     vDSP_fft_zip(d->fft, &split, 1, d->log_n, FFT_INVERSE);
-    float scale = 1.0f / d->fft_n;
-    vDSP_vsmul(d->real, 1, &scale, d->real, 1, sample_count);
-    float mean;
-    vDSP_meanv(x, 1, &mean, sample_count);
     d->prefix[0] = 0;
     for (uint32_t i = 0; i < sample_count; i++) {
         float value = x[i] - mean;
@@ -334,9 +358,11 @@ ProbePitch probe_pitch_count(ProbeDSP *d, const float *x, uint32_t sample_count,
     uint32_t min_lag = (uint32_t)fmax(2, floor(rate / d->pitch_max_frequency));
     // Require at least two periods; short mode intentionally cannot cover low B.
     uint32_t max_lag = (uint32_t)fmin(sample_count / 2, ceil(rate / d->pitch_min_frequency));
+    float scale = 1.0f / d->fft_n;
+    vDSP_vsmul(d->work, 1, &scale, d->work, 1, max_lag + 2);
     for (uint32_t lag = 0; lag <= max_lag + 1; lag++) {
         float energy = d->prefix[sample_count - lag] + d->prefix[sample_count] - d->prefix[lag];
-        d->nsdf[lag] = energy > 1e-12 ? 2 * d->real[lag] / energy : 0;
+        d->nsdf[lag] = energy > 1e-12 ? 2 * d->work[lag] / energy : 0;
     }
     // McLeod peak selection: only maxima of positive lobes AFTER first zero crossing.
     uint32_t peaks[1024], count = 0;
@@ -429,7 +455,13 @@ ProbeChord probe_chord(ProbeDSP *d, const float *x, double rate, double gate_db)
     float rms;
     vDSP_rmsqv(x, 1, &rms, d->n);
     if (20 * log10(fmax(rms, 1e-6)) < gate_db) return result;
-    transform(d, x, true);
+    // Only the standalone legacy chord self-test needs this dense table.
+    // Live chord naming uses probe_chord_classify on already separated voices.
+    if (!d->templates) {
+        d->templates = malloc((size_t)49 * d->n * sizeof(float));
+        if (!d->templates) return result;
+    }
+    transform_count(d, x, d->n, true);
     if (d->template_rate != rate) make_templates(d, rate);
     for (uint32_t bin = 0; bin < d->n; bin++)
         d->residual[bin] = sqrtf(fmaxf(0, d->work[bin]));
@@ -658,23 +690,40 @@ static void prepare_windows_poly_projection(ProbeDSP *d) {
     free(d->poly_sparse_entries); free(d->poly_sparse_offsets);
     d->poly_sparse_entries = NULL; d->poly_sparse_offsets = NULL;
     d->poly_sparse_columns = d->poly_sparse_count = 0;
+    // Group the eight timbre profiles of one note/tuning. Profile 3 has
+    // all 12 partials and the same bin support as the other long profiles.
+    // Build the union explicitly so zero/underflow cannot discard a product.
+    uint32_t groups = d->poly_candidates * POLY_TUNINGS;
+    uint32_t *offsets = malloc((size_t)(groups + 1) * sizeof(*offsets));
+    if (!offsets) return;
     uint32_t count = 0;
-    for (uint32_t i = 0; i < d->poly_columns * d->poly_bins; ++i)
-        if (d->poly_templates[i] != 0) ++count;
-    if (!count) return;
-    WindowsPolyEntry *entries = malloc((size_t)count * sizeof(*entries));
-    uint32_t *offsets = malloc((size_t)(d->poly_columns + 1) * sizeof(*offsets));
-    if (!entries || !offsets) { free(entries); free(offsets); return; }
-    uint32_t next = 0;
-    for (uint32_t column = 0; column < d->poly_columns; ++column) {
-        offsets[column] = next;
-        const float *row = d->poly_templates + column * d->poly_bins;
+    for (uint32_t group = 0; group < groups; ++group) {
+        offsets[group] = count;
+        uint32_t col = group / POLY_TUNINGS * POLY_VARIANTS + group % POLY_TUNINGS;
+        const float *row = d->poly_templates + col * d->poly_bins;
         for (uint32_t bin = 0; bin < d->poly_bins; ++bin)
-            if (row[bin] != 0) entries[next++] = (WindowsPolyEntry){bin, row[bin]};
+            for (unsigned p = 0; p < POLY_PROFILES; ++p)
+                if (row[p * POLY_TUNINGS * d->poly_bins + bin] != 0) { ++count; break; }
     }
-    offsets[d->poly_columns] = next;
+    offsets[groups] = count;
+    WindowsPolyEntry *entries = count ? malloc((size_t)count * sizeof(*entries)) : NULL;
+    if (!entries) { free(offsets); return; }
+    for (uint32_t group = 0; group < groups; ++group) {
+        uint32_t next = offsets[group];
+        uint32_t col = group / POLY_TUNINGS * POLY_VARIANTS + group % POLY_TUNINGS;
+        const float *row = d->poly_templates + col * d->poly_bins;
+        for (uint32_t bin = 0; bin < d->poly_bins; ++bin) {
+            WindowsPolyEntry entry = {.bin = bin};
+            bool used = false;
+            for (unsigned p = 0; p < POLY_PROFILES; ++p) {
+                entry.values[p] = row[p * POLY_TUNINGS * d->poly_bins + bin];
+                used |= entry.values[p] != 0;
+            }
+            if (used) entries[next++] = entry;
+        }
+    }
     d->poly_sparse_entries = entries; d->poly_sparse_offsets = offsets;
-    d->poly_sparse_columns = d->poly_columns; d->poly_sparse_count = next;
+    d->poly_sparse_columns = groups; d->poly_sparse_count = count;
 }
 #endif
 
@@ -684,17 +733,16 @@ static void project_poly_spectrum(ProbeDSP *d) {
     if (use_sparse) for (uint32_t bin = 0; bin < d->poly_bins; ++bin)
         if (!isfinite(d->poly_spectrum[bin])) { use_sparse = false; break; }
     if (use_sparse) {
-        // Normalized templates and finite magnitudes are nonnegative.
-        // Skip exact zero products, preserving each float accumulation's bin
-        // order and every nonzero value from the original normalized matrix.
-        // Nonfinite spectra retain the dense path's zero-times-infinity behavior.
-        for (uint32_t column = 0; column < d->poly_columns; ++column) {
-            float sum = 0;
-            for (uint32_t i = d->poly_sparse_offsets[column]; i < d->poly_sparse_offsets[column + 1]; ++i) {
-                WindowsPolyEntry entry = d->poly_sparse_entries[i];
-                sum += entry.value * d->poly_spectrum[entry.bin];
+        // One independent dot product per lane, still in ascending bin order.
+        for (uint32_t group = 0; group < d->poly_sparse_columns; ++group) {
+            float sum[POLY_PROFILES] = {0};
+            for (uint32_t i = d->poly_sparse_offsets[group]; i < d->poly_sparse_offsets[group + 1]; ++i) {
+                const WindowsPolyEntry *entry = d->poly_sparse_entries + i;
+                float magnitude = d->poly_spectrum[entry->bin];
+                for (unsigned p = 0; p < POLY_PROFILES; ++p) sum[p] += entry->values[p] * magnitude;
             }
-            d->poly_projection[column] = sum;
+            uint32_t col = group / POLY_TUNINGS * POLY_VARIANTS + group % POLY_TUNINGS;
+            for (unsigned p = 0; p < POLY_PROFILES; ++p) d->poly_projection[col + p * POLY_TUNINGS] = sum[p];
         }
         return;
     }
@@ -836,7 +884,7 @@ static bool polyphonic_spectrum(ProbeDSP *d, const float *x, double rate, double
     if (result->rms_db < gate_db) return false;
     probe_poly_prepare(d, rate);
     if (d->poly_rate != rate) return false;
-    transform(d, x, true);
+    transform_count(d, x, d->n, true);
     const uint32_t bins = d->poly_bins;
     float spectrum_scale = (float)(2 / d->window_sum);
     double logarithms = 0, power_sum = 0;
@@ -870,6 +918,118 @@ static bool polyphonic_spectrum(ProbeDSP *d, const float *x, double rate, double
     return accepted;
 }
 
+void probe_input_scope(const float *ring, int capacity, int cursor, uint64_t total,
+                       double rate, int out[PROBE_SCOPE_POINTS]) {
+    // Show the latest 80 ms, including the newest sample. Average each short
+    // interval instead of picking one arbitrary sample out of every 5-22.
+    int length = (int)lround(rate * 0.080);
+    if (length > capacity) length = capacity;
+    int first = (cursor + capacity - length) % capacity;
+    int missing = total < (uint64_t)length ? length - (int)total : 0;
+    for (int i = 0; i < PROBE_SCOPE_POINTS; ++i) {
+        int begin = i * length / PROBE_SCOPE_POINTS;
+        int end = (i + 1) * length / PROBE_SCOPE_POINTS;
+        float sum = 0;
+        for (int j = begin; j < end; ++j)
+            if (j >= missing) sum += ring[(first + j) % capacity];
+        float value = end > begin ? sum / (end - begin) : 0;
+        out[i] = (int)lrintf(fminf(1, fmaxf(-1, value)) * 32767);
+    }
+}
+
+struct ProbeLineSpectrum {
+    FFTSetup fft;
+    float window[PROBE_LINE_FFT], real[PROBE_LINE_FFT], imag[PROBE_LINE_FFT];
+};
+
+ProbeLineSpectrum *probe_line_create(void) {
+    ProbeLineSpectrum *line = calloc(1, sizeof(*line));
+    if (!line) return NULL;
+    line->fft = vDSP_create_fftsetup(PROBE_LINE_LOG, kFFTRadix2);
+    if (!line->fft) { free(line); return NULL; }
+    // A shorter falling half brings new attacks into view promptly. Keep both
+    // ends tapered so a discontinuity at the edge doesn't create false peaks.
+    const int last = PROBE_LINE_FFT - 1, peak = last - 2048;
+    double sum = 0;
+    for (int i = 0; i <= last; ++i) {
+        double t = i < peak ? (double)i / peak : (double)(last - i) / (last - peak);
+        line->window[i] = (float)(0.5 - 0.5 * cos(M_PI * t));
+        sum += line->window[i];
+    }
+    for (int i = 0; i <= last; ++i) line->window[i] *= (float)(2.0 / sum);
+    return line;
+}
+
+void probe_line_destroy(ProbeLineSpectrum *line) {
+    if (!line) return;
+    vDSP_destroy_fftsetup(line->fft);
+    free(line);
+}
+
+int probe_input_bins(ProbeLineSpectrum *line, const float *ring, int capacity, int cursor,
+                     uint64_t total, double rate, int levels[PROBE_LINE_CAPACITY]) {
+    if (!line || !total || capacity < PROBE_LINE_FFT || !(rate >= 40000)) return 0;
+    const int count = (int)ceil((double)PROBE_DISPLAY_MAX_HZ * PROBE_LINE_FFT / rate) + 1;
+    if (count > PROBE_LINE_CAPACITY) return 0;
+    const int used = total < PROBE_LINE_FFT ? (int)total : PROBE_LINE_FFT;
+    const int start = (cursor + capacity - used) % capacity;
+    const int first = used < capacity - start ? used : capacity - start;
+    float *pcm = line->real + PROBE_LINE_FFT - used;
+    memset(line->real, 0, (PROBE_LINE_FFT - used) * sizeof(float));
+    memcpy(pcm, ring + start, first * sizeof(float));
+    memcpy(pcm + first, ring, (used - first) * sizeof(float));
+    memset(line->imag, 0, sizeof(line->imag));
+    vDSP_vmul(line->real, 1, line->window, 1, line->real, 1, PROBE_LINE_FFT);
+    DSPSplitComplex split = {line->real, line->imag};
+    vDSP_fft_zip(line->fft, &split, 1, PROBE_LINE_LOG, FFT_FORWARD);
+    for (int i = 0; i < count; ++i) {
+        double re = line->real[i], im = line->imag[i];
+        double power = re * re + im * im;
+        double level = power <= 1e-9 ? 0 : 1.0 + log10(power) / 9.0;
+        levels[i] = (int)lrint(1000 * fmin(1.0, level));
+    }
+    return count;
+}
+
+void probe_input_bands(const int *bins, int count, double rate, double levels[PROBE_INPUT_BANDS]) {
+    memset(levels, 0, PROBE_INPUT_BANDS * sizeof(*levels));
+    if (count < 2 || rate <= 0) return;
+    const double ratio = pow((double)PROBE_DISPLAY_MAX_HZ / PROBE_DISPLAY_MIN_HZ, 1.0 / PROBE_INPUT_BANDS);
+    double low = PROBE_DISPLAY_MIN_HZ * PROBE_LINE_FFT / rate;
+    for (int i = 0; i < PROBE_INPUT_BANDS; ++i) {
+        double high = low * ratio;
+        // Below ~55 Hz a column is narrower than a bin. Interpolate its
+        // centre. At high frequencies keep narrow peaks even in wide bands.
+        double center = sqrt(low * high);
+        int left = (int)center;
+        if (left + 1 >= count) break;
+        double peak = bins[left] + (center - left) * (bins[left + 1] - bins[left]);
+        int end = i == PROBE_INPUT_BANDS - 1 ? count : (int)ceil(high);
+        for (int j = (int)ceil(low); j < end && j < count; ++j)
+            peak = fmax(peak, bins[j]);
+        // Keep the bars' existing -72..0 dB scale. The line reaches -90 dB.
+        // As before, avoid filling a whole row of bass bars with one lobe.
+        levels[i] = fmax(0, (peak - 200) / 800) * fmin(1, (high - low) / 4);
+        low = high;
+    }
+    // Restore each resolved bass maximum at its interpolated log position.
+    double first = PROBE_DISPLAY_MIN_HZ * PROBE_LINE_FFT / rate;
+    for (int i = (int)first; i + 1 < count && i * (ratio - 1) < 4; ++i) {
+        if (i < 1 || bins[i] <= 200 || bins[i] < bins[i - 1] || bins[i] <= bins[i + 1]) continue;
+        double shift = 0.5 * (bins[i + 1] - bins[i - 1]) / (2 * bins[i] - bins[i - 1] - bins[i + 1]);
+        double center = log((i + shift) / first) / log(ratio) - 0.5;
+        if (center < -1) continue;
+        center = fmax(0, center);
+        int nearest = (int)round(center);
+        for (int j = nearest - 2; j <= nearest + 2; ++j) {
+            if (j < 0 || j >= PROBE_INPUT_BANDS) continue;
+            double distance = (j - center) / 2.5;
+            levels[j] = fmax(levels[j], (bins[i] - 200) / 800.0 * (1 - distance * distance));
+        }
+    }
+    for (int i = 0; i < PROBE_INPUT_BANDS; ++i) levels[i] = round(levels[i] * 1000) / 1000;
+}
+
 bool probe_poly_spectrum_view(ProbeDSP *d, const float *x, double rate, double gate_db, ProbeSpectrumView *view) {
     if (view) memset(view, 0, sizeof(*view));
     if (!d || !x || !view || !isfinite(rate) || rate < 8000) return false;
@@ -886,14 +1046,195 @@ bool probe_poly_spectrum_view(ProbeDSP *d, const float *x, double rate, double g
     return true;
 }
 
-static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, double gate_db,
-                                 const unsigned char *observed, const ResearchProtectedNote *locked, uint32_t locked_count) {
-    ProbePoly result = {.rms_db = -120, .noise_db = -120,
-        .midi_min = d ? d->poly_midi_min : 40, .candidate_count = d ? (int)d->poly_candidates : 49};
-    for (int i = 0; i < PROBE_POLY_CANDIDATES; i++) result.note_levels[i] = -120;
-    if (!d || !x || !isfinite(rate) || rate < 8000) return result;
-    if (!polyphonic_spectrum(d, x, rate, gate_db, &result)) return result;
-    const uint32_t bins = d->poly_bins;
+// A pair of resolved roots from the *current* fast frame. Never launch a
+// transform or read the scratch window after the polyphonic frame has ended.
+bool probe_poly_slide_pair(const ProbeDSP *d, bool octave, ProbeSlidePair *out) {
+    if (!out) return false;
+    *out = (ProbeSlidePair){0};
+    if (!d || d->n != 2048 || !d->poly_frame_active || !d->spectrum_cached ||
+        !d->spectrum_accepted || d->spectrum_rate < 32000 || d->spectrum_rate > 96000 ||
+        d->spectrum_observation.rms_db < d->spectrum_gate_db ||
+        d->spectrum_observation.tonality < .86) return false;
+
+    const double bin = d->spectrum_rate / d->fft_n, scale = 2.0 / d->window_sum;
+    const double rms = pow(10, d->spectrum_observation.rms_db / 20);
+    const double threshold = rms * .026 / scale;
+    const float *power = d->work;
+    struct { double hz, amp; unsigned bin; } peaks[96];
+    int count = 0;
+    for (unsigned i = 2; i + 1 < d->poly_bins && i * bin < 5000; ++i) {
+        double p = power[i];
+        if (p < threshold * threshold || p <= power[i+1] || p < power[i-1] || i * bin < 60) continue;
+        if (count == 96) return false;
+        double l = log(fmax(power[i-1], 1e-24)), y = log(p), r = log(fmax(power[i+1], 1e-24));
+        double offset = .5 * (r - l) / (2*y - l - r);
+        double hz = (i + offset) * bin, amp = scale * exp(.5 * (y + .25 * offset * (r - l)));
+        if (!isfinite(hz) || !isfinite(amp)) return false;
+        peaks[count].hz = hz;
+        peaks[count].bin = i;
+        peaks[count++].amp = amp;
+    }
+
+    double best = 0;
+    for (int i = 0; i < count && peaks[i].hz < 990; ++i) {
+        double lo = peaks[i].hz;
+        if (lo < (octave ? 76 : 180) || peaks[i].amp < rms * .075) continue;
+        for (int j = i + 1; j < count && peaks[j].hz < 1320; ++j) {
+            double hi = peaks[j].hz;
+            if (hi - lo < 3.15 * bin || peaks[j].amp < rms * .075) continue;
+            if (octave ? (hi < lo * 1.92 || hi > lo * 2.08) : (hi < lo * 1.14 || hi > lo * 1.83)) continue;
+            double energy = 0, foreign = 0, rival_hz = 0, weight[2] = {0}, freq[2] = {0};
+            unsigned partial[2] = {0};
+            int support[2] = {0};
+            for (int k = 0; k < count; ++k) {
+                double tone = peaks[k].hz, amp = peaks[k].amp;
+                unsigned a = (unsigned)(tone / lo + .5), b = (unsigned)(tone / hi + .5);
+                double tol = fmax(bin * 1.1, tone * .018);
+                bool low = a >= 1 && a <= 14 && fabs(tone - a * lo) < tol;
+                bool high = b >= 1 && b <= 14 && fabs(tone - b * hi) < tol;
+                if (octave && a % 2 == 0) low = false;
+                if (!low && !high) {
+                    if (amp > foreign) { foreign = amp; rival_hz = tone; }
+                    continue;
+                }
+                energy += amp * amp;
+                // Outside octave mode, shared peaks support neither voice.
+                if (low && high) continue;
+                int z = high ? 1 : 0;
+                unsigned m = high ? b : a;
+                if (m > 10 || (partial[z] & (1u << m))) continue;
+                partial[z] |= 1u << m;
+                if (amp >= fmax(rms * .036, peaks[high ? j : i].amp * .04)) ++support[z];
+                if (m > 7) continue;
+                double w = amp * (m <= 4 ? 1 : .5);
+                freq[z] += w * tone / m;
+                weight[z] += w;
+            }
+            if (weight[0] <= 0 || weight[1] <= 0) continue;
+            double score = energy + 1.5 * (peaks[i].amp * peaks[i].amp + peaks[j].amp * peaks[j].amp);
+            if (score <= best) continue;
+            best = score;
+            for (int z = 0; z < 2; ++z) {
+                out->midi[z] = 69 + 12 * log2(freq[z] / weight[z] / 440);
+                out->support[z] = support[z];
+            }
+            out->rival = foreign / fmin(peaks[i].amp, peaks[j].amp);
+            out->rival_midi = rival_hz > 0 ? 69 + 12 * log2(rival_hz / 440) : -1;
+            out->phase_voice = 0;
+            out->phase = 0;
+            int root = i, upper = octave ? j : -1;
+            if (!octave) {
+                // A third string at either octave can fit the same magnitude
+                // template. Test the phase of a prominent second partial too.
+                double loudest = .80 * fmin(peaks[i].amp, peaks[j].amp);
+                for (int k = j + 1; k < count && peaks[k].hz < 2.06 * hi; ++k) {
+                    if (peaks[k].amp < loudest) continue;
+                    if (fabs(peaks[k].hz - 2 * lo) < .05 * lo) root = i;
+                    else if (fabs(peaks[k].hz - 2 * hi) < .05 * hi) root = j;
+                    else continue;
+                    upper = k;
+                    loudest = peaks[k].amp;
+                }
+            }
+            if (upper >= 0) {
+                // Phase at the window centre, not the bin origin.
+                unsigned u = peaks[root].bin, v = peaks[upper].bin;
+                double angle = atan2(d->imag[v], d->real[v]) - 2 * atan2(d->imag[u], d->real[u]);
+                angle += ((int)v - 2 * (int)u) * M_PI * (d->n - 1) / d->fft_n;
+                out->phase = remainder(angle, 2 * M_PI);
+                out->phase_voice = root == i ? 1 : 2;
+            }
+        }
+    }
+    return best > 0;
+}
+
+// Recheck each note at its turn in every sweep. If all 24 coordinates
+// are zero and no gradient is positive, not even the first coordinate
+// can move. Every other note keeps the original sequential update order.
+#ifdef GG_AVX2
+#include <immintrin.h>
+// A negative coordinate update may bring a later candidate back into play.
+// Discard the mask after every accepted update, even within a vector.
+GG_AVX2 static void solve_poly_wide(ProbeDSP *d, float strongest, const unsigned char *locked_note) {
+    const __m256 zero = _mm256_setzero_ps(), limit = _mm256_set1_ps(strongest * .00001f);
+    const __m256 sign = _mm256_set1_ps(-0.f);
+    float *restrict coefficients = d->poly_coefficients;
+    float *restrict gradient = d->poly_gradient;
+    for (int iteration = 0; iteration < 48; ++iteration) {
+        float maximum_change = 0;
+        for (uint32_t note = 0; note < d->poly_candidates; ++note) {
+            if (locked_note[note]) continue;
+            uint32_t begin = note * POLY_VARIANTS;
+            for (uint32_t i = begin; i < begin + POLY_VARIANTS; i += 8) {
+                unsigned pending = 255;
+                while (pending) {
+                    __m256 previous = _mm256_loadu_ps(coefficients + i);
+                    __m256 next = _mm256_max_ps(_mm256_add_ps(previous, _mm256_loadu_ps(gradient+i)), zero);
+                    __m256 delta = _mm256_andnot_ps(sign, _mm256_sub_ps(next, previous));
+                    unsigned mask = pending & _mm256_movemask_ps(_mm256_cmp_ps(delta, limit, _CMP_GE_OQ));
+                    if (!mask) break;
+                    unsigned lane = __builtin_ctz(mask);
+                    pending = 255u & (0xffu << (lane+1));
+                    uint32_t col = i + lane;
+                    float value = fmaxf(0, coefficients[col] + gradient[col]);
+                    float change = value - coefficients[col];
+                    coefficients[col] = value;
+                    uint32_t first = d->poly_gram_first[col], count = d->poly_gram_count[col];
+                    const float *gram = d->poly_gram + col * d->poly_columns + first;
+                    GG_WIDE_LOOP
+                    for (uint32_t k = 0; k < count; ++k) gradient[first+k] += gram[k] * -change;
+                    maximum_change = fmaxf(maximum_change, fabsf(change));
+                }
+            }
+        }
+        if (maximum_change < strongest * .0001f) break;
+    }
+}
+_Static_assert(POLY_VARIANTS % 8 == 0, "full SIMD groups");
+#endif
+
+static void solve_poly_fit(ProbeDSP *d, float strongest, const unsigned char *locked_note) {
+    const float tolerance = strongest * .00001f;
+    if (strongest == 0) return;
+#ifdef GG_AVX2
+    if (d->fft->wide && isfinite(strongest)) {
+        solve_poly_wide(d, strongest, locked_note);
+        return;
+    }
+#endif
+    float *restrict coefficients = d->poly_coefficients;
+    float *restrict gradient = d->poly_gradient;
+    for (int iteration = 0; iteration < 48; ++iteration) {
+        float maximum_change = 0;
+        for (uint32_t note = 0; note < d->poly_candidates; ++note) {
+            if (locked_note[note]) continue;
+            uint32_t begin = note * POLY_VARIANTS;
+            unsigned active = 0;
+            for (uint32_t j = 0; j < POLY_VARIANTS; ++j)
+                active |= (coefficients[begin+j] != 0) | (gradient[begin+j] > 0);
+            if (!active) continue;
+            for (uint32_t col = begin; col < begin + POLY_VARIANTS; ++col) {
+                float previous = coefficients[col];
+                float next = fmaxf(0, previous + gradient[col]);
+                float change = next - previous;
+                if (fabsf(change) < tolerance) continue;
+                coefficients[col] = next;
+                float negative = -change;
+                uint32_t first = d->poly_gram_first[col], count = d->poly_gram_count[col];
+                vDSP_vsma(d->poly_gram + col * d->poly_columns + first, 1, &negative,
+                          gradient + first, 1, gradient + first, 1, count);
+                maximum_change = fmaxf(maximum_change, fabsf(change));
+            }
+        }
+        if (maximum_change < strongest * .0001f) break;
+    }
+}
+
+// A protected refit changes the allowed notes, not the input spectrum.
+// Mask the private gradient below so the full projection stays reusable.
+static float filtered_projection(ProbeDSP *d, double rate, double noise_db) {
+    if (d->projected) return d->projection_max;
     project_poly_spectrum(d);
     float strongest = 0;
     vDSP_maxv(d->poly_projection, 1, &strongest, d->poly_columns);
@@ -902,7 +1243,7 @@ static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, doubl
     // fundamental and its measured partial balance support that hypothesis.
     // In particular, no even-dominant shape is added: static evidence cannot
     // reliably distinguish it from two independently sounding octave notes.
-    const double profile_peak_floor = fmax(pow(10, result.noise_db / 20) * 4, strongest * 0.025);
+    const double profile_peak_floor = fmax(pow(10, noise_db / 20) * 4, strongest * 0.025);
     for (int note = 0; note < (int)d->poly_candidates; ++note) {
         double frequency = 0, cents = 0;
         double fundamental = nominal_frequency(d, (uint32_t)note);
@@ -925,16 +1266,30 @@ static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, doubl
         }
     }
     vDSP_maxv(d->poly_projection, 1, &strongest, d->poly_columns);
+    d->projected = d->spectrum_cached;
+    d->projection_max = strongest;
+    return strongest;
+}
+
+static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, double gate_db,
+                                 const unsigned char *observed, const ResearchProtectedNote *locked, uint32_t locked_count) {
+    ProbePoly result = {.rms_db = -120, .noise_db = -120,
+        .midi_min = d ? d->poly_midi_min : 40, .candidate_count = d ? (int)d->poly_candidates : 49};
+    for (int i = 0; i < PROBE_POLY_CANDIDATES; i++) result.note_levels[i] = -120;
+    if (!d || !x || !isfinite(rate) || rate < 8000) return result;
+    if (!polyphonic_spectrum(d, x, rate, gate_db, &result)) return result;
+    const uint32_t bins = d->poly_bins;
+    float strongest = filtered_projection(d, rate, result.noise_db);
     // A small acoustic candidate hypothesis can be jointly rechecked against
     // the full, unchanged PCM spectrum. Retain the unrestricted regularization
     // scale: restricting candidates does not relax the noise gate or penalty.
-    if (observed) for (uint32_t note = 0; note < d->poly_candidates; ++note)
-        if (!observed[note])
-            memset(d->poly_projection + note * POLY_VARIANTS, 0, POLY_VARIANTS * sizeof(float));
     const float penalty = strongest * 0.045f;
     memset(d->poly_coefficients, 0, d->poly_columns * sizeof(float));
     for (uint32_t column = 0; column < d->poly_columns; column++)
         d->poly_gradient[column] = d->poly_projection[column] - penalty;
+    if (observed) for (uint32_t note = 0; note < d->poly_candidates; ++note)
+        if (!observed[note]) for (unsigned j = 0; j < POLY_VARIANTS; ++j)
+            d->poly_gradient[note * POLY_VARIANTS + j] = 0.0f - penalty;
     unsigned char locked_note[PROBE_POLY_CANDIDATES] = {0};
     for (uint32_t i = 0; i < locked_count; ++i) {
         uint32_t first = locked[i].note * POLY_VARIANTS;
@@ -943,30 +1298,14 @@ static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, doubl
     }
     // Conditional convex fit: gradient_U = b_U - lambda - G_UP*x_P_raw.
     // Fixed coefficients are copied before any refit modifies the same DSP.
-    for (uint32_t column = 0; column < d->poly_columns; ++column) {
+    for (uint32_t column = 0; locked_count && column < d->poly_columns; ++column) {
         if (!locked_note[column / POLY_VARIANTS] || d->poly_coefficients[column] == 0) continue;
         float negative = -d->poly_coefficients[column];
         uint32_t first = d->poly_gram_first[column], count = d->poly_gram_count[column];
         vDSP_vsma(d->poly_gram + column * d->poly_columns + first, 1, &negative,
                   d->poly_gradient + first, 1, d->poly_gradient + first, 1, count);
     }
-    for (int iteration = 0; iteration < 48; iteration++) {
-        float maximum_change = 0;
-        for (uint32_t column = 0; column < d->poly_columns; column++) {
-            if (locked_note[column / POLY_VARIANTS]) continue;
-            float previous = d->poly_coefficients[column];
-            float next = fmaxf(0, previous + d->poly_gradient[column]);
-            float change = next - previous;
-            if (fabsf(change) < strongest * 0.00001f) continue;
-            d->poly_coefficients[column] = next;
-            float negative = -change;
-            uint32_t first = d->poly_gram_first[column], count = d->poly_gram_count[column];
-            vDSP_vsma(d->poly_gram + column * d->poly_columns + first, 1, &negative,
-                       d->poly_gradient + first, 1, d->poly_gradient + first, 1, count);
-            maximum_change = fmaxf(maximum_change, fabsf(change));
-        }
-        if (maximum_change < strongest * 0.0001f) break;
-    }
+    solve_poly_fit(d, strongest, locked_note);
     double amplitudes[PROBE_POLY_CANDIDATES] = {0};
     double maximum_amplitude = 0;
     for (int note = 0; note < (int)d->poly_candidates; note++) {

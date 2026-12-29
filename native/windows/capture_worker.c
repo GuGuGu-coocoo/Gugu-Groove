@@ -28,6 +28,7 @@ struct WinCaptureWorker {
     uint32_t queue_packets, period_frames;
     uint64_t storage_bytes;
     _Atomic uint32_t high_water_packets, overflow_frames;
+    uint32_t clock_wait_packets, max_clock_wait_packets;
     int start_requested;
     WinSampleClock sample_clock;
 };
@@ -89,6 +90,7 @@ int32_t win_capture_worker_wait(WinCaptureWorker *w, uint32_t timeout_ms) {
     if (result == WAIT_TIMEOUT) return 0;
     return HRESULT_FROM_WIN32(GetLastError());
 }
+#ifndef WIN_CAPTURE_WORKER_TESTING
 static DWORD WINAPI producer(void *context) {
     WinCaptureWorker *w = context;
     HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
@@ -186,6 +188,11 @@ int32_t win_capture_worker_start(WinCaptureWorker *w) {
     if (!w || w->start_requested) return E_INVALIDARG;
     w->start_requested = 1; SetEvent(w->start); WaitForSingleObject(w->started, INFINITE); return w->start_error;
 }
+#endif
+static bool packet_can_anchor(const WinCapturePacket *packet, uint32_t rate) {
+    return !(packet->flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) &&
+        win_clock_raw_packet_available(rate, packet->frames, packet->raw_sample_seconds, packet->available_seconds);
+}
 int32_t win_capture_worker_read(WinCaptureWorker *w, float *samples, uint32_t capacity,
                                 WinCapturePacket *packet) {
     if (!w || !samples || !packet) return E_INVALIDARG;
@@ -202,15 +209,16 @@ int32_t win_capture_worker_read(WinCaptureWorker *w, float *samples, uint32_t ca
     double recovered_first = NAN;
     double recovered_period_limit = INFINITY;
     bool recovered = false;
-    double period = w->sample_clock.anchored ? w->sample_clock.period_seconds : 1.0 / w->format.sample_rate;
     bool timestamp_valid = !(front->flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) &&
         isfinite(front->raw_sample_seconds) && front->raw_sample_seconds > 0;
+    w->clock_wait_packets = 0;
     if (read && (front->flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)) failure = "driver_data_discontinuity";
     else if (timestamp_valid && w->sample_clock.anchored && position != w->sample_clock.expected_next_frame)
         failure = "device_frame_gap";
-    else if (!timestamp_valid || front->raw_sample_seconds + (front->frames - 1.0) * period > front->available_seconds) {
+    else if (!packet_can_anchor(front, w->format.sample_rate)) {
         // Do not publish an unverified packet or release its queue slot. A
         // later reliable position can validate all intervening received PCM.
+        double period = w->sample_clock.anchored ? w->sample_clock.period_seconds : 1.0 / w->format.sample_rate;
         uint64_t preceding = 0;
         bool found = false;
         for (uint64_t index = read; index < write; ++index) {
@@ -218,9 +226,7 @@ int32_t win_capture_worker_read(WinCaptureWorker *w, float *samples, uint32_t ca
             if ((index != 0) && (anchor->flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)) {
                 failure = "driver_data_discontinuity"; break;
             }
-            bool valid = !(anchor->flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) &&
-                isfinite(anchor->raw_sample_seconds) && anchor->raw_sample_seconds > 0;
-            if (valid && anchor->raw_sample_seconds + (anchor->frames - 1.0) * period <= anchor->available_seconds) {
+            if (packet_can_anchor(anchor, w->format.sample_rate)) {
                 if (anchor->device_frame < preceding) { failure = "device_frame_underflow"; break; }
                 uint64_t first_position = anchor->device_frame - preceding;
                 if (w->sample_clock.anchored && first_position != w->sample_clock.expected_next_frame) {
@@ -263,7 +269,13 @@ int32_t win_capture_worker_read(WinCaptureWorker *w, float *samples, uint32_t ca
             }
             preceding += anchor->frames;
         }
-        if (!failure && !found) return 0;
+        if (!failure && !found) {
+            w->clock_wait_packets = (uint32_t)(write - read);
+            if (w->clock_wait_packets > w->max_clock_wait_packets)
+                w->max_clock_wait_packets = w->clock_wait_packets;
+            if (w->clock_wait_packets < w->queue_packets - 1) return 0;
+            failure = "clock_anchor_unavailable";
+        }
     }
     *packet = *front;
     packet->device_frame = position;
@@ -320,6 +332,8 @@ void win_capture_worker_queue_stats(WinCaptureWorker *w, WinCaptureQueueStats *s
     stats->queued_packets = (uint32_t)(write - read);
     stats->high_water_packets = atomic_load_explicit(&w->high_water_packets, memory_order_relaxed);
     stats->overflow_frames = atomic_load_explicit(&w->overflow_frames, memory_order_relaxed);
+    stats->clock_wait_packets = w->clock_wait_packets;
+    stats->max_clock_wait_packets = w->max_clock_wait_packets;
     stats->storage_bytes = w->storage_bytes;
     stats->reserve_seconds = w->queue_packets * (double)w->period_frames / w->format.sample_rate;
     for (uint64_t i = read; i < write; ++i) stats->queued_frames += w->slots[i % w->queue_packets].packet.frames;

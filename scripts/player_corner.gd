@@ -6,7 +6,6 @@ const Locale = preload("res://scripts/ui_locale.gd")
 
 signal opened
 
-const ThemeLibrary = preload("res://scripts/ui_theme_library.gd")
 const UISelection = preload("res://scripts/ui_selection.gd")
 const AVATAR_DIAMETER := 68.0
 const CREATE_MARK_HALF_EXTENT := 18.0
@@ -22,7 +21,6 @@ var _profile: Dictionary = {}
 var _stats: Dictionary = {}
 var _colors: Dictionary = {}
 var _style_id := "ticket"
-var _overrides: Dictionary = {}
 var _create_mark_arm := StyleBoxFlat.new()
 
 
@@ -30,6 +28,7 @@ func _ready() -> void:
 	UISelection.bind_pointer(%AvatarButton)
 	_create_mark_arm.set_corner_radius_all(roundi(CREATE_MARK_STROKE * 0.5))
 	%AvatarButton.draw.connect(_draw_create_mark)
+	%Preview.minimum_size_changed.connect(%Preview.reset_size)
 	%AvatarButton.pressed.connect(func() -> void:
 		%Preview.hide()
 		opened.emit())
@@ -43,12 +42,11 @@ func _ready() -> void:
 	_apply()
 
 
-func refresh(profile: Dictionary, stats: Dictionary, colors: Dictionary, style_id := "ticket", overrides: Dictionary = {}) -> void:
+func refresh(profile: Dictionary, stats: Dictionary, colors: Dictionary, style_id := "ticket") -> void:
 	_profile = profile.duplicate(true)
 	_stats = stats.duplicate(true)
 	_colors = colors.duplicate(true)
 	_style_id = style_id
-	_overrides = overrides.duplicate()
 	if is_node_ready(): _apply()
 
 
@@ -65,7 +63,6 @@ func _layout_avatar() -> void:
 	size = Vector2.ONE * AVATAR_DIAMETER
 	%Initial.add_theme_font_size_override("font_size", roundi(AVATAR_DIAMETER * 0.44))
 	%Preview.offset_top = AVATAR_DIAMETER + 10.0
-	%Preview.offset_bottom = AVATAR_DIAMETER + 124.0
 
 
 func _draw_create_mark() -> void:
@@ -111,13 +108,6 @@ func _apply() -> void:
 	%AvatarRim.color = rim_color
 	_create_mark_arm.bg_color = initial_color
 	%Initial.add_theme_color_override("font_color", initial_color)
-	for label in [%SongCount, %CompletedCount, %BestCombo, %BestScore]: label.add_theme_color_override("font_color", ink)
-	var preview_style := ThemeLibrary.pause_panel_style(_style_id, _overrides)
-	preview_style.content_margin_left = 20
-	preview_style.content_margin_right = 20
-	preview_style.content_margin_top = 18
-	preview_style.content_margin_bottom = 18
-	%Preview.add_theme_stylebox_override("panel", preview_style)
 	%AvatarImage.texture = null
 	var encoded := str(_profile.get("avatar_png", ""))
 	if not encoded.is_empty():

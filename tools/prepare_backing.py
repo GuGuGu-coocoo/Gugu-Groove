@@ -17,6 +17,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from backing_compiler import compiler_command
+import backing_timeline
 from backing_dependencies import INPUTS, VERSION, build_tool, bundle_fingerprint, digest, has_current_tool, tool_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,18 +56,24 @@ def tempo_filters(speed):
     return result
 
 
-def render_audio(ffmpeg, renderer, source, temporary, offset, speed, minimum_seconds):
+def render_audio(ffmpeg, renderer, source, temporary, offset, speed, minimum_seconds, spans=None):
     filters = ["aresample=48000", "aformat=sample_fmts=flt:channel_layouts=stereo"]
     if offset > 0: filters.extend([f"atrim=start={offset:.12g}", "asetpts=PTS-STARTPTS"])
     elif offset < 0: filters.append(f"adelay={round(-offset * 48000)}S:all=1")
-    filters.extend(tempo_filters(speed))
-    filters.extend([f"apad=whole_len={math.ceil((minimum_seconds + .5) * 48000)}", "asetpts=PTS-STARTPTS"])
+    decoded = temporary
+    if spans is None:
+        filters.extend(tempo_filters(speed))
+        filters.extend([f"apad=whole_len={math.ceil((minimum_seconds + .5) * 48000)}", "asetpts=PTS-STARTPTS"])
+    else:
+        decoded = temporary.with_suffix(".original.f32")
     result = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
         "-i", str(source), "-map", "0:a:0", "-vn", "-af", ",".join(filters),
-        "-ar", "48000", "-ac", "2", "-c:a", "pcm_f32le", "-f", "f32le", str(temporary)],
+        "-ar", "48000", "-ac", "2", "-c:a", "pcm_f32le", "-f", "f32le", str(decoded)],
         capture_output=True, text=True)
     if result.returncode:
         raise RuntimeError("External audio could not be prepared: " + result.stderr[-1500:].strip())
+    if spans is not None:
+        backing_timeline.splice(decoded, temporary, spans, minimum_seconds, ffmpeg, tempo_filters)
     size = temporary.stat().st_size
     if size <= 0 or size % 8: raise ValueError("External audio did not produce valid stereo samples.")
     analysis = subprocess.run([str(renderer), "--analyze", str(temporary)], capture_output=True, text=True)
@@ -155,19 +162,30 @@ def balance_gain(metadata):
     return min(1.0, TRACK_PEAK / peak) if peak > 0 else 1.0
 
 
-def render_stem(index, track, source, offset, speed, minimum_seconds, ffmpeg, renderer, raw):
+def render_stem(index, track, source, offset, speed, minimum_seconds, ffmpeg, renderer, raw, indexed):
     if source is None:
         frames = math.ceil((minimum_seconds + .5) * 48000)
         with raw.open("wb") as silence: silence.truncate(frames * 8)
         return {"frames": frames, "sample_rate": 48000, "peak": 0.0,
                 "active_rms": 0.0, "first_audible_seconds": 0.0}
     if track.get("kind") == "audio_file":
-        return render_audio(ffmpeg, renderer, source, raw, offset, speed, minimum_seconds)
-    result = subprocess.run([str(renderer), str(FONT), str(source), str(raw),
-                             repr(speed), repr(minimum_seconds)], capture_output=True, text=True)
+        return render_audio(ffmpeg, renderer, source, raw, offset, speed, minimum_seconds, track.get("_audio_spans"))
+    command = [str(renderer), str(FONT), str(source), str(raw), repr(speed), repr(minimum_seconds)]
+    if indexed:
+        command.append("--index")
+    result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode:
         raise RuntimeError(f"Track {index + 1} could not be rendered: " + result.stderr.strip())
     return json.loads(result.stdout)
+
+
+def convert_stem(renderer, raw, pcm, frames, gain, track_index, indexed):
+    command = [str(renderer), "--pcm", str(raw), str(pcm), str(frames), repr(gain)]
+    if indexed:
+        command.append("--index")
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError(f"Track {track_index + 1} PCM conversion failed.")
 
 
 def prepare_group(group, group_kind, sources, speed, minimum_seconds, ffmpeg,
@@ -194,28 +212,41 @@ def prepare_group(group, group_kind, sources, speed, minimum_seconds, ffmpeg,
     with tempfile.TemporaryDirectory(prefix=key[:12] + "-", dir=cache_directory) as temporary:
         directory = Path(temporary)
         raw_paths = [directory / f"track_{index}.f32" for index, _track in group]
-        with ThreadPoolExecutor(max_workers=min(2, len(group))) as workers:
-            jobs = [workers.submit(render_stem, index, track, *sources[index], speed,
-                                   minimum_seconds, ffmpeg, renderer, raw)
-                    for (index, track), raw in zip(group, raw_paths)]
-            measurements = [job.result() for job in jobs]
-        if len(group) == 1:
-            group_peak = float(measurements[0]["peak"])
-        else:
-            result = subprocess.run([str(renderer), "--mix-peak", *map(str, raw_paths)],
-                                    capture_output=True, text=True)
-            if result.returncode:
-                raise RuntimeError("The score's synchronized stem levels could not be measured.")
-            group_peak = float(json.loads(result.stdout)["peak"])
-        gain = balance_gain({"peak": group_peak})
+        # Keep headroom for the game and optional external recording. Only
+        # independent stems run concurrently, never the shared gain decision.
+        worker_count = min(len(group), 4, max(1, (os.cpu_count() or 2) // 2))
+        pcm_paths = [raw.with_suffix(".wav") for raw in raw_paths]
+        # Start dense tracks first. Keep score order for the actual sample
+        # sums, returned measurements and file names.
+        active = [i for i, (index, _) in enumerate(group) if sources[index][0] is not None]
+        indexed = len(active) > 1
+        order = sorted(range(len(group)), key=lambda i: group[i][1].get("note_count") or 0, reverse=True)
+        with ThreadPoolExecutor(max_workers=worker_count) as workers:
+            renders = {}
+            for i in order:
+                index, track = group[i]
+                renders[i] = workers.submit(render_stem, index, track, *sources[index], speed,
+                                            minimum_seconds, ffmpeg, renderer, raw_paths[i], indexed)
+            measurements = [renders[i].result() for i in range(len(group))]
+            if indexed:
+                command = [str(renderer), "--indexed-peak"]
+                for i in active:
+                    command.extend((str(raw_paths[i]), str(measurements[i]["frames"])))
+                result = subprocess.run(command, capture_output=True, text=True)
+                if result.returncode:
+                    raise RuntimeError("The score's synchronized stem levels could not be measured.")
+                group_peak = float(json.loads(result.stdout)["peak"])
+            else:
+                group_peak = max(float(value["peak"]) for value in measurements)
+            gain = balance_gain({"peak": group_peak})
+            jobs = [workers.submit(convert_stem, renderer, raw, pcm, metadata["frames"], gain,
+                                   index, indexed and sources[index][0] is not None)
+                    for (index, _), raw, pcm, metadata in zip(group, raw_paths, pcm_paths, measurements)]
+            for job in jobs:
+                job.result()
         values = []
-        for position, (metadata, raw) in enumerate(zip(measurements, raw_paths)):
+        for position, (metadata, pcm) in enumerate(zip(measurements, pcm_paths)):
             output = cache_directory / f"{key}_{position}.wav"
-            pcm = directory / f"track_{position}.wav"
-            result = subprocess.run([str(renderer), "--pcm", str(raw), str(pcm),
-                                     str(metadata["frames"]), repr(gain)], capture_output=True, text=True)
-            if result.returncode:
-                raise RuntimeError(f"Track {group[position][0] + 1} PCM conversion failed.")
             pcm.replace(output)
             values.append({"audio_path": str(output.resolve()), "duration_seconds": metadata["frames"] / 48000.0,
                 "sample_rate": 48000, "peak": metadata["peak"] * gain,
@@ -237,7 +268,8 @@ def align_external_audio(song, audio_sources, ffmpeg, cache_directory):
         mode = track.get("offset_mode", default_mode)
         if mode == "auto":
             from auto_backing_alignment import resolve_alignment
-            alignment = resolve_alignment(song, source, ffmpeg, cache_directory)
+            reference = {"backing": backing["audio_timeline"]} if backing.get("audio_timeline") else song
+            alignment = resolve_alignment(reference, source, ffmpeg, cache_directory)
             offset = float(alignment.get("offset_seconds", 0.0))
             if not math.isfinite(offset): raise ValueError("Automatic audio offset must be finite.")
             audio_sources[index] = (source, offset)
@@ -307,6 +339,12 @@ def prepare(args):
     renderer_signature = digest(ROOT / name for name in INPUTS["workflow"]) + renderer_hash
     midi_signature = renderer_signature + digest([FONT]) if midi_tracks else ""
     external_signature = renderer_signature + ffmpeg_version
+    if audio_sources and backing.get("audio_timeline"):
+        spans = backing_timeline.plan(backing, speed)
+        if spans is not None:
+            external_signature += hashlib.sha256(repr(spans).encode()).hexdigest()
+            for index in audio_sources:
+                tracks[index]["_audio_spans"] = spans
     score_group = [(index, track) for index, track in enumerate(tracks) if index not in audio_sources]
     score_sources = {index: (None if track.get("note_count") == 0 else Path(track["midi_path"]), 0.0)
                      for index, track in score_group}
@@ -333,6 +371,7 @@ def prepare(args):
                 values = prepare_group(group, group_kind, sources, speed, minimum_seconds,
                                        ffmpeg, renderer, signature, cache_directory)
             for (index, track), value in zip(group, values):
+                track.pop("_audio_spans", None)
                 entry = {**track, **value}
                 if index in audio_sources:
                     entry.update(source_audio_path=str(audio_sources[index][0].resolve()),

@@ -9,7 +9,7 @@ static func without_track(bytes: PackedByteArray, track_ids: PackedInt32Array, r
 	var staves: Array[PackedByteArray] = []
 	var remaining: Array[PackedByteArray] = []
 	for field: Dictionary in score:
-		if field.number not in [2, 3, 4, 5] or field.wire != 2: return {}
+		if field.number in [2, 3, 4, 5] and field.wire != 2: return {}
 		if field.number != 5: continue
 		var track: Variant = _fields(field.payload)
 		if track == null: return {}
@@ -64,14 +64,14 @@ static func _system_without_staves(bytes: PackedByteArray, before: Array[PackedB
 				if staff.has("bytes"): output.append_array(_length_field(13, staff.bytes))
 				row += 1
 			15:
-				if field.wire != 2 or not field.payload.is_empty(): return PackedByteArray()
+				if field.wire != 2: return PackedByteArray()
 				if after.size() > 1: output.append_array(field.bytes)
 			16:
-				if field.wire != 2 or not field.payload.is_empty(): return PackedByteArray()
+				if field.wire != 2: return PackedByteArray()
 				if before[visibility] in after: output.append_array(field.bytes)
 				visibility += 1
 			_:
-				return PackedByteArray()
+				output.append_array(field.bytes)
 	return output if groups == 1 and row == before.size() else PackedByteArray()
 
 
@@ -127,7 +127,8 @@ static func _track_id(bytes: PackedByteArray) -> int:
 	if address == null: return -1
 	var values := {}
 	for field: Dictionary in address:
-		if field.number not in [1, 2, 3] or field.wire != 0 or values.has(field.number): return -1
+		if field.number not in [1, 2, 3]: continue
+		if field.wire != 0 or values.has(field.number): return -1
 		values[field.number] = field.value
 	return int(values.get(1, 0))
 

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+#ifdef __APPLE__
+#define ACCELERATE_NEW_LAPACK
+#endif
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -19,6 +22,13 @@
 #include "joint_pitch_sets.hpp"
 #include "slow_roll_evidence.hpp"
 #include "voice_attacks.hpp"
+#include "runtime/repeat.hpp"
+#include "runtime/compete.hpp"
+#include <cstdlib>
+#include "runtime/cycle.hpp"
+#include "runtime/convert.hpp"
+#include "string_entry.hpp"
+#include "runtime/second_view.hpp"
 #include <filesystem>
 
 #include <array>
@@ -192,8 +202,11 @@ private:
 class Witness
 {
 public:
-    Witness(const std::filesystem::path& folder, bool emitSlowRoll, bool emitVoice, bool emitSets, bool recoverSets)
-        : queries(folder / "group_query_v1.ggsq"), attacks(folder / "voice_attack_v1.ggva", emitVoice),
+    Witness(const std::filesystem::path& folder, bool emitSlowRoll, bool emitVoice, bool emitSets, bool recoverSets, bool enableExperts, bool enableFusion, bool enableBlind)
+        : expert(enableExperts && emitSets ? std::make_unique<experts::LiveStream>() : nullptr),
+          fusion(expert && enableFusion ? std::make_unique<experts::FusedPresence>() : nullptr),
+          blind(fusion && enableBlind ? std::make_unique<experts::BlindSets>() : nullptr),
+          queries(folder / "group_query_v1.ggsq"), attacks(folder / "voice_attack_v1.ggva", emitVoice),
           sets(folder / "joint_set_v1.ggps", emitSets, recoverSets),
           observeSlowRoll(emitSlowRoll) {}
     void Receive(const char* data, std::size_t size, SocketHandle socket, const sockaddr_in& sender,
@@ -228,6 +241,19 @@ public:
             queries.reset();
             attacks.reset(first);
             sets.reset();
+            if (fusion) {
+                fusion->clear();
+                if (rate == 44100 || rate == 48000) cycles.reset(rate);
+            }
+            competition={};
+            if (blind) blind->reset();
+            if (second) second->close();
+            early.reset();
+            entry.reset();
+            converter.reset();
+            convertedFrames = 0;
+            conversionBase = first;
+            if (expert) expert->close();
         }
         if (rate != sampleRate)
         {
@@ -247,8 +273,23 @@ public:
 
         std::array<float, kMaxSamples> samples;
         std::memcpy(samples.data(), data + kInputHeaderSize, count * sizeof(float));
+        const bool pitchSets = sets.active(rate);
+        const bool fused = fusion && pitchSets && fusion->head.valid();
+        const bool convert = fused && rate == 48000;
+        // Keep the input clock, stock detector and all attack events at their native rate.
+        // Only the two trained spectral paths run on the converted samples.
+        std::array<float, kMaxSamples> converted;
+        const int acousticCount = convert ? converter.push(samples.data(), count, converted.data())
+                                          : static_cast<int>(count);
+        const float* acoustic = convert ? converted.data() : samples.data();
+        if (fused) {
+            fusion->head.push(acoustic, acousticCount);
+            cycles.push(samples.data(), count);
+            if (screenEntries) entry.push(samples.data(), count);
+        }
         std::uint32_t offset = 0;
         auto stock = [&](const PolyNoteDetector::Event& event) {
+            if (fused && event.type == PolyNoteDetector::Event::Type::Start) fusion->head.attack(event.note);
             if (!gateOpen || event.type != PolyNoteDetector::Event::Type::Start)
                 return;
 
@@ -264,7 +305,33 @@ public:
         };
         const bool scoreQueries = queries.active();
         const bool voiceAttacks = attacks.active(rate);
-        const bool pitchSets = sets.active(rate);
+        experts::LiveStream::Deadline deadline;
+        if (!gateOpen || !pitchSets || (rate != 44100 && !convert)) {
+            competition={};
+            if (blind) blind->reset();
+            if (second) second->close();
+            early.reset();
+            entry.close();
+            if (fused) fusion->residual={};
+            if (expert) expert->close();
+        } else if (convert) {
+            // Legacy proposals stay internal. Map blind decisions back to the input clock below.
+            expert->push(convertedFrames, acoustic, acousticCount, early.clock.observe([](auto...){}), &fusion->residual, blind ? &deadline : nullptr);
+        } else if (expert) {
+            expert->push(first, samples.data(), count, early.clock.observe([&](const char* magic, std::uint32_t value,
+                         std::uint64_t end, std::uint64_t origin, std::uint64_t mask) {
+                std::array<char, 48> reply{};
+                std::memcpy(reply.data(), magic, 4);
+                Write(reply.data()+4, value);
+                Write(reply.data()+8, stream);
+                Write(reply.data()+16, end);
+                Write(reply.data()+24, nextFrame);
+                Write(reply.data()+32, origin);
+                Write(reply.data()+40, mask);
+                sendto(socket, reply.data(), reply.size(), 0, reinterpret_cast<const sockaddr*>(&sender), senderSize);
+            }), fused ? &fusion->residual : nullptr, blind ? &deadline : nullptr);
+        }
+        if (convert) convertedFrames += acousticCount;
         if (!scoreQueries && !observeSlowRoll && !voiceAttacks && !pitchSets) {
             detector.Process(samples.data(), static_cast<int>(count), stock);
             return;
@@ -274,6 +341,8 @@ public:
             if (scoreQueries) queries.push(samples[offset]);
             auto frame = detector.FrameCount();
             detector.Process(samples.data()+offset, 1, stock);
+            // Match the training grid even when native packets are split differently.
+            if (fused && (first+offset+1)%128 == 0) fusion->head.observe(detector);
             if (frame == detector.FrameCount()) continue;
             if (scoreQueries) queries.finish_frame(detector);
             if (observeSlowRoll || voiceAttacks || pitchSets) {
@@ -314,12 +383,93 @@ public:
                 }
             }
         }
+        // Native packets end exactly at each 512-frame frontier. Include
+        // empty sets so a quiet frame cannot inherit an earlier chord.
+        // Advance the acoustic context through silence but never emit a closed-gate hit.
+        std::uint64_t fusedMask=0, corroborated=0;
+        if (fused && nextFrame % 512 == 0) {
+            experts::Current::Estimate snapshot;
+            experts::FusedPresence::Row confidence{};
+            fusedMask=fusion->finish(detector,expert->currentSet(),&snapshot,refineVoices?&confidence:nullptr);
+            if (gateOpen && refineVoices) fusedMask=competition.refine(fusedMask,confidence);
+            corroborated=cycles.finish(fusedMask,snapshot.present,snapshot.picked);
+            if (blind && gateOpen) blind->observe(nextFrame,snapshot.present,snapshot.picked);
+            if (second && gateOpen) second->observe(nextFrame,snapshot.present,snapshot.picked);
+            if (blind && gateOpen && (anticipate || screenEntries)) {
+                auto claim=early.finish(nextFrame,rate,conversionBase,fusedMask,snapshot,confidence,*fusion);
+                if (screenEntries)
+                    fusedMask=entry.finish(early,nextFrame,rate,conversionBase,fusedMask,fusion->head.completed(0).spectral);
+                if (anticipate && claim.mask) {
+                    std::array<char,48> reply{};
+                    std::memcpy(reply.data(),"PWU1",4);
+                    Write(reply.data()+4,std::uint32_t{1});
+                    Write(reply.data()+8,stream);
+                    Write(reply.data()+16,nextFrame);
+                    Write(reply.data()+24,nextFrame);
+                    Write(reply.data()+32,claim.start);
+                    Write(reply.data()+40,claim.mask);
+                    sendto(socket,reply.data(),reply.size(),0,reinterpret_cast<const sockaddr*>(&sender),senderSize);
+                }
+            }
+        }
+        // Only a blind deadline can consume this packet's second-grid result.
+        // Otherwise send the entire reply sequence first, including queries.
+        auto advanceSecond = [&] {
+            if (second && gateOpen && fused && (rate==44100 || convert))
+                second->push(convert ? convertedFrames-acousticCount : first,acoustic,acousticCount,conversionBase,rate);
+        };
+        if (blind && deadline.end) {
+            advanceSecond();
+            // Output i of Convert48 is available at input floor(i*160/147).
+            auto nativeFrame=[&](std::uint64_t edge) {
+                return convert ? conversionBase+(edge-1)*160/147+1 : edge;
+            };
+            const auto origin=nativeFrame(deadline.origin), end=nativeFrame(deadline.end);
+            auto mask=blind->classify(fusion->residual.scores,origin,end,deadline.age,rate);
+            if (refineVoices) {
+                const auto proposal=competition.pair(fusion->residual.scores,origin,deadline.age,mask);
+                if (!mask && proposal && blind->claimPair(proposal,origin,rate))
+                    mask=proposal;
+            }
+
+            if (second)
+                mask=second->resolve(*blind,fusion->residual.scores,origin,deadline.age,rate,mask);
+            if (anticipate) mask=early.remainder(origin,mask);
+            if (mask) {
+                std::array<char,48> reply{};
+                std::memcpy(reply.data(),"PWD2",4);
+                Write(reply.data()+4,static_cast<std::uint32_t>(std::popcount(mask)));
+                Write(reply.data()+8,stream);
+                Write(reply.data()+16,end);
+                Write(reply.data()+24,nextFrame);
+                Write(reply.data()+32,origin);
+                Write(reply.data()+40,mask);
+                sendto(socket,reply.data(),reply.size(),0,reinterpret_cast<const sockaddr*>(&sender),senderSize);
+            }
+        }
+        if (pitchSets && gateOpen && nextFrame % 512 == 0) {
+            std::uint64_t mask = expert ? expert->currentSet() : 0;
+            for (int midi = kLowestMidi; midi <= PolyNoteDetector::kHighestNote; ++midi)
+                if (detector.IsSounding(midi)) mask |= UINT64_C(1) << (midi - PolyNoteDetector::kLowestNote);
+            std::array<char, 48> reply{};
+            std::memcpy(reply.data(), "PWP2", 4);
+            if (fused) {
+                Write(reply.data()+4, std::uint32_t{1});
+                Write(reply.data()+24, corroborated);
+                mask=fusedMask;
+            }
+            Write(reply.data()+8, stream);
+            Write(reply.data()+16, nextFrame);
+            Write(reply.data()+40, mask);
+            sendto(socket, reply.data(), reply.size(), 0, reinterpret_cast<const sockaddr*>(&sender), senderSize);
+        }
         if (voiceAttacks && fed < count) attacks.feed(samples.data() + fed, count - fed);
         if (scoreQueries) {
             queries.evaluate(stream, first, nextFrame, gateOpen, [&](const auto& reply) {
                 sendto(socket, reply.data(), reply.size(), 0, reinterpret_cast<const sockaddr*>(&sender), senderSize);
             });
         }
+        if (!deadline.end) advanceSecond();
     }
 
 private:
@@ -343,6 +493,23 @@ private:
                reinterpret_cast<const sockaddr*>(&sender), senderSize);
     }
 
+    std::unique_ptr<experts::LiveStream> expert;
+    std::unique_ptr<experts::FusedPresence> fusion;
+    std::unique_ptr<experts::BlindSets> blind;
+    experts::anticipation::Early early;
+    experts::admission::StringEntry entry;
+    const bool enableAdmissions = true;
+    const bool anticipate = enableAdmissions;
+    const bool screenEntries = enableAdmissions;
+    std::unique_ptr<experts::SecondView> second =
+        blind && enableAdmissions ?
+        std::make_unique<experts::SecondView>() : nullptr;
+    std::uint64_t conversionBase=0;
+    experts::Convert48 converter;
+    cycle::Stream cycles;
+    experts::VoiceCompetition competition;
+    const bool refineVoices = true;
+    std::uint64_t convertedFrames = 0;
     GroupQueries queries;
     VoiceAttacks attacks;
     joint_pitch::Detector sets;
@@ -357,12 +524,16 @@ private:
 
 int main(int argc, char** argv)
 {
+    bool enableExperts = false, enableFusion = false, enableBlind = false;
     bool observeSlowRoll = false, observeVoiceAttacks = false, observeSets = false, recoverSets = true;
     while (argc >= 4) {
         const std::string_view flag(argv[argc - 1]);
         if (flag == "--slow-roll" && !observeSlowRoll) observeSlowRoll = true;
         else if (flag == "--voice-attacks" && !observeVoiceAttacks) observeVoiceAttacks = true;
         else if (flag == "--joint-pitch-sets" && !observeSets) observeSets = true;
+        else if (flag == "--stream-experts" && !enableExperts) enableExperts = true;
+        else if (flag == "--blind-sets" && !enableBlind) enableBlind = true;
+        else if (flag == "--current-fusion" && !enableFusion) enableFusion = true;
         else if (flag == "--joint-fast-only" && recoverSets) recoverSets = false;
         else break;
         --argc;
@@ -370,7 +541,7 @@ int main(int argc, char** argv)
     if ((argc != 3 && argc != 5) || std::string_view(argv[1]) != "--port" ||
         (argc == 5 && std::string_view(argv[3]) != "--parent-pid"))
     {
-        std::fputs("Usage: gg-polyphonic-witness --port PORT [--parent-pid PID] [--slow-roll] [--voice-attacks] [--joint-pitch-sets] [--joint-fast-only]\n", stderr);
+        std::fputs("Usage: gg-polyphonic-witness --port PORT [--parent-pid PID] [--slow-roll] [--voice-attacks] [--joint-pitch-sets] [--joint-fast-only] [--stream-experts] [--current-fusion] [--blind-sets]\n", stderr);
         return 2;
     }
     const std::string_view portArg(argv[2]);
@@ -411,7 +582,7 @@ int main(int argc, char** argv)
     std::fflush(stderr);
 
     Witness witness(std::filesystem::path(argv[0]).parent_path(), observeSlowRoll, observeVoiceAttacks,
-                    observeSets, recoverSets);
+                    observeSets, recoverSets, enableExperts, enableFusion, enableBlind);
     // One extra byte makes a truncated oversized datagram fail the wire-length check.
     std::array<char, kInputHeaderSize + kMaxSamples * sizeof(float) + 1> bytes;
     for (;;)

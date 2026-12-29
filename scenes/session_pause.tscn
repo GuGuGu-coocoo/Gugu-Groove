@@ -308,6 +308,29 @@ custom_minimum_size = Vector2(428, 0)
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
+[node name="TrackRow" type="HBoxContainer" parent="Center/Surface/Panel/Columns/Tracks"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TrackCaption" type="Label" parent="Center/Surface/Panel/Columns/Tracks/TrackRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "演奏轨道"
+metadata/font_role = "caption"
+metadata/ui_color_role = "accent"
+
+[node name="PracticeTrack" type="OptionButton" parent="Center/Surface/Panel/Columns/Tracks/TrackRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"PreparationOption"
+clip_text = true
+text_overrun_behavior = 3
+fit_to_longest_item = false
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/layout_owned_width = true
+
 [node name="BackingStatus" type="Label" parent="Center/Surface/Panel/Columns/Tracks"]
 unique_name_in_owner = true
 visible = false

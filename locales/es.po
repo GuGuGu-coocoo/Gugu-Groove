@@ -112,8 +112,8 @@ msgstr "Restablecer"
 msgid "全选联动"
 msgstr "Vincular todas las pistas"
 
-msgid "恢复全部音轨默认音量 50%，保留音轨开关"
-msgstr "Restablece el volumen de todas las pistas al 50 % sin cambiar cuáles están activadas."
+msgid "恢复全部音轨默认音量 0 dB，保留音轨开关"
+msgstr "Restablecer todas las pistas a 0 dB sin cambiar cuáles están activadas"
 
 msgid "勾选全部音轨的联动，不改音量和开关"
 msgstr "Vincula todas las pistas sin cambiar el volumen ni cuáles están activadas."
@@ -127,8 +127,8 @@ msgstr "Desvincula todas las pistas sin cambiar el volumen ni cuáles están act
 msgid "选中全部音轨，音量保持不变"
 msgstr "Selecciona todas las pistas y conserva sus volúmenes."
 
-msgid "恢复音量为 50%，保留音轨开关"
-msgstr "Restablece el volumen al 50 % y conserva qué pistas están activadas."
+msgid "恢复音量为 0 dB，保留音轨开关"
+msgstr "Restablecer el volumen a 0 dB sin cambiar qué pistas están activadas"
 
 msgid "试听此音轨"
 msgstr "Escuchar esta pista"
@@ -139,8 +139,8 @@ msgstr "Detener escucha"
 msgid "联动"
 msgstr "Vincular"
 
-msgid "选中的音轨按相同比例调节；0% 音轨保持为 0%"
-msgstr "El volumen de las pistas seleccionadas cambia en la misma proporción. Las pistas al 0 % siguen al 0 %."
+msgid "拖动时联动音轨同步增减，−∞ dB 的音轨保持不变。重置时所有联动音轨都恢复到 0 dB。"
+msgstr "Arrastra para ajustar las pistas vinculadas a la vez. Las de −∞ dB permanecen en silencio. Al restablecer, todas las vinculadas vuelven a 0 dB."
 
 #. Short vertical tab in the Audio Lab for looking up guitar chord fingerings alongside live input recognition.
 msgid "audio_lab.chords"
@@ -881,11 +881,11 @@ msgstr "Detectar automáticamente el ruido de fondo (2 s de silencio)"
 msgid "节拍器音量"
 msgstr "Volumen del metrónomo"
 
-msgid "菜单提示音量"
-msgstr "Volumen de los sonidos del menú"
+msgid "菜单提示音"
+msgstr "Sonidos del menú"
 
-msgid "节拍器声音"
-msgstr "Sonido del metrónomo"
+msgid "演奏中播放节拍器"
+msgstr "Usar metrónomo al tocar"
 
 msgid "本音偏差 %+.1f ms"
 msgstr "Desfase de la nota %+.1f ms"
@@ -1063,6 +1063,12 @@ msgstr "No se pudo leer la entrada de guitarra y se detuvo la captura. Vuelve a 
 
 msgid "吉他输入的样本或时间信息无法确认连续，采集已停止。请重新打开游戏。"
 msgstr "No se pudo verificar la continuidad de las muestras o de sus marcas de tiempo. Se detuvo la captura. Vuelve a abrir el juego."
+
+msgid "识别噪声门"
+msgstr "Puerta de ruido para la detección"
+
+msgid "固定门限"
+msgstr "Umbral fijo"
 
 msgid "音频缓冲"
 msgstr "Búfer de audio"
@@ -2696,6 +2702,9 @@ msgstr "El modo nota a nota se detiene en cada nota hasta que la toques correcta
 msgid "practice.play_second_string"
 msgstr "Toca la segunda cuerda al aire para cambiar de modo de práctica."
 
+msgid "calibration.monitor_muted"
+msgstr "El sonido de la guitarra se silencia durante la calibración de la latencia."
+
 msgid "calibration.wait_mode_hint"
 msgstr "Elige el modo normal para medir la latencia."
 
@@ -3416,6 +3425,18 @@ msgstr "Audio y dispositivos"
 msgid "音频设备"
 msgstr "Dispositivos de audio"
 
+msgid "曲目伴奏"
+msgstr "Acompañamiento musical"
+
+msgid "自动平衡不同歌曲的伴奏响度"
+msgstr "Igualar el volumen de los acompañamientos"
+
+msgid "拖动调节音量，按住 Shift 微调，双击恢复 0 dB"
+msgstr "Arrastra para cambiar el volumen. Mantén pulsada Mayús para un ajuste fino. Haz doble clic para volver a 0 dB."
+
+msgid "点击输入增益（dB）"
+msgstr "Haz clic para introducir la ganancia (dB)"
+
 msgid "总音量"
 msgstr "Volumen general"
 
@@ -3646,6 +3667,60 @@ msgstr "No se pudo conservar la otra versión. No se ha reemplazado el archivo o
 msgid "另一游戏正在保存该玩家，请稍后重试。"
 msgstr "Otra instancia del juego está guardando este jugador. Vuelve a intentarlo en un momento."
 
+msgid "action.pause"
+msgstr "Pausa"
+
+msgid "player.share.career"
+msgstr "Compartir trayectoria"
+
+msgid "player.share.song"
+msgstr "Compartir estadísticas del tema"
+
+msgid "player.share.record"
+msgstr "Compartir interpretación"
+
+msgid "player.share.save"
+msgstr "Guardar imagen"
+
+msgid "player.share.render_error"
+msgstr "No se pudo crear la imagen. Cierra la vista previa e inténtalo de nuevo."
+
+msgid "player.share.save_error"
+msgstr "No se pudo guardar la imagen. Prueba con otra ubicación."
+
+msgid "player.share.saved"
+msgstr "Imagen guardada."
+
+msgid "player.share.songs"
+msgstr "Temas tocados"
+
+msgid "player.share.plays"
+msgstr "Interpretaciones completas"
+
+msgid "player.share.latest"
+msgstr "Última interpretación"
+
+msgid "player.share.best_run"
+msgstr "Mejor interpretación"
+
+msgid "player.share.best"
+msgstr "Mejor resultado"
+
+msgid "player.share.accuracy"
+msgstr "Precisión"
+
+msgid "player.share.points"
+msgstr "Puntos"
+
+msgid "player.share.track"
+msgstr "Pista  ·  {name}"
+
+msgid "player.share.notes"
+msgstr "Notas de la pista"
+
+msgid "player.share.time"
+msgstr "Tiempo tocado"
+
 msgid "player.save_conflict.title"
 msgstr "Confirma el guardado"
 
@@ -3840,6 +3915,39 @@ msgstr "Ya existe un archivo con ese nombre. Cambia el nombre del archivo que qu
 msgid "library.copy_failed"
 msgstr "No se pudo copiar el archivo. Comprueba que puedes escribir en la carpeta de destino."
 
+msgid "library.rename_collection"
+msgstr "Renombrar colección"
+
+msgid "library.rename_song"
+msgstr "Renombrar canción"
+
+msgid "library.move_first"
+msgstr "Mover al principio"
+
+msgid "library.move_last"
+msgstr "Mover al final"
+
+msgid "library.delete_song"
+msgstr "Eliminar canción"
+
+msgid "library.delete_song_question"
+msgstr "¿Seguro que quieres eliminar esta canción?"
+
+msgid "library.delete_song_folder"
+msgstr "La canción se eliminará de la biblioteca. Su carpeta local y todos los archivos que contiene se moverán a la papelera."
+
+msgid "library.delete_song_file"
+msgstr "La canción se eliminará de la biblioteca. Solo se moverá a la papelera el archivo local de la partitura. Se conservarán los demás archivos y carpetas."
+
+msgid "library.delete_song_failed"
+msgstr "No se pudo mover la canción a la papelera. Comprueba que los archivos no estén en uso y que tengas permiso para eliminarlos."
+
+msgid "library.delete_song_unsafe"
+msgstr "No se pudo determinar qué archivos pertenecen a esta canción. Para proteger los demás archivos, no se eliminó ninguno."
+
+msgid "library.delete_song_order_failed"
+msgstr "Se eliminó la canción, pero no se pudo actualizar el orden de las canciones en la biblioteca."
+
 msgid "library.add_scores"
 msgstr "Añadir partituras"
 
@@ -3850,7 +3958,7 @@ msgid "library.import_hint"
 msgstr "Usa «Añadir partituras» o arrastra aquí archivos MIDI, Guitar Pro o MusicXML."
 
 msgid "exercise.open_strings.description"
-msgstr "Toca cuatro tiempos en cada cuerda al aire, de la primera a la sexta. Escucha cómo cambia la altura al cambiar de cuerda."
+msgstr "Reconoce de oído las cuerdas al aire. De la primera a la sexta son mi, si, sol, re, la y mi. Los dos mi están separados por dos octavas. Entre la segunda y la tercera hay cuatro semitonos, uno menos que entre los demás pares vecinos.\n\nToca cada cuerda cuatro veces, de la primera a la sexta. Antes de cambiar de cuerda, canta la nota siguiente y comprueba si coincide."
 
 msgid "exercise.chromatic.description"
 msgstr "Toca cuatro trastes seguidos en cada cuerda. Sube una posición cada vez e invierte el orden de las cuerdas al cambiar de posición. Al llegar a los trastes 12–15, regresa por el mismo recorrido."
@@ -4146,6 +4254,9 @@ msgstr "Introduce un título, tempo y notas válidos."
 msgid "score_editor.draft_write_failed"
 msgstr "No se pudo guardar la nueva partitura."
 
+msgid "score_editor.midi_channel_stop"
+msgstr "Una orden de silencio del canal MIDI cortaría esta nota. Acórtala o muévela después de la orden."
+
 msgid "score_editor.midi_pitch_overlap"
 msgstr "La altura elegida se solapa con otra nota que suena en el mismo canal MIDI."
 
@@ -4322,6 +4433,13 @@ msgstr "Cambiar el nombre de la pista"
 
 msgid "editor.track.delete"
 msgstr "Eliminar pista"
+
+msgid "editor.track.duplicate"
+msgstr "Duplicar pista"
+
+#. Default name for a copied score track. {"name"} is the original track name.
+msgid "editor.track.copy_name"
+msgstr "{name} (copia)"
 
 msgid "editor.track.confirm_delete"
 msgstr "¿Eliminar «{name}» y sus notas?"
@@ -4702,7 +4820,7 @@ msgid "editor.rhythm.copy_part"
 msgstr "Usar el ritmo y las digitaciones de {name}"
 
 msgid "editor.rhythm.repeat"
-msgstr "Repetir el acorde en el siguiente pulso"
+msgstr "Insertar acorde después"
 
 msgid "editor.rhythm.musicxml"
 msgstr "Guarda en MusicXML para conservar las cabezas rítmicas de los acordes."
@@ -4838,6 +4956,15 @@ msgstr "Insertar un compás vacío antes"
 
 msgid "editor.measure.delete"
 msgstr "Eliminar el compás actual"
+
+msgid "editor.measure.insert_each %d"
+msgstr "Insertar un compás vacío antes de cada compás seleccionado (%d)"
+
+msgid "editor.measure.delete_selected %d"
+msgstr "Eliminar los %d compases seleccionados"
+
+msgid "editor.measure.selection_hint %s"
+msgstr "Mantén pulsada la tecla %s y haz clic para seleccionar varios compases. Mayús+clic amplía la selección. Haz clic derecho para ver las acciones."
 
 msgid "editor.measure.settings"
 msgstr "Ajustes del compás"
@@ -5021,3 +5148,174 @@ msgstr "Armónico de realimentación"
 
 msgid "editor.technique.legato_slide"
 msgstr "Deslizamiento ligado"
+
+msgid "editor.chord.label_only"
+msgstr "Solo cifrado"
+
+msgid "editor.chord.blank_label"
+msgstr "Escribe el símbolo sobre un silencio de la duración actual, sin añadir notas que suenen."
+
+msgid "editor.chord.append_help"
+msgstr "Inserta el acorde después de la selección con la duración actual y desplaza las notas siguientes."
+
+msgid "editor.chord.label_help"
+msgstr "Cambia solo el cifrado del acorde. Conserva las notas y la digitación de este tiempo."
+
+msgid "editor.chord.apply_help"
+msgstr "Escribe el acorde con la digitación elegida. Si hay una nota seleccionada, sustituye las notas de ese tiempo."
+
+msgid "editor.chord.voicings"
+msgstr "Elegir digitación"
+
+msgid "editor.chord.standard_only"
+msgstr "Las digitaciones usan la afinación estándar. Con otras afinaciones, introduce los trastes a mano."
+
+msgid "editor.chord.no_shape"
+msgstr "No hay digitaciones coincidentes. Introduce los trastes a mano."
+
+msgid "editor.chord.hear"
+msgstr "Escuchar acorde"
+
+msgid "editor.chord.diagram_help"
+msgstr "Haz clic en un traste para elegirlo y vuelve a hacer clic para silenciar. Pulsa arriba para alternar entre cuerda al aire y silenciada."
+
+msgid "editor.chord.stack_hint"
+msgstr "Mayús + A–G añade una nota superior al acorde en el mismo pulso."
+
+msgid "editor.chord.stack_first"
+msgstr "Introduce primero una nota y pulsa Mayús + A–G para formar un acorde."
+
+msgid "editor.audition.loop_selection"
+msgstr "Repetir selección en bucle"
+
+msgid "editor.audition.phrase"
+msgstr "Fragmento"
+
+msgid "editor.audition.loop_help"
+msgstr "Arrastra sobre varias notas para repetir solo ese fragmento. Selecciona una nota para repetir su compás."
+
+msgid "editor.audition.clear_loop"
+msgstr "Desactivar bucle"
+
+msgid "editor.audition.drag_loop"
+msgstr "Arrastra un triángulo morado para ajustar el bucle. Suelta para aplicar el cambio."
+
+msgid "editor.audition.restore_mix"
+msgstr "Desactivar solo y restaurar la mezcla anterior"
+
+msgid "editor.selection.repeat"
+msgstr "Repetir la selección a continuación"
+
+msgid "editor.selection.all"
+msgstr "Seleccionar toda la voz"
+
+msgid "editor.selection.track"
+msgstr "Seleccionar toda la pista"
+
+msgid "editor.selection.remove"
+msgstr "Eliminar selección"
+
+msgid "editor.notes.score_limit"
+msgstr "La repetición o el pegado superaría el límite de notas."
+
+msgid "editor.commands.search"
+msgstr "Buscar un comando…"
+
+msgid "editor.commands.placeholder"
+msgstr "Buscar herramientas o atajos"
+
+msgid "editor.commands.empty"
+msgstr "No se encontraron comandos"
+
+msgid "editor.selection.up"
+msgstr "Subir un semitono"
+
+msgid "editor.selection.down"
+msgstr "Bajar un semitono"
+
+msgid "editor.selection.octave_up"
+msgstr "Subir una octava"
+
+msgid "editor.selection.octave_down"
+msgstr "Bajar una octava"
+
+msgid "editor.tools.scroll_left"
+msgstr "Ver más herramientas a la izquierda"
+
+msgid "editor.tools.scroll_right"
+msgstr "Ver más herramientas a la derecha"
+
+msgid "editor.audition.pitch"
+msgstr "Escuchar la nota seleccionada"
+
+msgid "editor.audition.chord"
+msgstr "Escuchar el acorde de este tiempo"
+
+msgid "五线谱颜色"
+msgstr "Colores del pentagrama"
+
+msgid "谱线"
+msgstr "Líneas"
+
+msgid "文字与记号"
+msgstr "Texto y símbolos"
+
+msgid "vault.entry"
+msgstr "Juego (beta)\nPozo del eco"
+
+msgid "vault.title"
+msgstr "Pozo del eco"
+
+msgid "vault.flask"
+msgstr "Poción"
+
+msgid "vault.quiet"
+msgstr "Midiendo ruido · Silencio durante 2 s"
+
+msgid "vault.keys"
+msgstr "Sin guitarra"
+
+msgid "vault.pause"
+msgstr "Pausa"
+
+msgid "vault.won"
+msgstr "Victoria"
+
+msgid "vault.lost"
+msgstr "Derrota"
+
+msgid "performance.input_name"
+msgstr "Mostrar notas y acordes"
+
+msgid "performance.spectrum"
+msgstr "Mostrar espectro en vivo"
+
+msgid "performance.position"
+msgstr "Posición del espectro"
+
+msgid "performance.position.bottom"
+msgstr "Abajo"
+
+msgid "performance.position.center"
+msgstr "Centro"
+
+msgid "performance.position.top"
+msgstr "Arriba"
+
+msgid "performance.style"
+msgstr "Estilo del espectro"
+
+msgid "performance.style.bars"
+msgstr "Barras"
+
+msgid "performance.style.waveform"
+msgstr "Curva espectral"
+
+msgid "performance.style.analyzer"
+msgstr "Espectro relleno"
+
+msgid "performance.opacity"
+msgstr "Opacidad del espectro"
+
+msgid "performance.height"
+msgstr "Altura máx. del espectro"

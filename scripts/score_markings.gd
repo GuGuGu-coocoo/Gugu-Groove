@@ -223,7 +223,10 @@ func configure(track: Dictionary, bars: Array, font: Font) -> void:
 		if mark.kind == "tempo": _has_inline_tempo = true
 		var item := _make_item(mark, mark, mark)
 		_items.append(item)
-		if not item.system_note and not item.upper_annotation:
+		# A silent stroke can sit between two attacks and still needs its own column.
+		if is_pick_stroke(mark) and mark.text == "(V)":
+			_add_column(mark, item.ink)
+		elif not item.system_note and not item.upper_annotation:
 			_add_column(mark, item.ink)
 	for span: Dictionary in track.get("score_spans", []):
 		if span.kind in RHYTHM_LINKS:
@@ -236,11 +239,26 @@ func configure(track: Dictionary, bars: Array, font: Font) -> void:
 		_add_column(span.end, Vector2.ZERO)
 	_opening_layout = _tempo_layout(_opening)
 	_items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var order_a := 2.5 if a.source.get("text", "") in ["↓", "↳"] else float(PRIORITY.get(a.source.kind, 3))
-		var order_b := 2.5 if b.source.get("text", "") in ["↓", "↳"] else float(PRIORITY.get(b.source.kind, 3))
+		var order_a := _priority(a.source)
+		var order_b := _priority(b.source)
 		if str(a.source.kind).begins_with("lyric") and str(b.source.kind).begins_with("lyric") and a.group != b.group:
 			return str(a.group).naturalnocasecmp_to(str(b.group)) < 0
 		return a.first < b.first if order_a == order_b else order_a < order_b)
+
+
+static func is_pick_stroke(mark: Dictionary) -> bool:
+	return mark.kind == "text" and mark.get("placement", "above") == "above" and mark.get("text", "") in ["Π", "V", "(V)"]
+
+
+func _priority(source: Dictionary) -> float:
+	# Pick strokes occupy the row nearest the notes, then pointers and instructions.
+	if is_pick_stroke(source): return 1.5
+	# Raised directions above a volta (e.g. beat counts) form a row over its rule.
+	if source.kind == "text" and source.get("placement", "above") == "above" \
+			and float(source.get("offset_y", 0)) > 0 and int(_bars[int(source.bar)].get("alternate_endings", 0)) != 0:
+		return 5.5
+	if source.get("text", "") in ["↓", "↳"]: return 2.5
+	return float(PRIORITY.get(source.kind, 3))
 
 
 func _paper_marks(marks: Array) -> Array[Dictionary]:
@@ -343,6 +361,7 @@ func _glyph_text(mark: Dictionary) -> String:
 	if kind == "accent": return String.chr(int(ACCENTS.get(mark.get("style", "accent"), 0xE4A0)) + below)
 	if kind == "fermata": return String.chr(int(FERMATAS.get(mark.get("style", "normal"), 0xE4C0)) + below)
 	var text := str(mark.get("text", ""))
+	if kind == "text" and text == "𝄍": return String.chr(0xE500)
 	if kind == "rhythm_symbol":
 		var code := int({"noteheadSlashVerticalEnds": 0xE100, "noteheadDiamondWhole": 0xE0D8,
 			"noteheadDiamondHalf": 0xE0D9, "restQuarter": 0xE4E5}.get(text, 0))
@@ -461,7 +480,7 @@ func _make_item(source: Dictionary, begin: Dictionary, end: Dictionary) -> Dicti
 	if kind == "slur": height = 20
 	if kind in ["hairpin", "lyric_extend"]: height = 16
 	if kind == "ending": height = 21
-	var align := str(source.get("align", "center" if kind in ["chord", "lyric", "dynamic", "accent", "fermata", "marker"] else "left"))
+	var align := str(source.get("align", "center" if is_pick_stroke(source) or kind in ["chord", "lyric", "dynamic", "accent", "fermata", "marker"] else "left"))
 	var x_offset := float(source.get("offset_x", 0.0)) * STAFF_SPACE
 	if align == "center": x_offset -= (width - caption_width) / 2
 	if align == "right": x_offset -= width
@@ -469,7 +488,10 @@ func _make_item(source: Dictionary, begin: Dictionary, end: Dictionary) -> Dicti
 	if source.has("measure_x"): footprint = Vector2.ZERO
 	if kind in ["slur", "hairpin", "lyric_extend", "bracket"]: footprint = Vector2(4, 12)
 	if kind == "lyric" and source.get("syllabic", "") in ["begin", "middle"]: footprint.y += 8
-	var lower := (source_block and side != "above") or (side.is_empty() and kind in ["lyric", "lyric_extend", "dynamic", "hairpin"])
+	# A bilingual annotation may reduce to a single offset line beside a dynamic.
+	# Keep its original horizontal footprint, but allow both on the same row.
+	var inline_gloss := system_note and side == "below" and lines.size() == 1 and x_offset > 0
+	var lower := (source_block and not inline_gloss and side != "above") or (side.is_empty() and kind in ["lyric", "lyric_extend", "dynamic", "hairpin"])
 	var middle := side == "below" and not lower
 	var y_offset := 0.0 if source_block and lower else -float(source.get("offset_y", 0.0)) * STAFF_SPACE
 	var clearance_height := height + maxf(0, y_offset if middle or lower else -y_offset)
@@ -479,7 +501,7 @@ func _make_item(source: Dictionary, begin: Dictionary, end: Dictionary) -> Dicti
 		"bar": int(begin.bar), "end_bar": int(end.bar), "width": width, "height": height,
 		"glyphs": glyphs, "lines": lines, "frames": frames, "frame_caption": frame_caption, "tempo_layout": tempo_layout, "ink": footprint,
 		"x_offset": x_offset, "y_offset": y_offset, "clearance_height": clearance_height,
-		"lower": lower, "middle": middle, "group": group, "system_note": system_note,
+		"lower": lower, "middle": middle, "group": group, "system_note": system_note, "inline_gloss": inline_gloss,
 		"upper_annotation": not lower and not middle and kind in UPPER_ANNOTATIONS}
 
 
@@ -488,11 +510,15 @@ func layout_system(row: Dictionary, columns: Dictionary, page_right: float) -> D
 	var middle: Array[Dictionary] = []
 	var bottom: Array[Dictionary] = []
 	var placed: Array[Dictionary] = []
+	var ending_lane := -1
 	for item: Dictionary in _items:
 		if int(item.bar) >= int(row.end) or int(item.end_bar) < int(row.start): continue
 		var lanes: Array[Dictionary] = middle if item.middle else (bottom if item.lower else top)
 		var left := _point_x(row, columns, item.start) + 4 + float(item.x_offset)
-		if item.source.has("measure_x"):
+		if item.source.get("paper_only", false) and item.source.get("text", "") == "𝄍":
+			# An optional rhythm has its own repeat, even over a repeated main staff.
+			left = _bar_left(row, item.bar) + float(row.widths[item.bar - row.start]) * 0.5 + float(item.x_offset)
+		elif item.source.has("measure_x"):
 			left = _bar_left(row, int(item.bar)) + float(item.source.measure_x) * STAFF_SPACE + float(item.x_offset)
 		if item.upper_annotation or item.system_note:
 			left = clampf(left, float(row.left), maxf(float(row.left), page_right - float(item.width)))
@@ -503,7 +529,13 @@ func layout_system(row: Dictionary, columns: Dictionary, page_right: float) -> D
 		if item.source.kind in ["hairpin", "lyric_extend", "ending", "bracket"] and interval.y > interval.x:
 			interval += Vector2(0.0001, -0.0001)
 		var entry := {"item": item, "time": interval, "horizontal": Vector2(left, right)}
-		var lane := lanes.size() if item.system_note else 0
+		var lane := lanes.size() if item.system_note and not item.inline_gloss else 0
+		# Adjacent endings keep one baseline even when only one contains a fermata.
+		if item.source.kind == "ending" and not item.lower and not item.middle:
+			if ending_lane < 0: ending_lane = top.size()
+			lane = ending_lane
+		elif ending_lane >= 0 and item.upper_annotation and item.y_offset < 0:
+			lane = ending_lane
 		while lane < lanes.size():
 			if _lane_fits(lanes[lane], entry): break
 			lane += 1
@@ -538,13 +570,16 @@ func _lane_fits(lane: Dictionary, entry: Dictionary) -> bool:
 	for neighbor: Dictionary in lane.intervals:
 		var other: Dictionary = neighbor.item
 		var occupied: Vector2 = neighbor.horizontal
+		if other.source.kind == "ending" and item.upper_annotation and item.y_offset <= -float(other.height): continue
 		# Directions are fitted to the final paper coordinates, never to a new beat column.
 		if item.upper_annotation or other.upper_annotation:
 			if horizontal.x >= occupied.y + 6.0 or occupied.x >= horizontal.y + 6.0: continue
 		elif entry.time.x > neighbor.time.y + 0.00001 or entry.time.y < neighbor.time.x - 0.00001:
 			continue
-		if item.source.kind in ["text", "circled_string"] and other.source.kind in ["text", "circled_string"] \
-				and is_equal_approx(entry.time.x, neighbor.time.x):
+		if item.source.kind == "text" and other.source.kind == "dynamic" and horizontal.x >= occupied.y + 3:
+			continue
+		if item.source.kind in ["text", "circled_string"] and other.source.kind in ["text", "circled_string"]:
+			if not is_equal_approx(entry.time.x, neighbor.time.x) and not (is_pick_stroke(item.source) and is_pick_stroke(other.source)): return false
 			if horizontal.y + 2 <= occupied.x or occupied.y + 2 <= horizontal.x: continue
 			if item.y_offset + item.height + 2 <= other.y_offset or other.y_offset + other.height + 2 <= item.y_offset: continue
 		return false
@@ -607,7 +642,20 @@ func draw_system(paper: Control, row: Dictionary, columns: Dictionary, anchors: 
 				left += 5
 			var line_y: float = y - LINE_HEIGHT * (item.lines.size() - 1)
 			for line: String in item.lines:
-				paper._text(line, left, line_y, TEXT_SIZE)
+				if source.get("paper_only", false) and line.ends_with("↘") and paper.bars[item.bar].get("paper_repeat", false):
+					paper._text(line.trim_suffix("↘"), left, line_y, TEXT_SIZE)
+					var center := _bar_left(row, item.bar) + float(row.widths[item.bar - row.start]) * 0.5
+					var mid_y := float(row.staff_top) + 2 * STAFF_SPACE if paper._show_staff else (float(row.tab_top) + float(row.tab_bottom)) * 0.5
+					var tip := Vector2(center - 10, mid_y)
+					var start := Vector2(minf(left + 10, tip.x - 12), line_y + 4)
+					var curve := PackedVector2Array()
+					for i in 17:
+						curve.append(start.bezier_interpolate(start + Vector2(0, 12), Vector2(start.x, tip.y), tip, i / 16.0))
+					paper.drawing_surface.draw_polyline(curve, INK, 1.1, true)
+					paper._line(tip.x - 4, tip.y - 2, tip.x, tip.y)
+					paper._line(tip.x - 4, tip.y + 2, tip.x, tip.y)
+				else:
+					paper._text(line, left, line_y, TEXT_SIZE)
 				line_y += LINE_HEIGHT
 			if source.kind == "lyric" and source.get("syllabic", "") in ["begin", "middle"]:
 				paper._text("–", left + _text_width(item.lines[-1]) + 3, y, TEXT_SIZE)
@@ -797,7 +845,14 @@ func _slur_anchor(point: Dictionary, span: Dictionary, anchors: Dictionary, fall
 	if point.has("note_index") and anchors.has(int(point.note_index)):
 		var anchor: Dictionary = anchors[int(point.note_index)]
 		if int(anchor.bar) == int(point.bar) and anchor.column == _column(point):
-			return Vector2(anchor.x, anchor.staff_y)
+			var below: bool = span.get("placement", "above") == "below"
+			var y := float(anchor.staff_y)
+			if anchor.has("stem_y") and bool(anchor.stem_up) != below:
+				y = float(anchor.stem_y)
+			if anchor.has("shared_beam_y"):
+				# A shared notehead may have stems on both sides.
+				y = maxf(y, anchor.shared_beam_y) if below else minf(y, anchor.shared_beam_y)
+			return Vector2(anchor.x, y)
 	var result := fallback
 	var found := false
 	for index: int in anchors:

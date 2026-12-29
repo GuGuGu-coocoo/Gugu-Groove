@@ -73,7 +73,7 @@ Gugu Groove 正在为未来的 Steam 上线做准备。计划在 GitHub 免费�
    powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
-4. 构建识别引擎 1.1.0 使用的复音识别伴随程序。构建脚本会下载固定版本的 SoundShed 源码并在本机编译。
+4. 构建识别引擎 1.2.11 使用的复音识别伴随程序。构建脚本会下载固定版本的 SoundShed 源码并在本机编译。
 
    ```sh
    # macOS
@@ -84,6 +84,8 @@ Gugu Groove 正在为未来的 Steam 上线做准备。计划在 GitHub 免费�
    # Windows PowerShell
    python tools/polyphonic_witness/build.py --compiler (Get-Command zig).Source
    ```
+
+   Windows 如需流式播放 WAV 伴奏，可运行 `python tools/build_pcm_stream.py --godot "C:\path\to\Godot.exe" --cxx (Get-Command zig).Source`，将示例路径换成实际的 Godot 路径。
 
 5. 在 Godot 中打开 `project.godot`，等待资源导入完成，再按 **F5** 或点击 **Run**。首次练习前，点击首页左上角的 **+** 创建玩家，在设置中选择吉他输入设备和通道，再从曲库打开一首内置练习。
 
@@ -158,7 +160,7 @@ You will need [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.
    powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
-4. Build the polyphonic companion used by recognition engine 1.1.0. The build script downloads a pinned revision of the SoundShed source code and compiles it locally.
+4. Build the polyphonic companion used by recognition engine 1.2.11. The build script downloads a pinned revision of the SoundShed source code and compiles it locally.
 
    ```sh
    # macOS
@@ -169,5 +171,7 @@ You will need [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.
    # Windows PowerShell
    python tools/polyphonic_witness/build.py --compiler (Get-Command zig).Source
    ```
+
+   On Windows, optionally build streaming WAV playback with `python tools/build_pcm_stream.py --godot "C:\path\to\Godot.exe" --cxx (Get-Command zig).Source`. Use the actual path to your Godot executable.
 
 5. Open `project.godot` in Godot, wait for the resources to import, and press **F5** or click **Run**. Before your first practice, click **+** in the top-left corner of the home screen to create a player. Choose your guitar input device and channel in Settings, then open a built-in exercise from the library.

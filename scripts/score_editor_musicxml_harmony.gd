@@ -2,8 +2,9 @@ extends RefCounted
 ## Read the editable name of a single MusicXML harmony and locate only its name-bearing children.
 
 const Symbol := preload("res://scripts/score_editor_chord_symbol.gd")
-const NAME_FIELDS := ["root", "kind", "bass"]
-const CHILDREN := {"root": ["root-step", "root-alter"], "bass": ["bass-step", "bass-alter"]}
+const NAME_FIELDS := ["root", "kind", "bass", "degree"]
+const CHILDREN := {"root": ["root-step", "root-alter"], "bass": ["bass-step", "bass-alter"],
+	"degree": ["degree-value", "degree-alter", "degree-type"]}
 
 
 static func read(xml: PackedByteArray, slot: Dictionary) -> Dictionary:
@@ -17,6 +18,7 @@ static func read(xml: PackedByteArray, slot: Dictionary) -> Dictionary:
 	var values := {}
 	var starts := {}
 	var kind_text := ""
+	var hidden_degree := false
 	while parser.read() == OK:
 		var type := parser.get_node_type()
 		if type == XMLParser.NODE_ELEMENT:
@@ -34,6 +36,10 @@ static func read(xml: PackedByteArray, slot: Dictionary) -> Dictionary:
 				if tag == "kind":
 					kind_text = parser.get_named_attribute_value_safe("text")
 					if parser.get_attribute_count() > int(parser.has_attribute("text")): return {}
+				elif tag == "degree":
+					var visibility := parser.get_named_attribute_value_safe("print-object")
+					if visibility not in ["", "yes", "no"] or parser.get_attribute_count() > int(parser.has_attribute("print-object")): return {}
+					hidden_degree = visibility == "no"
 				elif parser.get_attribute_count() != 0: return {}
 			if not parser.is_empty(): tags.append(tag)
 		elif type == XMLParser.NODE_ELEMENT_END:
@@ -49,15 +55,33 @@ static func read(xml: PackedByteArray, slot: Dictionary) -> Dictionary:
 	var root := _pitch(values, "root")
 	var bass := _pitch(values, "bass")
 	var kind := str(values.get("kind", "")).strip_edges()
-	if kind == "none" and not root.is_empty():
+	if kind == "none" and not root.is_empty() and not starts.has("degree"):
 		result.name = kind_text
 		result.root = root
 		return result
 	var quality: Variant = kind_text if not kind_text.is_empty() else Symbol.KINDS.find_key(kind)
+	if starts.has("degree"):
+		quality = _degree_suffix(values, kind, kind_text, hidden_degree)
+		if quality == "": return {}
 	if root.is_empty() or not quality is String or (starts.has("bass") and bass.is_empty()): return {}
 	result.name = root + str(quality) + ("/" + bass if not bass.is_empty() else "")
 	result.root = root
 	return result
+
+
+## Only replace an alteration we can express completely. Preserve unusual
+## custom text, additional degrees and styled symbols by declining the edit.
+static func _degree_suffix(values: Dictionary, kind: String, label: String, hidden: bool) -> String:
+	var number := str(values.get("degree-value", "")).strip_edges()
+	var change := str(values.get("degree-alter", "")).strip_edges()
+	var operation := str(values.get("degree-type", "")).strip_edges()
+	if not number.is_valid_int() or not change.is_valid_float(): return ""
+	for suffix: String in Symbol.DEGREES:
+		var spec: Array = Symbol.DEGREES[suffix]
+		if spec[0] != kind or spec[1] != int(number) or spec[2] != float(change) or spec[3] != operation: continue
+		if Symbol.quality_key(label) == suffix: return label
+		if not hidden and (label.is_empty() or Symbol.KINDS.get(Symbol.quality_key(label)) == kind): return suffix
+	return ""
 
 
 static func patches(slot: Dictionary, symbol: String) -> Array:

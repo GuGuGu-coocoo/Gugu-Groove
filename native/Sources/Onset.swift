@@ -51,7 +51,7 @@ private struct OnsetBand {
 // low-E waveform cycles. All storage is allocated once, not during feed().
 struct OnsetDetector {
     static let bandFrequencies: [Double] = [75, 110, 165, 247, 370, 555, 832, 1248, 1872, 2808]
-    private static let rapidAttackDefault = ProcessInfo.processInfo.environment["GUGU_GROOVE_RAPID_ONSET"] != "0"
+    private static let rapidAttackDefault = true
     private static let bins = 20
     private static let channels = 11 // full-band energy and ten filtered bands
     private static let fallBins = 128

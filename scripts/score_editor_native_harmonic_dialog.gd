@@ -4,6 +4,12 @@ signal harmonic_accepted(specification: Dictionary)
 
 const Native := preload("res://scripts/score_editor_gp_techniques.gd")
 
+const HARMONIC_LABELS := {
+	"Natural": "editor.technique.harmonic_natural", "Artificial": "editor.technique.harmonic_artificial",
+	"Pinch": "editor.technique.harmonic_pinch", "Tap": "editor.technique.harmonic_tap",
+	"Semi": "editor.technique.harmonic_semi", "Feedback": "editor.technique.harmonic_feedback",
+}
+
 var _types := OptionButton.new()
 var _position := SpinBox.new()
 var _label := Label.new()
@@ -35,7 +41,7 @@ func present(specification: Dictionary, fret: int, options := {}) -> void:
 	_options = options
 	_types.add_item(tr("editor.technique.none"))
 	for harmonic: String in Native.HARMONIC_TYPES:
-		_types.add_item(tr("editor.technique.harmonic_" + harmonic.to_lower()))
+		_types.add_item(tr(HARMONIC_LABELS[harmonic]))
 		if not options.is_empty() and not options.has(harmonic): _types.set_item_disabled(_types.item_count - 1, true)
 	var selected := Native.HARMONIC_TYPES.find(str(specification.get("HarmonicType", ""))) + 1
 	_types.select(selected)

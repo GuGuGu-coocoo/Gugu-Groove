@@ -19,7 +19,7 @@ func show_song(track: Dictionary, title: String, info: Dictionary, metadata_loca
 	%Kind.hide()
 	_field(%Title, title)
 	var author := str(info.get("author", ""))
-	_field(%Author, tr("作者 · %s") % author if not author.is_empty() else "")
+	_field(%Author, author)
 	var image: Image = info.get("cover")
 	if image != null and not image.has_meta("display_texture"):
 		image.set_meta("display_texture", ImageTexture.create_from_image(image))

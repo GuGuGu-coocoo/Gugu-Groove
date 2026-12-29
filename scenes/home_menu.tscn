@@ -59,9 +59,9 @@ custom_minimum_size = Vector2(0, 70)
 size_flags_horizontal = 4
 theme_type_variation = &"HomeButton"
 theme_override_font_sizes/font_size = 23
-text = "editor.title"
+text = "延迟校准"
 metadata/menu_string = 3
-metadata/i18n_text = {"source": "editor.title", "values": null}
+metadata/caption_context = &"home menu"
 
 [node name="Tuner" type="Button" parent="HomeMenu"]
 layout_mode = 2

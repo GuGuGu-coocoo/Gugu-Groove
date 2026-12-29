@@ -11,7 +11,6 @@ const ALTERNATIVE := Color("#777166")
 const STAFF_HEAD := 1
 const TAB_HEAD := 2
 const MOVE_GRID := 1.0 / 16.0
-const DraftWriter := preload("res://scripts/score_editor_create.gd")
 
 @export var selection_enabled := true
 @export var select_on_press := true
@@ -20,10 +19,13 @@ var _selected_note := -1
 var _selected_heads: Dictionary = {}
 var _selected_rest := Vector2i(-1, -1)
 var _selected_rest_voice := -1
+var marked_bars: Array[int] = []
+var _selected_span := Vector2(-1.0, -1.0)
 var _choices: Array[Dictionary] = []
 var _restricted_heads: Dictionary = {}
 var _restrict_heads := false
 var _note_hits: Array[Dictionary] = []
+var _rest_hits: Array[Dictionary] = []
 var _choice_hits: Array[Dictionary] = []
 var _hovered_choice := Rect2()
 var _hover_frame: ReferenceRect
@@ -74,11 +76,14 @@ func set_editor_surface_enabled(enabled: bool) -> void:
 
 
 func set_entry_cursor(duration: float, origin: Dictionary) -> void:
+	# Grace notes have no duration on the timeline. They still need a visible
+	# cursor and a pitch target while lifted. This only sets the cursor glyph.
+	if duration <= 0.0 and not origin.is_empty(): duration = 0.5
 	if is_equal_approx(duration, _entry_duration) and origin == _moving_origin: return
 	_entry_duration = duration
 	_moving_origin = origin
 	_keyboard_target.clear()
-	if duration > 0.0: _entry_rhythm = _rhythm({"duration_beats": duration})
+	if duration > 0.0: _entry_rhythm = Written.rhythm({"duration_beats": duration})
 	if is_instance_valid(_entry_cursor): _entry_cursor.queue_redraw()
 	queue_redraw()
 	_refresh_pointer_feedback()
@@ -104,6 +109,7 @@ func set_track(song: Dictionary, track: Dictionary, changed: bool) -> void:
 func set_selection(note_index: int, choices: Array[Dictionary]) -> void:
 	_selected_note = note_index
 	_selected_rest = Vector2i(-1, -1)
+	_selected_span = Vector2(-1.0, -1.0)
 	_choices = choices
 	# The heads have not moved. Keep their hit areas available between the
 	# first and second clicks, even if both arrive before the next draw.
@@ -124,8 +130,73 @@ func set_selected_heads(heads: Dictionary) -> void:
 	queue_redraw()
 
 
+func set_selection_span(span: Vector2) -> void:
+	_selected_span = span
+	queue_redraw()
+
+
+func selection_contains_beat(beat: float) -> bool:
+	return beat >= _selected_span.x - 0.00001 and beat < _selected_span.y - 0.00001
+
+
+func rest_beat_at(point: Vector2, bar: int) -> float:
+	for hit in _rest_hits:
+		if hit.bar == bar and hit.rect.has_point(point): return hit.beat
+	return -1.0
+
+
+## A context click can be between the staves. Match the entry grid by its
+## horizontal position, without requiring a target pitch or TAB string.
+func context_beat_at(point: Vector2, bar: int) -> float:
+	var rest := rest_beat_at(point, bar)
+	if rest >= 0.0: return rest
+	if not _surface_bars.has(bar): return 0.0
+	var transform: Transform2D = _surface_bars[bar].transform
+	return _beat_at_surface_x(bar, (transform.affine_inverse() * point).x - 4.0)
+
+
 func selectable_head_at(position: Vector2) -> int:
 	return _note_at(position)
+
+
+func selection_hit(point: Vector2, nearest := false) -> Dictionary:
+	var head := _note_hit_at(point, false)
+	if not head.is_empty(): return head
+	var bar := nearest_measure(point) if nearest else bar_at_position(point)
+	if bar < 0: return {}
+	var best := {}
+	var distance := INF
+	for targets: Array in [_rest_hits, _note_hits]:
+		for hit: Dictionary in targets:
+			if hit.bar != bar: continue
+			if hit.rect.has_point(point): return hit
+			if not nearest: continue
+			# Prefer the same beat when crossing the gap between staff and TAB.
+			var offset: Vector2 = hit.paper_position - point
+			var rank := absf(offset.x) + absf(offset.y) * 0.03
+			if rank < distance:
+				distance = rank
+				best = hit
+	return best
+
+
+## Dragging into a margin or a system break still selects up to the nearest
+## visible measure, including the last bar of a page.
+func nearest_measure(point: Vector2) -> int:
+	var bar := bar_at_position(point)
+	if bar >= 0: return bar
+	var closest := INF
+	for index: int in _surface_bars:
+		var region := bar_region(index)
+		var gap := point.distance_squared_to(point.clamp(region.position, region.end))
+		if gap < closest:
+			closest = gap
+			bar = index
+	return bar
+
+
+func contains_selected_head(head: int) -> bool:
+	return head >= 0 and (head == _selected_note or _selected_heads.has(head))
 
 
 func restrict_selection_to(heads: Dictionary, restricted: bool) -> void:
@@ -197,6 +268,21 @@ func adjacent_chord_tone(direction: int) -> Dictionary:
 	return best
 
 
+## Resolve on the current written projection, not the last saved song. Separate
+## voices on the same staff keep independent note and chord previews.
+func selected_pitches(whole_chord: bool) -> Array[int]:
+	var pitches: Array[int] = []
+	if _draft_instrument == "drums": return pitches
+	var origin := _selected_location()
+	if origin.is_empty(): return pitches
+	if not whole_chord: return [int(origin.midi)]
+	for event: Dictionary in bars[origin.bar].events:
+		if int(event.get("staff", 0)) != origin.staff or event.voice != origin.voice or _column(event) != origin.column: continue
+		for member: Dictionary in event.notes:
+			if member.midi not in pitches: pitches.append(member.midi)
+	return pitches
+
+
 func _tone_level(midi: int, string: int) -> int:
 	if not _show_staff: return string
 	var tab_order := string + 1 if _show_tab and string >= 0 and string < _strings else 0
@@ -252,6 +338,7 @@ func fingering_region(bar_index: int, beat: float) -> Rect2:
 
 func _draw() -> void:
 	_note_hits.clear()
+	_rest_hits.clear()
 	_choice_hits.clear()
 	_surface_bars.clear()
 	super()
@@ -271,8 +358,47 @@ func editor_measure_at_viewport(origin: Vector2) -> int:
 	return bars.size() - 1
 
 
+## The playback line marks the exact attack. Selection and loop brackets
+## belong in the preceding gap so they cannot cover the fret or notehead.
+func _boundary_x(index: int, beat: float) -> float:
+	var tick := roundi(beat * 960.0)
+	var positions: Dictionary = _layouts[index].columns
+	if not positions.has(Vector2i(tick, 0)): return _playhead_x(index, beat)
+	var x := float(positions[Vector2i(tick, 0)]) + 4.0
+	var previous := _playhead_start_x(index) + 4.0
+	for column: Vector2i in positions:
+		if column.y == 0 and column.x < tick: previous = maxf(previous, float(positions[column]) + 4.0)
+	return maxf(x - 15.0, (x + previous) * 0.5)
+
+
+func loop_boundary_x(index: int, beat: float) -> float:
+	return page_origin(bar_page(index)).x + _boundary_x(index, beat) * sheet_scale
+
+
+func _draw_selection_span(index: int, x: float, width: float, top: float, tab: float) -> void:
+	var start := bar_start_beat(index)
+	var length := float(bars[index].length_beats)
+	var first := _selected_span.x - start
+	var last := _selected_span.y - start
+	if first >= length - 0.00001 or last <= 0.00001: return
+	var left := x if first <= 0.00001 else _boundary_x(index, first)
+	var right := x + width if last >= length - 0.00001 else _boundary_x(index, last)
+	var upper := (top if _show_staff else tab) - SPACE * 1.5
+	var lower := (tab + (_strings - 1) * TAB_SPACE if _show_tab else top + 4 * SPACE) + SPACE * 1.5
+	if right > left: draw_rect(Rect2(left, upper, right - left, lower - upper), Color(SELECTED, 0.09))
+
+
 func _draw_bar(index: int, x: float, width: float, top: float, tab: float, number_y: float,
 		pending_ties: Dictionary, anchors: Dictionary, columns: Dictionary) -> void:
+	if _editor_surface_enabled and selection_enabled:
+		if marked_bars.has(index):
+			var upper := (top if _show_staff else tab) - SPACE * 1.65
+			var lower := (tab + (_strings - 1) * TAB_SPACE if _show_tab else top + 4 * SPACE) + SPACE * 1.65
+			var area := Rect2(x + 1.0, upper, width - 2.0, lower - upper)
+			draw_rect(area, Color(SELECTED, 0.14))
+			draw_rect(area, Color(SELECTED, 0.85), false, 1.6, true)
+		elif marked_bars.is_empty() and _selected_span.x >= 0.0:
+			_draw_selection_span(index, x, width, top, tab)
 	if _editor_surface_enabled and selection_enabled and _entry_duration > 0.0 and _moving_origin.is_empty():
 		_draw_entry_grid(index, top, tab)
 	super(index, x, width, top, tab, number_y, pending_ties, anchors, columns)
@@ -281,15 +407,24 @@ func _draw_bar(index: int, x: float, width: float, top: float, tab: float, numbe
 		var header: Dictionary = _layouts[index].header
 		_surface_bars[index] = {"left": x + float(header.inset), "right": x + width,
 			"staff_y": top, "tab_y": tab, "transform": _page_transform}
+	var mark_beat := _selected_rest.x == index
 	for event: Dictionary in bars[index].events:
-		if _editor_surface_enabled and _show_staff and event.notes.is_empty() and _selected_rest == Vector2i(index, _column(event).x) and columns[index].has(_column(event)) \
-				and (_selected_rest_voice < 0 or event.voice == _selected_rest_voice):
+		if _editor_surface_enabled and _show_staff and event.notes.is_empty() and columns[index].has(_column(event)):
 			var rest_x := float(columns[index][_column(event)])
 			var rest_y := top + ((1.0 if event.voice == 0 else 3.0) if _layouts[index].voices.size() > 1 else 2.0) * SPACE
 			if event.duration_beats >= bars[index].length_beats and not bars[index].get("pickup", false):
 				rest_x = (x + float(_layouts[index].header.inset) + x + width) * 0.5
 				rest_y -= SPACE
-			draw_arc(Vector2(rest_x + 3.0, rest_y), 9.0, 0, TAU, 24, SELECTED, 1.2, true)
+			var center := Vector2(rest_x + 3.0, rest_y)
+			var active: bool = _entry_voice >= 0 and event.voice == _entry_voice
+			if active:
+				_rest_hits.append({"head": -1, "bar": index, "beat": event.beat, "paper_position": _page_transform * center,
+					"rect": _page_transform * Rect2(center - Vector2(7, 10), Vector2(14, 20))})
+			var beat := bar_start_beat(index) + float(event.beat)
+			var in_range := active and selection_contains_beat(beat)
+			if in_range or (_selected_rest == Vector2i(index, _column(event).x) and (_selected_rest_voice < 0 or event.voice == _selected_rest_voice)):
+				mark_beat = false
+				draw_arc(center, 9.0, 0, TAU, 24, SELECTED, 1.2, true)
 		for note: Dictionary in event.notes:
 			var visible := _visible_head(note)
 			if not visible: continue
@@ -305,6 +440,11 @@ func _draw_bar(index: int, x: float, width: float, top: float, tab: float, numbe
 			if visible & TAB_HEAD:
 				if _choices.is_empty() or note_index != _selected_note: draw_rect(Rect2(tab_center - Vector2(8, 7), Vector2(16, 14)), SELECTED, false, 1.0)
 				else: _draw_fingering_choices(note, tab_center.x, tab)
+	if mark_beat and _editor_surface_enabled:
+		var caret := _playhead_x(index, _selected_rest.y / 960.0) + 4.0
+		var from_y := top if _show_staff else tab
+		var to_y := tab + (_strings - 1) * TAB_SPACE if _show_tab else top + 4.0 * SPACE
+		draw_line(Vector2(caret, from_y - 3.0), Vector2(caret, to_y + 3.0), Color(SELECTED, 0.78), 1.4, true)
 
 
 func _draw_entry_grid(index: int, top: float, tab: float) -> void:
@@ -326,13 +466,22 @@ func _register_note_hit(bar: int, event: Dictionary, note: Dictionary, center: V
 		"midi": int(note.midi), "string": int(note.get("string", -1)), "fret": int(note.get("fret", -1))}
 	if _editor_surface_enabled and kind == STAFF_HEAD:
 		if Markings.head_on_middle_line(note, _rhythm_staff): hit.rhythm_attack = true
-		var pitch := _spelling(note, _key_at(bars[bar], hit.beat))
+		var pitch := _spelling(note, Written.key_at(bars[bar], hit.beat))
 		if bool(note.tie_in): pitch = _tied_spellings.get(hit.head, pitch)
 		hit.duration_beats = float(event.duration_beats)
 		hit.staff_step = pitch.x
 		hit.written_step = posmod(pitch.x, 7)
 		hit.written_alter = pitch.y
 	_note_hits.append(hit)
+
+
+func context_position() -> Vector2:
+	if not marked_bars.is_empty(): return bar_region(marked_bars[0]).get_center()
+	for hit: Dictionary in _note_hits:
+		if hit.head == _selected_note: return hit.paper_position
+	for hit: Dictionary in _rest_hits:
+		if hit.bar == _selected_rest.x and roundi(hit.beat * 960) == _selected_rest.y: return hit.paper_position
+	return Vector2.INF
 
 
 func selected_tab_position() -> Vector2:
@@ -361,6 +510,9 @@ func editor_surface_target_at(position: Vector2, placing: bool) -> Dictionary:
 		return _keyboard_target.duplicate() if _surface_bars.has(_keyboard_target.bar) else {}
 	var hit := _note_hit_at(position, placing or _entry_duration > 0.0)
 	if not hit.is_empty(): return hit.duplicate()
+	if placing and not _moving_origin.is_empty():
+		var vertical := _lifted_column_target(position)
+		if not vertical.is_empty(): return vertical
 	var index := bar_at_position(position)
 	if not _surface_bars.has(index): return {}
 	var surface: Dictionary = _surface_bars[index]
@@ -402,6 +554,22 @@ func editor_surface_target_at(position: Vector2, placing: bool) -> Dictionary:
 	return target
 
 
+## Accidentals, seconds and grace notes can push a printed head away from
+## the beat's nominal x, including to the left of the first beat of a bar.
+func _lifted_column_target(position: Vector2) -> Dictionary:
+	for head: Dictionary in _note_hits:
+		if head.kind != STAFF_HEAD or head.head != _moving_origin.head or head.bar != _moving_origin.bar: continue
+		var offset: Vector2 = position - head.paper_position
+		var spacing := SPACE * sheet_scale
+		if absf(offset.x) > spacing * 0.55 or absf(offset.y) > 6.0 * spacing: return {}
+		var steps := roundi(-offset.y / (0.5 * spacing))
+		var target := head.duplicate()
+		_assign_staff_pitch(target, int(head.staff_step) + steps)
+		target.paper_position = head.paper_position - Vector2(0, steps * spacing * 0.5)
+		return target
+	return {}
+
+
 func _tuplet_rest_at(bar: int, x: float) -> Dictionary:
 	if _entry_voice < 0: return {}
 	var nearest := SPACE * 0.55
@@ -417,8 +585,8 @@ func _tuplet_rest_at(bar: int, x: float) -> Dictionary:
 
 func _assign_staff_pitch(target: Dictionary, step: int) -> void:
 	if _draft_instrument == "drums":
-		var midi := DraftWriter.drum_at_staff_step(step, int(_moving_origin.get("midi", -1)))
-		var drum_step := DraftWriter.drum_staff_step(midi)
+		var midi := DrumNotation.drum_at_staff_step(step, int(_moving_origin.get("midi", -1)))
+		var drum_step := DrumNotation.drum_staff_step(midi)
 		target.merge({"midi": midi, "staff_step": drum_step, "written_step": posmod(drum_step, 7), "written_alter": 0}, true)
 		return
 	var letter := posmod(step, 7)
@@ -473,10 +641,10 @@ func _beat_at_surface_x(index: int, x: float) -> float:
 
 func _alter_at_surface_beat(index: int, beat: float, step: int) -> int:
 	var bar: Dictionary = bars[index]
-	var key := _key_at(bar, beat)
-	var alter := _key_alter(posmod(step, 7), key)
+	var key := Written.key_at(bar, beat)
+	var alter := PitchSpelling.key_alter(posmod(step, 7), key)
 	var key_start := 0.0
-	for change: Dictionary in bar.get("key_changes", NO_KEY_CHANGES):
+	for change: Dictionary in bar.get("key_changes", Written.NO_KEY_CHANGES):
 		if float(change.beat) > beat: break
 		key_start = float(change.beat)
 	for event: Dictionary in bar.events:
@@ -509,12 +677,18 @@ func _draw_fingering_choices(note: Dictionary, x: float, tab_top: float) -> void
 
 func _gui_input(event: InputEvent) -> void:
 	if not selection_enabled: return
-	if event is InputEventMouse:
-		var dragging: bool = event is InputEventMouseMotion and event.button_mask != 0
-		if not dragging and Rect2(Vector2.ZERO, size).has_point(event.position):
+	# Changing the system cursor during a button event can interrupt the
+	# event bubbling to the score's ScrollContainer on macOS.
+	if event is InputEventMouseMotion:
+		if event.button_mask == 0 and Rect2(Vector2.ZERO, size).has_point(event.position):
 			update_editor_pointer(event.position)
 		else:
 			_clear_hover()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		# Keyboard and remote input can place a click without a preceding motion.
+		_keyboard_target.clear()
+		_pointer_viewport = get_global_transform_with_canvas() * event.position
+		_refresh_pointer_feedback.call_deferred()
 	if not select_on_press or not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or not event.pressed: return
 	if activate_selection_at(event.position): accept_event()
 

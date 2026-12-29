@@ -1,9 +1,11 @@
 extends RefCounted
 ## Package score files into a ZIP or publish them in the game library.
 
+const SongMetadata := preload("res://scripts/song_metadata.gd")
 const ChartLibrary = preload("res://scripts/chart_library.gd")
 const ExternalBacking = preload("res://scripts/external_backing.gd")
 const LibraryFileImport = preload("res://scripts/library_file_import.gd")
+const LibraryOrder = preload("res://scripts/library_order.gd")
 const ScoreIssue = preload("res://scripts/score_issue.gd")
 const MAX_ENTRIES := 5000
 const MAX_FILE_BYTES := 256 * 1024 * 1024
@@ -158,11 +160,7 @@ static func _mark_single_score(stage: String) -> bool:
 	var bundle: Variant = info.get(ChartLibrary.SINGLE_SCORE_BUNDLE, false)
 	if bundle is bool and bundle: return true
 	info[ChartLibrary.SINGLE_SCORE_BUNDLE] = true
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null: return false
-	file.store_string(JSON.stringify(info, "\t", false) + "\n")
-	file.flush()
-	return file.get_error() == OK
+	return SongMetadata.write(path, info) == OK
 
 
 static func _open_archive(zip: ZIPReader, path: String) -> Dictionary:
@@ -236,6 +234,9 @@ static func _validate_scores(charts: Array[String], cache: String) -> Dictionary
 			result = ChartLibrary.MusicXML.load_file(path, cache)
 		else: result = ChartLibrary.Midi.load_file(path, cache)
 		if not result.ok: break
+		if LibraryFileImport.complete_import(path) != OK:
+			result = _failure("COLLECTION_IMPORT", "library.copy_failed")
+			break
 	if DirAccess.dir_exists_absolute(cache):
 		_remove_directory(cache)
 		if DirAccess.dir_exists_absolute(cache): return _failure("COLLECTION_IMPORT", "library.copy_failed")
@@ -247,10 +248,21 @@ static func _publish(directory: DirAccess, root: String, stage_name: String, nam
 	var replaceable := _can_replace(directory, root, current, source)
 	if current != conflict or (not current.is_empty() and not replaceable):
 		return _conflict_result(name, replaceable)
+	var destination := root.path_join(name)
+	var table := LibraryOrder.read_table(root)
+	var previous := "" if conflict.is_empty() else LibraryFileImport.catalog_path(destination, table)
 	var backup_name := "" if conflict.is_empty() else _temporary_name("collection-previous")
 	if not backup_name.is_empty() and directory.rename(name, backup_name) != OK:
 		return _failure("COLLECTION_IMPORT", "library.copy_failed")
-	if directory.rename(stage_name, name) != OK:
+	var status := directory.rename(stage_name, name)
+	if status == OK:
+		# Only the parent table changes. Keep the imported collection's own
+		# metadata byte-for-byte, including the order of all its scores.
+		var entry := LibraryFileImport.catalog_path(destination, table)
+		if previous.is_empty(): status = LibraryOrder.append_paths(root, [entry])
+		elif previous != entry: status = LibraryOrder.replace_path(root, previous, entry)
+		if status != OK: directory.rename(name, stage_name)
+	if status != OK:
 		var failed := _failure("COLLECTION_IMPORT", "library.copy_failed")
 		if not backup_name.is_empty() and directory.rename(backup_name, name) != OK:
 			failed.backup_path = root.path_join(backup_name)

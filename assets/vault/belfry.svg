@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="750" viewBox="0 0 320 500">
+<defs>
+ <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#192450"/><stop offset=".5" stop-color="#243968"/><stop offset="1" stop-color="#5ca3b0"/></linearGradient>
+ <linearGradient id="roof"><stop stop-color="#1d234e"/><stop offset=".6" stop-color="#24406d"/><stop offset="1" stop-color="#55b8cb"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff6ad"/><stop offset="1" stop-color="#eb835b" stop-opacity=".25"/></linearGradient>
+</defs>
+<path fill="url(#stone)" d="M0 500V324L31 297V239L43 202L56 248V293L77 270V182L91 145L106 177V206L123 186V117L160 54L197 117V181L212 199V172L225 134L241 173V257L260 276V220L281 158L292 224V321L320 364V500Z"/>
+<path fill="#14204a" opacity=".64" d="M130 464V148H151V437ZM168 437V143H185V448ZM81 203H97V324H81ZM215 180H229V322H215Z"/>
+<path fill="url(#roof)" d="M112 130Q147 104 160 12Q176 108 209 130L158 116Z"/>
+<path fill="url(#roof)" d="M69 191Q86 167 91 110Q96 168 112 189L91 182Z"/>
+<path fill="url(#roof)" d="M201 180Q221 154 225 97Q232 156 246 180L225 171Z"/>
+<path fill="url(#roof)" d="M252 231Q269 209 280 133Q285 201 302 231L280 224Z"/>
+<path stroke="#74b4c3" stroke-width="2" fill="none" d="M160 0V34L170 103L206 129M194 136V192M231 185V256M287 231V316M145 139V213"/>
+<path stroke="#253864" stroke-width="3" fill="none" d="M48 268Q103 266 130 167M35 283Q108 271 127 190M192 178Q221 276 281 246M190 199Q230 292 281 256"/>
+<path fill="url(#gold)" d="M135 158L140 142L145 158V204H135ZM170 158L175 142L180 158V204H170ZM87 210L91 197L94 210V231H87ZM218 207L223 188L228 207V238H218ZM266 237H271V278H266ZM43 256H47V279H43Z"/>
+<path fill="url(#roof)" d="M73 302Q144 270 160 182Q177 277 250 302L160 284Z"/>
+<path fill="#233b66" d="M77 300L159 276L242 300V310L160 292L77 310Z"/>
+<g fill="#24456e"><path d="M118 465V357Q116 323 160 297Q204 323 202 357V465Z"/>
+ <path d="M80 469V350L93 322L107 350V469ZM213 469V350L227 322L241 350V469Z"/></g>
+<g fill="url(#gold)">
+ <path d="M130 429V357L141 334L151 357V429ZM169 429V357L179 334L190 357V429Z"/>
+ <circle cx="160" cy="322" r="8"/>
+ <path d="M90 348H95V380H90ZM224 348H229V380H224ZM51 329H56V354H51ZM269 329H274V354H269Z"/>
+</g>
+</svg>

@@ -1,6 +1,6 @@
 class_name GuitarAttackNoiseEvidence
 extends RefCounted
-## Conservative FB-138 policy. No inferred/missing target can be supplied here.
+## No inferred/missing target can be supplied here.
 ## Peak levels and supported hops belong to this attack, never the live tail.
 const MIN_LEVEL_GAP_DB := 18.0
 const MAX_NOISE_SUPPORT_MS := 40.0
@@ -13,6 +13,51 @@ const UPPER_PARTIAL_MAX_SUPPORT_MS := 24.0
 const LEGATO_PICK_SUPPORT_MS := 24.0
 const LEGATO_PICK_MAX_AGE_SECONDS := 0.047
 const LEGATO_PICK_MIN_GAP_DB := 14.0
+
+
+# Approximate energy by peak power times supported duration. The relative
+# budget is shared by all competing peaks, never reset for each extra.
+static func transient_residue(pitch: Dictionary, targets: Array[int], extras: Array[int]) -> bool:
+	if targets.is_empty() or extras.is_empty() or not pitch.get("recognition_measured", false): return false
+	if not pitch.get("recognition_final", false) or not pitch.get("onset_evidence_complete", false): return false
+	if pitch.get("attack_revision_only", false): return false
+	var onset := int(pitch.get("onset_id", 0))
+	var origin := float(pitch.get("onset_host_seconds", 0))
+	var sample := float(pitch.get("sample_host_seconds", 0))
+	var end := float(pitch.get("onset_evidence_observed_until_host_seconds", 0))
+	var model: Dictionary = pitch.get("causal_model", {})
+	var row := float(model.get("source_end_host_seconds", 0))
+	if onset <= 0 or model.get("silent", true) or not (origin > 0 and origin < end and end <= sample + .000001
+			and sample - origin <= .220 and sample - .040 <= row and row <= sample and row > origin): return false
+	var played := PackedInt32Array(pitch.get("onset_notes", []))
+	var active := PackedInt32Array(pitch.get("active_midis", []))
+	var present := PackedInt32Array(model.get("present_midis", []))
+	if played.size() != targets.size(): return false
+	var weakest_power := INF
+	var weakest_peak := INF
+	for midi in targets:
+		if not played.has(midi) or not active.has(midi) or not present.has(midi): return false
+		var voice := _measured_voice(pitch.get("onset_evidence", []), midi, onset, origin, end)
+		if voice.is_empty() or float(voice.support_ms) < 65 or end - float(voice.last_observed_host_seconds) > .040: return false
+		weakest_power = minf(weakest_power, float(voice.peak_level_db) + 10.0 * log(float(voice.support_ms)) / log(10.0))
+		weakest_peak = minf(weakest_peak, float(voice.peak_level_db))
+	var fraction := 0.0
+	for midi in extras:
+		if active.has(midi) or present.has(midi) or played.has(midi): return false
+		var noise := _measured_voice(pitch.get("onset_candidates", []), midi, onset, origin, end)
+		if noise.is_empty() or float(noise.support_ms) > 60 or end - float(noise.last_observed_host_seconds) < .030: return false
+		if weakest_peak - float(noise.peak_level_db) < 8.0: return false
+		fraction += float(noise.support_ms) * pow(10.0, (float(noise.peak_level_db) - weakest_power) / 10.0)
+	return fraction <= .05
+
+
+static func _measured_voice(items: Array, midi: int, onset: int, origin: float, end: float) -> Dictionary:
+	var result := {}
+	for item: Dictionary in items:
+		if int(item.get("midi", -1)) != midi: continue
+		if not result.is_empty() or int(item.get("onset_id", -1)) != onset or not _valid(item, origin, end): return {}
+		result = item
+	return result
 
 
 static func tolerates(pitch: Dictionary, targets: Array[int], extras: Array[int]) -> bool:

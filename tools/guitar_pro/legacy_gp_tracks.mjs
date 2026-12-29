@@ -125,13 +125,33 @@ function guitarTrack(name, version, port, primary, effect) {
     return data;
 }
 
+function copyTrack(bytes, layout, slot, name, room) {
+    const span = layout.tracks[slot];
+    if (!span) throw invalid();
+    const source = Buffer.from(bytes.subarray(span.from, span.to));
+    const primary = source.readInt32LE(78);
+    const effect = source.readInt32LE(82);
+    if (primary < 1 || primary > 64 || primary === 10 && !(source[0] & 1)) throw invalid();
+    const [port, newPrimary, newEffect] = room;
+    const title = Buffer.from(name, 'utf8');
+    if (title.length > nameWidth) throw invalid();
+    source[1] = title.length;
+    source.fill(0, 2, 2 + nameWidth);
+    title.copy(source, 2);
+    source.writeInt32LE(port, 74);
+    source.writeInt32LE(newPrimary, 78);
+    source.writeInt32LE(effect === primary ? newPrimary : effect >= 1 && effect <= 64 ? newEffect : effect, 82);
+    return { data: source, channels: effect >= 1 && effect <= 64 && effect !== primary ?
+        [[primary, newPrimary], [effect, newEffect]] : [[primary, newPrimary]] };
+}
+
 export function spliceLegacyTrack(bytes, model, operation) {
     const { score, major, measureLayout: layout } = model;
     const count = score.tracks.length;
     const countAt = layout.countOffset + 4;
     if (countAt < 4 || bytes.readInt32LE(countAt) !== count || layout.tracks.length !== count ||
             layout.trackBars.length !== score.masterBars.length || layout.trackBars.some(parts => parts.length !== count)) throw invalid();
-    const add = operation.action === 'add';
+    const add = operation.action !== 'remove';
     const patches = [{ from: countAt, to: countAt + 4, value: int32(count + (add ? 1 : -1)) }];
     const blank = Buffer.alloc(0);
     let clocks = [];
@@ -139,18 +159,31 @@ export function spliceLegacyTrack(bytes, model, operation) {
         const room = legacyTrackRoom(bytes, model);
         if (!room.length) throw invalid();
         const trackEnd = layout.tracks.at(-1).to;
-        patches.push({ from: trackEnd, to: trackEnd, value: guitarTrack(operation.name, model.version, ...room) });
-        const programAt = layout.playback + (room[1] - 1) * 12;
-        if (bytes.readInt32LE(programAt) !== guitarProgram) {
-            const channel = Buffer.from(bytes.subarray(programAt, programAt + 12));
-            channel.writeInt32LE(guitarProgram);
-            channel[4] = 13;
-            channel[5] = 8;
-            patches.push({ from: programAt, to: programAt + channel.length, value: channel });
+        const copy = operation.action === 'duplicate';
+        if (copy) {
+            const copied = copyTrack(bytes, layout, operation.track, operation.name, room);
+            patches.push({ from: trackEnd, to: trackEnd, value: copied.data });
+            for (const [from, to] of copied.channels) {
+                const source = layout.playback + (from - 1) * 12;
+                const target = layout.playback + (to - 1) * 12;
+                patches.push({ from: target, to: target + 12, value: bytes.subarray(source, source + 12) });
+            }
+        } else {
+            patches.push({ from: trackEnd, to: trackEnd, value: guitarTrack(operation.name, model.version, ...room) });
+            const programAt = layout.playback + (room[1] - 1) * 12;
+            if (bytes.readInt32LE(programAt) !== guitarProgram) {
+                const channel = Buffer.from(bytes.subarray(programAt, programAt + 12));
+                channel.writeInt32LE(guitarProgram);
+                channel[4] = 13;
+                channel[5] = 8;
+                patches.push({ from: programAt, to: programAt + channel.length, value: channel });
+            }
         }
         for (const [bar, parts] of layout.trackBars.entries()) {
             const at = parts.at(-1).to;
-            patches.push({ from: at, to: at, value: blankTrackBar(major, score.masterBars[bar], true) });
+            const source = parts[operation.track];
+            const value = copy ? bytes.subarray(source.from, source.to) : blankTrackBar(major, score.masterBars[bar], true);
+            patches.push({ from: at, to: at, value });
         }
     } else {
         if (count < 2 || !Number.isInteger(operation.track) || !layout.tracks[operation.track]) throw invalid();
