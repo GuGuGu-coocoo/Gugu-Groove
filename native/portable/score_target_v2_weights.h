@@ -1,4 +1,4 @@
-/* Generated from new performer-separated training; do not hand-edit. */
+/* Generated model parameters; do not hand-edit. */
 #pragma once
 #include "score_target_verifier.h"
 

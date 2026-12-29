@@ -569,9 +569,6 @@ msgstr "Une note a une durée nulle. Renseignez sa fin dans le fichier MIDI."
 msgid "实验性识别 · 分析窗 %.0f ms"
 msgstr "Détection expérimentale · Fenêtre d’analyse de %.0f ms"
 
-msgid "小星星"
-msgstr "Ah ! vous dirai-je, maman"
-
 msgid "尚未采集"
 msgstr "Capture inactive"
 
@@ -745,9 +742,6 @@ msgstr "Étalonnage appliqué pour cette session. Impossible de l’enregistrer.
 
 msgid "校准顺序：两小节四分音符 → 两小节八分音符"
 msgstr "Étalonnage : deux mesures de noires, puis deux mesures de croches"
-
-msgid "欢乐颂 · 慢速换把练习（0–12品）"
-msgstr "Ode à la joie · Exercice lent de changement de position (cases 0 à 12)"
 
 msgid "正在停止采集…"
 msgstr "Arrêt de la capture…"
@@ -1547,9 +1541,6 @@ msgstr "Paramètres d’entrée ou d’analyse non valides."
 
 msgid "伴奏音轨"
 msgstr "Pistes d’accompagnement"
-
-msgid "小星星 · 多轨示例"
-msgstr "Ah ! vous dirai-je, maman · Démo multipiste"
 
 msgid "吉他旋律"
 msgstr "Mélodie de guitare"
@@ -3381,35 +3372,8 @@ msgstr "Moteur de reconnaissance %s"
 msgid "开发版"
 msgstr "Version de développement"
 
-msgid "谁在做这个游戏"
-msgstr "Qui crée ce jeu ?"
-
-msgid "需求、架构和功能设计、测试反馈，还有反复打磨细节，主要由我来做。代码和素材主要通过 AI 辅助开发完成，使用最多的是 ChatGPT，DeepSeek 也参与了极少量的轻量开发。现成素材和开源组件的来源列在下面。"
-msgstr "Je m’occupe surtout des besoins, de l’architecture, de la conception des fonctionnalités, des retours de test et des finitions. Le code et les ressources sont produits avec l’aide de l’IA, principalement ChatGPT, avec une contribution très limitée de DeepSeek sur quelques tâches légères. Les ressources existantes et les composants libres sont crédités ci-dessous."
-
-msgid "以后怎么发布"
-msgstr "Diffusion et soutien"
-
-msgid "我计划把整理好的、有权授权的项目代码以 MIT 许可证公开，并提供免费版本。目前游戏尚未开源；之后会从现在的私有开发仓库里分离出一个单独的公开仓库。"
-msgstr "Je compte diffuser sous licence MIT le code du projet que j’ai le droit de publier et proposer une version gratuite. Le jeu est pour l’instant développé en privé. La publication se fera ensuite dans un dépôt public distinct."
-
-msgid "我也计划在 Steam 上销售这个游戏，支持我继续开发，也尽量分担一些开发成本。同一个版本在免费渠道和 Steam 上的游戏功能会完全相同。GitHub 会跟着平时的开发更新，可能更早，但不一定稳定；Steam 则会在我觉得适合发布时更新一个小版本，进度可能稍晚一些。"
-msgstr "Je prévois aussi de vendre le jeu sur Steam pour financer la suite du développement et couvrir une partie de ses coûts. À version égale, les fonctionnalités seront identiques sur Steam et dans la version gratuite. GitHub suivra le développement courant, parfois plus tôt mais avec moins de stabilité. Sur Steam, les mises à jour sortiront par petites versions lorsque je les jugerai prêtes."
-
-msgid "如果你用这个项目做出了商业产品，也欢迎自愿回馈，帮我分担一些开发成本。支持完全自愿，不影响你按许可证使用代码。第三方素材和组件仍按各自的许可使用。"
-msgstr "Si vous utilisez ce projet dans un produit commercial, vous pouvez contribuer aux coûts de développement si vous le souhaitez. Ce soutien reste facultatif et ne change pas vos droits au titre de la licence. Les ressources et composants tiers conservent leurs propres licences."
-
-msgid "问题反馈 · GitHub Issues"
-msgstr "Signaler un problème · GitHub Issues"
-
-msgid "公开仓库准备中"
-msgstr "Dépôt public en préparation"
-
 msgid "素材与开源致谢"
 msgstr "Ressources et remerciements open source"
-
-msgid "感谢这些作者与项目。第三方内容保留各自许可；来源与发行范围仍在逐步整理。"
-msgstr "Merci à ces créateurs et projets. Les contenus tiers gardent leurs licences. La liste des sources et des droits de diffusion est en cours de consolidation."
 
 msgid "引擎与组件"
 msgstr "Moteur et composants"
@@ -3966,12 +3930,6 @@ msgstr "Jouez quatre cases voisines par corde. Montez d’une position à la foi
 
 msgid "exercise.finger_patterns.description"
 msgstr "Jouez 1234, 4321, 1434 et 2434 sur chaque corde. Montez d’une position à la fois, en inversant chaque fois l’ordre des cordes. Terminez aux cases 12 à 15."
-
-msgid "exercise.twinkle.description"
-msgstr "Travaillez les notes seules avec la mélodie d’Ah ! vous dirai-je, maman. Repérez les phrases répétées et tenez les notes longues en fin de phrase."
-
-msgid "exercise.ode.description"
-msgstr "Travaillez les changements de position avec le thème de l’Hymne à la joie, en do, fa puis la majeur. Profitez des silences entre les sections pour déplacer la main."
 
 msgid "上一步"
 msgstr "Étape précédente"

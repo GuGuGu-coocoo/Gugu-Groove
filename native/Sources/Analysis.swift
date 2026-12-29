@@ -193,9 +193,6 @@ final class SignalAnalyzer {
         let value: LowLegatoObservation
     }
     private var lowLegatoFrames: [LowLegatoFrame] = []
-    private var guitarBank: OpaquePointer?
-    private var bankThreshold = 1.0, bankEpoch = 0, bankFedTotal = 0
-    private var bankObserver: ((Int, Double, Double, Double, Double) -> Void)?
     var modelEpoch = 0, modelFedTotal = 0, modelEndTotal = 0
     var modelRows: UInt64 = 0
     var modelGridEndFrame = 0.0
@@ -278,7 +275,6 @@ final class SignalAnalyzer {
         joint_dyad_destroy(jointDyad)
         fresh_dyad_destroy(freshDyad)
         treble_score_destroy(trebleScore)
-        guitar_attack_bank_destroy(guitarBank)
         low_legato_stream_destroy(lowLegatoStream)
         phase_harmonic_destroy(phaseLegato)
         bend_pair_destroy(bendPair)
@@ -627,41 +623,6 @@ final class SignalAnalyzer {
         return result
     }
 
-    // Replay observers share the live sample clock, but own independent evidence.
-    func observeGuitarAttacks(_ threshold: Double, _ observer: @escaping (Int, Double, Double, Double, Double) -> Void) -> Bool {
-        guard threshold.isFinite, (0...1).contains(threshold), let bank = guitar_attack_bank_create(rate) else { return false }
-        guitar_attack_bank_destroy(guitarBank)
-        guitarBank = bank; bankThreshold = threshold; bankObserver = observer
-        bankEpoch = total; bankFedTotal = total
-        return true
-    }
-
-    private func feedGuitarBank(_ bank: OpaquePointer) {
-        var clean = bankFedTotal
-        for i in bankFedTotal..<total where !sampleTimes[i % ring.count].isFinite || !sampleAvailableTimes[i % ring.count].isFinite {
-            clean = i + 1
-        }
-        if clean != bankFedTotal {
-            bankEpoch = clean; bankFedTotal = clean
-            guitar_attack_bank_reset(bank)
-        }
-        let context = Unmanaged.passUnretained(self).toOpaque()
-        while bankFedTotal < total {
-            let offset = bankFedTotal % ring.count, count = min(total - bankFedTotal, ring.count - offset)
-            ring.withUnsafeBufferPointer { buffer in
-                guitar_attack_bank_feed(bank, buffer.baseAddress! + offset, count, bankThreshold, { context, value in
-                    guard let context = context, let e = value?.pointee else { return }
-                    let owner = Unmanaged<SignalAnalyzer>.fromOpaque(context).takeUnretainedValue()
-                    let origin = owner.bankEpoch + Int(e.estimate_frame), observed = owner.bankEpoch + Int(e.source_last_frame)
-                    guard observed < owner.total, origin <= observed, owner.total - origin <= owner.ring.count else { return }
-                    owner.bankObserver?(Int(e.midi), e.confidence, owner.sampleTimes[origin % owner.ring.count],
-                                        owner.sampleTimes[observed % owner.ring.count], owner.sampleAvailableTimes[observed % owner.ring.count])
-                }, context)
-            }
-            bankFedTotal += count
-        }
-    }
-
     func modelAvailable(time: Double) -> Bool {
         modelRows > 0 && modelSourceHost.isFinite && time.isFinite && modelSourceHost <= time && time - modelSourceHost <= 0.040
     }
@@ -991,7 +952,6 @@ final class SignalAnalyzer {
     }
 
     func resetRecognition() {
-        guitar_attack_bank_reset(guitarBank); bankEpoch = total; bankFedTotal = total
         resetLowLegato(at: total)
         phase_harmonic_interrupt(phaseLegato, UInt64(total))
         bend_pair_interrupt(bendPair, UInt64(total))
@@ -1169,9 +1129,6 @@ final class SignalAnalyzer {
             sampleTimes[cursor] = time; sampleAvailableTimes[cursor] = available
             ring[cursor] = value; cursor = (cursor + 1) % ring.count
             total += 1; sincePitch += 1
-            if let bank = guitarBank, !sampleIsFinite {
-                guitar_attack_bank_reset(bank); bankEpoch = total; bankFedTotal = total
-            }
             if !noiseGate.calibrating, let event = onset.feed(value, time: time, availableTime: available, rate: rate, gateDB: gateDB) {
                 registerOnset(event)
             }
@@ -1887,7 +1844,6 @@ final class SignalAnalyzer {
     func analyzePitch(time: Double, availableTime: Double) {
         let start = probe_host_seconds()
         let legatoGateWasOpen = noiseGate.isOpen && !noiseGate.calibrating
-        if let bank = guitarBank { feedGuitarBank(bank) }
         feedCausalModel()
         var result = ProbePitch()
         var usedAttackWindow = false

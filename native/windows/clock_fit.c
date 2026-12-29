@@ -47,7 +47,7 @@ bool win_clock_fit_add(WinClockFit *f, uint64_t device_frame, uint32_t frame_cou
     for (unsigned i = 0; i < f->count; ++i) residuals[i] = fabs(f->y[i] - offset - slope * f->x[i]);
     qsort(residuals, f->count, sizeof(double), compare_double);
     double median = residuals[f->count / 2];
-    // A research heuristic: report both fitted residual and inlier count.
+    // Report both fitted residual and inlier count.
     double cutoff = fmax(0.002, 4 * median);
     bool use[WIN_CLOCK_FIT_CAPACITY];
     for (unsigned i = 0; i < f->count; ++i) use[i] = fabs(f->y[i] - offset - slope * f->x[i]) <= cutoff;

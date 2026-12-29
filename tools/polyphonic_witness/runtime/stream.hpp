@@ -54,7 +54,7 @@ class Stream {
     int tick=-1;
     const Frame& past(int d) const { return history[std::max(0,tick-d)%depth]; }
     static float half(float f) {
-        // Traces use binary16 for detector features. Round using the same mantissa width.
+        // Round detector features to binary16 precision.
         if(f==0) return 0;
         const int shift=std::max(-24,std::ilogb(std::abs(f))-10);
         return std::ldexp(std::nearbyint(std::ldexp(f,-shift)),shift);
@@ -158,7 +158,7 @@ public:
             x[65]=frame[m][2]-past(a+5)[m][2];
             harmonic.append(m,x);
             double p=model.probability(x);
-            // An offline observer may inspect the score before prefix pruning.
+            // Pass the candidate score to the sink before prefix pruning.
             if constexpr (requires { sink.candidate(m,p); }) sink.candidate(m,p);
             if(ranked) scores[m]={p,m};
             if(sent[m] || p<residualCut) continue;

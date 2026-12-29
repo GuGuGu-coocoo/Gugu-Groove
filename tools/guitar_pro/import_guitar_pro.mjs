@@ -830,7 +830,7 @@ export function convertScore(score, inputPath, outputDirectory, notation = {}, {
     // Runtime cache is deliberately split: the manifest stays small enough to
     // scan/read at library time, while gameplay notes and notation are loaded
     // only for the selected track. source_notes stays in the import result for
-    // notation/debug tests but is not duplicated into the runtime cache.
+    // notation but is not duplicated into the runtime cache.
     const trackSummaries = result.tracks.map((track, index) => {
         const chartFile = `track_${index}.notes.json`;
         const scoreFile = `track_${index}.score.json`;

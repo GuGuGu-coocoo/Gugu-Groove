@@ -103,7 +103,7 @@ class Model {
     }
 };
 
-// Reproduce the archived float16 feature boundary, ties to even, without requiring a half type.
+// Reproduce the float16 feature boundary, ties to even, without requiring a half type.
 inline float half_precision(float x) {
     const auto bits = std::bit_cast<std::uint32_t>(x);
     const auto mag = bits & 0x7fffffff;

@@ -24,10 +24,3 @@ int32_t win_recording_error(WinRecording *recording);
 // Returns accepted frames for live offsets, committed frames once WAV is sealed.
 uint64_t win_recording_frames(WinRecording *recording);
 void win_recording_destroy(WinRecording *recording);
-
-#ifdef WIN_RECORDING_TEST_HOOKS
-// Fault and saturation injection for the synthetic test only.
-void win_recording_test_pause_writer(WinRecording *recording, bool paused);
-void win_recording_test_wait_queue(WinRecording *recording);
-void win_recording_test_break_event_stream(WinRecording *recording);
-#endif

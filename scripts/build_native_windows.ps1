@@ -29,7 +29,6 @@ $sources = @(
     'native/portable/technique_detector.c',
     'native/portable/causal_pitch_model.c',
     'native/portable/causal_pitch_tracker.c',
-    'native/portable/guitar_attack_bank.c',
     'native/portable/score_point_tracker.c',
     'native/portable/acoustic_voicing.c',
     'native/portable/joint_dyad.c',

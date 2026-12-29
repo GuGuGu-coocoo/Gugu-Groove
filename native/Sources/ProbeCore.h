@@ -9,14 +9,10 @@
 #include "../portable/technique_detector.h"
 #include "../portable/causal_pitch_tracker.h"
 #include "../portable/causal_pitch_model.h"
-#include "../portable/guitar_attack_bank.h"
 #include "../portable/low_legato_witness.h"
 #include "../portable/phase_harmonic.h"
 #include "../portable/bend_pair.h"
 #include "../portable/polyphonic_witness.h"
-#ifdef ROLL_BASS_REPLAY
-#include "../portable/roll_bass_witness.h"
-#endif
 #include "../portable/score_point_tracker.h"
 #include "../portable/acoustic_voicing.h"
 #include "../portable/fresh_dyad.h"
@@ -225,7 +221,7 @@ ProbePoly probe_polyphonic(ProbeDSP *dsp, const float *samples, double rate, dou
 // full-spectrum explanations and preserves strong ordinary extra-note evidence.
 // Keeps the ordinary gate, regularization, peak and harmonic-support checks.
 // Invalid/null or oversized hypotheses return no notes; no prior is retained.
-// Research: only immediately after raw fitting in one immutable PCM scope.
+// Call only immediately after raw fitting in one immutable PCM scope.
 ProbePoly probe_polyphonic_refine_protected(ProbeDSP *dsp, const float *samples, double rate, double gate_db,
     const int32_t *observed_midis, uint32_t count, const int32_t *protected_midis, uint32_t protected_count);
 // Return a protected raw MIDI whose existing 18 dB counter boundary weakens.

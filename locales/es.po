@@ -569,9 +569,6 @@ msgstr "Hay notas de duración cero. Define cuándo terminan en el archivo MIDI.
 msgid "实验性识别 · 分析窗 %.0f ms"
 msgstr "Detección experimental · Ventana de análisis %.0f ms"
 
-msgid "小星星"
-msgstr "Estrellita"
-
 msgid "尚未采集"
 msgstr "Sin capturar"
 
@@ -745,9 +742,6 @@ msgstr "La calibración está aplicada en esta sesión, pero no se pudo guardar.
 
 msgid "校准顺序：两小节四分音符 → 两小节八分音符"
 msgstr "Secuencia de calibración: dos compases de negras y dos de corcheas"
-
-msgid "欢乐颂 · 慢速换把练习（0–12品）"
-msgstr "Oda a la alegría · Cambios de posición lentos (trastes 0–12)"
 
 msgid "正在停止采集…"
 msgstr "Deteniendo la captura…"
@@ -1546,9 +1540,6 @@ msgstr "Los parámetros de entrada o del modo de análisis no son válidos."
 
 msgid "伴奏音轨"
 msgstr "Pistas de acompañamiento"
-
-msgid "小星星 · 多轨示例"
-msgstr "Estrellita · Ejemplo multipista"
 
 msgid "吉他旋律"
 msgstr "Melodía de guitarra"
@@ -3380,35 +3371,8 @@ msgstr "Motor de reconocimiento %s"
 msgid "开发版"
 msgstr "Versión de desarrollo"
 
-msgid "谁在做这个游戏"
-msgstr "Quién desarrolla este juego"
-
-msgid "需求、架构和功能设计、测试反馈，还有反复打磨细节，主要由我来做。代码和素材主要通过 AI 辅助开发完成，使用最多的是 ChatGPT，DeepSeek 也参与了极少量的轻量开发。现成素材和开源组件的来源列在下面。"
-msgstr "Me encargo principalmente de los requisitos, la arquitectura, el diseño de funciones, las pruebas y la revisión de detalles. El código y los recursos se desarrollan con ayuda de IA, sobre todo con ChatGPT. DeepSeek se usó para algunas tareas menores. Más abajo aparecen las fuentes de los recursos y los componentes de código abierto."
-
-msgid "以后怎么发布"
-msgstr "Próximos lanzamientos y apoyo"
-
-msgid "我计划把整理好的、有权授权的项目代码以 MIT 许可证公开，并提供免费版本。目前游戏尚未开源；之后会从现在的私有开发仓库里分离出一个单独的公开仓库。"
-msgstr "Quiero publicar bajo licencia MIT el código del proyecto que tenga derecho a distribuir y ofrecer una versión gratuita. El juego aún no es de código abierto. Más adelante separaré esa publicación del repositorio privado de desarrollo y la alojaré en un repositorio público independiente."
-
-msgid "我也计划在 Steam 上销售这个游戏，支持我继续开发，也尽量分担一些开发成本。同一个版本在免费渠道和 Steam 上的游戏功能会完全相同。GitHub 会跟着平时的开发更新，可能更早，但不一定稳定；Steam 则会在我觉得适合发布时更新一个小版本，进度可能稍晚一些。"
-msgstr "También quiero vender el juego en Steam para seguir desarrollándolo y cubrir parte de los costes. Si coinciden las versiones, las funciones serán las mismas en Steam y en el canal gratuito. GitHub seguirá el desarrollo diario, así que recibirá cambios antes y puede ser menos estable. Publicaré versiones menores en Steam cuando estén listas, por lo que pueden llegar más tarde."
-
-msgid "如果你用这个项目做出了商业产品，也欢迎自愿回馈，帮我分担一些开发成本。支持完全自愿，不影响你按许可证使用代码。第三方素材和组件仍按各自的许可使用。"
-msgstr "Si usas este proyecto para crear un producto comercial, puedes contribuir de forma voluntaria para ayudar con los costes de desarrollo. El apoyo es opcional y no cambia tus derechos de uso del código según la licencia. Los recursos y componentes de terceros conservan sus propias licencias."
-
-msgid "问题反馈 · GitHub Issues"
-msgstr "Comentarios · Incidencias de GitHub"
-
-msgid "公开仓库准备中"
-msgstr "Repositorio público en preparación"
-
 msgid "素材与开源致谢"
 msgstr "Créditos de recursos y código abierto"
-
-msgid "感谢这些作者与项目。第三方内容保留各自许可；来源与发行范围仍在逐步整理。"
-msgstr "Gracias a estos autores y proyectos. Los contenidos de terceros conservan sus licencias. Seguimos recopilando las fuentes y los detalles de distribución."
 
 msgid "引擎与组件"
 msgstr "Motor y componentes"
@@ -3965,12 +3929,6 @@ msgstr "Toca cuatro trastes seguidos en cada cuerda. Sube una posición cada vez
 
 msgid "exercise.finger_patterns.description"
 msgstr "Toca 1234, 4321, 1434 y 2434 en cada cuerda. Sube una posición cada vez, invierte el orden de las cuerdas y termina en los trastes 12–15."
-
-msgid "exercise.twinkle.description"
-msgstr "Practica notas sueltas con la melodía de Estrellita, ¿dónde estás? Fíjate en las frases que se repiten y en las notas largas al final de cada frase."
-
-msgid "exercise.ode.description"
-msgstr "Practica los cambios de posición con el tema del Himno a la alegría en do, fa y la mayor. Aprovecha los silencios entre las secciones para mover la mano."
 
 msgid "上一步"
 msgstr "Paso anterior"

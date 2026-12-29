@@ -101,15 +101,15 @@ def build(source: Path, compiler: str, cross_windows_x64=False) -> Path:
         scratch = Path(temporary)
         weights = gzip.decompress((HERE / "guard03.inc.gz").read_bytes())
         if hashlib.sha256(weights).hexdigest() != "8c0fd2205e99507bdde84f4c78b94813c9da3848bc0825d95d501c7936bcd38b":
-            raise ValueError("Unexpected 1.1.24 expert weights")
+            raise ValueError("Unexpected expert weights")
         (scratch / "weights.inc").write_bytes(weights)
         fusion = gzip.decompress((HERE / "fusion63.inc.gz").read_bytes())
         if hashlib.sha256(fusion).hexdigest() != "cf7205eadc6a41bcbf74632d70cf274698bea5e889e368d47eeb8ed9a6d5acb3":
-            raise ValueError("Unexpected 0.63 fusion weights")
+            raise ValueError("Unexpected fusion weights")
         (scratch / "current.inc").write_bytes(fusion)
         repeat = gzip.decompress((HERE / "repeat64.inc.gz").read_bytes())
         if hashlib.sha256(repeat).hexdigest() != "12674f6de7d3a3817de3eb867f3a742ee044019e75de1824e3c9232e20589aac":
-            raise ValueError("Unexpected 0.64 blind weights")
+            raise ValueError("Unexpected blind weights")
         (scratch / "repeat.inc").write_bytes(repeat)
         early = gzip.decompress((HERE / "anticipation.inc.gz").read_bytes())
         if hashlib.sha256(early).hexdigest() != "0f6bd268ef67ce4e1bd40b0520670f473e26113da4082b26b5862798485fbca6":

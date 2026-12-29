@@ -569,9 +569,6 @@ msgstr "Nuotin kesto on nolla. Aseta nuotille päättymisaika ja vie MIDI-tiedos
 msgid "实验性识别 · 分析窗 %.0f ms"
 msgstr "Kokeellinen tunnistus · Analyysi-ikkuna %.0f ms"
 
-msgid "小星星"
-msgstr "Tuiki, tuiki tähtönen"
-
 msgid "尚未采集"
 msgstr "Tulo pysäytetty"
 
@@ -745,9 +742,6 @@ msgstr "Viivekorjaus on käytössä tällä pelikerralla. Tallennus epäonnistui
 
 msgid "校准顺序：两小节四分音符 → 两小节八分音符"
 msgstr "Kalibrointi: kaksi tahtia neljäsosanuotteja → kaksi tahtia kahdeksasosanuotteja"
-
-msgid "欢乐颂 · 慢速换把练习（0–12品）"
-msgstr "Oodi ilolle · Hidas asemanvaihto (nauhat 0–12)"
 
 msgid "正在停止采集…"
 msgstr "Pysäytetään tuloa…"
@@ -1546,9 +1540,6 @@ msgstr "Tulo- tai analyysiasetukset ovat virheelliset."
 
 msgid "伴奏音轨"
 msgstr "Säestysraidat"
-
-msgid "小星星 · 多轨示例"
-msgstr "Tuiki, tuiki tähtönen · Moniraitaesimerkki"
 
 msgid "吉他旋律"
 msgstr "Kitaramelodia"
@@ -3380,35 +3371,8 @@ msgstr "Tunnistusmoottori %s"
 msgid "开发版"
 msgstr "Kehitysversio"
 
-msgid "谁在做这个游戏"
-msgstr "Pelin tekijä"
-
-msgid "需求、架构和功能设计、测试反馈，还有反复打磨细节，主要由我来做。代码和素材主要通过 AI 辅助开发完成，使用最多的是 ChatGPT，DeepSeek 也参与了极少量的轻量开发。现成素材和开源组件的来源列在下面。"
-msgstr "Vastaan pääosin vaatimuksista, arkkitehtuurista, toiminnallisuuksien suunnittelusta, testipalautteesta ja viimeistelystä. Koodin ja aineistojen tekemisessä on käytetty tekoälyä, enimmäkseen ChatGPT:tä ja pienessä osassa kevyitä kehitystehtäviä DeepSeekiä. Valmiit aineistot ja avoimen lähdekoodin osat luetellaan alla."
-
-msgid "以后怎么发布"
-msgstr "Julkaisusuunnitelma"
-
-msgid "我计划把整理好的、有权授权的项目代码以 MIT 许可证公开，并提供免费版本。目前游戏尚未开源；之后会从现在的私有开发仓库里分离出一个单独的公开仓库。"
-msgstr "Tarkoitukseni on julkaista MIT-lisenssillä se osa siivotusta koodista, jonka saan lisensoida, sekä tarjota ilmainen versio. Peli ei vielä ole avoimen lähdekoodin projekti. Julkaisu tulee omaan julkiseen repositorioonsa nykyisestä yksityisestä kehitysrepositoriosta erilleen."
-
-msgid "我也计划在 Steam 上销售这个游戏，支持我继续开发，也尽量分担一些开发成本。同一个版本在免费渠道和 Steam 上的游戏功能会完全相同。GitHub 会跟着平时的开发更新，可能更早，但不一定稳定；Steam 则会在我觉得适合发布时更新一个小版本，进度可能稍晚一些。"
-msgstr "Aion tarjota pelin myös maksullisena Steamissa, jotta voin jatkaa kehitystä ja kattaa osan kuluista. Saman version ominaisuudet ovat samat ilmaisessa julkaisussa ja Steamissa. GitHub seuraa kehitystä läheltä ja voi päivittyä aikaisemmin, joten siellä julkaistu versio voi olla epävakaa. Steamiin tuon pienempiä päivityksiä, kun ne ovat mielestäni valmiita."
-
-msgid "如果你用这个项目做出了商业产品，也欢迎自愿回馈，帮我分担一些开发成本。支持完全自愿，不影响你按许可证使用代码。第三方素材和组件仍按各自的许可使用。"
-msgstr "Jos teet projektin pohjalta kaupallisen tuotteen, voit halutessasi osallistua kehityskuluihin. Tuki on vapaaehtoista. Lisenssi määrää, miten koodia saa käyttää. Kolmansien osapuolten aineistoihin ja ohjelmistoihin sovelletaan niiden omia lisenssejä."
-
-msgid "问题反馈 · GitHub Issues"
-msgstr "Ilmoita ongelmasta · GitHub Issues"
-
-msgid "公开仓库准备中"
-msgstr "Julkista repoa valmistellaan"
-
 msgid "素材与开源致谢"
 msgstr "Aineistot ja avoin lähdekoodi"
-
-msgid "感谢这些作者与项目。第三方内容保留各自许可；来源与发行范围仍在逐步整理。"
-msgstr "Kiitos tekijöille ja projekteille. Kolmansien osapuolten sisältö noudattaa omia lisenssejään. Lähde- ja jakelutietoja täydennetään."
 
 msgid "引擎与组件"
 msgstr "Pelimoottori ja osat"
@@ -3961,12 +3925,6 @@ msgstr "Soita neljä vierekkäistä nauhaa kullakin kielellä. Nouse asema kerra
 
 msgid "exercise.finger_patterns.description"
 msgstr "Soita jokaisella kielellä 1234, 4321, 1434 ja 2434. Nouse asema kerrallaan ja vaihda kielten järjestys joka asemassa. Päätä nauhoille 12–15."
-
-msgid "exercise.twinkle.description"
-msgstr "Harjoittele yksittäisiä säveliä laululla Tuiki, tuiki tähtönen. Huomaa toistuvat fraasit ja niiden lopussa soivat pitkät sävelet."
-
-msgid "exercise.ode.description"
-msgstr "Harjoittele asemanvaihtoja Oodi ilolle -teemalla C-, F- ja A-duurissa. Siirrä otelautakättä osioiden välisillä tauoilla."
 
 msgid "上一步"
 msgstr "Edellinen vaihe"

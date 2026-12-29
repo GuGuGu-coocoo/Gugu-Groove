@@ -133,7 +133,7 @@ typedef struct {
 typedef struct { double magnitude, frequency, cents; uint64_t generation; } CachedPartialPeak;
 _Static_assert(PROBE_FEATURE_CANDIDATES == PROBE_POLY_CANDIDATES, "feature dictionary range capacity");
 
-typedef struct { uint32_t note; float coefficients[POLY_VARIANTS]; } ResearchProtectedNote;
+typedef struct { uint32_t note; float coefficients[POLY_VARIANTS]; } ProtectedNote;
 #if defined(_WIN32) && defined(GUGU_PORTABLE_DSP)
 typedef struct { uint32_t bin; float values[POLY_PROFILES]; } WindowsPolyEntry;
 #endif
@@ -159,9 +159,9 @@ struct ProbeDSP {
     uint32_t poly_columns, poly_column_capacity, poly_candidates, poly_max_notes;
     int poly_midi_min;
     double pitch_min_frequency, pitch_max_frequency, poly_spectral_limit;
-    bool research_raw_ready, research_frame_active;
-    const float *research_raw_source;
-    double research_raw_rate, research_raw_gate;
+    bool refit_raw_ready, refit_frame_active;
+    const float *refit_raw_source;
+    double refit_raw_rate, refit_raw_gate;
     bool feature_cache_enabled, poly_frame_active, spectrum_cached, spectrum_accepted;
     bool projected;
     float projection_max;
@@ -217,7 +217,7 @@ void probe_dsp_destroy(ProbeDSP *d) {
 }
 
 static void invalidate_spectral_cache(ProbeDSP *d) {
-    d->research_raw_ready = false;
+    d->refit_raw_ready = false;
     ++d->feature_stats.invalidations;
     d->spectrum_cached = false;
     d->projected = false;
@@ -229,7 +229,7 @@ static void invalidate_spectral_cache(ProbeDSP *d) {
 void probe_dsp_set_feature_cache(ProbeDSP *d, bool enabled) {
     if (!d) return;
     d->feature_cache_enabled = enabled;
-    d->research_frame_active = false;
+    d->refit_frame_active = false;
     d->poly_frame_active = false;
     invalidate_spectral_cache(d);
 }
@@ -238,13 +238,13 @@ void probe_poly_frame_begin(ProbeDSP *d) {
     if (!d) return;
     invalidate_spectral_cache(d);
     d->poly_frame_active = d->feature_cache_enabled;
-    d->research_frame_active = true;
+    d->refit_frame_active = true;
 }
 void probe_poly_frame_end(ProbeDSP *d) {
     if (!d) return;
     invalidate_spectral_cache(d);
     d->poly_frame_active = false;
-    d->research_frame_active = false;
+    d->refit_frame_active = false;
 }
 void probe_dsp_reset_feature_cache_stats(ProbeDSP *d) {
     if (d) memset(&d->feature_stats, 0, sizeof(d->feature_stats));
@@ -455,7 +455,7 @@ ProbeChord probe_chord(ProbeDSP *d, const float *x, double rate, double gate_db)
     float rms;
     vDSP_rmsqv(x, 1, &rms, d->n);
     if (20 * log10(fmax(rms, 1e-6)) < gate_db) return result;
-    // Only the standalone legacy chord self-test needs this dense table.
+    // Allocate the dense chord table on demand.
     // Live chord naming uses probe_chord_classify on already separated voices.
     if (!d->templates) {
         d->templates = malloc((size_t)49 * d->n * sizeof(float));
@@ -1272,7 +1272,7 @@ static float filtered_projection(ProbeDSP *d, double rate, double noise_db) {
 }
 
 static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, double gate_db,
-                                 const unsigned char *observed, const ResearchProtectedNote *locked, uint32_t locked_count) {
+                                 const unsigned char *observed, const ProtectedNote *locked, uint32_t locked_count) {
     ProbePoly result = {.rms_db = -120, .noise_db = -120,
         .midi_min = d ? d->poly_midi_min : 40, .candidate_count = d ? (int)d->poly_candidates : 49};
     for (int i = 0; i < PROBE_POLY_CANDIDATES; i++) result.note_levels[i] = -120;
@@ -1433,8 +1433,8 @@ static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, doubl
 ProbePoly probe_polyphonic(ProbeDSP *d, const float *x, double rate, double gate_db) {
     ProbePoly result = polyphonic_impl(d, x, rate, gate_db, NULL, NULL, 0);
     if (d) {
-        d->research_raw_ready = result.count && d->research_frame_active;
-        d->research_raw_source = x; d->research_raw_rate = rate; d->research_raw_gate = gate_db;
+        d->refit_raw_ready = result.count && d->refit_frame_active;
+        d->refit_raw_source = x; d->refit_raw_rate = rate; d->refit_raw_gate = gate_db;
     }
     return result;
 }
@@ -1477,15 +1477,15 @@ ProbePoly probe_polyphonic_refine_protected(ProbeDSP *d, const float *x, double 
     if (!protected_count) return probe_polyphonic_refine(d, x, rate, gate_db, midis, count);
     ProbePoly empty = {0};
     if (!d || !x || !midis || !protected_midis || !count || count > PROBE_POLY_NOTES ||
-        protected_count > PROBE_POLY_NOTES || !d->research_raw_ready || !d->research_frame_active ||
-        d->research_raw_source != x || d->research_raw_rate != rate || d->research_raw_gate != gate_db) return empty;
+        protected_count > PROBE_POLY_NOTES || !d->refit_raw_ready || !d->refit_frame_active ||
+        d->refit_raw_source != x || d->refit_raw_rate != rate || d->refit_raw_gate != gate_db) return empty;
     unsigned char observed[PROBE_POLY_CANDIDATES] = {0};
     for (uint32_t i = 0; i < count; ++i) {
         int note = midis[i] - d->poly_midi_min;
         if (note < 0 || note >= (int)d->poly_candidates) return empty;
         observed[note] = 1;
     }
-    ResearchProtectedNote locked[PROBE_POLY_NOTES];
+    ProtectedNote locked[PROBE_POLY_NOTES];
     for (uint32_t i = 0; i < protected_count; ++i) {
         int note = protected_midis[i] - d->poly_midi_min;
         if (note < 0 || note >= (int)d->poly_candidates || !observed[note]) return empty;
@@ -1493,13 +1493,13 @@ ProbePoly probe_polyphonic_refine_protected(ProbeDSP *d, const float *x, double 
         locked[i].note = (uint32_t)note;
         memcpy(locked[i].coefficients, d->poly_coefficients + note * POLY_VARIANTS, sizeof(locked[i].coefficients));
     }
-    d->research_raw_ready = false;
+    d->refit_raw_ready = false;
     return polyphonic_impl(d, x, rate, gate_db, observed, locked, protected_count);
 }
 
 ProbePoly probe_polyphonic_refine(ProbeDSP *d, const float *x, double rate, double gate_db,
                                  const int32_t *observed_midis, uint32_t count) {
-    if (d) d->research_raw_ready = false;
+    if (d) d->refit_raw_ready = false;
     if (!d || !observed_midis || !count || count > PROBE_POLY_NOTES)
         return polyphonic_impl(d, NULL, rate, gate_db, NULL, NULL, 0);
     unsigned char observed[PROBE_POLY_CANDIDATES] = {0};

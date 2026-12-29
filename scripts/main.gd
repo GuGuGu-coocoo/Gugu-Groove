@@ -511,9 +511,6 @@ func _ready() -> void:
 	if not starts_in_score_editor:
 		if DisplayServer.get_name() != "headless": _backing_preparation.prewarm_tools()
 		_warm_audio_lab_textures()
-	if settings_store_path == "user://app_settings.cfg" and calibration_store_path == "user://input_calibration.cfg":
-		var migration := AppIdentity.migrate_preferences()
-		for message: String in migration.errors: push_warning(message)
 	var fresh_settings := not FileAccess.file_exists(settings_store_path)
 	_theme_packs.style_validator = ExternalUiStyle.validate_style
 	_theme_packs.load_installed()

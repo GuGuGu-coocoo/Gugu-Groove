@@ -154,7 +154,7 @@ static inline int gg_held_wave(const float *pcm, int length, int rate, int age,
     if (!pcm || !candidates || count < 1 || count > 4 ||
         (rate != 44100 && rate != 48000) || age < 0 || age > 3840 ||
         age * 1000 < 18 * rate || age * 1000 > 80 * rate) return -1;
-    /* The Python reference rounds 220.5 to the nearest even integer. */
+    /* Round 220.5 to the nearest even integer. */
     const int hold = rate / 200;
     const int fit = (rate * (age * 1000 >= 24 * rate ? 19 : 13) + 500) / 1000;
     if (length < age + fit || age < fit + hold) return -1;

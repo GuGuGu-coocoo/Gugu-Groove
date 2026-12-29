@@ -21,9 +21,6 @@ struct WinRecording {
     int32_t failure;
     bool audio_only, writing_failed;
     bool seal_audio, audio_finished, finish_requested, finished;
-#ifdef WIN_RECORDING_TEST_HOOKS
-    bool test_paused;
-#endif
 };
 static int32_t failure_code(void) {
     DWORD error = GetLastError();
@@ -103,12 +100,6 @@ static DWORD WINAPI write_recording(void *context) {
     WinRecording *r = context;
     AcquireSRWLockExclusive(&r->lock);
     for (;;) {
-#ifdef WIN_RECORDING_TEST_HOOKS
-        if (r->test_paused) {
-            SleepConditionVariableSRW(&r->changed, &r->lock, INFINITE, 0);
-            continue;
-        }
-#endif
         if (r->read_items < r->written_items) {
             if (r->writing_failed) {
                 r->read_items = r->written_items;
@@ -314,24 +305,3 @@ void win_recording_destroy(WinRecording *r) {
     free(r->payloads);
     free(r);
 }
-#ifdef WIN_RECORDING_TEST_HOOKS
-void win_recording_test_pause_writer(WinRecording *r, bool paused) {
-    AcquireSRWLockExclusive(&r->lock);
-    r->test_paused = paused;
-    WakeAllConditionVariable(&r->changed);
-    ReleaseSRWLockExclusive(&r->lock);
-}
-
-void win_recording_test_wait_queue(WinRecording *r) {
-    AcquireSRWLockExclusive(&r->lock);
-    while (r->read_items < r->written_items) SleepConditionVariableSRW(&r->changed, &r->lock, INFINITE, 0);
-    ReleaseSRWLockExclusive(&r->lock);
-}
-
-void win_recording_test_break_event_stream(WinRecording *r) {
-    win_recording_test_wait_queue(r);
-    AcquireSRWLockExclusive(&r->lock);
-    if (r->events != INVALID_HANDLE_VALUE) { CloseHandle(r->events); r->events = INVALID_HANDLE_VALUE; }
-    ReleaseSRWLockExclusive(&r->lock);
-}
-#endif

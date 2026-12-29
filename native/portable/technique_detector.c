@@ -1,17 +1,12 @@
 // Reuse onset-local measurements only; model, precision and thresholds are unchanged.
 #include "technique_detector.h"
-#if defined(TECHNIQUE_DETECTOR_FIXED_BASELINE) || defined(TECHNIQUE_DETECTOR_LINEAR_MODEL) || defined(TECHNIQUE_DETECTOR_MIXTURE_MODEL) || defined(TECHNIQUE_DETECTOR_META_MODEL)
-#error "Compare rejected research candidates using their frozen classifier-source snapshots; production is the selected v5 only"
-#endif
 #include <math.h>
 #include <string.h>
 #include "technique_forest_model.h"
 #ifndef TECHNIQUE_FOREST_HARMONIC
-#error "Production requires the selected aligned-harmonic model; compare older candidates from their frozen source snapshots"
+#error "Missing harmonic model"
 #endif
 
-// Selected experimental v5. Exported provenance records all reviewed training
-// sources and limitations. No device identity or target MIDI enters inference.
 #define MIN_PEAK 0.0001
 
 static double clamp(double value, double lo, double hi) {
@@ -214,9 +209,6 @@ static void aligned_harmonic_features(const PortableTechniqueDetector *d, double
     }
     if (f0 <= 0) return;
     size_t start = (size_t)lround(d->reduced_rate * .005);
-    // The research exporter can run before an aligned window exists. Avoid
-    // unsigned subtraction and leave its powers unset until 16 samples fit.
-    // Production heads have already observed 80/120ms and pass this guard.
     if (prefix.reduced_count < start + 16) return;
     // Four cycles for low notes, at least 25ms for high notes, at most 60ms.
     size_t count = (size_t)lround(d->reduced_rate * clamp(4 / f0, .025, .060));
@@ -354,23 +346,6 @@ static void classify(PortableTechniqueDetector *d, bool final) {
     }
 }
 
-
-
-#ifdef TECHNIQUE_DETECTOR_RESEARCH_FEATURES
-// Offline feature export only; no extra runtime packet fields or Swift ABI.
-void technique_detector_research_features(const PortableTechniqueDetector *d, double *out);
-void technique_detector_research_features(const PortableTechniqueDetector *d, double *out) {
-    double f0 = 0;
-    periodicity(d, &f0);
-    harmonic_features(d, f0, &out[0], &out[1], &out[10], &out[11]);
-    temporal_features(d, out + 2, NULL);
-    aligned_harmonic_features(d, out + 12, f0, NULL);
-    PortableTechniqueDetector prefix = *d;
-    prefix.reduced_count = (size_t)fmin(d->reduced_count, floor(d->reduced_rate * .080));
-    periodicity(&prefix, out + 26);
-}
-#endif
-
 bool technique_detector_feed(PortableTechniqueDetector *d, const float *mono, size_t count) {
     if (!d || !mono || d->sample_rate <= 0 || !d->result.onset_id || d->result.final) return false;
     bool changed = false;
@@ -408,8 +383,4 @@ const PortableTechniqueResult *technique_detector_result(const PortableTechnique
 const char *technique_detector_label(PortableTechniqueLabel label) {
     return label == PORTABLE_TECHNIQUE_PALM_MUTE ? "palm_mute"
         : label == PORTABLE_TECHNIQUE_NORMAL ? "normal" : "unknown";
-}
-
-const char *technique_detector_model_json(void) {
-    return technique_forest_model_json;
 }

@@ -2,12 +2,11 @@
 set -euo pipefail
 
 usage() {
-  echo 'Usage: build_native.sh [--arch arm64|x86_64 | --universal] [--output-dir DIRECTORY] [--with-roll-bass-replay]'
+  echo 'Usage: build_native.sh [--arch arm64|x86_64 | --universal] [--output-dir DIRECTORY]'
 }
 
 requested_arch=""
 output_dir=""
-roll_bass_replay=0
 while (( $# > 0 )); do
   case "$1" in
     --arch)
@@ -34,10 +33,6 @@ while (( $# > 0 )); do
       output_dir="$2"
       if [[ "$output_dir" != /* ]]; then output_dir="$PWD/$output_dir"; fi
       shift 2
-      ;;
-    --with-roll-bass-replay)
-      roll_bass_replay=1
-      shift
       ;;
     --help|-h)
       usage
@@ -79,7 +74,6 @@ sources=(
   native/portable/score_target_verifier.c
   native/portable/onset_detector.c
   native/portable/score_point_tracker.c
-  native/portable/guitar_attack_bank.c
   native/portable/low_legato_witness.c
   native/portable/phase_harmonic.c
   native/portable/bend_pair.c
@@ -88,12 +82,6 @@ sources=(
   native/portable/monitor_runtime.c
   native/third_party/cjson/cJSON.c
 )
-swift_flags=()
-if (( roll_bass_replay )); then
-  sources+=(native/portable/roll_bass_projection.c native/portable/roll_bass_witness.c)
-  swift_flags+=(-D ROLL_BASS_REPLAY -Xcc -DROLL_BASS_REPLAY)
-fi
-
 for target_arch in "${architectures[@]}"; do
   slice_dir="$staging_dir/$target_arch"
   ./scripts/build_denoiser.sh "$target_arch" "$slice_dir"
@@ -105,7 +93,7 @@ for target_arch in "${architectures[@]}"; do
       -O3 -std=c11 -Wall -Wextra -c "$source" -o "$object"
     objects+=("$object")
   done
-  xcrun swiftc -O -swift-version 5 -target "$target_arch-apple-macosx13.0" "${swift_flags[@]}" \
+  xcrun swiftc -O -swift-version 5 -target "$target_arch-apple-macosx13.0" \
     -import-objc-header native/Sources/ProbeCore.h native/Sources/*.swift \
     "${objects[@]}" \
     -framework Foundation -framework CoreAudio -framework AudioUnit -framework Accelerate -framework AVFoundation \

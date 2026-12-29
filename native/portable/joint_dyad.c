@@ -1,4 +1,4 @@
-// Score-conditioned joint pitch head, frozen at the archive SHA in the exporter.
+// Score-conditioned joint pitch head.
 #include "joint_dyad.h"
 #include "joint_dyad_weights.h"
 #include <stdlib.h>
@@ -236,13 +236,13 @@ static int joint_infer(JointPlan *p, const float *pcm, int history, int ends_min
         logits[i] = expf(logits[i] - peak);
         sum += logits[i];
     }
-    // Archived readout order places match after the five mutually exclusive errors.
+    // Model readout order places match after the five mutually exclusive errors.
     *raw = logits[5] / sum;
     *calibrated = calibrate(ej_x_dyad, ej_y_dyad, sizeof(ej_x_dyad) / sizeof(float), *raw);
     return 1;
 }
 
-// Causal rate conversion from the archived experiment. Retain one 11025 Hz
+// Causal rate conversion. Retain one 11025 Hz
 // history per armed detector, including PCM preceding the attack. An activation
 // can pre-roll the existing engine ring; discontinuities never bridge histories.
 enum { MODEL_RATE = 11025, MODEL_RING = 2048, MAX_INTEGER_RATE_RATIO = 32 };
@@ -411,7 +411,7 @@ bool joint_dyad_poll(JointDyad *p, const float *ring, int capacity, uint64_t tot
     uint64_t due = (uint64_t)nearbyint(p->origin * (double)MODEL_RATE / p->rate);
     while (p->next_window < 5) {
         int window = ms[p->next_window];
-        // Match the archived round-to-nearest-even model frame grid.
+        // Match the round-to-nearest-even model frame grid.
         int age = (int)nearbyint(window * .001 * MODEL_RATE);
         uint64_t end = due + age;
         if (end > p->output_count)

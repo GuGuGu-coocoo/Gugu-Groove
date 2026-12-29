@@ -60,7 +60,7 @@ public:
         armed &= ~fresh;
         std::uint64_t before = 0;
         // The next slot contains the ninth preceding frame. The first five
-        // slots form the start-note absence check used by the Python replay.
+        // slots form the start-note absence check.
         for (std::size_t back = 0; back < 5; ++back)
             before |= history[(cursor + back) % history.size()];
         const bool hasHistory = filled == history.size();

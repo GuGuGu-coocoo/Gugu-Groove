@@ -90,7 +90,6 @@ int32_t win_capture_worker_wait(WinCaptureWorker *w, uint32_t timeout_ms) {
     if (result == WAIT_TIMEOUT) return 0;
     return HRESULT_FROM_WIN32(GetLastError());
 }
-#ifndef WIN_CAPTURE_WORKER_TESTING
 static DWORD WINAPI producer(void *context) {
     WinCaptureWorker *w = context;
     HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
@@ -188,7 +187,6 @@ int32_t win_capture_worker_start(WinCaptureWorker *w) {
     if (!w || w->start_requested) return E_INVALIDARG;
     w->start_requested = 1; SetEvent(w->start); WaitForSingleObject(w->started, INFINITE); return w->start_error;
 }
-#endif
 static bool packet_can_anchor(const WinCapturePacket *packet, uint32_t rate) {
     return !(packet->flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) &&
         win_clock_raw_packet_available(rate, packet->frames, packet->raw_sample_seconds, packet->available_seconds);
@@ -338,27 +336,6 @@ void win_capture_worker_queue_stats(WinCaptureWorker *w, WinCaptureQueueStats *s
     stats->reserve_seconds = w->queue_packets * (double)w->period_frames / w->format.sample_rate;
     for (uint64_t i = read; i < write; ++i) stats->queued_frames += w->slots[i % w->queue_packets].packet.frames;
 }
-#ifdef WIN_CAPTURE_WORKER_TESTING
-WinCaptureWorker *win_capture_worker_test_open(uint32_t rate, uint32_t packet_capacity) {
-    return win_capture_worker_test_open_format(rate, packet_capacity, packet_capacity);
-}
-WinCaptureWorker *win_capture_worker_test_open_format(uint32_t rate, uint32_t packet_capacity, uint32_t period_frames) {
-    WinCaptureWorker *w = calloc(1, sizeof(*w));
-    if (!w) return NULL;
-    atomic_init(&w->worker_error, 0); atomic_init(&w->read_index, 0); atomic_init(&w->write_index, 0);
-    w->format.sample_rate = rate; w->format.buffer_frames = packet_capacity;
-    w->format.engine_period_frames = period_frames;
-    w->packet_ready = CreateEventW(NULL, FALSE, FALSE, NULL);
-    if (!w->packet_ready || allocate_queue(w) < 0) { win_capture_worker_close(w); return NULL; }
-    win_sample_clock_init(&w->sample_clock, rate);
-    return w;
-}
-int32_t win_capture_worker_test_push(WinCaptureWorker *w, const WinCapturePacket *packet, const float *samples) {
-    if (packet->frames > w->format.buffer_frames) return E_INVALIDARG;
-    return commit_packet(w, atomic_load(&w->write_index), packet, samples);
-}
-void win_capture_worker_test_error(WinCaptureWorker *w, int32_t error) { atomic_store(&w->worker_error, error); }
-#endif
 void win_capture_worker_close(WinCaptureWorker *w) {
     if (!w) return;
     if (w->stop) SetEvent(w->stop);

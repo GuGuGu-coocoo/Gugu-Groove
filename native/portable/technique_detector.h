@@ -56,7 +56,6 @@ void technique_detector_reset(PortableTechniqueDetector *detector, uint64_t onse
 bool technique_detector_feed(PortableTechniqueDetector *detector, const float *mono, size_t count);
 const PortableTechniqueResult *technique_detector_result(const PortableTechniqueDetector *detector);
 const char *technique_detector_label(PortableTechniqueLabel label);
-const char *technique_detector_model_json(void);
 
 #ifdef __cplusplus
 }

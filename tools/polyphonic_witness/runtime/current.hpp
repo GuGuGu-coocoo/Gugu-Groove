@@ -21,7 +21,7 @@ class Current {
     const State& past(int lag) const {
         return history[(cursor+15-std::min(lag,validRows))%15];
     }
-    // Mirror the compressed float16 training traces without an F16C dependency.
+    // Round features to float16 without an F16C dependency.
     static float half(float value) {
         if(!value) return 0;
         const int exponent=std::max(-24,std::ilogb(std::abs(value))-10);

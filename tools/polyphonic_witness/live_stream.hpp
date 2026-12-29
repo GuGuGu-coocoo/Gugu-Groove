@@ -72,7 +72,7 @@ public:
             } else {
                 stream.update(detector,starts,rate,[](Decision){});
             }
-            // Offline diagnostics can see empty decisions before the score cutoff.
+            // Report the decision boundary even when the frame has no notes.
             if constexpr (requires { emit.checkpoint(end, stream.candidateAge()); })
                 emit.checkpoint(end, stream.candidateAge());
             if (deadline && evidence) {

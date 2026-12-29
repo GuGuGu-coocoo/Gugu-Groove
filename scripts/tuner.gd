@@ -1,5 +1,5 @@
 extends Control
-## Chromatic A440 display; the green tolerance is a UI rule, not an accuracy claim.
+## Chromatic A440 display; the green tolerance is a display setting.
 const Locale = preload("res://scripts/ui_locale.gd")
 const MusicDisplay = preload("res://scripts/music_display.gd")
 const IN_TUNE_CENTS := 3.0

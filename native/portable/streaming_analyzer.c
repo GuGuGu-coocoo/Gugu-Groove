@@ -47,9 +47,6 @@ struct StreamingAnalyzer {
     bool bend_pair_armed;
     int bend_pair_revision;
     uint64_t low_legato_fed, low_legato_epoch;
-    GuitarAttackBank *guitar_bank;
-    uint64_t bank_epoch, bank_fed_total;
-    double bank_threshold;
     ScorePointTracker *score_points;
     AcousticVoicing *voicing;
     StreamingVoicingCallback voicing_callback;
@@ -63,8 +60,6 @@ struct StreamingAnalyzer {
     void *score_context;
     StreamingPublicOnsetCallback public_callback;
     void *public_context;
-    StreamingGuitarAttackCallback bank_callback;
-    void *bank_context;
     float ring[RING_SIZE], scratch[RING_SIZE];
     double sample_times[RING_SIZE], available_times[RING_SIZE];
     ProbeDSP *pitch_dsp, *tuning_dsp, *attack_dsp[3], *fast_dsp, *poly_dsp;
@@ -243,8 +238,6 @@ static void reset_recognition(StreamingAnalyzer *a) {
     reset_low_legato(a);
     phase_harmonic_interrupt(a->phase_legato, a->total);
     bend_pair_interrupt(a->bend_pair, a->total);
-    guitar_attack_bank_reset(a->guitar_bank);
-    a->bank_epoch = a->bank_fed_total = a->total;
     a->causal_midi = -1;
     a->causal_frames = 0;
     a->causal_cents = 0;
@@ -434,41 +427,6 @@ bool streaming_analyzer_observe_public_onsets(StreamingAnalyzer *a, StreamingPub
     return true;
 }
 
-static void emit_guitar_bank_attack(void *ctx, const GuitarBankAttack *event) {
-    StreamingAnalyzer *a = ctx;
-    uint64_t origin = a->bank_epoch + event->estimate_frame;
-    uint64_t observed = a->bank_epoch + event->source_last_frame;
-    if (observed >= a->total || origin > observed || a->total - origin > RING_SIZE) return;
-    a->bank_callback(a->bank_context, event->midi, event->confidence, a->sample_times[origin % RING_SIZE],
-                     a->sample_times[observed % RING_SIZE], a->available_times[observed % RING_SIZE]);
-}
-
-static void feed_guitar_bank(StreamingAnalyzer *a) {
-    uint64_t clean = a->bank_fed_total;
-    for (uint64_t i = a->bank_fed_total; i < a->total; ++i)
-        if (!isfinite(a->sample_times[i % RING_SIZE]) || !isfinite(a->available_times[i % RING_SIZE])) clean = i + 1;
-    if (clean != a->bank_fed_total) {
-        a->bank_epoch = a->bank_fed_total = clean;
-        guitar_attack_bank_reset(a->guitar_bank);
-    }
-    while (a->bank_fed_total < a->total) {
-        size_t offset = a->bank_fed_total % RING_SIZE, count = a->total - a->bank_fed_total;
-        if (count > RING_SIZE - offset) count = RING_SIZE - offset;
-        guitar_attack_bank_feed(a->guitar_bank, a->ring + offset, count, a->bank_threshold, emit_guitar_bank_attack, a);
-        a->bank_fed_total += count;
-    }
-}
-
-bool streaming_analyzer_observe_guitar_attacks(StreamingAnalyzer *a, double confidence,
-    StreamingGuitarAttackCallback callback, void *context) {
-    if (!a || (callback && (!isfinite(confidence) || confidence < 0 || confidence > 1))) return false;
-    GuitarAttackBank *replacement = callback ? guitar_attack_bank_create(a->rate) : NULL;
-    if (callback && !replacement) return false;
-    guitar_attack_bank_destroy(a->guitar_bank);
-    a->guitar_bank = replacement; a->bank_epoch = a->bank_fed_total = a->total;
-    a->bank_threshold = confidence; a->bank_callback = callback; a->bank_context = context;
-    return true;
-}
 static bool model_available(const StreamingAnalyzer *a, double time) {
     return a->model_result.rows > 0 && isfinite(a->model_source_host) && isfinite(time) &&
         a->model_source_host <= time && time - a->model_source_host <= .040;
@@ -754,7 +712,6 @@ void streaming_analyzer_destroy(StreamingAnalyzer *a) {
     joint_dyad_destroy(a->joint_dyad);
     fresh_dyad_destroy(a->fresh_dyad);
     treble_score_destroy(a->treble_score);
-    guitar_attack_bank_destroy(a->guitar_bank);
     causal_pitch_tracker_destroy(a->model);
     probe_line_destroy(a->line_spectrum);
     if (a->pitch_dsp) probe_dsp_destroy(a->pitch_dsp);
@@ -919,9 +876,6 @@ bool streaming_analyzer_frame(const StreamingAnalyzer *a, StreamingFrame *frame)
     return true;
 }
 int streaming_analyzer_onset_id(const StreamingAnalyzer *a) { return a ? a->onset_id : 0; }
-#ifdef STREAMING_TESTING
-void streaming_analyzer_test_set_onset_interval(StreamingAnalyzer *a, double seconds) { if (a) a->onset.minimum_interval = seconds; }
-#endif
 
 static void record_latency(StreamingAnalyzer *a, double latency, int onset_id) {
     // A preceding onset can first become measurable after the current one.
@@ -1705,7 +1659,6 @@ static ProbePitch motion_pitch(StreamingAnalyzer *a, int *count) {
 
 static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_time, StreamingPitchCallback callback, StreamingOnsetCallback onset_callback, void *context) {
     double start = now(a);
-    if (a->guitar_bank) feed_guitar_bank(a);
     feed_model(a);
     ProbePitch result = {0};
     bool used_attack_window = false;
@@ -2101,12 +2054,6 @@ bool streaming_analyzer_feed(StreamingAnalyzer *a, const float *samples, const d
             reset_low_legato(a);
             phase_harmonic_interrupt(a->phase_legato, a->total);
             bend_pair_interrupt(a->bend_pair, a->total);
-        }
-        // The legacy lanes tolerate a nonfinite sample as silence. Independent
-        // bank evidence must start a fresh epoch after that actual input gap.
-        if (a->guitar_bank && !isfinite(samples[i])) {
-            guitar_attack_bank_reset(a->guitar_bank);
-            a->bank_epoch = a->bank_fed_total = a->total;
         }
         PortableOnset event;
         if (!a->gate.calibrating && portable_onset_feed(&a->onset, value, time, available, a->rate,

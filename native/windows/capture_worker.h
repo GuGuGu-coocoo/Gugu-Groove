@@ -35,10 +35,3 @@ uint32_t win_capture_worker_pending_packet(WinCaptureWorker *worker, WinCaptureP
 // Consumer thread only. Queued frame totals refer to the same immutable snapshot.
 void win_capture_worker_queue_stats(WinCaptureWorker *worker, WinCaptureQueueStats *stats);
 void win_capture_worker_close(WinCaptureWorker *worker);
-#ifdef WIN_CAPTURE_WORKER_TESTING
-// Deterministic queue fixtures only; not compiled into the production helper.
-WinCaptureWorker *win_capture_worker_test_open(uint32_t rate, uint32_t packet_capacity);
-WinCaptureWorker *win_capture_worker_test_open_format(uint32_t rate, uint32_t packet_capacity, uint32_t period_frames);
-int32_t win_capture_worker_test_push(WinCaptureWorker *worker, const WinCapturePacket *packet, const float *samples);
-void win_capture_worker_test_error(WinCaptureWorker *worker, int32_t error);
-#endif

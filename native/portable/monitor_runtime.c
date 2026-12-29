@@ -765,9 +765,6 @@ static void run_worker(GGMonitor *m) {
                      * integral recovery scale, without changing the observer
                      * window. Normal phase feedback releases excess recovery. */
                     integral-=missing/(rate*4);
-                    /* Spark delivery deficit measured about 2280 ppm; the prior
-                     * 2000 ppm ceiling could not match it. This bounded 5000 ppm
-                     * correction is not a claim about every hardware clock. */
                     if(integral>.005)integral=.005;
                     if(integral<-.005)integral=-.005;
                     /* Damping reacts only to displacement beyond the existing

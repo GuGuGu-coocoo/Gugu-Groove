@@ -30,9 +30,6 @@ typedef void (*StreamingJointDyadCallback)(void *context, int revision, int disc
 // Optional dyad-only model. Unsupported device rates leave the other routes available.
 void streaming_analyzer_set_joint_dyad(StreamingAnalyzer *a, const int *midis, int count,
                                        StreamingJointDyadCallback callback);
-typedef void (*StreamingGuitarAttackCallback)(void *context, int midi, double confidence,
-    double estimated_host_seconds, double observed_host_seconds, double available_host_seconds);
-
 typedef struct {
     bool stable;
     int midi;
@@ -185,10 +182,6 @@ bool streaming_analyzer_phase_legato_witness_enabled(const StreamingAnalyzer *a)
 // Arm two ascending score bases for this revision, or disarm with no bases.
 void streaming_analyzer_set_slide_pair_span(StreamingAnalyzer *a, int span);
 bool streaming_analyzer_set_bend_pair(StreamingAnalyzer *a, int revision, const int *bases, int count);
-// Development observer, independent of ordinary pitch/score decisions. NULL
-// disables it, releasing its state. Creation is on the consumer thread only.
-bool streaming_analyzer_observe_guitar_attacks(StreamingAnalyzer *a, double confidence,
-    StreamingGuitarAttackCallback callback, void *context);
 // Prepare both pitch ranges before a live capture producer starts. This keeps
 // later normal/extended switches from rebuilding the polyphonic Gram matrices
 // while audio is queued. Does not reset gate or onset state.
@@ -214,6 +207,3 @@ size_t streaming_analyzer_waveform(const StreamingAnalyzer *a, float *out, size_
 void streaming_analyzer_scope(const StreamingAnalyzer *a, int out[PROBE_SCOPE_POINTS]);
 bool streaming_analyzer_frame(const StreamingAnalyzer *a, StreamingFrame *frame);
 int streaming_analyzer_onset_id(const StreamingAnalyzer *a);
-#ifdef STREAMING_TESTING
-void streaming_analyzer_test_set_onset_interval(StreamingAnalyzer *a, double seconds);
-#endif
