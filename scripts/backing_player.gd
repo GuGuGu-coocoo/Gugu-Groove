@@ -731,10 +731,10 @@ func _sync_transport() -> void:
 		if not recorded or not _player.playing:
 			_stop_transport()
 			return
-	var position := float(controller._now() - controller.chart_start_usec) / 1000000.0
+	var position := float(controller.playhead_usec - controller.chart_start_usec) / 1000000.0
 	if not _mapped_stems.is_empty():
 		_prefetch(maxf(position, float(controller.count_in_until - controller.chart_start_usec) / 1000000.0))
-	if controller._now() < controller.count_in_until or position < 0 or position >= _synchronized.get_length():
+	if controller.playhead_usec < controller.count_in_until or position < 0 or position >= _synchronized.get_length():
 		_stop_transport()
 		return
 	if controller.paused or (controller.waiting_for_input and not controller.wait_delivery_open()):
@@ -746,7 +746,7 @@ func _sync_transport() -> void:
 		_player.stream_paused = false
 		_player.play(position)
 		_watch_playback(_player)
-	elif _was_paused or controller._wait_shift_usec != _last_wait_shift_usec or (_last_position >= 0 and (position < _last_position or position - _last_position > 0.25)):
+	elif _was_paused or controller.wait_shift_usec != _last_wait_shift_usec or (_last_position >= 0 and (position < _last_position or position - _last_position > 0.25)):
 		# Resume/retime/explicit clock jumps seek once. Ordinary frames never
 		# repeatedly restart notes or change the sampled instrument's pitch.
 		_player.stream_paused = false
@@ -754,4 +754,4 @@ func _sync_transport() -> void:
 		_watch_playback(_player)
 	_was_paused = false
 	_last_position = position
-	_last_wait_shift_usec = controller._wait_shift_usec
+	_last_wait_shift_usec = controller.wait_shift_usec

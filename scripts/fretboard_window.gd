@@ -79,7 +79,7 @@ func _update_goal(session: GuitarFeelLab, focus: Array[Dictionary], slides: Arra
 				highest = maxi(highest, endpoint)
 				lowest = mini(lowest, endpoint)
 		if focus_due < 0: focus_due = state.origin_due_usec
-	var now := session._now()
+	var now := session.playhead_usec
 	var visible_until := now + lookahead_usec(session, now)
 	if not session.waiting_for_input:
 		# Frame the next grip before it arrives. This lookahead never adds tiles.

@@ -360,12 +360,12 @@ func _sync_spacing() -> void:
 	var width := maxf(1.0, score_end_x() - _hit_x())
 	var line_space: float = 0.0 if notation_mode == "tab" else _staff.line_spacing()
 	var layout := [notation_mode, scroll_mode, width, line_space, _staff.size,
-		controller.bpm, controller.practice_start_beat, controller._loop_beats]
-	if not _spacing_key.is_empty() and layout == _spacing_layout and is_same(_visual_chart, controller._chart): return
+		controller.bpm, controller.practice_start_beat, controller.playback_end_beat]
+	if not _spacing_key.is_empty() and layout == _spacing_layout and is_same(_visual_chart, controller.playback_chart): return
 	_spacing_layout = layout
 	_spacing_key = str(layout)
 	var start := controller.practice_start_beat
-	var end := controller._loop_beats
+	var end := controller.playback_end_beat
 	var base_horizon := _tab_horizon_s
 	if notation_mode != "tab":
 		var meter := controller.bar_at_beat(start)
@@ -381,7 +381,7 @@ func _sync_spacing() -> void:
 		for column: Dictionary in _staff.spacing_columns():
 			var beat := float(column.beat)
 			if beat < start or beat >= end: continue
-			staff_columns.append({"seconds": controller._local_beat_seconds(beat),
+			staff_columns.append({"seconds": controller.local_beat_seconds(beat),
 				"left_px": float(column.left_spaces) * line_space,
 				"right_px": float(column.right_spaces) * line_space})
 	var staff_padding := maxf(8.0, line_space * 0.4)
@@ -393,8 +393,7 @@ func _sync_spacing() -> void:
 		_scroll_speed = maxf(_scroll_speed, Spacing.minimum_speed(staff_columns, staff_padding))
 	# Keep the base scheduler lookahead. Fitting dense passages can make
 	# the visible window shorter, so it never needs fewer scheduled targets.
-	controller.scroll_horizon_s = base_horizon
-	controller._schedule(controller._now())
+	controller.set_visible_horizon(base_horizon)
 	_bend_profiles.clear()
 	_vibrato_profiles.clear()
 
@@ -404,7 +403,7 @@ func _tab_spacing_columns() -> Array[Dictionary]:
 	var groups := {}
 	var previous_beat := -1.0
 	var right := _note_text_width("12", 24) + 12.0
-	for note: Dictionary in controller._chart:
+	for note: Dictionary in controller.playback_chart:
 		var marks: Array = note.get("techniques", [])
 		if note.get("tie_continuation", false) or note.get("carry_in", false) or int(note.get("grace_type", 0)) > 0 or marks.has("grace"): continue
 		if marks.has("legato_slide") and not note.get("attack_required", true): continue
@@ -414,7 +413,7 @@ func _tab_spacing_columns() -> Array[Dictionary]:
 		if not group.is_empty():
 			if groups.has(group): continue
 			groups[group] = true
-		columns.append({"seconds": controller._local_beat_seconds(beat), "left_px": 0.0, "right_px": right})
+		columns.append({"seconds": controller.local_beat_seconds(beat), "left_px": 0.0, "right_px": right})
 		previous_beat = beat
 	return columns
 
@@ -436,7 +435,7 @@ func _process(delta: float) -> void:
 		_bend_states.clear()
 	if controller != null:
 		_sync_feedback_chart()
-		var now := controller._now()
+		var now := controller.playhead_usec
 		var wall := int(controller.clock_usec.call())
 		for string_index in _pending_feedback.keys():
 			if now >= int(_pending_feedback[string_index]["visible_usec"]):
@@ -513,7 +512,7 @@ func _on_judged(event: Dictionary) -> void:
 				if str(event.grade) in ["PERFECT", "GOOD", "EARLY", "LATE"]:
 					feedback["gesture"] = _legato_destinations.get(int(note.score_index), "")
 				break
-	var now := controller._now()
+	var now := controller.playhead_usec
 	var due := int(event.get("due_usec", now))
 	feedback["due_usec"] = due
 	feedback["visible_usec"] = maxi(now, due)
@@ -667,7 +666,7 @@ func _draw_foreground(canvas: Control) -> void:
 	var end_x := score_end_x()
 	if controller != null and controller.follow_active:
 		_draw_hit_flashes(canvas, hit_x)
-		var now := controller._now()
+		var now := controller.playhead_usec
 		for id: int in _line_contacts:
 			var contact: Dictionary = _line_contacts[id]
 			_draw_contact_sparks(canvas, contact.point, contact.color, now, id, contact.strength, contact.height)
@@ -750,10 +749,10 @@ static func _marked_fret(fret: int) -> bool:
 func _board_focus_notes() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if controller == null or not controller.follow_active or controller.phase == "complete": return result
-	var now := controller._now()
+	var now := controller.playhead_usec
 	if now < controller.count_in_until: return result
 	var position := controller.beat_at_time(now)
-	var offset := floorf(position / controller._loop_beats) * controller._loop_beats if controller._looping else 0.0
+	var offset := floorf(position / controller.playback_end_beat) * controller.playback_end_beat if controller.has_repeating_schedule() else 0.0
 	# Allow a note rounded to this microsecond to enter the binary search.
 	# The exact scheduler timestamp below still owns the start and end tests.
 	var search_beat := controller.beat_at_time(now + 1) - offset
@@ -793,9 +792,7 @@ func _board_focus_notes() -> Array[Dictionary]:
 
 
 func _add_waiting_arpeggio_contacts(focus: Array[Dictionary], now: int) -> void:
-	var waiting := controller.waiting_targets()
-	if waiting.is_empty() or controller._notated_arpeggio_key(waiting[0]).is_empty(): return
-	var grip := controller._feedback_group_in(waiting[0], controller.target_notes)
+	var grip := controller.waiting_arpeggio()
 	if grip.is_empty() or int(grip[0].due_usec) != now: return
 	var occupied := 0
 	for note: Dictionary in focus: occupied |= 1 << int(note.string)
@@ -817,7 +814,7 @@ func _index_board_presses(chart: Array) -> void:
 	for note: Dictionary in chart:
 		var tie: Dictionary = _tie_groups.get(_slide_key(note), {})
 		var end := float(tie.get("end_beat", float(note.beat) + float(note.duration_beats)))
-		_board_presses[int(note.string)].append({"note": note, "end": minf(end, controller._loop_beats)})
+		_board_presses[int(note.string)].append({"note": note, "end": minf(end, controller.playback_end_beat)})
 
 func _sync_board_slide_states(focus: Array[Dictionary]) -> void:
 	_board_slide_states.clear()
@@ -888,7 +885,7 @@ func board_fret_count() -> float:
 
 
 func _draw_grid(hit_x: float, end_x: float, top: float, bottom: float) -> void:
-	var now := controller._now()
+	var now := controller.playhead_usec
 	var now_beat := controller.beat_at_time(now)
 	var last_beat := controller.beat_at_time(now + int(_view_horizon_seconds(now) * 1000000))
 	var bar := _bar_info_at(maxf(0, now_beat - 1))
@@ -898,23 +895,23 @@ func _draw_grid(hit_x: float, end_x: float, top: float, bottom: float) -> void:
 			var beat := float(bar["bar_start"]) + beat_index * unit
 			if beat >= float(bar["bar_end"]): break
 			if controller.loop_enabled and beat < controller.practice_start_beat: continue
-			if not controller._looping and beat >= controller._loop_beats: continue
+			if not controller.has_repeating_schedule() and beat >= controller.playback_end_beat: continue
 			var caption := tr("%d 小节") % (int(bar["bar"]) + 1) if beat_index == 0 else str(beat_index + 1)
 			_draw_grid_tick(beat, caption, beat_index == 0, now, hit_x, end_x, top, bottom)
 		var next_bar := float(bar["bar_end"])
-		if not controller._looping and next_bar >= controller._loop_beats: break
+		if not controller.has_repeating_schedule() and next_bar >= controller.playback_end_beat: break
 		if next_bar <= float(bar["bar_start"]): break
 		bar = _bar_info_at(next_bar + 0.00001)
-	if not controller._looping:
-		_draw_grid_tick(controller._loop_beats, tr("小节循环") if controller.loop_enabled else tr("结束"), true, now, hit_x, end_x, top, bottom)
+	if not controller.has_repeating_schedule():
+		_draw_grid_tick(controller.playback_end_beat, tr("小节循环") if controller.loop_enabled else tr("结束"), true, now, hit_x, end_x, top, bottom)
 
 
 func _bar_info_at(beat: float) -> Dictionary:
 	var bar := controller.bar_at_beat(beat)
-	if controller._looping:
-		var cycle := int(floor(maxf(0, beat) / controller._loop_beats))
-		var offset := cycle * controller._loop_beats
-		var last := controller.bar_at_beat(controller._loop_beats - 0.00001)
+	if controller.has_repeating_schedule():
+		var cycle := int(floor(maxf(0, beat) / controller.playback_end_beat))
+		var offset := cycle * controller.playback_end_beat
+		var last := controller.bar_at_beat(controller.playback_end_beat - 0.00001)
 		bar["bar_start"] = float(bar["bar_start"]) + offset
 		bar["bar_end"] = float(bar["bar_end"]) + offset
 		bar["bar"] = int(bar["bar"]) + cycle * (int(last["bar"]) + 1)
@@ -951,7 +948,7 @@ func _acquire_glass(parent: Control, spare: Array[ColorRect]) -> ColorRect:
 
 
 func _shattered(note: Dictionary) -> bool:
-	return note.get("status") == "hit" and controller._now() >= int(note.due_usec) \
+	return note.get("status") == "hit" and controller.playhead_usec >= int(note.due_usec) \
 		and _legato_destinations.get(int(note.score_index), "") == "hammer_on" and not note.get("score_assist", false)
 
 
@@ -993,7 +990,7 @@ func _set_resonance(piece: ColorRect, note: Dictionary, marks: Array, board: boo
 	var let_ring := marks.has("let_ring") or starts.y >= 0.0
 	if harmonic or let_ring:
 		var due := int(display.due_usec)
-		var now := controller._now()
+		var now := controller.playhead_usec
 		var end := due + int(display.duration_usec)
 		var start_px := Vector2.ZERO
 		var visible_beat := maxf(controller.beat_at_time(now), float(note.beat)) if board else 0.0
@@ -1101,7 +1098,7 @@ func _sync_board_tiles(focus: Array[Dictionary]) -> void:
 
 func _board_vibrato_swing(note: Dictionary) -> float:
 	if controller.paused or controller.phase == "complete": return 0.0
-	var age := float(controller._now() - int(note.due_usec))
+	var age := float(controller.playhead_usec - int(note.due_usec))
 	var duration := float(note.duration_usec)
 	if duration <= 0.0 or age < -320000.0 or age >= duration: return 0.0
 	var fade := minf(110000.0, duration * 0.35)
@@ -1238,7 +1235,7 @@ static func _rounded_bend_samples(points: Array[Vector2], route: Dictionary) -> 
 
 
 func _draw_bend_feedback(canvas: Control, hit_x: float) -> void:
-	var now := controller._now()
+	var now := controller.playhead_usec
 	for note: Dictionary in _visual_notes:
 		if now < int(note.due_usec) or now >= int(note.due_usec) + int(note.duration_usec): continue
 		var route := _bend_route_for(note)
@@ -1286,7 +1283,7 @@ func drawn_brick_rect(id: int) -> Rect2:
 
 
 func _rebuild_retained_bricks() -> void:
-	var chart: Array = controller._chart
+	var chart: Array = controller.playback_chart
 	_retained_rects.clear()
 	_retained_rects.resize(chart.size())
 	# Overlapping authored voices can cover one another. Leave those notes on
@@ -1333,8 +1330,8 @@ func _update_retained_bricks(now: int, hit_x: float, end_x: float) -> Vector2:
 	var cutoff := hit_x + maxf(0.1, -controller.active_timing_offset_ms * _scroll_speed / 1000.0)
 	var layout := [_scroll_speed, controller.bpm, _brick_height(), _string_y(0),
 		_string_y(_string_count() - 1), _string_count(), single_string]
-	if not is_same(_retained_chart, controller._chart) or layout != _retained_layout:
-		_retained_chart = controller._chart
+	if not is_same(_retained_chart, controller.playback_chart) or layout != _retained_layout:
+		_retained_chart = controller.playback_chart
 		_retained_layout = layout
 		_rebuild_retained_bricks()
 	var window := Vector2(cutoff, end_x - 0.1)
@@ -1357,10 +1354,10 @@ func _sync_bricks() -> void:
 	_glass_layer.position = Vector2(left, 0)
 	_glass_layer.size = Vector2(maxf(end_x - left, 0.0), size.y)
 	var retain := active and notation_mode != "staff" and use_retained_tab_glass \
-		and scroll_mode == "fixed" and not controller._looping and _scroll_speed > 0.0
+		and scroll_mode == "fixed" and not controller.has_repeating_schedule() and _scroll_speed > 0.0
 	if not retain: _retained_glass.hide()
 	if active and notation_mode != "staff":
-		var now := controller._now()
+		var now := controller.playhead_usec
 		var visible_until := now + ceili(_view_horizon_seconds(now) * 1000000.0)
 		var window := _update_retained_bricks(now, hit_x, end_x) if retain else Vector2.ZERO
 		var batch_offset := _retained_glass.position.x + left
@@ -1448,7 +1445,7 @@ func _draw_note_details(canvas: Control) -> void:
 	if controller == null or not controller.follow_active: return
 	var hit_x := _hit_x()
 	var end_x := score_end_x()
-	var now := controller._now()
+	var now := controller.playhead_usec
 	var visible_until := now + ceili(_view_horizon_seconds(now) * 1000000.0)
 	for i in range(_visual_notes.size() - 1, -1, -1):
 		var note: Dictionary = _visual_notes[i]
@@ -1596,7 +1593,7 @@ func _slide_key(note: Dictionary, beat_offset: float = 0.0) -> String:
 
 
 func _update_slide_routes() -> void:
-	var chart: Array = controller._chart if controller != null and controller.follow_active else []
+	var chart: Array = controller.playback_chart if controller != null and controller.follow_active else []
 	if is_same(_visual_chart, chart) or (_visual_chart.is_empty() and chart.is_empty()): return
 	_visual_chart = chart
 	_chart_end_prefix.clear()
@@ -1684,7 +1681,7 @@ func _joined_group(score_index: int) -> Dictionary:
 # retired prefix from the written chart; these notes never enter the judge.
 func _score_notes_with_history(now: int) -> Array[Dictionary]:
 	var targets := controller.target_notes
-	var chart := controller._chart
+	var chart := controller.playback_chart
 	if chart.is_empty(): return targets
 	if _chart_end_prefix.is_empty():
 		var longest_end := -INF
@@ -1693,18 +1690,16 @@ func _score_notes_with_history(now: int) -> Array[Dictionary]:
 			_chart_end_prefix.append(longest_end)
 	var left_beat := maxf(0, controller.beat_at_time(_score_visible_since))
 	var current_beat := maxf(0, controller.beat_at_time(now))
-	var first_cycle := floori(left_beat / controller._loop_beats) if controller._looping else 0
-	var last_cycle := floori(current_beat / controller._loop_beats) if controller._looping else 0
-	var first_live_index := int(targets[0].score_index) if not targets.is_empty() else controller._chart_index
-	var first_live_cycle := controller._cycle
-	if not targets.is_empty():
-		first_live_cycle = floori(float(targets[0].beat) / controller._loop_beats) if controller._looping else 0
-	var first_live_id := int(targets[0].id) if not targets.is_empty() else controller._next_id
+	var first_cycle := floori(left_beat / controller.playback_end_beat) if controller.has_repeating_schedule() else 0
+	var last_cycle := floori(current_beat / controller.playback_end_beat) if controller.has_repeating_schedule() else 0
+	var first_live_index := controller.first_live_score_index()
+	var first_live_cycle := controller.first_live_cycle()
+	var first_live_id := controller.first_live_target_id()
 	var first_live_ordinal := first_live_index + first_live_cycle * chart.size()
 	var history: Array[Dictionary] = []
 	var visible := {}
 	for cycle in range(first_cycle, mini(last_cycle, first_live_cycle) + 1):
-		var offset := cycle * controller._loop_beats
+		var offset := cycle * controller.playback_end_beat
 		var first := _chart_end_prefix.bsearch(left_beat - offset, false)
 		var last := first_live_index if cycle == first_live_cycle else chart.size()
 		for index in range(first, last):
@@ -1728,7 +1723,7 @@ func _score_notes_with_history(now: int) -> Array[Dictionary]:
 	for note: Dictionary in targets:
 		if int(note.due_usec) > now: break
 		if int(note.due_usec) + int(note.duration_usec) > _score_visible_since:
-			var cycle := floori(float(note.beat) / controller._loop_beats) if controller._looping else 0
+			var cycle := floori(float(note.beat) / controller.playback_end_beat) if controller.has_repeating_schedule() else 0
 			visible[int(note.score_index) + cycle * chart.size()] = note
 	_past_score_notes = visible
 	if history.is_empty(): return targets
@@ -1742,7 +1737,7 @@ func _sync_visual_notes() -> void:
 	if controller == null or not controller.follow_active:
 		visible_score_targets = []
 		return
-	var now := controller._now()
+	var now := controller.playhead_usec
 	_score_visible_since = now
 	var notes := controller.target_notes
 	if not show_fretboard:
@@ -1758,7 +1753,7 @@ func _sync_visual_notes() -> void:
 		if group.is_empty():
 			_visual_notes.append(note)
 			continue
-		var source: Dictionary = controller._chart[int(note.score_index)]
+		var source: Dictionary = controller.playback_chart[int(note.score_index)]
 		var offset := float(note.beat) - float(source.beat)
 		var key := _slide_key(group.origin, offset)
 		if not instances.has(key):
@@ -1803,7 +1798,7 @@ static func _pure_vibrato(note: Dictionary) -> bool:
 
 
 func _vibrato_profile(note: Dictionary, full_length: float) -> GradientTexture1D:
-	var source: Dictionary = controller._chart[int(note.score_index)]
+	var source: Dictionary = controller.playback_chart[int(note.score_index)]
 	if not note.has("_visual_members") and not source.get("techniques", []).has("vibrato"):
 		return null
 	var key := _slide_key(source)
@@ -1885,7 +1880,7 @@ func _sync_slide_heads() -> void:
 	var visible_heads := {}
 	if notation_mode != "staff" and controller != null and controller.follow_active and not _slide_levels.is_empty():
 		_prepare_slide_timing()
-		var now := controller._now()
+		var now := controller.playhead_usec
 		var hit_x := _hit_x()
 		var end_x := score_end_x()
 		var chart_origin := controller.chart_start_usec
@@ -1950,7 +1945,7 @@ func _sync_slide_heads() -> void:
 
 func _draw_slide_connectors(canvas: Control) -> void:
 	if notation_mode == "staff" or controller == null or not controller.follow_active or _slide_draw_routes.is_empty(): return
-	var now := controller._now()
+	var now := controller.playhead_usec
 	var chart_origin := controller.chart_start_usec
 	var local_now := now - chart_origin
 	var hit_x := _hit_x()
@@ -2072,10 +2067,10 @@ func _time_x(time_usec: int, now_usec: int, hit_x: float, end_x: float) -> float
 
 func _adaptive_distance(time_usec: int) -> float:
 	var seconds := float(time_usec - controller.chart_start_usec) / 1000000.0
-	if controller._looping and seconds >= controller._chart_seconds:
-		var cycle := floorf(seconds / controller._chart_seconds)
-		var local := seconds - cycle * controller._chart_seconds
-		return cycle * _adaptive_spacing.distance_at(controller._chart_seconds) + _adaptive_spacing.distance_at(local)
+	if controller.has_repeating_schedule() and seconds >= controller.playback_duration_s:
+		var cycle := floorf(seconds / controller.playback_duration_s)
+		var local := seconds - cycle * controller.playback_duration_s
+		return cycle * _adaptive_spacing.distance_at(controller.playback_duration_s) + _adaptive_spacing.distance_at(local)
 	return _adaptive_spacing.distance_at(seconds)
 
 
@@ -2148,7 +2143,7 @@ func _draw_legato_impacts(canvas: Control, board: bool) -> void:
 		if age < 0 or age >= LegatoImpact.REBOUND_USEC: continue
 		var extent := Vector2(_brick_height() * 1.15, _brick_height())
 		var center := Vector2(_hit_x() + extent.x * 0.35, _string_y(index))
-		var body_visible := _bricks.has(hit.id) and _time_x(int(hit.due_usec), controller._now(), _hit_x(), score_end_x()) + extent.x > _hit_x()
+		var body_visible := _bricks.has(hit.id) and _time_x(int(hit.due_usec), controller.playhead_usec, _hit_x(), score_end_x()) + extent.x > _hit_x()
 		if board:
 			var marker := fret_marker_layout(int(hit.fret), index)
 			if not marker.visible: continue

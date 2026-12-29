@@ -268,7 +268,7 @@ func _draw() -> void:
 	if _events.is_empty() and editor_demo and (Engine.is_editor_hint() or highway == null): _set_demo()
 	_layout_staff()
 	var controller: GuitarFeelLab = highway.controller if highway != null else null
-	_now = controller._now() if controller != null else 0
+	_now = controller.playhead_usec if controller != null else 0
 	_wall = int(controller.clock_usec.call()) if controller != null else 0
 	if highway != null:
 		_staff_from_global = get_global_transform().affine_inverse()
@@ -340,7 +340,7 @@ func draw_scroll(canvas: Control) -> void:
 	for i in range(_first_at_or_after(_events, left_beat), _events.size()):
 		var event := _events[i]
 		if float(event.beat) > right_beat: break
-		if controller != null and (float(event.beat) < controller.practice_start_beat - 0.0001 or float(event.beat) >= controller._loop_beats): continue
+		if controller != null and (float(event.beat) < controller.practice_start_beat - 0.0001 or float(event.beat) >= controller.playback_end_beat): continue
 		var x := _beat_x(float(event.beat))
 		var event_visible := x >= _head_left - 28.0 and x <= _score_right if event.get("notes", []).is_empty() else false
 		for info: Dictionary in event.ordered_staff_heads:
@@ -731,7 +731,7 @@ func _meter(value: int, x: float, y: float, glyph_scale := 1.0) -> void:
 func _draw_bars(controller: GuitarFeelLab) -> void:
 	var bars := _notation.bars
 	var practice_start := controller.practice_start_beat - 0.0001 if controller != null else -INF
-	var song_end := controller._loop_beats if controller != null else INF
+	var song_end := controller.playback_end_beat if controller != null else INF
 	var repeat_gap := 1.35 * _space
 	var practice_first := _first_at_or_after(bars, practice_start)
 	# Include the preceding measure for key changes within it. A change may
@@ -805,7 +805,7 @@ func _shared_beam_y(shared: Dictionary) -> float:
 func _draw_shared_beams(controller: GuitarFeelLab) -> void:
 	if _shared_beams.is_empty(): return
 	var clip_left := maxf(_ink_left, _beat_x(controller.practice_start_beat)) if controller != null else _ink_left
-	var clip_right := minf(_score_right, _beat_x(controller._loop_beats)) if controller != null else _score_right
+	var clip_right := minf(_score_right, _beat_x(controller.playback_end_beat)) if controller != null else _score_right
 	for shared in _shared_beams:
 		if float(shared.last) < _left_beat - 0.5 or float(shared.first) >= _right_beat: continue
 		var stem_offset := (1.05 if shared.up else 0.0625) * _space
@@ -1095,7 +1095,7 @@ func _draw_ties(controller: GuitarFeelLab) -> void:
 		if float(tie.beat) > _curve_beat_bounds.y: break
 		if float(tie.end_beat) < _curve_beat_bounds.x: continue
 		if tie.start.get("written_notehead", "") == "none" or tie.end.get("written_notehead", "") == "none": continue
-		if controller != null and (float(tie.beat) < controller.practice_start_beat - 0.0001 or float(tie.end_beat) >= controller._loop_beats): continue
+		if controller != null and (float(tie.beat) < controller.practice_start_beat - 0.0001 or float(tie.end_beat) >= controller.playback_end_beat): continue
 		var side := -1.0 if tie.start.get("tie_out_placement", tie.end.get("tie_in_placement")) == "above" else 1.0
 		var start := _tie_point(tie.start, true, side)
 		var finish := _tie_point(tie.end, false, side)
@@ -1231,7 +1231,7 @@ func _optional_rhythm_head(mark: Dictionary) -> Rect2:
 
 func _layout_chord_frames(controller: GuitarFeelLab) -> void:
 	var first := controller.practice_start_beat if controller != null else 0.0
-	var end := controller._loop_beats if controller != null else INF
+	var end := controller.playback_end_beat if controller != null else INF
 	var spacing: String = highway._spacing_key if highway != null else ""
 	var key := [size, _space, _top, _hit, _timeline_right, spacing, first, end, TranslationServer.get_locale()]
 	if key == _chord_frame_layout_key: return

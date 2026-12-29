@@ -71,12 +71,23 @@ func _ready() -> void:
 	_pages.current_tab = SECTIONS.find(_section)
 	_sync_tab_theme()
 	refresh_translation()
-	for fields in find_children("*", "VBoxContainer"):
+	# The controls supply preferences at startup. Only their painted row
+	# backgrounds and separator lines can wait for the first visit.
+	for page: Control in _pages.get_children():
+		if page.is_visible_in_tree():
+			_add_field_surfaces(page)
+		else:
+			page.visibility_changed.connect(_add_field_surfaces.bind(page), CONNECT_ONE_SHOT)
+
+
+func _add_field_surfaces(page: Control) -> void:
+	for fields in page.find_children("*", "VBoxContainer"):
 		if fields.get_meta("settings_aligned_rows", false):
 			for field in fields.get_children(): field.add_child(FieldSurface.new(), false, Node.INTERNAL_MODE_BACK)
-	for label in find_children("Heading", "Label"):
+	for label in page.find_children("Heading", "Label"):
 		label.add_child(FieldSurface.new(), false, Node.INTERNAL_MODE_BACK)
-	$Pages/gameplay/Content/Metronome/Body/MetronomeSwitch.add_child(FieldSurface.new(), false, Node.INTERNAL_MODE_BACK)
+	if page.name == &"gameplay":
+		$Pages/gameplay/Content/Metronome/Body/MetronomeSwitch.add_child(FieldSurface.new(), false, Node.INTERNAL_MODE_BACK)
 
 
 func _notification(what: int) -> void:

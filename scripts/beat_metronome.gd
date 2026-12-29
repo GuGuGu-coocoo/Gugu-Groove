@@ -29,7 +29,7 @@ var enabled := false:
 		if _calibration_revision >= 0 and _active():
 			# The count-in samples and playback position survive either setting.
 			_player.stream.data = _with_clicks if enabled else _count_in_only
-		elif not enabled and is_instance_valid(controller) and controller._now() >= controller.count_in_until:
+		elif not enabled and is_instance_valid(controller) and controller.playhead_usec >= controller.count_in_until:
 			_stop_click()
 
 var volume := 0.5:
@@ -115,9 +115,9 @@ func _process(_delta: float) -> void:
 	if controller.waiting_for_input:
 		_stop_click()
 		return
-	var now := controller._now()
+	var now := controller.playhead_usec
 	# A finite chart has an analysis grace after its last beat, not another beat.
-	if not controller._looping and now >= controller.time_at_beat(controller._loop_beats):
+	if not controller.has_repeating_schedule() and now >= controller.time_at_beat(controller.playback_end_beat):
 		_stop_click()
 		beat_index = -1
 		beat_flash_usec = -1
@@ -152,8 +152,8 @@ func visual_strength() -> float:
 				and float(elapsed) >= (preview_pulse + 1) * duration - minf(RESET_GAP_USEC, duration / 5.0): return 0.0
 		return 1.0
 	if not _active() or beat_flash_usec < 0: return 0.0
-	var now := controller._now()
-	if not controller._looping and now >= controller.time_at_beat(controller._loop_beats): return 0.0
+	var now := controller.playhead_usec
+	if not controller.has_repeating_schedule() and now >= controller.time_at_beat(controller.playback_end_beat): return 0.0
 	var pulse := _chart_pulse(now)
 	if int(pulse["index"]) == int(pulse["numerator"]) - 1:
 		var end := int(pulse["end_usec"])
@@ -181,17 +181,17 @@ func _chart_pulse(now: int) -> Dictionary:
 	var index := clampi(floori(float(bar["beat"]) + 0.0000001), 0, numerator - 1)
 	var start := float(bar["bar_start"]) + index * 4.0 / denominator
 	var end := minf(start + 4.0 / denominator, float(bar["bar_end"]))
-	end = minf(end, controller._loop_beats)
-	var cycle := floori(quarter / controller._loop_beats) if controller._looping else 0
-	start += cycle * controller._loop_beats
-	end += cycle * controller._loop_beats
+	end = minf(end, controller.playback_end_beat)
+	var cycle := floori(quarter / controller.playback_end_beat) if controller.has_repeating_schedule() else 0
+	start += cycle * controller.playback_end_beat
+	end += cycle * controller.playback_end_beat
 	return {"quarter_beat": start, "index": index, "numerator": numerator, "denominator": denominator,
 		"start_usec": controller.time_at_beat(start), "end_usec": controller.time_at_beat(end)}
 
 
 func current_meter() -> Dictionary:
 	if not _preview_playing and is_instance_valid(controller) and controller.follow_active:
-		var pulse := _chart_pulse(controller._now())
+		var pulse := _chart_pulse(controller.playhead_usec)
 		return {"numerator": pulse["numerator"], "denominator": pulse["denominator"]}
 	return {"numerator": _default_meter.x, "denominator": _default_meter.y}
 
@@ -325,7 +325,7 @@ func _on_controller_changed() -> void:
 		# as consumed so that the same reference click is not replayed on resume.
 		_transport_paused = false
 		if _chart_revision == controller.chart_revision:
-			var now := controller._now()
+			var now := controller.playhead_usec
 			_last_beat = float(_chart_pulse(now)["quarter_beat"])
 
 
@@ -361,9 +361,9 @@ func _output_delay_seconds() -> float:
 
 
 func resume_calibration_clicks() -> int:
-	var frozen := controller._now()
+	var frozen := controller.playhead_usec
 	var first := maxi(-4, floori(controller.beat_at_time(frozen)) + 1)
-	var end := ceili(controller._loop_beats)
+	var end := ceili(controller.playback_end_beat)
 	if first >= end: return int(controller.clock_usec.call())
 	var until_first := (controller.time_at_beat(first) - frozen) / 1000000.0
 	return _play_calibration_track(controller.bpm, first, end, until_first)

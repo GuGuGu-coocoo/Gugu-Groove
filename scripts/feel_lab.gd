@@ -196,6 +196,20 @@ var _open_slide_in := {}
 var _closed_open_slide_in := ""
 var _technique_bonus := TechniqueBonus.new()
 var scroll_horizon_s := 6.0
+
+## Playback views use the session clock (including count-in and holds).
+## Share the prepared chart by identity for layout caches. Only Feel edits it.
+var playhead_usec: int:
+	get: return _now()
+var playback_end_beat: float:
+	get: return _loop_beats
+var playback_duration_s: float:
+	get: return _chart_seconds
+var wait_shift_usec: int:
+	get: return _wait_shift_usec
+var playback_chart: Array[Dictionary]:
+	get: return _chart
+
 var correct := 0
 var wrong := 0
 var missed := 0
@@ -3280,13 +3294,17 @@ static func _prepare_chart_notes(notes: Array, length_beats: float, instrument: 
 
 
 ## An accepted start takes ownership of the prepared note copy for this track.
-func start_song(track: Dictionary, options: Dictionary = {}, prepared_notes: Dictionary = {}) -> bool:
+func start_song(track: Dictionary, options: Dictionary = {}, prepared_notes: Dictionary = {}, backing_ready := true) -> bool:
 	if not bool(track.get("playable", false)): return false
 	var notes: Array[Dictionary] = []
 	if prepared_notes.is_empty(): notes.assign(track.get("notes", []))
 	var tempos: Array[Dictionary] = []
 	tempos.assign(track.get("tempo_map", []))
-	if not start_chart(notes, float(track.get("bpm", 120)), float(track.get("length_beats", 0)), false, true, tempos, int(track.get("beats_per_bar", 4)), float(track.get("start_beat", 0)), track, Callable(), options, prepared_notes): return false
+	# Gate input before start_chart publishes the first count-in state.
+	awaiting_start_backing = not backing_ready
+	if not start_chart(notes, float(track.get("bpm", 120)), float(track.get("length_beats", 0)), false, true, tempos, int(track.get("beats_per_bar", 4)), float(track.get("start_beat", 0)), track, Callable(), options, prepared_notes):
+		awaiting_start_backing = false
+		return false
 	practice_mode = "song"
 	changed.emit()
 	return true
@@ -3362,7 +3380,7 @@ func start_chart(notes: Array[Dictionary], tempo: float, loop_beats: float, loop
 	practice_start_beat = start_beat
 	_loop_beats = loop_beats
 	_tempo_map = prepared_tempos
-	_chart_seconds = _local_beat_seconds(_loop_beats)
+	_chart_seconds = local_beat_seconds(_loop_beats)
 	beats_per_bar = meter
 	_looping = looping
 	_scheduled_all = false
@@ -3415,11 +3433,11 @@ func _begin_round(first_beat_usec: int, count_in: bool, reuse_techniques := fals
 	_round_start_wall = count_in_until + _wait_shift_usec
 	_round_start_bpm = bpm
 	_round_tempo_changed = false
-	chart_start_usec = count_in_until - roundi(_local_beat_seconds(practice_start_beat) * 1000000)
+	chart_start_usec = count_in_until - roundi(local_beat_seconds(practice_start_beat) * 1000000)
 	_chart_index = 0
 	_cycle = 0
 	_scheduled_all = _chart.is_empty()
-	_round_normal_seconds = _local_beat_seconds(_loop_beats) - _local_beat_seconds(practice_start_beat)
+	_round_normal_seconds = local_beat_seconds(_loop_beats) - local_beat_seconds(practice_start_beat)
 	correct = 0; wrong = 0; missed = 0; early = 0; late = 0
 	_score_correct = 0; _score_wrong = 0; _score_missed = 0; _score_skipped = 0
 	_combo_events.clear()
@@ -3471,7 +3489,7 @@ func _prepare_budget(note: Dictionary, index: int) -> void:
 	note["score_index"] = index
 	note["score_weight"] = _attack_weight(index)
 	note["attack_scored"] = not _is_tie_extension(note) and not bool(note.get("carry_in", false))
-	note["required_seconds"] = (_local_beat_seconds(float(note["beat"]) + float(note["duration_beats"])) - _local_beat_seconds(float(note["beat"]))) if bool(note.get("pitch_required", true)) else 0.0
+	note["required_seconds"] = (local_beat_seconds(float(note["beat"]) + float(note["duration_beats"])) - local_beat_seconds(float(note["beat"]))) if bool(note.get("pitch_required", true)) else 0.0
 	_reset_note_for_round(note)
 
 
@@ -3482,6 +3500,18 @@ func _reset_note_for_round(note: Dictionary) -> void:
 	note["attack_locked"] = false
 	note["accepted"] = false
 	note["sustain_closed"] = false
+
+
+## Keep all four clicks. A load that crosses the downbeat holds just before
+## the first target, even when readiness is observed in that same frame.
+func hold_for_start_backing() -> bool:
+	if not awaiting_start_backing or paused or _now() < count_in_until: return false
+	return pause_follow(count_in_until - 1)
+
+
+func end_backing_wait(resume_held: bool) -> bool:
+	awaiting_start_backing = false
+	return resume_held and paused and resume_follow()
 
 
 func pause_follow(at_usec := -1) -> bool:
@@ -3511,7 +3541,7 @@ func set_paused_bpm(tempo: float) -> bool:
 	var frozen := _now()
 	var position := beat_at_time(frozen)
 	var preparing := frozen < count_in_until
-	var old_tail_seconds := _local_beat_seconds(_loop_beats) - _local_beat_seconds(maxf(position, practice_start_beat))
+	var old_tail_seconds := local_beat_seconds(_loop_beats) - local_beat_seconds(maxf(position, practice_start_beat))
 	var preparation_beats_left := maxf(0, float(count_in_until - frozen) * count_in_tempo() / 60000000.0)
 	var old_remaining: Array[float] = []
 	for note in _chart:
@@ -3523,18 +3553,18 @@ func set_paused_bpm(tempo: float) -> bool:
 	var ratio := tempo / bpm
 	for entry in _tempo_map: entry["bpm"] = float(entry["bpm"]) * ratio
 	bpm = tempo
-	_chart_seconds = _local_beat_seconds(_loop_beats)
-	_round_normal_seconds += _chart_seconds - _local_beat_seconds(maxf(position, practice_start_beat)) - old_tail_seconds
-	var relative_seconds := position * 60.0 / bpm if position < 0 else _local_beat_seconds(position)
+	_chart_seconds = local_beat_seconds(_loop_beats)
+	_round_normal_seconds += _chart_seconds - local_beat_seconds(maxf(position, practice_start_beat)) - old_tail_seconds
+	var relative_seconds := position * 60.0 / bpm if position < 0 else local_beat_seconds(position)
 	if _looping and position >= 0:
 		var cycle := int(floor(position / _loop_beats))
-		relative_seconds = cycle * _chart_seconds + _local_beat_seconds(position - cycle * _loop_beats)
+		relative_seconds = cycle * _chart_seconds + local_beat_seconds(position - cycle * _loop_beats)
 	chart_start_usec = frozen - roundi(relative_seconds * 1000000)
 	if preparing:
 		count_in_until = frozen + roundi(preparation_beats_left * 60000000.0 / count_in_tempo())
 		_round_start_wall = count_in_until + _wait_shift_usec
 		_round_start_bpm = bpm
-		chart_start_usec = count_in_until - roundi(_local_beat_seconds(practice_start_beat) * 1000000)
+		chart_start_usec = count_in_until - roundi(local_beat_seconds(practice_start_beat) * 1000000)
 	else:
 		if not is_equal_approx(ratio, 1.0): _round_tempo_changed = true
 		count_in_until = time_at_beat(practice_start_beat)
@@ -3611,7 +3641,7 @@ func silence() -> void:
 	stop_follow()
 
 
-func _local_beat_seconds(beat: float) -> float:
+func local_beat_seconds(beat: float) -> float:
 	return seconds_at_chart_beat(_tempo_map, beat)
 
 
@@ -3630,7 +3660,7 @@ func time_at_beat(beat: float) -> int:
 	if beat < 0: return chart_start_usec + int(round(beat * 60000000.0 / bpm))
 	var cycle := int(floor(beat / _loop_beats)) if _looping else 0
 	var local := beat - cycle * _loop_beats
-	return chart_start_usec + int(round((cycle * _chart_seconds + _local_beat_seconds(local)) * 1000000))
+	return chart_start_usec + int(round((cycle * _chart_seconds + local_beat_seconds(local)) * 1000000))
 
 
 func beat_at_time(usec: int) -> float:
@@ -3720,7 +3750,7 @@ func _attack_weight(index: int) -> float:
 	if attack_index < 0 or _attack_spacing_beats.size() < 2: return 1.0
 	var before := maxi(attack_index - 1, 0)
 	var after := before + 1
-	var interval := _local_beat_seconds(_attack_spacing_beats[after]) - _local_beat_seconds(_attack_spacing_beats[before])
+	var interval := local_beat_seconds(_attack_spacing_beats[after]) - local_beat_seconds(_attack_spacing_beats[before])
 	return Score.speed_weight(interval)
 
 
@@ -3737,11 +3767,11 @@ func _refresh_score_budget() -> void:
 		if note.continuous_tie and not prior.continuous_tie and not prior.has("_upward_bend_base"):
 			prior["tie_head"] = true
 		prior = note
-	_round_budget = ScoreBudget.measure(_chart, _score_chord_members, _technique_bonus, _local_beat_seconds)
+	_round_budget = ScoreBudget.measure(_chart, _score_chord_members, _technique_bonus, local_beat_seconds)
 
 
 func target_sustain_seconds(note: Dictionary) -> float:
-	return ScoreBudget.target_seconds(note, _chart, _score_chord_members, _local_beat_seconds)
+	return ScoreBudget.target_seconds(note, _chart, _score_chord_members, local_beat_seconds)
 
 
 func scoring_snapshot() -> Dictionary:
@@ -3817,6 +3847,26 @@ func has_repeating_schedule() -> bool:
 	return _looping
 
 
+func set_visible_horizon(seconds: float) -> void:
+	scroll_horizon_s = seconds
+	_schedule(_now())
+
+
+## The visible history ends at the first live note, or at the scheduling
+## cursor during a rest longer than the lookahead. Do not synthesize a note.
+func first_live_score_index() -> int:
+	return _chart_index if target_notes.is_empty() else int(target_notes[0].score_index)
+
+
+func first_live_cycle() -> int:
+	if target_notes.is_empty(): return _cycle
+	return floori(float(target_notes[0].beat) / _loop_beats) if _looping else 0
+
+
+func first_live_target_id() -> int:
+	return _next_id if target_notes.is_empty() else int(target_notes[0].id)
+
+
 ## The caller retains the last anchor per take. Reading an unchanged transport
 ## never walks the chart or copies the waiting group.
 func recording_transport_anchor_after(previous: Dictionary) -> Dictionary:
@@ -3870,7 +3920,7 @@ func performance_result(reached_only := false) -> Dictionary:
 		wall_end = int(clock_usec.call()) if waiting_for_input else mini(now, time_at_beat(_loop_beats)) + _wait_shift_usec
 	var budget := _round_budget
 	if reached_only or wait_mode or loop_enabled:
-		budget = ScoreBudget.measure(_chart, _score_chord_members, _technique_bonus, _local_beat_seconds,
+		budget = ScoreBudget.measure(_chart, _score_chord_members, _technique_bonus, local_beat_seconds,
 			stop, now >= count_in_until)
 	var result := {"score": score, "score_max": budget.score_max, "best_combo": best_combo,
 		"score_version": Score.SCORE_VERSION, "score_exact": _score_exact, "score_good_reference": budget.good_reference,
@@ -3892,7 +3942,7 @@ func performance_result(reached_only := false) -> Dictionary:
 	if wait_mode:
 		var elapsed_wait := _wait_total_usec
 		if waiting_for_input: elapsed_wait += maxi(0, int(clock_usec.call()) - _wait_started_wall)
-		var normal := maxf(0, _round_normal_seconds - (_local_beat_seconds(_loop_beats) - _local_beat_seconds(stop)))
+		var normal := maxf(0, _round_normal_seconds - (local_beat_seconds(_loop_beats) - local_beat_seconds(stop)))
 		var waited := float(elapsed_wait) / 1000000.0
 		result.merge({"wait_seconds": waited, "normal_seconds": normal, "attack_groups": budget.attack_targets,
 			"accuracy_percent": Score.completion_percent(_score_correct, _score_correct + _score_missed + _score_wrong)})
@@ -4490,6 +4540,12 @@ func chord_feedback_group(member: Dictionary) -> Array[Dictionary]:
 		if at == indices.size(): return group
 	group.clear()
 	return group
+
+
+func waiting_arpeggio() -> Array[Dictionary]:
+	var waiting := waiting_targets()
+	if waiting.is_empty() or _notated_arpeggio_key(waiting[0]).is_empty(): return []
+	return _feedback_group_in(waiting[0], target_notes)
 
 
 func _feedback_group_in(member: Dictionary, notes: Array[Dictionary]) -> Array[Dictionary]:
@@ -6343,7 +6399,7 @@ func set_practice_options(options: Dictionary) -> bool:
 		_next_id = maxi(_next_id, _song_notes.size())
 		practice_start_beat = first
 		_loop_beats = minf(end, _song_end)
-		_chart_seconds = _local_beat_seconds(_loop_beats)
+		_chart_seconds = local_beat_seconds(_loop_beats)
 		_chart = Section.notes(_song_notes, first, _loop_beats)
 		chart_revision += 1
 		_begin_round(_paused_at_usec, true)
@@ -6358,8 +6414,8 @@ func _extend_to_song_end() -> void:
 	var previous_end := _loop_beats
 	var previous_chart := _chart
 	_loop_beats = _song_end
-	_chart_seconds = _local_beat_seconds(_song_end)
-	_round_normal_seconds += _chart_seconds - _local_beat_seconds(previous_end)
+	_chart_seconds = local_beat_seconds(_song_end)
+	_round_normal_seconds += _chart_seconds - local_beat_seconds(previous_end)
 	_chart = Section.notes(_song_notes, practice_start_beat, _song_end)
 	_prepare_attack_spacing()
 	_slide_tracker.configure(_chart)
@@ -6370,7 +6426,7 @@ func _extend_to_song_end() -> void:
 		_prepare_budget(note, i)
 		if i >= previous_chart.size(): continue
 		var old := previous_chart[i]
-		var seconds_added := _local_beat_seconds(float(note["beat"]) + float(note["duration_beats"])) - _local_beat_seconds(float(old["beat"]) + float(old["duration_beats"]))
+		var seconds_added := local_beat_seconds(float(note["beat"]) + float(note["duration_beats"])) - local_beat_seconds(float(old["beat"]) + float(old["duration_beats"]))
 		note["required_seconds"] = float(old["required_seconds"]) + (seconds_added if bool(note.get("pitch_required", true)) else 0.0)
 		note["attack_locked"] = old["attack_locked"]
 		note["accepted"] = old["accepted"]
@@ -6451,7 +6507,7 @@ func _credit_played_prefix() -> void:
 					target.erase("chord_attempt_grades")
 					_post_chord_grade(target, "PERFECT")
 					target["chord_feedback_resolved"] = true
-			_held_seconds += ScoreBudget.chord_seconds(_chart, indices, _local_beat_seconds, position)
+			_held_seconds += ScoreBudget.chord_seconds(_chart, indices, local_beat_seconds, position)
 		if note.get("voicing_omitted", false): continue
 		if played and not bool(note.get("carry_in", false)):
 			correct += 1
@@ -6463,7 +6519,7 @@ func _credit_played_prefix() -> void:
 				target["status"] = "hit"
 				target["judgment"] = "PERFECT"
 		if bool(note.get("pitch_required", true)):
-			var elapsed := ScoreBudget.elapsed_seconds(note, position, _local_beat_seconds)
+			var elapsed := ScoreBudget.elapsed_seconds(note, position, local_beat_seconds)
 			if not note.has("score_chord"): _held_seconds += elapsed
 			if not target.is_empty():
 				target["held_seconds"] = elapsed
@@ -6817,6 +6873,20 @@ func _handle_wait_public(pitch: Dictionary) -> void:
 	_handle_wait_pitch(acoustic)
 	if correct > before:
 		_public_dyad_route.claim_single(edge)
+
+
+func _superseded_wait_attack(pitch: Dictionary, group: Array[Dictionary], attacks: Array[int], session: String) -> bool:
+	# A public confirmation can move the score while the native detector
+	# is still reporting an older pick. Its ID is in a different namespace.
+	# Keep the same 50 ms cross-detector tolerance for ambiguous estimates.
+	if _ordered_attack_guard and not group.is_empty() and not _wait_awarded_attacks.is_empty() and pitch.get("recognition_path", "native") == "native":
+		var prior := _wait_awarded_attacks[-1]
+		var origin := float(pitch.get("onset_host_seconds", 0.0))
+		if prior.session == session and int(prior.epoch) == int(pitch.get("discontinuities", 0)) \
+				and prior.due_usec >= 0 and prior.due_usec < group[0].due_usec and origin > 0 and origin + .050 < prior.origin \
+				and not _plain_public_notes(group).is_empty():
+			return true
+	return not _other_detector_attack(pitch, attacks).is_empty()
 
 
 func _other_detector_attack(pitch: Dictionary, midis: Array[int], same_due := -1) -> Dictionary:
@@ -7585,18 +7655,7 @@ func _handle_wait_pitch(pitch: Dictionary) -> void:
 	if fresh and onset == _presence_pick and not _presence_frames.is_empty() and _presence_frames[-1].session == session \
 			and not group.is_empty() and group.all(_is_tie_extension):
 		fresh = false
-	# A public confirmation can move the score while the native detector
-	# is still reporting an older pick. Its ID is in a different namespace.
-	# Keep the same 50 ms cross-detector tolerance for ambiguous estimates.
-	if _ordered_attack_guard and fresh and not group.is_empty() and not _wait_awarded_attacks.is_empty() and pitch.get("recognition_path", "native") == "native":
-		var prior := _wait_awarded_attacks[-1]
-		var origin := float(pitch.get("onset_host_seconds", 0.0))
-		if prior.session == session and int(prior.epoch) == int(pitch.get("discontinuities", 0)) \
-				and prior.due_usec >= 0 and prior.due_usec < group[0].due_usec and origin > 0 and origin + .050 < prior.origin \
-				and not _plain_public_notes(group).is_empty():
-			_complete_wait_onset(session, onset)
-			return
-	if fresh and not _other_detector_attack(pitch, attacks).is_empty():
+	if fresh and _superseded_wait_attack(pitch, group, attacks, session):
 		_complete_wait_onset(session, onset)
 		return
 	var expected: Array[int] = []
