@@ -78,13 +78,32 @@ Gugu Groove 是一款支持真实吉他输入的练琴游戏。通过音频接�
 | :---: | :---: |
 | [![调音器显示一弦 E4 的音准示例](.github/screenshots/zh-CN/tuner-jazz.jpg)](.github/screenshots/zh-CN/tuner-jazz.jpg) | [![延迟校准的速度、练习方式和谱面预览](.github/screenshots/zh-CN/calibration.jpg)](.github/screenshots/zh-CN/calibration.jpg) |
 
-### 练习记录与界面设置
+### 演奏结算
 
-从首页左上角进入「玩家生涯」，可按玩家查看曲目、演奏次数、最高评分和练习记录。游戏提供爵士酒吧和排练棚两组视频背景，每组可选择不同的界面风格。
+演奏结束后，可以在结算页调整速度、练习方式和循环范围，选择「再来一次」重新演奏。
 
-| 玩家生涯 | 主题与界面风格 |
+- **普通演奏**　显示演奏评分、得分、最高连击、命中率和延音完成率。Perfect 判定有额外得分，因此演奏评分可以超过 100%。
+- **逐音符练习**　显示流畅度、额外等待时间、错音和跳过次数，便于对比同一首曲子前后两次练习的停顿情况。
+
+| 普通演奏结算 | 逐音符练习结算 |
 | :---: | :---: |
-| [![新建示例玩家的生涯统计和练习记录入口](.github/screenshots/zh-CN/career.jpg)](.github/screenshots/zh-CN/career.jpg) | [![设置中的语言、显示模式、主题和界面风格](.github/screenshots/zh-CN/themes.jpg)](.github/screenshots/zh-CN/themes.jpg) |
+| [![空弦练习的普通演奏结算，显示演奏评分、得分和连击](.github/screenshots/zh-CN/results.jpg)](.github/screenshots/zh-CN/results.jpg) | [![同一首空弦练习的逐音符结算，显示流畅度、等待时间和错音](.github/screenshots/zh-CN/wait-results.jpg)](.github/screenshots/zh-CN/wait-results.jpg) |
+
+### 玩家存档与练习记录
+
+首次使用时，点击首页左上角的 **+** 创建玩家。每位玩家的头像、成绩和演奏记录保存在各自的本地存档中。之后点击头像进入「玩家生涯」，可切换玩家，查看演奏过的曲目、演奏次数、最长连击和最高评分。
+
+在「我的歌曲」里选择一首曲子，可按时间回看每次练习的模式、速度、音轨和成绩。下图是同一位示例玩家用模拟输入完成两次空弦练习后的记录。
+
+| 玩家生涯 | 单曲成绩记录 |
+| :---: | :---: |
+| [![示例玩家的生涯统计和曲目列表](.github/screenshots/zh-CN/career.jpg)](.github/screenshots/zh-CN/career.jpg) | [![空弦练习的普通演奏和等待模式记录](.github/screenshots/zh-CN/history.jpg)](.github/screenshots/zh-CN/history.jpg) |
+
+在「管理玩家」菜单中可更换头像、导出存档，或在另一台电脑上导入已有的 `.ggsave` 文件。界面语言、主题和显示模式可在「设置 → 通用」中调整。
+
+| 管理玩家与存档 | 主题与界面风格 |
+| :---: | :---: |
+| [![管理玩家菜单中的新增玩家、更换头像、导入存档和导出存档](.github/screenshots/zh-CN/save-menu.jpg)](.github/screenshots/zh-CN/save-menu.jpg) | [![设置中的语言、显示模式、主题和界面风格](.github/screenshots/zh-CN/themes.jpg)](.github/screenshots/zh-CN/themes.jpg) |
 
 ## 项目介绍
 
