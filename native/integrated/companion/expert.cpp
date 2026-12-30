@@ -1,7 +1,7 @@
 #include <cstring>
 #include "packed.hpp"
 #include "../live.h"
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // State belongs to one reader, not the audio callback.
 #include <algorithm>
 #include <array>

@@ -8,7 +8,7 @@
 
 ### 吉他识别引擎
 
-macOS 和 Windows 使用同一套自研识别引擎及模型。[复音识别模块](native/integrated/companion/expert.cpp)中的 `expert.cpp`、`fft.hpp`、`convert.hpp`、`current.hpp` 和 `fused.hpp` 标有 [AGPL-3.0-only](native/integrated/companion/LICENSE)。分发包含这些实现的音频程序时，请按该许可提供对应源码。模型训练使用了 GuitarSet，数据来源见下方。项目不包含训练录音。
+macOS 和 Windows 使用同一套自研识别引擎及模型。[复音识别模块](native/integrated/companion/expert.cpp)中的 `expert.cpp`、`fft.hpp`、`convert.hpp`、`current.hpp` 和 `fused.hpp` 采用 [MIT 许可证](native/integrated/companion/LICENSE)。模型训练使用了 GuitarSet，数据来源见下方。项目不包含训练录音。
 
 ### 原创素材和运行数据
 
@@ -48,7 +48,7 @@ Unless otherwise marked, original software and accompanying documentation that t
 
 ### Guitar recognition engines
 
-macOS and Windows share the same in-house recognition engine and model. The [polyphonic module](native/integrated/companion/expert.cpp) contains five files marked [AGPL-3.0-only](native/integrated/companion/LICENSE): `expert.cpp`, `fft.hpp`, `convert.hpp`, `current.hpp` and `fused.hpp`. When distributing the audio executable containing these implementations, provide corresponding source under that license. Training used GuitarSet, credited below. Training recordings are not included.
+macOS and Windows share the same in-house recognition engine and model. The [MIT License](native/integrated/companion/LICENSE) covers `expert.cpp`, `fft.hpp`, `convert.hpp`, `current.hpp` and `fused.hpp` in the [polyphonic recognition module](native/integrated/companion/expert.cpp). Training used GuitarSet, credited below. Training recordings are not included.
 
 ### Original assets and runtime data
 
