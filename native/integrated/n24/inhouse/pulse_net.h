@@ -191,4 +191,4 @@ struct Listener {
         return out;
     }
 };
-} // namespace stroke::pulse
+}

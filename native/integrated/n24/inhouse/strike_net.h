@@ -95,4 +95,4 @@ struct Network: Encoder {
         num.apply(b,result.count);
     }
 };
-} // namespace stroke
+}

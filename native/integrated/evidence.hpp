@@ -1,4 +1,3 @@
-// History, impact classification and pre-award contradiction.
 #pragma once
 #include "strings.hpp"
 #include <complex>
@@ -68,7 +67,6 @@ struct Spectrum {
     void prepare_third(){
         for(int i=0;i<1024;++i) third[i]=std::polar(1.f,float(-2*pi*i/3072));
     }
-    // 3072 = 3 x 1024. The three sub-transforms are interleaved by sample.
     void transform(const float *signal,int n,int filled){
         int stride=n==3072?3:1,bins=n/stride,shift=bins==4096?0:bins==2048?1:2;
         for(int k=0;k<stride;++k){

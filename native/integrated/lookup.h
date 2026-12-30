@@ -1,5 +1,3 @@
-/* Signed linear interpolation. Tables follow the immutable network in memory.
- * Out-of-domain values always go through the original library functions. */
 enum { GG48_A = 256*256+1, GG48_T = 12*512+1 };
 static inline float gg48_lookup(const float *tab,float x,float s) {
     const float u=fabsf(x)*s;

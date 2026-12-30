@@ -1,5 +1,4 @@
 extends RefCounted
-## Join a measured waveform attack to a newly growing, independently identified voice.
 
 const FastAttack = preload("res://scripts/fast_attack_route.gd")
 const SlidePitch = preload("res://scripts/slide_pitch_tracker.gd")
@@ -89,8 +88,6 @@ func observe(pitch: Dictionary, target: int) -> Dictionary:
 	var present := PackedInt32Array(model.get("present_midis", [])) if current_model else PackedInt32Array()
 	if absf(origin - native_origin) <= .030 and sample - native_origin <= .116:
 		if FastAttack.has_established_rival(pitch, [target]) or _has_growing_rival(pitch, target, origin, sample, level, present):
-			# The raw candidate list may later drop a real extra from this
-			# strum. That does not renew the waveform attack's eligibility.
 			if not _point.is_empty(): _blocked_origin = origin
 			_blocked_native_origin = native_origin
 			_point = {}
@@ -102,8 +99,6 @@ func observe(pitch: Dictionary, target: int) -> Dictionary:
 	if _crosses_target(target, sample):
 		reject(origin)
 		return {}
-	# Use the trough around the measured waveform attack, including a fresh
-	# voice first emerging from below the sparse spectrum's observation level.
 	var preceding := 0
 	var trough := INF
 	var near_level := NAN
@@ -131,9 +126,6 @@ func observe(pitch: Dictionary, target: int) -> Dictionary:
 	result["sample_host_seconds"] = sample
 	result["decision_host_seconds"] = maxf(float(_point.get("decision_host_seconds", point_sample)),
 		float(pitch.get("decision_host_seconds", sample)))
-	# The waveform origin and the native origin can differ when a soft
-	# string takes time to emerge. Preserve both timestamps and record the
-	# native identity only when this same packet actually measured the pitch.
 	if absf(origin - native_origin) <= .050 and int(pitch.get("onset_id", 0)) > 0 \
 			and pitch.get("recognition_measured", false) and PackedInt32Array(pitch.get("onset_notes", [])).has(target) \
 			and pitch.get("onset_method", "") in ["energy_rise", "band_novelty"]:
@@ -158,8 +150,6 @@ func _record_lead(pitch: Dictionary, sample: float) -> void:
 
 func _crosses_target(target: int, sample: float) -> bool:
 	if _lead_frames.size() < 4 or sample - float(_lead_frames[-1][0]) > .016: return false
-	# A long-lived fundamental passing through the pitch is physically
-	# different from a new attack settling at that pitch.
 	var start := _lead_frames.size() - 1
 	var last := _lead_frames[-1]
 	var direction := signf(float(last[1]) - float(_lead_frames[-2][1]))

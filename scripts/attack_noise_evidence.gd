@@ -1,7 +1,5 @@
 class_name GuitarAttackNoiseEvidence
 extends RefCounted
-## No inferred/missing target can be supplied here.
-## Peak levels and supported hops belong to this attack, never the live tail.
 const MIN_LEVEL_GAP_DB := 18.0
 const MAX_NOISE_SUPPORT_MS := 40.0
 const EARLY_FIT_MIN_COVERAGE := 0.97
@@ -15,8 +13,6 @@ const LEGATO_PICK_MAX_AGE_SECONDS := 0.047
 const LEGATO_PICK_MIN_GAP_DB := 14.0
 
 
-# Approximate energy by peak power times supported duration. The relative
-# budget is shared by all competing peaks, never reset for each extra.
 static func transient_residue(pitch: Dictionary, targets: Array[int], extras: Array[int]) -> bool:
 	if targets.is_empty() or extras.is_empty() or not pitch.get("recognition_measured", false): return false
 	if not pitch.get("recognition_final", false) or not pitch.get("onset_evidence_complete", false): return false
@@ -67,7 +63,6 @@ static func tolerates(pitch: Dictionary, targets: Array[int], extras: Array[int]
 	var attack_time := float(pitch.get("onset_host_seconds", 0.0))
 	var observed_until := float(pitch.get("onset_evidence_observed_until_host_seconds", 0.0))
 	if onset <= 0 or not is_finite(attack_time) or attack_time <= 0.0 or not is_finite(observed_until) or observed_until <= attack_time: return false
-	# JSON numbers arrive as floats; Array.has() distinguishes float from int.
 	var attacks: Array[int] = []
 	for value: Variant in pitch.get("onset_notes", []): attacks.append(int(value))
 	var evidence: Dictionary = {}
@@ -82,8 +77,6 @@ static func tolerates(pitch: Dictionary, targets: Array[int], extras: Array[int]
 		var item: Dictionary = evidence[midi]
 		if not _valid(item, attack_time, observed_until): return false
 		weakest_target = minf(weakest_target, float(item["peak_level_db"]))
-	# Target evidence must come from confirmed voices. Independent candidates
-	# may challenge extras only, never repair missing target evidence.
 	for item: Variant in pitch.get("onset_candidates", []):
 		if item is Dictionary and int(item.get("onset_id", 0)) == onset and not evidence.has(int(item.get("midi", -1))):
 			evidence[int(item.get("midi", -1))] = item
@@ -111,21 +104,15 @@ static func expired_legato_extras(pitch: Dictionary, origin: int, target: int, e
 	for item: Dictionary in pitch.get("onset_candidates", []):
 		var midi := int(item.get("midi", -1))
 		if not extras.has(midi) or int(item.get("onset_id", 0)) != onset or not _valid(item, attack_time, observed_until): continue
-		# A narrow spectral peak can straddle a fret during the change. A
-		# brief, unconfirmed adjacent peak at the loud origin can do so too.
 		var midpoint := absi(midi - origin) == 1 and absi(midi - target) == 1
 		var beside_origin := absi(midi - origin) == 1 and absi(midi - target) > 1 and not measured.has(midi)
 		if not item.get("actual_partial_support", false) and (midpoint or beside_origin):
 			var active_voice: bool = pitch.get("notes", []).any(func(voice: Dictionary) -> bool:
 				return int(voice.get("midi", -1)) == midi and bool(voice.get("stable", false)))
-			# Independent periodic evidence checks the settled pitch. The
-			# older, longer spectral window overlaps the transition itself.
 			var minimum_gap := LEGATO_PICK_MIN_GAP_DB if midpoint else MIN_LEVEL_GAP_DB
 			if not active_voice and _brief_expired_peak(item, pitch, settled_at, origin_db, minimum_gap, 0.25):
 				expired.append(midi)
 			continue
-		# A detected extra attack still vetoes. Only weak low transients
-		# from the initial pick may expire before the played destination.
 		if midi < mini(origin, target) - 1 and bool(item.get("actual_partial_support", false)) \
 				and float(item.support_ms) <= LEGATO_PICK_SUPPORT_MS \
 				and float(item.last_observed_host_seconds) - attack_time <= LEGATO_PICK_MAX_AGE_SECONDS \
@@ -156,16 +143,11 @@ static func extra_candidates(pitch: Dictionary, targets: Array[int], mixed_with_
 			if not mixed_with_dead: return result
 			all_measured = false
 	if not is_finite(weakest_target): return result
-	# In a mixed pitched/dead chord the mute itself can ring. Only a measured
-	# independent growing fundamental may challenge it. Keep even a weak
-	# confirmed voice eligible for the normal final duration/level check.
 	if mixed_with_dead:
 		for item: Dictionary in pitch.get("onset_evidence", []):
 			var midi := int(item.get("midi", -1))
 			if targets.has(midi) or int(item.get("onset_id", 0)) != onset or not item.get("fundamental_growth", false): continue
 			if not _valid(item, attack_time, observed_until): continue
-			# On a rolled attack, a voice already too loud against the current
-			# target is also too loud against the group's weakest target.
 			if (all_measured or _exceeds_noise_budget(item, weakest_target, pitch)) and not result.has(midi): result.append(midi)
 	var target_fit := _target_only_fit(pitch, targets, attack_time, observed_until) if all_measured and not mixed_with_dead else {}
 	for item: Dictionary in pitch.get("onset_candidates", []):
@@ -198,9 +180,6 @@ static func _expired_single_pick_peak(item: Dictionary, target: int, pitch: Dict
 	return _unconfirmed_weak_peak(item, pitch, end, target_db, 12.0, 0.0)
 
 
-# Upper partials from different strings can generate a competing pitch
-# candidate during the attack. Check the later exact fit only after that
-# unconfirmed candidate has vanished.
 static func _expired_upper_partial(item: Dictionary, targets: Array[int], pitch: Dictionary, fit: Dictionary,
 		weakest_target: float, strongest_target: float, minimum_gap: float) -> bool:
 	if targets.size() < 3 or fit.get("prior_midis", []).size() != targets.size(): return false
@@ -214,7 +193,6 @@ static func _expired_upper_partial(item: Dictionary, targets: Array[int], pitch:
 	if not _unconfirmed_weak_peak(item, pitch, end, weakest_target, UPPER_PARTIAL_MIN_WEAKEST_GAP_DB): return false
 	var neighbors := 0
 	for target in targets:
-		# Closest semitone offsets for the third through sixth harmonics.
 		for partial in [19, 24, 28, 31]:
 			if absi(midi - target - partial) > 1: continue
 			neighbors += 1
@@ -223,9 +201,6 @@ static func _expired_upper_partial(item: Dictionary, targets: Array[int], pitch:
 	return false
 
 
-# A pick can briefly excite several low-frequency peaks under a clean treble
-# attack. Retain ambiguous peaks unless the same attack also has a long-window
-# spectral fit. Earlier release also checks which voices actually stabilized.
 static func _target_only_fit(pitch: Dictionary, targets: Array[int], attack_time: float, observed_until: float) -> Dictionary:
 	if bool(pitch.get("attack_revision_only", false)): return {}
 	var model: Dictionary = pitch.get("causal_model", {})
@@ -243,9 +218,6 @@ static func _target_only_fit(pitch: Dictionary, targets: Array[int], attack_time
 	if end - window < attack_time or end > observed_until + 0.000001: return {}
 	if fitted.size() == targets.size() and bool(pitch.get("onset_evidence_complete", false)) and bool(pitch.get("recognition_final", false)):
 		return fit
-	# Earlier release requires a resolved voice for every target and at most
-	# 3% residual spectral energy. The model prior can still propose pitches
-	# which never developed a measured attack or a stable voice.
 	var coverage := float(fit.get("coverage", -1.0))
 	if not is_finite(coverage) or coverage < EARLY_FIT_MIN_COVERAGE: return {}
 	var voices: Array = pitch.get("notes", [])
@@ -264,13 +236,9 @@ static func _target_only_fit(pitch: Dictionary, targets: Array[int], attack_time
 
 static func _expired_pick_peak(item: Dictionary, midi: int, targets: Array[int], pitch: Dictionary, fit: Dictionary, weakest_target: float) -> bool:
 	if not bool(item.get("actual_partial_support", false)) or midi >= int(targets.min()) - 1: return false
-	# An unconfirmed peak carrying half the power of the weakest target
-	# remains material, even when several bass pitches appear together.
 	var end := float(fit["source_host_seconds"])
 	var last := float(item["last_observed_host_seconds"])
 	if not _brief_expired_peak(item, pitch, end, weakest_target, 3.0103): return false
-	# Two peaks suffice only under a completed exact chord fit. Both must
-	# have lost their independent support before the later analysis window.
 	var coverage := float(fit.get("coverage", -1.0))
 	var fitted: Array = fit.get("prior_midis", [])
 	var exact_final_fit: bool = targets.size() >= 3 and fitted.size() == targets.size() \
@@ -279,9 +247,6 @@ static func _expired_pick_peak(item: Dictionary, midi: int, targets: Array[int],
 		and fit.get("coverage_method") == "actual_partial_nnls_v1" \
 		and is_finite(coverage) and coverage >= PICK_PAIR_MIN_FIT_COVERAGE
 	var can_use_pair: bool = exact_final_fit and _unconfirmed_weak_peak(item, pitch, end, weakest_target)
-	# Broadband pick noise produces similarly loud, simultaneous peaks at
-	# several unrelated pitches. A solitary short, strong bass note still
-	# vetoes the attack even when it decays before the model's later window.
 	var peers := 0
 	for peer: Dictionary in pitch.get("onset_candidates", []):
 		var other := int(peer.get("midi", -1))
@@ -326,8 +291,6 @@ static func _exceeds_noise_budget(item: Dictionary, weakest_target: float, pitch
 
 
 static func _support_budget_ms(pitch: Dictionary) -> float:
-	# Support counts whole analysis hops. Compare with the nearest realizable
-	# 40ms budget; keep legacy packets without a valid hop on the strict limit.
 	var hop := float(pitch.get("hop_ms", 0.0))
 	if not is_finite(hop) or hop <= 0.0 or hop > MAX_NOISE_SUPPORT_MS: return MAX_NOISE_SUPPORT_MS
 	return float(roundi(MAX_NOISE_SUPPORT_MS / hop)) * hop

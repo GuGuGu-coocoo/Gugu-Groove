@@ -1,6 +1,4 @@
 extends RefCounted
-## Compatibility with capture helpers that send voice measurements but no
-## display fields. Never FFT the subsampled scope waveform or invent harmonics.
 const INTERVALS = preload("res://scripts/chord_voicing_match.gd").INTERVALS
 const MusicDisplay = preload("res://scripts/music_display.gd")
 const BANDS := 128
@@ -15,7 +13,6 @@ static func _index_chords() -> void:
 			var mask := 0
 			for interval: int in INTERVALS[quality]:
 				mask |= 1 << ((root + interval) % 12)
-			# A second interpretation (e.g. C6 / Am7) makes the set ambiguous.
 			_chords[mask] = "" if _chords.has(mask) else MusicDisplay.SHARP_NAMES[root] + quality
 
 

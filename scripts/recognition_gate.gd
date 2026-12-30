@@ -1,5 +1,4 @@
 extends RefCounted
-## Recognition owns native gate commands. The monitor pedal has a separate learner.
 signal changed
 signal configuration_changed(recalibrate: bool)
 

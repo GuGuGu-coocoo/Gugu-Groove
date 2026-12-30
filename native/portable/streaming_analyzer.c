@@ -7,10 +7,6 @@
 enum { RING_SIZE = 16384, HOP = 256, TUNING_WINDOW = 8192 };
 static const int attack_sizes[] = {512, 1024, 2048};
 
-// At 60 ms minimum onset spacing, at most two preceding attacks remain in
-// the unchanged 160 ms confirmation horizon. These contexts retain only
-// growth already established before the next attack; no later candidate can
-// enter them and no old component is relabeled with the current onset ID.
 typedef struct {
     bool valid, changed, emitted;
     int onset_id, revision, primary;
@@ -156,8 +152,6 @@ static void record_low_legato(void *context, uint64_t begin, uint64_t end,
     LowLegatoBatch *batch = context;
     const StreamingAnalyzer *a = batch->analyzer;
     if (!qualified || begin >= end || end > a->total || a->total - begin > RING_SIZE) return;
-    // Frame frontiers are exclusive. As for other observations, use the
-    // actual capture time of their last sample, never the delivery clock.
     double first = a->sample_times[begin % RING_SIZE], last = a->sample_times[(end - 1) % RING_SIZE];
     if (!isfinite(first) || !isfinite(last) || first <= 0 || first >= last || last > a->last_time) return;
     if (batch->count == STREAMING_LOW_LEGATO_ROWS) {
@@ -172,7 +166,6 @@ static void record_low_legato(void *context, uint64_t begin, uint64_t end,
 static void feed_low_legato(StreamingAnalyzer *a, LowLegatoBatch *batch, bool previously_open) {
     bool listening = a->gate.is_open && !a->gate.calibrating;
     if (!previously_open || !listening) {
-        // On opening, the preceding block was still behind the closed gate.
         if (listening != previously_open) reset_low_legato(a);
         return;
     }
@@ -336,7 +329,6 @@ static void emit_public_onset(void *ctx, int midi, float onset, float presence, 
                        a->sample_times[observed % RING_SIZE], a->available_times[observed % RING_SIZE], now(a));
 }
 
-// A target change may arrive between hops. Deliver pending input against its original target.
 static void feed_score_points(StreamingAnalyzer *a, bool publish) {
     while (a->score_fed < a->total) {
         int cursor = (int)(a->score_fed % RING_SIZE);
@@ -373,8 +365,6 @@ bool streaming_analyzer_set_score_points(StreamingAnalyzer *a, int revision, con
         a->score_epoch = a->score_fed = a->total;
     }
     if (!a->score_callback && count) {
-        // Pre-roll the actual signal through the complete analysis window and eight
-        // prior hops. The following target call places the admission boundary after it.
         const uint64_t history = 4096 + 8 * 256;
         a->score_epoch = a->score_fed = a->total > history ? a->total - history : 0;
         score_point_target(a->score_points, midis, count);
@@ -462,9 +452,6 @@ static bool model_supports_upper(StreamingAnalyzer *a, int midi, int base, doubl
     if (!(midi > base && in_range(a, base) && model_supports_attack(a, midi, time) && model_supports_attack(a, base, time) &&
         a->model_end_total >= 2048 && a->total >= a->model_end_total && a->total - a->model_end_total + 2048 <= RING_SIZE &&
         a->model_source_host - a->last_onset >= 2048 / a->rate)) return false;
-    // Model positivity alone also splits dominant even partials. Preserve the
-    // ambiguity when the lower f0 is >6 dB below the shared upper frequency.
-    // This acoustic check ends at the same model row, including for pending IDs.
     int begin = (int)((a->model_end_total - 2048) % RING_SIZE);
     copy_ring(a, begin, 2048, a->scratch);
     double lower = probe_tone_amplitude(a->scratch, 2048, a->rate, 440 * pow(2, (base - 69) / 12.0));
@@ -509,7 +496,6 @@ static ProbePoly refine_polyphony(StreamingAnalyzer *a, ProbePoly raw, int count
     if (!prior_count) return raw;
     r->prior_count = prior_count;
     for (int i = 0; i < prior_count; ++i) r->prior_midis[i] = prior[i];
-    // Raw and hypothesis always see the same current, fully consumed PCM.
     copy_window(a, count);
     for (int j = 0; j < raw.count; ++j) {
         ProbePolyNote v = raw.notes[j]; bool included = false, shadow = false;
@@ -523,10 +509,7 @@ static ProbePoly refine_polyphony(StreamingAnalyzer *a, ProbePoly raw, int count
         double left = probe_tone_amplitude(a->scratch, (uint32_t)count, a->rate, v.frequency - half_bin);
         double right = probe_tone_amplitude(a->scratch, (uint32_t)count, a->rate, v.frequency + half_bin);
         if (center > fmax(.0003, pow(10, raw.rms_db / 20) * .035) && center > fmax(left, right)) {
-            // Keep the first old veto on every raw fallback; only an accepted
-            // hypothesis below is allowed to clear this consumer permission.
             if (r->veto_midi < 0) r->veto_midi = v.midi;
-            // Existing periodic growth requires real samples before the onset.
             if (attack && a->total < (uint64_t)(age * a->rate) + 2048) { return raw; }
             if (!a->protected_refit_enabled) { return raw; }
             if (prior_count == PROBE_POLY_NOTES) { return raw; }
@@ -534,7 +517,6 @@ static ProbePoly refine_polyphony(StreamingAnalyzer *a, ProbePoly raw, int count
             prior[prior_count++] = v.midi;
         }
     }
-    // Only the former whole-raw veto opens additional raw-voice protection.
     if (protected_count) for (int j = 0; j < raw.count; ++j) {
         ProbePolyNote v = raw.notes[j]; bool included = false, shadow = false;
         for (int k = 0; k < prior_count; ++k) {
@@ -556,7 +538,6 @@ static ProbePoly refine_polyphony(StreamingAnalyzer *a, ProbePoly raw, int count
             protected_midis[protected_count++] = v.midi; prior[prior_count++] = v.midi;
         }
     }
-    // Swift sorts the final union before fitting/recovery.
     for (int i = 1; i < prior_count; ++i) {
         int32_t value = prior[i]; int j = i;
         while (j > 0 && prior[j - 1] > value) { prior[j] = prior[j - 1]; --j; }
@@ -619,9 +600,6 @@ static void recover_stable_voices(StreamingAnalyzer *a, const ProbePoly *origina
         if (present || !in_range(a, v.midi) || !v.amplitude_measured || !v.local_peak || !v.spectral_peak ||
             v.harmonic_support < 2 || v.relative_rms_amplitude < .035 ||
             v.level_db < portable_gate_effective_db(&a->gate) - 3 || a->model_positive_rows[v.midi - 21] < 2) continue;
-        // A physical partial is insufficient to split an octave stack. Keep
-        // the same conservative lower-f0 observation used by attack fusion,
-        // here on the complete current stable window and global model rows.
         bool ambiguous = false;
         for (int k = 0; k < r->prior_count; ++k) {
             int other = prior[k]; if (other == v.midi) continue;
@@ -647,8 +625,6 @@ finish:
 
 }
 
-// Recovery is an output projection. No core reader can borrow its identity,
-// stability or membership; observation timestamps remain those of its long FFT.
 static int unfiltered_stable_notes(const StreamingAnalyzer *a, StreamingVoice *notes) {
     int count = a->voice_count;
     memcpy(notes, a->voices, sizeof(a->voices));
@@ -658,8 +634,6 @@ static int unfiltered_stable_notes(const StreamingAnalyzer *a, StreamingVoice *n
         notes[count++] = a->recovered_output[j];
     return count;
 }
-// Identity evidence belongs only to the public projection. Never lend this
-// output suppression to core growth, repick or pending attack explanations.
 static void update_output_reliability(StreamingAnalyzer *a, double time) {
     StreamingVoice voices[PROBE_POLY_NOTES];
     int count = unfiltered_stable_notes(a, voices);
@@ -714,7 +688,7 @@ StreamingAnalyzer *streaming_analyzer_create(double rate, int window, double gat
     a->pitch_dsp = probe_dsp_create((uint32_t)window);
     for (int i = 0; i < 3; ++i) a->attack_dsp[i] = probe_dsp_create((uint32_t)attack_sizes[i]);
     a->fast_dsp = probe_dsp_create(2048); a->poly_dsp = probe_dsp_create(4096);
-    a->model = causal_pitch_tracker_create(rate); // Allocation failure keeps the original DSP path available.
+    a->model = causal_pitch_tracker_create(rate);
 #ifdef GUGU_INTEGRATED
     if (!a->model) { streaming_analyzer_destroy(a); return NULL; }
 #endif
@@ -842,8 +816,6 @@ bool streaming_analyzer_set_modes(StreamingAnalyzer *a, bool chords, bool tuning
     if (a->chords_enabled != chords) clear_chord(a);
     a->chords_enabled = chords;
     if (a->tuning_enabled != tuning) { a->tuning_enabled = tuning; reset_tuning(a); }
-    // The Swift status getter exposes the new mode immediately, even before
-    // the next 256-sample pitch update arrives.
     a->latest.chords_enabled = chords; a->latest.chord = a->chord;
     a->latest.tuning_enabled = tuning; a->latest.tuning = a->tuning;
     a->latest.extended_guitar = extended;
@@ -904,8 +876,6 @@ bool streaming_analyzer_frame(const StreamingAnalyzer *a, StreamingFrame *frame)
 int streaming_analyzer_onset_id(const StreamingAnalyzer *a) { return a ? a->onset_id : 0; }
 
 static void record_latency(StreamingAnalyzer *a, double latency, int onset_id) {
-    // A preceding onset can first become measurable after the current one.
-    // Correct the matching identity, never whichever statistic was appended last.
     for (int i = a->recognition_count - 1; i >= 0; --i)
         if (a->recognition_ids[i] == onset_id) { a->recognition_times[i] = latency; return; }
     if (a->recognition_count == 100) {
@@ -946,8 +916,6 @@ static bool periodic_component_growth(StreamingAnalyzer *a, ProbePolyNote voice,
     double old = probe_tone_amplitude(a->scratch, count, a->rate, frequency);
     double fresh = probe_tone_amplitude(a->scratch + count, count, a->rate, frequency);
     if (fresh <= fmax(0.0003, old * 1.25)) return false;
-    // A newly assigned shared template coefficient is not itself a new voice.
-    // Its second partial must independently grow over the same onset baseline.
     if (voice.flags & PROBE_POLY_SHARED_HARMONICS) {
         double old_second = probe_tone_amplitude(a->scratch, count, a->rate, frequency * 2);
         double fresh_second = probe_tone_amplitude(a->scratch + count, count, a->rate, frequency * 2);
@@ -980,9 +948,6 @@ static bool periodic_growth(StreamingAnalyzer *a, ProbePitch p, double age) {
     double fresh = probe_tone_amplitude(a->scratch + count, count, a->rate, p.frequency);
     double rms = pow(10, p.rms_db / 20);
     int midi = (int)round(69 + 12 * log2(p.frequency / 440));
-    // A separately detected pluck can re-articulate the principal without
-    // first muting it. Its own dominant fundamental must grow, rather than
-    // borrowing the rise of a newly picked upper harmonic string.
     if (midi == a->pre_attack_midi && p.clarity >= .98 && fresh > rms * .35 &&
         fresh > fmax(.0003, old * 1.25) && strcmp(a->last_onset_method, "periodic_recovery")) {
         double half_bin = a->rate / count * .5;
@@ -990,12 +955,8 @@ static bool periodic_growth(StreamingAnalyzer *a, ProbePitch p, double age) {
         double upper = probe_tone_amplitude(a->scratch + count, count, a->rate, p.frequency + half_bin);
         if (fresh > fmax(lower, upper)) return true;
     }
-    // Modest growth of a ringing old fundamental can accompany a newly picked
-    // harmonic voice. Require this old component's partial/damping evidence.
     if (midi != a->pre_attack_midi && fresh > rms * 0.10 && fresh > fmax(0.0003, old * 1.25)) {
         if (p.clarity >= 0.95) return true;
-        // A less periodic new fundamental needs its own local peak as well as
-        // independent growth. Leakage from another voice is insufficient.
         double half_bin = a->rate / count * 0.5;
         double lower = probe_tone_amplitude(a->scratch + count, count, a->rate, p.frequency - half_bin);
         double upper = probe_tone_amplitude(a->scratch + count, count, a->rate, p.frequency + half_bin);
@@ -1003,11 +964,7 @@ static bool periodic_growth(StreamingAnalyzer *a, ProbePitch p, double age) {
     }
     if (p.clarity < 0.95) return false;
     if (partial_grew(a, p.frequency * 3, rms, count)) {
-        // A new pick can cancel its fifth partial against the old tail. The
-        // seventh is independent of upper strings at 2f/3f as well.
         if (partial_grew(a, p.frequency * 5, rms, count) || partial_grew(a, p.frequency * 7, rms, count)) return true;
-        // New upper strings at 2f and 3f also generate 4f. Recover a damped
-        // single-string repick only if f itself fell and is now growing again.
         if (!a->extended && strcmp(a->last_onset_method, "damped_recovery") == 0 &&
             midi == a->pre_attack_midi && count >= (int)ceil(8 * a->rate / p.frequency) &&
             partial_grew(a, p.frequency * 2, rms, count) && partial_grew(a, p.frequency * 4, rms, count)) {
@@ -1018,9 +975,6 @@ static bool periodic_growth(StreamingAnalyzer *a, ProbePitch p, double age) {
         }
     }
     if (fresh <= rms * 0.10) return false;
-    // A softer same-note repick can recover from a short damping trough without
-    // exceeding the older ringing note. Require the independently detected onset,
-    // fresh periodic evidence and an actual fall/recovery of this fundamental.
     int short_count = (int)ceil(3 * a->rate / p.frequency);
     if (short_count < 512) short_count = 512;
     int step = (int)round(0.008 * a->rate), lookback = 6 * step;
@@ -1037,9 +991,6 @@ static bool periodic_growth(StreamingAnalyzer *a, ProbePitch p, double age) {
         else if (amplitude < trough) { trough = amplitude; trough_offset = offset; }
     }
     if (trough < prior * 0.60 && fresh > fmax(0.0003, trough * 1.25)) return true;
-    // An onset can move a few samples when its broadband attack is clearer.
-    // Refine the existing past trough instead of missing a narrow fundamental
-    // dip between the 8ms grid points. No later samples or deadline extension.
     int refinement = (int)round(0.002 * a->rate);
     for (int side = -1; side <= 1; side += 2) {
         int distance = trough_offset * step + side * refinement;
@@ -1100,14 +1051,11 @@ static void observe_partial_counterevidence(StreamingAnalyzer *a, double time) {
     ProbePartialSupport support[PROBE_POLY_CANDIDATES];
     uint32_t length = probe_polyphonic_support(a->fast_dsp, a->scratch, a->rate,
         portable_gate_analysis_threshold_db(&a->gate), NULL, 0, support, PROBE_POLY_CANDIDATES);
-    probe_poly_frame_end(a->fast_dsp); // Baseline extraction below rewrites scratch.
+    probe_poly_frame_end(a->fast_dsp);
     for (uint32_t j = 0; j < length; ++j) {
         ProbePartialSupport v = support[j]; int index = v.midi - minimum(a);
         if (!in_range(a, v.midi) || !v.amplitude_measured || !v.local_peak || v.harmonic_support < 2 ||
             v.relative_rms_amplitude < .035 || v.level_db < portable_gate_effective_db(&a->gate) - 3) continue;
-        // Compare coherent amplitudes at exactly the nominal f0, using a
-        // fixed complete window strictly before this onset. Sparse dictionary
-        // coefficients never participate in this growth comparison.
         if (!isfinite(a->partial_baseline[index])) {
             int begin = (int)((a->partial_onset_frame - count) % RING_SIZE);
             copy_ring(a, begin, count, a->scratch);
@@ -1127,12 +1075,8 @@ static void observe_partial_counterevidence(StreamingAnalyzer *a, double time) {
         if (v.harmonic_support > e->harmonic_support) e->harmonic_support = v.harmonic_support;
         if (v.spectral_peak) ++e->spectral_support_hops;
         e->spectral_peak |= v.spectral_peak;
-        // Coherent sidelobes can persist between two true fundamentals.
-        // Require repeated resolved f0 peaks as well as three coherent hops;
-        // the final supported hop may no longer have its own FFT maximum.
         e->actual_partial_support = e->growth_hops >= 3 && e->spectral_support_hops >= 2;
         e->fundamental_growth = e->actual_partial_support;
-        // This creates neither confidence, target pitch nor a new onset.
     }
 }
 static void copy_attack_evidence(StreamingPitch *p, const StreamingAttackEvidence *evidence,
@@ -1142,9 +1086,6 @@ static void copy_attack_evidence(StreamingPitch *p, const StreamingAttackEvidenc
     double strongest = 0;
     for (int k = 0; k < candidate_count; ++k) if (evidence[k].onset_id == p->onset_id)
         strongest = fmax(strongest, evidence[k].peak_amplitude);
-    // Match Swift: choose the evidence source before applying its shadow
-    // rules. A weaker direct observation must not widen a sufficient ordinary
-    // observation's shadow from one bin/eight harmonics to two bins/twelve.
     StreamingAttackEvidence combined[PROBE_POLY_CANDIDATES];
     memcpy(combined, evidence, sizeof(combined));
     for (int k = 0; k < candidate_count; ++k) {
@@ -1154,8 +1095,6 @@ static void copy_attack_evidence(StreamingPitch *p, const StreamingAttackEvidenc
         StreamingAttackEvidence old = combined[k];
         if (!(old.peak_amplitude >= partial[k].peak_amplitude && old.fundamental_growth)) combined[k] = partial[k];
         if (old.onset_id == p->onset_id && old.fundamental_growth) {
-            // Choosing a stronger peak/source must not erase the other
-            // qualified observation's longer support or observation bounds.
             combined[k].support_ms = fmax(old.support_ms, partial[k].support_ms);
             combined[k].first_observed_host_seconds = fmin(old.first_observed_host_seconds, partial[k].first_observed_host_seconds);
             combined[k].last_observed_host_seconds = fmax(old.last_observed_host_seconds, partial[k].last_observed_host_seconds);
@@ -1267,8 +1206,6 @@ static void retain_pending_attack(StreamingAnalyzer *a, double time) {
         PendingAttack older = a->pending[1]; a->pending[1] = a->pending[0]; a->pending[0] = older;
     }
 }
-// Reuse the independent long-window observation and the original thresholds.
-// The old candidate list is closed: a new attack cannot introduce a member.
 static void confirm_pending_attacks(StreamingAnalyzer *a, const ProbePoly *poly, double time) {
     for (int slot = 0; slot < 2; ++slot) {
         PendingAttack *p = &a->pending[slot]; double age = time - p->onset;
@@ -1441,8 +1378,6 @@ static void update_polyphony(StreamingAnalyzer *a, double time, int preferred, d
         ProbePoly poly = refine_polyphony(a, original, 4096, time);
         probe_poly_frame_end(a->poly_dsp);
         a->poly_ms = (now(a) - start) * 1000;
-        // Keep model-negative filtering out of attack growth/confirmation.
-        // Only the continuous public voice set consumes the filtered set.
         bool present[PROBE_POLY_CANDIDATES] = {0}, growing[PROBE_POLY_CANDIDATES] = {0};
         if (a->extended) for (int i = 0; i < n; ++i) a->long_levels[i] = original.note_levels[i];
         for (int j = 0; j < poly.count; ++j) {
@@ -1459,7 +1394,6 @@ static void update_polyphony(StreamingAnalyzer *a, double time, int preferred, d
         }
         if (a->extended) for (int i = 0; i < n; ++i) a->long_growth_frames[i] = growing[i] ? a->long_growth_frames[i] + 1 : 0;
         for (int i = 0; i < poly.candidate_count; ++i) a->poly_frames[i] = present[i] ? a->poly_frames[i] + 1 : 0;
-        // Core stability uses only consecutive dictionary observations.
         bool previous_core[PROBE_POLY_CANDIDATES] = {0};
         for (int j = 0; j < a->voice_count; ++j)
             previous_core[a->voices[j].note.midi - min_midi] = true;
@@ -1476,7 +1410,6 @@ static void update_polyphony(StreamingAnalyzer *a, double time, int preferred, d
                 isfinite(time) ? time : 0, 1000.0 * 4096 / a->rate, a->total};
         }
         recover_stable_voices(a, &original, time);
-        // Swift's activeMIDIs are sorted independently of spectral note order.
         for (int i = 0; i < n && a->active_count < PROBE_POLY_NOTES; ++i)
             for (int j = 0; j < a->voice_count; ++j)
                 if (a->voices[j].note.midi == i + min_midi && a->voices[j].stable)
@@ -1602,9 +1535,6 @@ static void register_onset(StreamingAnalyzer *a, const PortableOnset *event,
     if (onset_callback) onset_callback(context, a->onset_id, event);
 }
 
-// A stable separated pitch needs independent past fundamental attack evidence.
-// Do not reassign a ringing previous principal: its ordinary same-note picks
-// remain the responsibility of the envelope / deep-damping detector.
 static bool causal_repick(StreamingAnalyzer *a, ProbePitch pitch, double time,
     int *sample_offset, double *recovery_ratio) {
     int midi = pitch.frequency > 0 ? (int)round(69 + 12 * log2(pitch.frequency / 440)) : -1;
@@ -1657,8 +1587,6 @@ static bool causal_repick(StreamingAnalyzer *a, ProbePitch pitch, double time,
     double upper = probe_tone_amplitude(a->scratch, count, a->rate, pitch.frequency + half_bin);
     if (amplitudes[0] <= fmax(lower, upper)) return false;
 
-    // Infer a source sample from the largest past 8ms rise. Its actual saved
-    // callback availability keeps all retrospective evidence waiting measured.
     *sample_offset = (int)round(offsets[rise_index] * a->rate / 1000);
     *recovery_ratio = amplitudes[0] / fmax(trough, 1e-12);
     int evidence_index = (a->cursor - *sample_offset - 1 + RING_SIZE) % RING_SIZE;
@@ -1737,10 +1665,6 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
             result = low; a->actual_window = 4096; a->analysis_profile = "low_frequency";
         }
     }
-    // A verified fast trajectory may bridge one estimator dropout. Its
-    // reference expires after four hops; each output still requires new
-    // agreeing raw short observations. The separately diagnosed output
-    // prediction never feeds back into these references.
     bool fast_reference_fresh = a->fast_motion_frequency > 0 && a->fast_motion_time >= a->last_onset &&
         time >= a->fast_motion_time && time - a->fast_motion_time <= 4 * HOP / a->rate + 1e-9;
     double previous_motion = fast_reference_fresh ? a->fast_motion_frequency :
@@ -1778,9 +1702,6 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
             }
         }
     }
-    // A coherent monophonic trajectory needs temporal resolution after the
-    // attack, too. Require agreement with the independent ordinary window;
-    // never let a short-window octave or a polyphonic tail replace the lead.
     if (!pitch_motion && age >= .10 && a->gate.is_open && a->attack_count <= 1 && !a->polyphonic_attack &&
         a->latest.pitch_stable && a->latest.raw_frequency > 0 && result.frequency > 0 && result.clarity >= .90) {
         double movement = 1200 * log2(result.frequency / a->latest.raw_frequency);
@@ -1801,10 +1722,6 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
     }
     bool was_calibrating = a->gate.calibrating;
     bool low_legato_open = a->gate.is_open && !was_calibrating;
-    // A chord can be aperiodic to the single-pitch estimator while its separated
-    // voices remain stable. Do not learn that musical sustain as rising noise.
-    // These voices are refreshed every four hops and cleared on gate/history
-    // reset; they only protect learning, never open the gate or create attacks.
     bool poly_voiced = false;
     for (int i = 0; i < a->voice_count; ++i) {
         StreamingVoice v = a->voices[i];
@@ -1836,10 +1753,7 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
     double elapsed = (now(a) - start) * 1000;
     int mono = result.frequency > 0 && result.clarity >= 0.90 ? (int)round(69 + 12 * log2(result.frequency / 440)) : -1;
     bool growth = periodic_growth(a, result, age);
-    // Keep independent growth evidence through the subsequent stability frames.
     if (growth) a->periodic_midi = mono;
-    // Bridge stability of unconfirmed growth, not an already confirmed
-    // subharmonic which needs to remain open to a later correction.
     double continuation_clarity = a->recognition_midi == a->periodic_midi ? 0.95 : 0.90;
     bool continuation = a->periodic_midi >= 0 && mono == a->periodic_midi && result.clarity >= continuation_clarity && age >= 0 && age < 0.25;
     bool direct = growth || continuation;
@@ -1879,8 +1793,6 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
     if (f > 0) {
         double fractional = 69 + 12 * log2(f / 440);
         midi = (int)round(fractional); cents = (fractional - midi) * 100;
-        // Do not confirm a weak candidate merely because a moving pitch stays
-        // inside one rounded semitone for two frames.
         bool steady = !a->awaiting_pitch || result.clarity >= 0.95 || fabs(cents - a->latest.raw_cents) <= 8;
         a->valid_frames = midi == a->last_midi && steady ? a->valid_frames + 1 : 1; a->last_midi = midi;
         bool stable = a->valid_frames >= 2 && age >= 2 / f;
@@ -1903,13 +1815,10 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
     if (direct && midi == mono && a->recognition_midi == midi) {
         if (!a->extended) { a->attack_count = 1; a->attack_notes[0] = midi; }
         else if (in_range(a, midi)) {
-            // Early nearby MPM estimates revise one voice. No fully post-attack
-            // long window has yet confirmed them as independent chord members.
             if (age < fmin(0.080, 4096.0 / a->rate) && a->recognition_revision > 1) {
                 for (int other = midi - 2; other <= midi + 2; ++other) {
                     if (other == midi || !in_range(a, other)) continue;
                     int index = other - minimum(a);
-                    // Keep a rolled second voice with independent spectral support.
                     if (a->attacked[index] && (a->growth_frames[index] < 3 || !active_contains(a, other)))
                         a->attacked[index] = false;
                 }
@@ -1949,8 +1858,6 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
     p->motion_prediction_cents = f > 0 && pitch_motion ? motion_prediction_cents : 0;
     p->pitch_estimation_method = p->motion_prediction_cents != 0 ? "mpm_motion_endpoint_prediction" : "mpm";
     if (p->motion_prediction_cents != 0) {
-        // Output-only endpoint prediction. All attack, growth, stability and
-        // next-hop raw references above remain based on measured MPM f0.
         p->frequency *= pow(2, p->motion_prediction_cents / 1200);
         double fractional = 69 + 12 * log2(p->frequency / 440);
         p->midi = (int)round(fractional); p->cents = (fractional - p->midi) * 100;
@@ -1995,12 +1902,9 @@ static bool analyze_pitch(StreamingAnalyzer *a, double time, double available_ti
     p->tuning_enabled = a->tuning_enabled; p->tuning = a->tuning;
     p->chords_enabled = a->chords_enabled; p->chord = a->chord;
     a->has_pitch = true;
-    // Historical attack revisions are separate evidence packets. Leave latest
-    // on the current observation, and emit it last for live-state consumers.
     emit_pending_attacks(a, time, callback, context);
     recognition_stats(a, p);
     if (a->low_legato) {
-        // The optional witness cannot change the primary DSP's decision clock.
         LowLegatoBatch low_legato = {.analyzer = a};
         feed_low_legato(a, &low_legato, low_legato_open);
         p->low_legato_epoch = a->low_legato_epoch;
@@ -2063,8 +1967,6 @@ bool streaming_analyzer_feed(StreamingAnalyzer *a, const float *samples, const d
             ++a->discontinuities; reset_history(a);
         } else if ((a->low_legato || a->phase_legato || a->bend_pair_armed) && isfinite(previous_time) &&
                    isfinite(time) && time - previous_time > 1.5 / a->rate) {
-            // A small gap is insufficient to reset legacy pitch, but this
-            // witness needs a complete, contiguous waveform window.
             reset_low_legato(a);
             phase_harmonic_interrupt(a->phase_legato, a->total);
             bend_pair_interrupt(a->bend_pair, a->total);
@@ -2087,7 +1989,6 @@ bool streaming_analyzer_feed(StreamingAnalyzer *a, const float *samples, const d
             register_onset(a, &event, onset_callback, context);
         }
 #ifdef GUGU_INTEGRATED
-        // Interleaved 128-sample observations precede the ordinary pitch event.
         if (a->model && (a->total - a->model_epoch) % 128 == 0 &&
                 !(a->total >= 512 && a->since_pitch >= HOP))
             feed_model_audio(a);

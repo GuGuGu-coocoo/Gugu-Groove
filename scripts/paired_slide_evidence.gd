@@ -1,6 +1,4 @@
 extends RefCounted
-## Joint evidence for two linked slides. Keys are the unfolded score indices
-## of the source and destination notes, never pitch names or source IDs.
 
 const GAP := 90000
 const STEP := 40000
@@ -93,8 +91,6 @@ func observe(pitch: Dictionary, sample: int, wall: int, states: Array[Dictionary
 	if current != _onset:
 		for index: int in _active.keys():
 			var step: Dictionary = _active[index]
-			# A second pick cannot create motion. It may only finish motion
-			# that both voices had already made before the onset changed.
 			if current != _onset + 1 or int(step.middle) < 0 or int(step.arrival) >= 0 \
 					or sample - int(step.middle) > STEP or step.origin != _onset:
 				_active.erase(index)
@@ -149,9 +145,6 @@ func _trace(index: int, heard: Vector2, support: Array, rival: float, pair: Dict
 	var count := int(support[0]) + int(support[1])
 	var phase := float(pair.get("phase", NAN))
 	var deviation := absf(heard.y - heard.x - int(link.span))
-	# Several competing spectra on a wide octave slide can make
-	# the moving bass's second harmonic look like the upper string.
-	# Demand a clean run of frames before accepting that landing.
 	if wide and not step.is_empty() and int(step.arrival) < 0 and rival > .95:
 		if sample - int(step.get("conflict", -GAP)) <= STEP:
 			step.blocked_until = sample + roundi(1000.0 * float(pair.window_ms))
@@ -177,19 +170,13 @@ func _trace(index: int, heard: Vector2, support: Array, rival: float, pair: Dict
 		step["arrival"] = -1
 		_active[index] = step
 	if step.is_empty(): return
-	# Both moving voices must still round to their own destination fret.
-	# Keep more separation on one-fret slides to distinguish the middle.
 	var at_end := _near(heard, link.end, .40 if distance == 1 else .49)
 	if int(step.arrival) >= 0:
-		# Keep a held landing alive only with fresh, independent windows.
-		# Do not retime the transition or let a subsequent pluck renew it.
 		if at_end and rival <= .6 and strength >= 2 and int(step.mid_onset) == _onset:
 			step.updated = sample
 			step.at = sample
 		return
 	if octave:
-		# A stiff string's second partial can drift even on a held note.
-		# Subtract that drift and require new relative motion while sliding.
 		var gap := sample - int(step.prior)
 		if gap > 0 and gap <= 24000 and _near(heard, link.start, .20):
 			var speed := angle_difference(float(step.previous), phase) / gap
@@ -209,24 +196,15 @@ func _trace(index: int, heard: Vector2, support: Array, rival: float, pair: Dict
 	if at_end:
 		if int(step.middle) < 0: return
 		if wide and (float(step.progress) < .45 * distance or sample < int(step.get("blocked_until", 0))): return
-		# Bound the first landing relative to the last moving frame.
-		# The second frame confirms that landing, not another transition.
 		if sample - int(step.middle) > 85000 and (int(step.land) < 0 or sample - int(step.land) > 34000): return
 		if octave:
-			# A discontinuous pitch step smears over one FFT window.
-			# A later steady frame cannot prove the missing motion.
 			if distance >= 2 and sample - int(step.start) < 900.0 * float(pair.window_ms):
 				step.jump = true
 			if step.jump or rival > .85: return
 			if not step.drift:
-				# On slow, wide octave slides the phase drift may be spread
-				# over several frets. Check against the last stable origin.
 				if not wide or int(step.intermediate_frames) < 5 or sample - int(step.start) < 150000 or deviation < .055: return
 				var travel := angle_difference(float(step.root_phase), phase)
 				if absf(travel) < .80 or absf(angle_difference(float(step.velocity) * (sample - int(step.start)), travel)) < .60: return
-			# At the end of a long octave slide only two strong peaks
-			# may remain. Require several intermediate windows with
-			# corroborating partials and a genuine relative phase change.
 			if count < 3 and int(step.land) < 0 and (not wide or int(step.intermediate_frames) < 3 \
 					or float(step.progress) < .65 * distance or rival > .45): return
 		elif strength < 2 or rival > .65:
@@ -267,8 +245,6 @@ func has_pair(group: Array[Dictionary], sample: int) -> bool:
 	return links_target(group) and not settled(group[0], sample).is_empty()
 
 
-# Both intermediate labels have to be measured on this attack and to have
-# decayed together. A physical third peak, a protected voice or a veto wins.
 func midpoints(group: Array[Dictionary], pitch: Dictionary, sample: int) -> Array[int]:
 	var result: Array[int] = []
 	if not has_pair(group, sample) or not pitch.get("recognition_final", false) \
@@ -308,8 +284,6 @@ func observes_origin(group: Array[Dictionary], sample: int) -> bool:
 		and not _octave_rival
 
 
-# Only a fresh, sustained pair may recover an attack. For octave dyads,
-# partials alone cannot distinguish the upper string, so keep the old attack.
 func clean_start(group: Array[Dictionary], pitch: Dictionary, sample: int) -> bool:
 	if not observes_origin(group, sample) or _onset <= 0 or int(pitch.get("onset_id", 0)) != _onset \
 			or not pitch.get("recognition_measured", false) or float(pitch.get("ridge_pair", {}).get("rival", INF)) > .50: return false
@@ -352,8 +326,6 @@ func clean_start(group: Array[Dictionary], pitch: Dictionary, sample: int) -> bo
 	for values in [active_notes, seen]:
 		for midi: int in values:
 			if wanted.has(midi) or _high_partial(midi): continue
-			# In a fourth, the two pitches are close to harmonics 3 and 4
-			# of one common period. Never excuse an independently growing root.
 			if midi == _base.y - 24 and _base.y - _base.x == 5: continue
 			return false
 	return true

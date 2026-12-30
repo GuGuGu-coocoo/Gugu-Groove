@@ -1,4 +1,3 @@
-// Score-conditioned joint pitch head.
 #include "joint_dyad.h"
 #include "joint_dyad_weights.h"
 #include <stdlib.h>
@@ -140,7 +139,6 @@ static void standardize(float *x, int base, int n) {
         x[i] = clampf((x[i] - ej_mean[base + i]) / ej_scale[base + i], -8, 8);
 }
 
-// Fixed production context: previous=(), technique="plain".
 static void prepare_reference(JointPlan *p, const int *midis) {
     int target[128] = {0};
     p->count = 2;
@@ -204,7 +202,6 @@ static int joint_infer(JointPlan *p, const float *pcm, int history, int ends_min
     if (!embed(p, pcm, history, audio, energy))
         return 0;
     memcpy(score_features, p->symbolic, sizeof(p->symbolic));
-    // Last six chart features describe age, temporal energy and reference agreement.
     score_features[26] = clampf(ends_minus_due / (11025.f * .16f), -1, 1);
     score_features[27] = clampf(logf((energy[0] + 1e-6f) / (energy[1] + 1e-6f)), -3, 3);
     score_features[28] = clampf(logf(energy[0] + 1e-6f), -12, 0) / 12.f;
@@ -236,15 +233,11 @@ static int joint_infer(JointPlan *p, const float *pcm, int history, int ends_min
         logits[i] = expf(logits[i] - peak);
         sum += logits[i];
     }
-    // Model readout order places match after the five mutually exclusive errors.
     *raw = logits[5] / sum;
     *calibrated = calibrate(ej_x_dyad, ej_y_dyad, sizeof(ej_x_dyad) / sizeof(float), *raw);
     return 1;
 }
 
-// Causal rate conversion. Retain one 11025 Hz
-// history per armed detector, including PCM preceding the attack. An activation
-// can pre-roll the existing engine ring; discontinuities never bridge histories.
 enum { MODEL_RATE = 11025, MODEL_RING = 2048, MAX_INTEGER_RATE_RATIO = 32 };
 
 struct JointDyad {
@@ -258,7 +251,6 @@ struct JointDyad {
 };
 
 JointDyad *joint_dyad_create(double rate) {
-    // At 192 kHz the engine's 16384 native frames still contain all five attack windows.
     if (!isfinite(rate) || rate < MODEL_RATE || rate > 192000)
         return NULL;
     JointDyad *p = calloc(1, sizeof(*p));
@@ -289,8 +281,6 @@ JointDyad *joint_dyad_create(double rate) {
                 p->fir[i] /= sum;
         }
     } else {
-        // Bilinear transform of the sixth-order Butterworth poles, in the
-        // same low-Q to high-Q order as scipy.signal.butter(...,output='sos').
         double k = tan(PI * fmin(4900., rate * .42) / rate), gain = 1.;
         for (int s = 0; s < 3; ++s) {
             double damping = 2 * cos((2 * s + 1) * PI / 12.);
@@ -334,7 +324,6 @@ void joint_dyad_target(JointDyad *p, const int *m, int n, uint64_t frame) {
         p->running = false;
         return;
     }
-    // Repeated dyads can reuse the reference while still requiring a new attack.
     if (p->model->count == 2 && ((m[0] == p->model->tones[0] && m[1] == p->model->tones[1]) ||
                                  (m[1] == p->model->tones[0] && m[0] == p->model->tones[1])))
         return;
@@ -360,8 +349,6 @@ static void convert(JointDyad *p, const float *ring, int capacity, uint64_t tota
     if (oldest < p->first_clean)
         oldest = p->first_clean;
     if (!p->running || p->input_count < oldest || p->input_count > total) {
-        // The longest analysis window spans 70 ms. An extra 30 ms
-        // establishes causal filter history when a dyad is newly armed.
         uint64_t warmup = (uint64_t)ceil(p->rate * .1);
         if (total > warmup && oldest < total - warmup)
             oldest = total - warmup;
@@ -411,7 +398,6 @@ bool joint_dyad_poll(JointDyad *p, const float *ring, int capacity, uint64_t tot
     uint64_t due = (uint64_t)nearbyint(p->origin * (double)MODEL_RATE / p->rate);
     while (p->next_window < 5) {
         int window = ms[p->next_window];
-        // Match the round-to-nearest-even model frame grid.
         int age = (int)nearbyint(window * .001 * MODEL_RATE);
         uint64_t end = due + age;
         if (end > p->output_count)

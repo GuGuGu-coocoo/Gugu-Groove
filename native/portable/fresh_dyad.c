@@ -29,7 +29,6 @@ void fresh_dyad_reset(FreshDyad *d, uint64_t frame) {
     if (!d) return;
     d->clean = d->base = d->fed = frame;
     score_target_reset(d->verifier);
-    // A discontinuity clears acoustic ownership, but keeps the current score.
     if (d->plan) {
         ScoreTargetPolicy policy = score_target_default_policy();
         policy.presence_threshold = score_target_v2_presence_threshold;
@@ -62,8 +61,6 @@ void fresh_dyad_target(FreshDyad *d, const int *midis, int count, const float *r
     }
     if (!d->plan || total < d->fed || total - d->fed > (uint64_t)cap) {
         score_target_reset(d->verifier);
-        // Warm up the source FFT and pre-attack snapshots with real, already
-        // available samples. The revision binds only after this history.
         uint64_t history = cap < 6144 ? (uint64_t)cap : 6144;
         uint64_t start = total > history ? total-history : 0;
         d->base = d->fed = start < d->clean ? d->clean : start;
@@ -90,8 +87,6 @@ static void observe(void *ctx, ScoreTargetVerifier *verifier, uint64_t frontier)
     AcousticVoicingHit *hit = p->hit;
     const int32_t *midis = score_target_plan_midis(p->detector->plan);
     for (unsigned i=0; i<2; ++i) {
-        // A whole-dyad posterior alone cannot earn either string. Only credit
-        // voices that grew on this attack and contributed independently.
         if (result.features.voice_onset_support[i] >= .03f && result.features.voice_loo_delta[i] > .0025f)
             hit->midis[hit->count++] = midis[i];
     }

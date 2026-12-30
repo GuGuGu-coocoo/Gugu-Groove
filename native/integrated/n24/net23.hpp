@@ -1,4 +1,3 @@
-// Causal set model. Implements exactly the taps from network23.py.
 #pragma once
 #include "attack23.hpp"
 #include "action23.hpp"
@@ -9,8 +8,6 @@ namespace n23 {
 constexpr int params=91879,base_size=275396,
               head_size=4+4*(params+action23::weights+motion20::parameters+renew23::parameters);
 constexpr int links[]={-24,-19,-12,-7,-5,-4,-2,-1,1,2,4,5,7,12,19,24};
-// Shared read-only during callbacks. Frequencies in Hz are built once,
-// never inferred from the tuning, incoming sample rate or musical score.
 struct Neighbours {
     uint8_t n,q[8];
     float weight[8];
@@ -189,8 +186,6 @@ struct Memory {
             }
             std::memcpy(short_history[i][p],features+64,4*sizeof(float));
             std::memcpy(features+80,ambient,sizeof ambient);
-            // All partials share the same small encoder. Max and mean
-            // summaries give a lone reliable upper partial a direct path.
             std::fill(features+96,features+112,0.f);
             float parts[72]={};
             std::memcpy(parts+32,v[p],16*sizeof(float));
@@ -233,13 +228,11 @@ struct Memory {
                 r[2]+=(1.f-dense)*change[1]+dense*change[3];
             }
             z.voice[p][0]+=r[0];
-            // The same 112 fields and causal delays as the training network.
             float link[112];
             std::memcpy(link,v[p],64*sizeof(float));
             std::memcpy(link+64,features+96,16*sizeof(float));
             std::memcpy(link+80,ambient,16*sizeof(float));
             std::memcpy(link+96,features+64,4*sizeof(float));
-            // Preserve separate pre- and post-sharing adjustments.
             for(int k=0;k<5;++k)link[100+k]=std::tanh(adj[k]*.25f);
             link[105]=std::tanh((r[0]-adj[0])*.25f);
             link[106]=std::tanh((r[2]-adj[2])*.25f);
@@ -263,9 +256,6 @@ struct Memory {
     }
 };
 
-// Compare the best set containing each pitch to the best set without it.
-// Ranking is shared with b because tanh is monotone. The exchange margin
-// also preserves ordering. No combinatorial enumeration or per-frame heap.
 inline void exchange(const float* count,const float* b,float* logits,int* best){
     double norm[7]={1.};
     float top[7],z[P];
@@ -318,8 +308,6 @@ struct Posterior {
             b[p]=y;
             unadjusted[p]=sigmoid(y);
             ring[p]=sigmoid(a[1]);
-            // Joint log odds for a newly excited sounding voice, with the
-            // scene validity factor. Adjacent frames never vote independently.
             const float m0=std::max({-a[1],-a[15],-a[1]-a[15]});
             const float odds=log_valid-m0-std::log(std::exp(-a[1]-m0)+std::exp(-a[15]-m0)
                                                    +std::exp(-a[1]-a[15]-m0));
@@ -360,4 +348,4 @@ struct Posterior {
         }
     }
 };
-} // namespace n23
+}

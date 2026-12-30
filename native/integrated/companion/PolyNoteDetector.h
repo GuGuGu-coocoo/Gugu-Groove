@@ -1,5 +1,3 @@
-// Compatibility header. The unchanged game reads probabilities at
-// its original feature boundaries. Attacks are visible only on publication.
 #pragma once
 #include "port.h"
 #include <algorithm>
@@ -41,7 +39,7 @@ public:
     }
     void SetThresholdDb(double t){if(t!=-50)std::abort();}
     void SetLowestNote(int n){if(n!=38)std::abort();}
-    void SetFollowPitch(bool){} // No cents head in the frozen model.
+    void SetFollowPitch(bool){}
     void Reset(){
         frames=0;fill=0;elapsed=0;
         view={};

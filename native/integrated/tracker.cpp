@@ -1,4 +1,3 @@
-// 1.2.12. Live pitch readout on the portable analyzer's causal model port.
 #include <thread>
 #include <semaphore>
 #include "live.h"
@@ -78,9 +77,6 @@ struct CausalPitchTracker {
     CausalOnsetVoiceCallback notify=nullptr;
     void *ctx=nullptr;
     int sr;
-    // A single bounded job on the analysis side. No queue, no input lookahead.
-    // The capture worker never calls this code. No new job is allowed until
-    // the matching sample edge has consumed both results.
     std::binary_semaphore ready{0}, done{0};
     int pending=0;
     live::History::Row decoded{};
@@ -120,8 +116,6 @@ struct CausalPitchTracker {
         f.edge=edge;
         f.held=f.starts=f.support=f.renewed=f.extra=f.absent=0;
         f.pair_count=f.offset=0;
-        // Each companion call replaces its entire sparse row. A previously
-        // proposed voice may have disappeared since the last observation.
         if (edge%512==0) for(auto& voice:y) std::fill_n(voice+9,3,0.f);
         for(int i=0;i<n;++i){
             const auto& v=rows[i];

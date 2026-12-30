@@ -1,11 +1,9 @@
 class_name GuitarAudioProbe
 extends Node
-## Reusable event source. No game/UI dependencies. Timestamps use the native monotonic clock.
 signal devices_updated(devices: Array)
 signal frame_received(frame: Dictionary)
 signal state_changed(state: String, detail: String)
 signal problem(message: String)
-## Emitted at native 256-sample hops; independent of the 30 Hz diagnostic UI.
 signal pitch_received(lane: int, pitch: Dictionary)
 signal onset_received(lane: int, onset: Dictionary)
 signal score_points_received(lane: int, evidence: Dictionary)
@@ -96,8 +94,6 @@ const RECORDING_COMMAND_TIMEOUT_SECONDS := 5.0
 
 
 func _init() -> void:
-	# Drain already received evidence before consumers expire this frame's notes.
-	# Main creates Feel before this node; default tree order would judge first.
 	process_priority = -100
 
 
@@ -125,8 +121,6 @@ func _ready() -> void:
 	_set_state("connecting", "正在连接本机音频引擎…")
 
 
-# Source-level backend selection. An adapter implements the same control events
-# and raw PCM route; game pages do not select or open capture devices themselves.
 func _native_engine_path() -> String:
 	if OS.get_name() == "Windows":
 		return GuguGrooveIdentity.file_path("res://bin/guitar-audio-integrated.exe")
@@ -146,8 +140,6 @@ func _process(delta: float) -> void:
 	_boot_age += delta
 	_heartbeat += delta
 	var newest: Dictionary = {}
-	# Keep draining in order when the engine publishes another observation
-	# during dispatch. A snapshot of the pending count defers it by a frame.
 	for _packet in 120:
 		var bytes := _peer.get_packet()
 		if bytes.is_empty():
@@ -200,8 +192,6 @@ func _process(delta: float) -> void:
 		if record_observations and (kind == "error" or (kind in ["frame", "onset", "score_points",
 				"public_onset_voice", "joint_pitch_set"] and _current_capture_event(message))):
 			if kind == "frame":
-				# Only the diagnostic record needs these fields. An ack does not
-				# prove that the receiver actually accepted a single snapshot.
 				var diagnostic := message.duplicate()
 				diagnostic["witness_request_v1"] = {"requested": _witness_requested,
 					"control": _witness_request_state}
@@ -229,8 +219,6 @@ func _process(delta: float) -> void:
 			"frame":
 				if not _current_capture_event(message): continue
 				newest = message
-				# Establish readiness before dispatching the next attack in this
-				# same receive batch; display coalescing must not drop that attack.
 				if state == "starting" and bool(message.get("active", false)):
 					var lanes: Array = message.get("lanes", [])
 					var has_samples := not lanes.is_empty() and (simulation or int(lanes[0].get("received_frames", 0)) > 0)
@@ -260,8 +248,6 @@ func _process(delta: float) -> void:
 				onset_received.emit(int(message.get("lane", 0)), message.get("onset", {}))
 			"monitor_updated":
 				if ack > 0 and acknowledged.is_empty(): continue
-				# A send failure can arrive between commands; a previous route may
-				# already have been replaced when its event reaches the client.
 				if not message.get("ok", false) and _current_monitor_stream() != 0 \
 						and int(message.get("stream_id", 0)) == _current_monitor_stream():
 					_monitor_connection_failed()
@@ -279,14 +265,13 @@ func _process(delta: float) -> void:
 					clock_ready = true
 					if is_instance_valid(_monitor): _monitor.set_host_clock(clock_offset_seconds)
 			"error":
-				if ack > 0 and acknowledged.is_empty(): continue # already handled or superseded command
+				if ack > 0 and acknowledged.is_empty(): continue
 				if acknowledged.get("command") == "record_audio_only":
 					_recording_command_failed(acknowledged, Locale.message("recording.engine_update"))
 					continue
 				var diagnostics: Dictionary = message.get("diagnostics", {}) if message.get("diagnostics", {}) is Dictionary else {}
 				_fail(str(message.get("message", "")), diagnostics, "AUDIO_ENGINE_ERROR")
 	if not newest.is_empty():
-		# Only the new session can make the reopened input live.
 		if bool(newest.get("active", false)) and state == "running":
 			last_frame = newest
 			var monitor: Dictionary = newest.get("monitor", {})
@@ -336,8 +321,6 @@ func _process(delta: float) -> void:
 		_monitor_retry_at = 0
 		_sync_monitor()
 	if _monitor_started_usec > 0:
-		# A new output can have a different mixer period or sample rate. Discard
-		# the old device's queue and start a fresh route without touching capture.
 		if AudioServer.output_device != _monitor_device or AudioServer.get_mix_rate() != _monitor_mix_rate:
 			_stop_monitor_route()
 			_sync_monitor()
@@ -386,14 +369,12 @@ func _prepare_capture() -> void:
 func set_monitor_effects(config: Dictionary) -> void:
 	_effects_config = config.duplicate(true)
 	_set_effects_status("正在应用效果器…")
-	# Coalesce this frame's knob events; dispatch at the next process pass.
 	if _connected and _effects_send_at == 0: _effects_send_at = maxi(1, Time.get_ticks_msec())
 
 
 func _send_effects_config() -> void:
 	_effects_send_at = 0
 	if not _connected: return
-	# An older knob value must not be retried after its replacement.
 	_pending.erase(_effects_request)
 	_effects_request = _request_id + 1
 	var message := _effects_config.duplicate(true)
@@ -506,7 +487,6 @@ func _on_monitor_reply(message: Dictionary) -> void:
 	if not is_instance_valid(_monitor) or _monitor.stream_id == 0: return
 	if not message.get("ok", false) or int(message.get("stream_id", 0)) != _monitor.stream_id:
 		if OS.get_name() == "Windows" and message.get("type") == "error" and message.get("message") == "Unknown input command.":
-			# An older local helper can capture and score but has no monitor command.
 			_monitor.close_route()
 			_set_monitor_status("当前 Windows 音频引擎版本过旧，无法播放吉他声音。请运行 scripts/build_native_windows.ps1 后重新打开游戏。")
 		else:
@@ -588,15 +568,12 @@ func stop_capture() -> void:
 
 
 func set_analysis_modes(chords: bool, tuning: bool, extended_guitar := false) -> void:
-	# Each request describes the whole mode. A retry from a previous page
-	# must not turn off the current page's display after its command succeeded.
 	_pending.erase(_analysis_modes_request)
 	_command({"command": "set_analysis_modes", "chords": chords, "tuning": tuning, "extended_guitar": extended_guitar,
 		"input_display": input_display, "input_bins": input_bins, "input_waveform": input_waveform})
 	_analysis_modes_request = _request_id
 
 
-## Optional chart scheduler hook. Evidence includes pitches outside the chart.
 func score_point_session() -> String:
 	return _capture_session if state == "running" else ""
 
@@ -659,8 +636,6 @@ func configure_gates(settings: Array[Dictionary], recalibrate_lane := -1) -> voi
 func host_to_ticks_usec(host_seconds: float) -> int:
 	if not clock_ready: return -1
 	var ticks := int((host_seconds - clock_offset_seconds) * 1000000.0)
-	# Subtracting a large host offset can turn an exact downbeat into
-	# 13539999.99999996 us. Only restore an exact integer round trip.
 	if _restore_whole_ticks and host_seconds == clock_offset_seconds + (ticks + 1) / 1000000.0:
 		return ticks + 1
 	return ticks
@@ -687,7 +662,6 @@ func _recording_command_failed(message: Dictionary, detail: String) -> void:
 	_pending.erase(request)
 	recording_status = {"type": "recording", "request_id": request, "active": false,
 		"finalized": false, "ok": false, "wav_path": str(message.get("path", "")), "error": detail}
-	# Diagnostic failures must release the caller without stopping live input.
 	recording_updated.emit(recording_status.duplicate())
 
 
@@ -703,7 +677,6 @@ func _set_state(value: String, detail: String) -> void:
 
 
 func _fail(message: String, native_diagnostics: Dictionary = {}, code := "", values: Variant = null) -> void:
-	# Keep the cause in the local game log when the user reports a disconnect.
 	var reason := str(native_diagnostics.get("reason", ""))
 	_failure_code = reason.to_upper() if not reason.is_empty() else code
 	_state_values = values
@@ -767,7 +740,6 @@ func localize_native_message(message: String) -> String:
 		message = "吉他输入的样本或时间信息无法确认连续，采集已停止。请在设置中刷新设备并重试采集。"
 	elif message == "Windows input stopped or its capture queue overflowed.":
 		message = "吉他输入设备读取失败，采集已停止。请在设置中刷新设备并重试采集。"
-	# Already-built helpers on another computer may still send the older wording.
 	message = message.replace("重新打开工具", "重新打开游戏").replace("重启工具", "重启游戏")
 	var translated := tr(message)
 	if translated != message: return translated
@@ -775,8 +747,6 @@ func localize_native_message(message: String) -> String:
 		var parts := str(template).split("%s")
 		if message.begins_with(parts[0]) and message.ends_with(parts[1]):
 			return tr(template) % message.trim_prefix(parts[0]).trim_suffix(parts[1])
-	# Native protocol text stays untouched in last_frame; translate the few
-	# device-specific diagnostics only when presenting them to the interface.
 	for pattern in [
 		[" 不支持请求的 ", " Hz，将按设备实际采样率分析。", "%s 不支持请求的 %s Hz，将按设备实际采样率分析。"],
 		[" 拒绝更改采样率（", "），将读取实际值。", "%s 拒绝更改采样率（%s），将读取实际值。"],
@@ -802,4 +772,3 @@ func localize_native_message(message: String) -> String:
 func _exit_tree() -> void:
 	_send({"command": "quit"})
 	_peer.close()
-	# The helper also watches our PID and heartbeat, and releases devices on exit.

@@ -1,5 +1,3 @@
-// Independent RC-1 action classifier. Only deterministic, normalized measurements
-// of the current excitation are shared.
 #pragma once
 #include "inhouse/early.h"
 
@@ -57,11 +55,7 @@ struct Evidence {
                 float hz=basis.freq;
                 int band=(hz>=100)+(hz>=160)+(hz>=250)+(hz>=400)
                         +(hz>=670)+(hz>=1100)+(hz>=2000);
-                // Phase persistence, jointly supported partials, frequency
-                // spread, and coherent energy relative to all local slices.
                 const float left=dot(a,a)*norm,right=dot(b,b)*norm;
-                // Unit phasor of the cross spectrum. In a detuned tonal
-                // source, the residual rotation of harmonic k is k*theta.
                 const Bin cross=Bin{a.r,-a.i}*b;
                 const Bin unit=cross*(norm/std::sqrt(left*right+1.e-15f));
                 const float support=2*std::sqrt(left*right);
@@ -75,7 +69,6 @@ struct Evidence {
                     lock+=weight*agreement;
                     residual+=weight*(1.f-agreement);
                     bilateral+=weight;
-                    // A weak fundamental may still be backed by 2f and 4f.
                     if(h==1){octave=unit;octweight=support;}
                     if(h==3)higher=std::min(support,octweight)*std::clamp(.5f+.5f*dot(unit,octave*octave),0.f,1.f);
                     absent+=std::max(support-fund,0.f);
@@ -144,8 +137,6 @@ struct Evidence {
             x[k++]=ratio(s[5],s[7]);
             x[k++]=2.f*s[6]/(s[7]+1.e-9f);
         }
-        // Use the native waveform, including transients lost above 6 kHz.
-        // The right endpoint never exceeds the last FIR sample already read.
         const int count=std::min(g.needed(view),int(n*(g.rate/500.0)));
         const float* a=in.at(field.start,0);
         const float fs=g.rate*(1.f/44100);
@@ -178,7 +169,6 @@ struct Head {
     groove::Affine<dim,32> hidden;
     groove::Affine<32,3> out;
     void load(const uint8_t*& p){hidden.load(p);out.load(p);}
-    // Channel 2 (muted sweep) never counts as evidence of a knock.
     float risk(const Evidence& e)const{
         float h[32],v[3];hidden.apply(e.x,h);out.apply(h,v);
         const float mx=std::max({v[0],v[1],v[2]});
@@ -186,4 +176,4 @@ struct Head {
         return v[1]/(v[0]+v[1]+v[2]);
     }
 };
-} // namespace action23
+}

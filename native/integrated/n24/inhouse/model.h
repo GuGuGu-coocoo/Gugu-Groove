@@ -1,4 +1,3 @@
-// GGI1. A state instance owns the entire history of exactly one input stream.
 #pragma once
 #include "frontend.h"
 
@@ -76,7 +75,7 @@ struct State {
         }
         for(int p=0;p<pitches;++p){
             model.head.apply(work[depth%2][p],out[p]);
-            for(float& z:out[p])z-=1.0986122886681098f; // ln(positive BCE weight)
+            for(float& z:out[p])z-=1.0986122886681098f;
         }
         cursor=(cursor+1)%ring;
     }
@@ -101,4 +100,4 @@ struct Stream {
         state.evaluate(model,in,out);
     }
 };
-} // namespace groove
+}

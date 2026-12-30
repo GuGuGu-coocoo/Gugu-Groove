@@ -4,8 +4,6 @@
 #include <complex>
 #include <cstdlib>
 
-// Radix-2 DIT with a precomputed bit reversal and negative-exponent roots.
-// HarmonicFit provides the first and second halves of a real time series.
 namespace guitarfx {
 class RealFFT {
     using C = std::complex<float>;

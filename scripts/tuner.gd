@@ -1,5 +1,4 @@
 extends Control
-## Chromatic A440 display; the green tolerance is a display setting.
 const Locale = preload("res://scripts/ui_locale.gd")
 const MusicDisplay = preload("res://scripts/music_display.gd")
 const IN_TUNE_CENTS := 3.0
@@ -78,23 +77,15 @@ func handle_pitch(lane: int, event: Dictionary) -> void:
 	if bool(gate.get("calibrating", false)):
 		reset()
 		return
-	# A high string can decay below the shared gate while still audible.
-	# Retain a confirmed note only while the measured level still contains
-	# acoustic tail energy; silence clears immediately. The gate is not
-	# bypassed for pitch analysis or game input.
 	if not bool(gate.get("gate_open", false)):
 		if _hold_tail(event, gate, received):
 			return
 		reset()
 		return
-	# Prefer the independent steady estimate. Invalid steady data must never
-	# fall back to a fast attack/harmonic result. Legacy packets are filtered too.
 	var reading: Dictionary = event.get("tuning", event)
 	var stable := bool(reading.get("stable", reading.get("pitch_stable", false)))
 	if not stable:
 		if not event.has("tuning"):
-			# Legacy packets have no independent steady field; retain their
-			# existing short-gap behavior until the normal stale expiry.
 			return
 		if _hold_tail(event, gate, received):
 			return
@@ -118,12 +109,10 @@ func handle_pitch(lane: int, event: Dictionary) -> void:
 	_samples.append({"usec": received, "cents": cents})
 	while not _samples.is_empty() and received - int(_samples[0]["usec"]) > MEDIAN_USEC:
 		_samples.pop_front()
-	# A short wrong-octave burst cannot replace the established note.
 	if midi != display_midi and (received - _candidate_since < NOTE_CONFIRM_USEC or _samples.size() < 3): return
 	var values: Array[float] = []
 	for sample in _samples: values.append(float(sample["cents"]))
 	values.sort()
-	# The center of a sorted array is an integer index.
 	@warning_ignore("integer_division")
 	var middle := values.size() / 2
 	_target_cents = values[middle] if values.size() % 2 else (values[middle - 1] + values[middle]) / 2.0
@@ -159,7 +148,6 @@ func _tail_is_sounding(event: Dictionary, gate: Dictionary) -> bool:
 
 
 func _update_reading() -> void:
-	# One value owns the needle, Hz, cents and direction; no state-change snap.
 	needle_cents = display_cents
 	display_frequency = 440.0 * pow(2.0, (display_midi - 69 + display_cents / 100.0) / 12.0)
 	if status_key == "音准正确" and absf(display_cents) <= EXIT_TUNE_CENTS: return
@@ -216,7 +204,6 @@ func _draw() -> void:
 		_center_text("—", top + 140, 128, MUTED)
 	else:
 		var note := music_display.pitch(display_midi, false)
-		# Octaves use the whole-number MIDI group, not a fractional octave.
 		@warning_ignore("integer_division")
 		var octave := str(display_midi / 12 - 1)
 		var note_width := _note_font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 144).x

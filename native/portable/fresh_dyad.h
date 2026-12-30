@@ -1,4 +1,3 @@
-// Optional score-conditioned fallback for two distinct written pitches.
 #pragma once
 #include "acoustic_voicing.h"
 

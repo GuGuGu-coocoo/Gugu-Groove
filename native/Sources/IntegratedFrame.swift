@@ -1,4 +1,3 @@
-// Mirror the Windows pitch and joint_pitch_set packets at the same sample edges.
 extension IntegratedFrame {
     private func notes(_ bits: UInt64) -> [Int] {
         var result: [Int] = []

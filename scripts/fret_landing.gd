@@ -1,6 +1,4 @@
 extends RefCounted
-## An additional, causal witness for single, short, linked slides.
-## Per-route state. All coordinates use the packet's available-sample clock.
 
 const Model = preload("res://scripts/fret_landing_model.gd")
 const LIMIT := 96
@@ -142,9 +140,6 @@ func observe(a: int, b: int, pitch: Dictionary, usec: int) -> void:
 	_size += 1
 	if absf(u) <= 0.34:
 		_anchored = mini(3, _anchored + 1)
-		# A target already co-sounding while the lead is still at the
-		# origin must not be mistaken for an arrival. Do not count the
-		# two estimates overlapping only at the moving fret.
 		var active := PackedInt32Array(pitch.get("active_midis", []))
 		if active.has(a) and active.has(b):
 			_simultaneous = mini(3, _simultaneous + 1)

@@ -1,5 +1,4 @@
 extends RefCounted
-## Match public per-pitch rising edges to causal, score-eligible live observations.
 const ChordVoicing = preload("res://scripts/chord_voicing_match.gd")
 const FastAttack = preload("res://scripts/fast_attack_route.gd")
 const ALIGN_SECONDS := 0.05
@@ -29,8 +28,6 @@ func observe(event: Dictionary, chord_group := -1) -> bool:
 		clear()
 		_session = session
 		_epoch = epoch
-	# Each detector has ordered samples, but their results can arrive in a
-	# different order. Companion edges only participate in their chord.
 	var edges := _edges if chord_group < 0 else _chord_edges
 	if edges.size() and source < float(edges[-1].source_host_seconds): return false
 	for previous in edges:
@@ -42,7 +39,6 @@ func observe(event: Dictionary, chord_group := -1) -> bool:
 	return true
 
 
-# An edge already claimed by a different path still identifies an audible attack.
 func has_rival_edge(pitch: Dictionary, midi: int) -> bool:
 	if _session != pitch.get("session_id", "") or _epoch != int(pitch.get("discontinuities", 0)): return false
 	var origin := float(pitch.onset_host_seconds)
@@ -58,7 +54,6 @@ func has_rival_edge(pitch: Dictionary, midi: int) -> bool:
 	return false
 
 
-# A claimed edge can still contradict a later revision of the same strum.
 func has_current_extra(session: String, epoch: int, floor_host: float, sample: float, wanted: Array[int]) -> bool:
 	if _session != session or _epoch != epoch: return false
 	for edges in [_edges, _chord_edges]:
@@ -77,8 +72,6 @@ func nearby(session: String, epoch: int, origin: float, sample: float, width: fl
 	return result
 
 
-# A free-choice string is absent from the fixed-shape PCM request. Match its
-# independently heard pitch to this pick, leaving the other credited voices intact.
 func with_fingering_evidence(observed: Array[int], plan: Dictionary, packet: Dictionary, floor_host: float,
 		native: Array[int] = [], claim := true) -> Array[int]:
 	if not plan.has("alternate_midis") or not observed.any(func(m: int) -> bool: return plan.midis.has(m) and not plan.alternate_midis.has(m)): return observed
@@ -126,7 +119,6 @@ func clustered(event: Dictionary, wanted: Array[int], plan: Dictionary, floor_ho
 	var witnesses := nearby(str(event.session_id), epoch, origin, frontier, 0.060, floor_host)
 	if chord_group >= 0 and str(event.session_id) == _session and epoch == _epoch:
 		var available := float(event.get("decision_host_seconds", event.get("available_host_seconds", frontier)))
-		# The two sources can arrive in either order on the game clock.
 		witnesses = witnesses.filter(func(edge: Dictionary) -> bool: return float(edge.available_host_seconds) <= available)
 		for edge in _chord_edges:
 			var estimate := float(edge.estimated_host_seconds)
@@ -141,8 +133,6 @@ func clustered(event: Dictionary, wanted: Array[int], plan: Dictionary, floor_ho
 	if not FastAttack.supported(wanted, plan, voices, {}, true):
 		var frame := _same_frame_pair(event, wanted, witnesses)
 		return {} if frame.is_empty() else {"midis": wanted.duplicate(), "witnesses": frame}
-	# Let a written voice be silent only when no fresh adjacent attack
-	# contradicts that omission.
 	if not plan.is_empty():
 		for midi: int in voices:
 			if wanted.has(midi) or float(voices[midi]) < .60: continue
@@ -158,8 +148,6 @@ func _same_frame_pair(event: Dictionary, wanted: Array[int], witnesses: Array[Di
 	var frontier := float(event.source_host_seconds)
 	var origin := float(event.estimated_host_seconds)
 	var frame: Array[Dictionary] = []
-	# Two measured rises in the same analysis frame can be a new pick even
-	# after an unrelated pair fell inside the broader rolling window.
 	for edge in witnesses:
 		var expected := wanted.has(int(edge.midi))
 		if float(edge.source_host_seconds) == frontier:
@@ -167,7 +155,6 @@ func _same_frame_pair(event: Dictionary, wanted: Array[int], witnesses: Array[Di
 			frame.append(edge)
 		elif not expected and absf(float(edge.estimated_host_seconds) - origin) <= .025:
 			return []
-	# Both detectors can report the same string in the same frame.
 	if not wanted.all(func(midi: int) -> bool: return frame.any(func(edge: Dictionary) -> bool: return int(edge.midi) == midi)): return []
 	return frame
 
@@ -179,8 +166,6 @@ func _older_neighbor_pair(witnesses: Array[Dictionary], wanted: Array[int]) -> b
 		if int(edge.midi) == wanted[0]: first = maxf(first, float(edge.estimated_host_seconds))
 		elif int(edge.midi) == wanted[1]: second = maxf(second, float(edge.estimated_host_seconds))
 	if not is_finite(first) or not is_finite(second) or absf(first - second) <= ALIGN_SECONDS: return false
-	# A wide join must not borrow one voice from a preceding pair that has a
-	# simultaneous attack on an adjacent fret of the newer target.
 	var newer_target := wanted[1] if first < second else wanted[0]
 	var older_time := minf(first, second)
 	for edge in witnesses:
@@ -191,9 +176,6 @@ func _older_neighbor_pair(witnesses: Array[Dictionary], wanted: Array[int]) -> b
 
 
 func has_adjacent_rival(witnesses: Array[Dictionary], wanted: Array[int]) -> bool:
-	# A two-tone waveform fit can match the side of an adjacent fret's
-	# spectral peak. Require the independent onset to favor the written
-	# tone before spending a contested pair.
 	for edge in witnesses:
 		var midi := int(edge.midi)
 		if wanted.has(midi) or float(edge.support) < .70: continue
@@ -218,8 +200,6 @@ func has_wave_fret_rival(pitch: Dictionary, wanted: Array[int], origin: float, f
 	for voice: Dictionary in pitch.get("notes", []):
 		var observed := float(voice.get("observed_host_seconds", 0.0))
 		if observed >= origin and observed <= sample: measured[int(voice.midi)] = voice
-	# Reject an adjacent fret's spectral shoulder only when another route
-	# has independently established the stronger pitch.
 	for midi in wanted:
 		if present.has(midi) or attacked.has(midi): continue
 		var target: Dictionary = measured.get(midi, {})
@@ -250,8 +230,6 @@ func confirm(pitch: Dictionary, wanted: Array[int]) -> Dictionary:
 		elif note == wanted[1]: second_heard = true
 		else: return pitch
 	if not first_heard and not second_heard: return pitch
-	# A partial native anchor has no level for the missing target. Its usual
-	# relative-to-both-targets noise budget cannot vindicate an extra voice.
 	for name in ["onset_evidence", "onset_candidates"]:
 		for item: Dictionary in pitch.get(name, []):
 			if int(item.get("onset_id", 0)) != onset or wanted.has(int(item.get("midi", -1))): continue
@@ -269,8 +247,6 @@ func confirm(pitch: Dictionary, wanted: Array[int]) -> Dictionary:
 		contributing.append(edge)
 	if found.size() != 2: return pitch
 	for edge in contributing: edge.owner = onset
-	# A complete native pair owns its matching edges without being credited
-	# to the public detector. MIDI numbers arrive as floats over JSON.
 	if first_heard and second_heard: return pitch
 	var confirmed := pitch.duplicate()
 	confirmed["onset_notes"] = found
@@ -278,8 +254,6 @@ func confirm(pitch: Dictionary, wanted: Array[int]) -> Dictionary:
 	return confirmed
 
 
-# A strummed chord can span several public rows. Join them only to a single
-# physical onset and check for independent evidence of other struck strings.
 func confirm_chord(pitch: Dictionary, wanted: Array[int]) -> Dictionary:
 	if wanted.size() < 3 or _session.is_empty() or str(pitch.get("session_id", "")) != _session or int(pitch.get("discontinuities", 0)) != _epoch: return pitch
 	var onset := int(pitch.get("onset_id", 0))
@@ -316,8 +290,6 @@ func confirm_chord(pitch: Dictionary, wanted: Array[int]) -> Dictionary:
 	return confirmed
 
 
-# A single public attack can have no native onset ID. Bind it to a stable
-# instantaneous pitch, the original open gate and the exact audio clock.
 func single(pitch: Dictionary, wanted: int, earliest_wall: int, time_map: Callable) -> Dictionary:
 	if wanted < 55 or wanted > 66 or str(pitch.get("session_id", "")) != _session or int(pitch.get("discontinuities", 0)) != _epoch:
 		return {}
@@ -349,12 +321,10 @@ func single(pitch: Dictionary, wanted: int, earliest_wall: int, time_map: Callab
 	return chosen
 
 
-# This physical attack may subsequently appear via the other detector.
 func claim_single(edge: Dictionary) -> void:
 	edge.owner = -1
 
 
-# The alignment cache and chord cache may hold the very same observation.
 func claim_aligned(rise: Dictionary) -> void:
 	if rise.session != _session or rise.epoch != _epoch: return
 	var edges := _chord_edges if rise.companion else _edges
@@ -372,9 +342,6 @@ func claim_report(event: Dictionary, chord_group: int) -> void:
 			return
 
 
-# A raw-waveform fit can rescue a pluck without the generic pitch detector.
-# For single notes require a fresh independent public attack and no observed
-# rival in the same attack window. The game checks the chart and capture revision.
 func point_attack_edge(target: int, point: Dictionary) -> Dictionary:
 	if str(point.get("session_id", "")) != _session or int(point.get("discontinuities", 0)) != _epoch: return {}
 	var origin := float(point.onset_host_seconds)

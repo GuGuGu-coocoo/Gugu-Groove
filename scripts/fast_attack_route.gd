@@ -1,13 +1,9 @@
 extends RefCounted
-## Score-conditioned, causal attack evidence. Values describe observed pitches,
-## never the desired chart rewritten as detections.
 
 const ChordVoicing = preload("res://scripts/chord_voicing_match.gd")
 const VOICE_SUPPORT := 0.50
 
 
-# Read at process startup so the original native-wire behavior can be restored
-# without rebuilding either audio engine.
 static var corroborated_rivals := bool(ProjectSettings.get_setting("audio/recognition/corroborated_rivals", true))
 
 
@@ -30,8 +26,6 @@ static func supported(wanted: Array[int], plan: Dictionary, voices: Dictionary, 
 			var degree := posmod(pc - root, 12)
 			var opposite := root >= 0 and wanted.any(func(note: int) -> bool:
 				return (degree == 3 and posmod(note - root, 12) == 4) or (degree == 4 and posmod(note - root, 12) == 3))
-			# An opposite third changes the chord quality even if the other
-			# voices agree. Public logits lack a measured level for that rival.
 			if opposite: return false
 			penalty = 0.25
 		strongest_rival = maxf(strongest_rival, value * penalty)
@@ -106,18 +100,13 @@ static func has_established_rival(pitch: Dictionary, wanted: Array[int], public_
 	if pitch.get("recognition_measured", false):
 		for midi: int in pitch.get("onset_notes", []):
 			if not wanted.has(midi): return true
-	# The broadband tracker can publish a low-bin transient before it has
-	# resolved the high strings. Require sustained growth and a separate pitch
-	# observation before that provisional bin can veto a strong two-voice fit.
 	var active: Array = pitch.get("active_midis", [])
 	for voice: Dictionary in pitch.get("onset_candidates", []):
 		var midi := int(voice.midi)
 		if int(voice.get("onset_id", 0)) != onset or wanted.has(midi): continue
-		# Godot JSON MIDI values are floats. In-memory detector packets can carry ints.
 		if not active.has(midi) and (not corroborated_rivals or not active.has(float(midi))): continue
 		if voice.get("fundamental_growth", false) and int(voice.get("growth_hops", 0)) >= 3 \
 				and int(voice.get("harmonic_support", 0)) >= 2 and float(voice.get("support_ms", 0.0)) >= 24.0:
-			# A high dyad's strong-fit exception must still protect an established lower voice.
 			if not corroborated_rivals or (protect_bass and midi < int(wanted.min())) or _has_current_attack(pitch, midi, public_edge): return true
 	return false
 
@@ -142,9 +131,6 @@ static func has_mature_chord_voices(pitch: Dictionary, heard: Array[int]) -> boo
 	var sample := float(pitch.get("sample_host_seconds", 0.0))
 	var frontier := float(pitch.get("onset_evidence_observed_until_host_seconds", 0.0))
 	if not is_finite(origin) or not is_finite(sample) or not is_finite(frontier) or origin <= 0.0 or frontier > sample + .000001: return false
-	# Leave several periods of the lowest string and time for the last new
-	# string to develop. A broad fixed correction horizon is unnecessary
-	# when all the written attacks are already present and independently growing.
 	var lowest_hz := 440.0 * pow(2.0, (float(heard.min()) - 69.0) / 12.0)
 	if frontier - origin < maxf(.044, 3.0 / lowest_hz): return false
 	var onset := int(pitch.get("onset_id", 0))
@@ -186,8 +172,6 @@ static func corroborated_dyad_voice(pitch: Dictionary, wanted: Array[int], nativ
 		stable = stable or int(note.midi) == missing
 	if not stable: return -1
 
-	# The template and model must agree with independent growth in this pick.
-	# Earlier ringing, pitch-class-only support and historical revisions do not count.
 	var missing_level := -INF
 	var native_level := INF
 	var rival_level := -INF
@@ -249,7 +233,6 @@ static func confirmed_chord_components(pitch: Dictionary, wanted: Array[int], at
 	for midi: int in measured:
 		if not stable.has(midi) or attacked.has(midi) or not present.has(midi) or harmonics.has(midi): continue
 		if strongest_extra >= float(measured[midi]) - 10.0: continue
-		# A mistagged upper partial must not earn another string's points.
 		var harmonic_steps := [12, 19, 24, 28, 31, 34, 36]
 		if attacked.any(func(lower: int) -> bool: return midi - lower in harmonic_steps) \
 				or stable.keys().any(func(lower: int) -> bool: return midi - lower in harmonic_steps): continue
@@ -272,8 +255,6 @@ static func repeated_voices(pitch: Dictionary, wanted: Array[int], plan: Diction
 		if not is_finite(level) or not is_finite(observed_host) or observed_host < origin or observed_host > sample or sample - observed_host > .045: continue
 		var confidence := float(voice.get("confidence", 0.0))
 		if wanted.has(midi):
-			# A still-audible string can be weaker on the reverse stroke.
-			# Require independent support before using a marginal sparse voice.
 			if confidence < .64 and (confidence < .50 or not present.has(midi) or int(voice.get("harmonic_support", 0)) < 2): continue
 			levels[midi] = maxf(level, float(levels.get(midi, -INF)))
 		elif confidence >= .64 and (voice.get("actual_partial_support", false) or int(voice.get("harmonic_support", 0)) >= 3):
@@ -328,8 +309,6 @@ static func repeated_voices(pitch: Dictionary, wanted: Array[int], plan: Diction
 		if adjacent and level >= weakest - 18.0: return []
 		var sustained := active.has(midi) or support >= 35.0
 		if level < weakest and (not sustained or level < weakest - 12.0): continue
-		# A very short low-frequency pick transient can be louder than an
-		# old, softly ringing string. Compare it with this strum's new sound.
 		if midi < bass - 2 and not active.has(midi) and not present.has(midi) and not fit_midis.has(midi) \
 				and support <= 24.0 and sample - float(voice.last_observed_host_seconds) >= .020 and level <= fresh_floor - 12.0:
 			continue
@@ -341,14 +320,10 @@ static func repeated_voices(pitch: Dictionary, wanted: Array[int], plan: Diction
 	if fresh.size() >= 2: return observed
 	if pitch.get("onset_method", "") == "damped_recovery": return []
 	if wanted.size() == 2 and not retry: return observed
-	# A clear reattack can carry strings that still audibly match the whole
-	# shape. All written tones also need support from the independent fit.
 	if strong_fresh and observed.size() == wanted.size() and wanted.all(present.has): return observed
 	return []
 
 
-# Corroborate a public single-note edge with a fresh fundamental during a
-# ringing chord, even when the broadband result has not selected a note.
 static func corroborates_single_edge(pitch: Dictionary, wanted: Array[int], public_edge := Callable()) -> bool:
 	var model: Dictionary = pitch.get("causal_model", {})
 	var present: Array[int] = []
@@ -367,8 +342,6 @@ static func corroborates_single_edge(pitch: Dictionary, wanted: Array[int], publ
 	return false
 
 
-# A new candidate alongside a measured fret may only be its ringing tail.
-# Even a strong edge can be leakage when the previous attack has finished.
 static func public_neighbor_tail(pitch: Dictionary, edge: Dictionary) -> bool:
 	var weak := float(edge.get("presence_logit", 0.0)) < .50
 	var ended := bool(pitch.get("recognition_final", false))
@@ -377,9 +350,6 @@ static func public_neighbor_tail(pitch: Dictionary, edge: Dictionary) -> bool:
 	return ringing_neighbor(pitch, int(edge.midi), float(edge.estimated_host_seconds), float(edge.source_host_seconds), minimum_spacing)
 
 
-# Public onset events can arrive just before their presence row. An exact
-# transition confirms a strong edge, while a weak edge also needs the new
-# pitch to overtake its neighbor in the independent PCM observations.
 static func confirms_neighbor_transition(pitch: Dictionary, edge: Dictionary) -> bool:
 	var weak := float(edge.get("presence_logit", 0.0)) < .50
 	var source := float(edge.source_host_seconds)
@@ -426,15 +396,11 @@ static func ringing_neighbor(pitch: Dictionary, target: int, origin: float, fron
 	return is_finite(neighbor_level) and neighbor_level >= target_level + 12.0
 
 
-# Compare independent, rising fundamentals during this physical pick. A model
-# logit carries neither loudness nor ownership of a different ringing string.
 static func has_strong_contradiction(pitch: Dictionary, wanted: Array[int], public_origin: float, require_settled_packet := true) -> bool:
 	var onset := int(pitch.get("onset_id", 0))
 	var origin := float(pitch.get("onset_host_seconds", 0.0))
 	if onset <= 0 or absf(origin - public_origin) > 0.075: return false
 	var source := float(pitch.get("sample_host_seconds", 0))
-	# The independent edge can precede the native analysis by several hops.
-	# Only wait while a new native attack is inside its first short window.
 	if require_settled_packet and source >= origin and source - origin < 0.050 and pitch.has("onset_candidates"):
 		var active_target := false
 		var conflict := false
@@ -465,9 +431,6 @@ static func has_strong_contradiction(pitch: Dictionary, wanted: Array[int], publ
 	var reference_level := float(levels.values().min())
 	var gap := 14.0 if wanted.size() == 1 else 10.0
 	if strongest_extra >= reference_level - gap: return true
-	# Near-fret leakage and a chord's own harmonics are common in a short fit.
-	# A growing foreign bass also present as a stable, separate pitch is stronger
-	# evidence of an additional string than a low instantaneous peak alone.
 	var bass := int(wanted.min())
 	for e: Dictionary in pitch.get("onset_candidates", []):
 		var midi := int(e.midi)

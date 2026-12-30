@@ -1,4 +1,3 @@
-// Paired entry and per-pitch innovation, on observed input only.
 #pragma once
 #include "evidence.hpp"
 namespace live {
@@ -123,7 +122,6 @@ struct Onset {
     }
 };
 
-// Regularised projection onto the fourteen sinusoid columns. Build once per rate.
 struct Forecast {
     struct Basis {float left[14][704],mid[14][704],fit[14][512],test[14][128],raw[14][512];int bins[7];};
     Basis b[P];
@@ -207,7 +205,6 @@ struct Forecast {
             extrapolate(608.f/704,bg);extrapolate(928.f/704,carry);
             f[j]=pc;f[7+j]=trust;f[14+j]=decay;f[42+j]=unique[m][rival][j];
         }
-        // Factor the cross-projection through the shared 512-sample domain.
         float residual[512],independent[512];
         for(int i=0;i<512;++i){
             float v=x[1408+i];

@@ -1,5 +1,3 @@
-// Independent streaming guitar filter bank. No run-time tables, FFT plan
-// creation or memory allocation in push(). Only completed PCM hops are read.
 #pragma once
 #include <algorithm>
 #include <array>
@@ -19,8 +17,6 @@ inline Bin operator*(Bin a, Bin b) { return {a.r*b.r-a.i*b.i,a.i*b.r+a.r*b.i}; }
 inline Bin operator*(Bin a, float s) { return {a.r*s,a.i*s}; }
 inline float dot(Bin a, Bin b) { return a.r*b.r+a.i*b.i; }
 
-// The unpadded part of each view ends at the same input sample. Adjacent
-// transform bins synthesize both a Hann window and its time derivative.
 template<int N> struct View {
     static constexpr int F = N*2;
     Bin roots[F/2];
@@ -67,9 +63,6 @@ template<int N> struct View {
             maximum=std::max(amp[i],maximum);
             shift[i]=dot(x[i-2]-x[i+2],z)/(e+1.e-14f);
         }
-        // Interpolate unwrapped instantaneous frequencies relative to each
-        // harmonic. A strong nearby sinusoid produces power but scores poorly
-        // on agreement, especially at high overtones.
         const float level=std::log2(1.f+power*(1.e10f/N))*.05f;
         for(int p=0;p<pitches;++p) {
             float* row=frame[p]+offset;
@@ -139,4 +132,4 @@ struct Frontend {
         }
     }
 };
-} // namespace groove
+}

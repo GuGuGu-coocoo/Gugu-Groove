@@ -1,4 +1,3 @@
-// Reuse onset-local measurements only; model, precision and thresholds are unchanged.
 #include "technique_detector.h"
 #include <math.h>
 #include <string.h>
@@ -34,8 +33,6 @@ void technique_detector_reset(PortableTechniqueDetector *d, uint64_t onset_id) {
 }
 
 static double periodicity(const PortableTechniqueDetector *d, double *fundamental) {
-    // Normalized autocorrelation on a bounded box-filtered prefix. Mean removal
-    // avoids turning DC or handling noise into evidence of a pitched note.
     size_t n = d->reduced_count;
     if (fundamental) *fundamental = 0;
     if (n < 32) return 0;
@@ -60,8 +57,6 @@ static double periodicity(const PortableTechniqueDetector *d, double *fundamenta
         if (correlation[lag] > correlation[lag - 1] && correlation[lag] >= correlation[lag + 1])
             best = fmax(best, correlation[lag]);
     if (fundamental) {
-        // The first strong peak estimates a fundamental period; the largest
-        // later multiple alone can make inharmonic body ringing look pitched.
         for (size_t lag = first; lag <= last; lag++) {
             if (correlation[lag] > correlation[lag - 1] && correlation[lag] >= correlation[lag + 1]
                 && correlation[lag] >= fmax(.6, best * .85)) {
@@ -125,8 +120,6 @@ static void harmonic_features(const PortableTechniqueDetector *d, double f0, dou
 }
 
 static void temporal_features(const PortableTechniqueDetector *d, double *out, double *early_reference) {
-    // The first 40ms is immutable after the provisional head. The tail slice
-    // advances with observed PCM and must always be measured again.
     PortableTechniqueDetector slice = *d;
     size_t count = (size_t)lround(d->reduced_rate * .040);
     if (count > d->reduced_count) count = d->reduced_count;
@@ -190,14 +183,9 @@ static void partial_powers(const double *weighted, size_t count, double rate, do
 static void aligned_harmonic_features(const PortableTechniqueDetector *d, double *out,
                                       double known_whole_f0, PortableTechniqueDetector *cache) {
     memset(out, 0, 14 * sizeof(double));
-    // Establish the reference pitch from the same first 80ms in both heads;
-    // a dying tail must not retune the reference to an unrelated body mode.
     PortableTechniqueDetector prefix = *d;
     prefix.reduced_count = (size_t)fmin(d->reduced_count, floor(d->reduced_rate * .080));
     double f0 = 0;
-    // Capture the old key before updating it. Rate and the first prefix are
-    // fixed within an onset; reset clears every cache. At fractional rates
-    // whole and prefix may differ by one sample, so equality is required.
     bool same_prefix = d->cached_prefix_ready && d->cached_prefix_count == prefix.reduced_count;
     if (prefix.reduced_count == d->reduced_count) f0 = known_whole_f0;
     else if (same_prefix) f0 = d->cached_prefix_f0;
@@ -210,13 +198,10 @@ static void aligned_harmonic_features(const PortableTechniqueDetector *d, double
     if (f0 <= 0) return;
     size_t start = (size_t)lround(d->reduced_rate * .005);
     if (prefix.reduced_count < start + 16) return;
-    // Four cycles for low notes, at least 25ms for high notes, at most 60ms.
     size_t count = (size_t)lround(d->reduced_rate * clamp(4 / f0, .025, .060));
     if (start + count > prefix.reduced_count) count = prefix.reduced_count - start;
     double attack[8], tail[8], attack_energy, tail_energy, weight_sum, best_f0;
     double attack_window[768], tail_window[768];
-    // At <=12kHz, the longest 60ms adaptive window contains <=720 samples.
-    // Matching prefix and adaptive count identify the same immutable attack.
     if (d->cached_attack_ready && same_prefix && d->cached_attack_count == count) {
         memcpy(attack, d->cached_attack, sizeof attack);
         best_f0 = d->cached_best_f0;
@@ -226,7 +211,6 @@ static void aligned_harmonic_features(const PortableTechniqueDetector *d, double
         weight_sum = windowed_samples(d, start, count, attack_window, &attack_energy);
         best_f0 = f0;
         double best_energy = -1;
-        // Preserve the original scan and recomputation arithmetic exactly.
         for (int offset = -4; offset <= 4; offset++) {
             double candidate = f0 * (1 + offset * .005), energy = 0;
             partial_powers(attack_window, count, d->reduced_rate, weight_sum, candidate, attack);
@@ -243,7 +227,6 @@ static void aligned_harmonic_features(const PortableTechniqueDetector *d, double
             cache->cached_attack_ready = true;
         }
     }
-    // The tail is current evidence, never an attack-cache substitute.
     windowed_samples(d, d->reduced_count - count, count, tail_window, &tail_energy);
     partial_powers(tail_window, count, d->reduced_rate, weight_sum, best_f0, tail);
     double attack_sum = 0, tail_sum = 0, attack_high = 0, tail_high = 0;
@@ -259,8 +242,6 @@ static void aligned_harmonic_features(const PortableTechniqueDetector *d, double
     out[5] = tail_high / fmax(tail_sum, 1e-20);
     out[6] = clamp(10 * log10((tail[0] + 1e-20) / (attack[0] + 1e-20)), -80, 40);
     out[7] = clamp(10 * log10((tail_high + 1e-20) / (attack_high + 1e-20)), -80, 40);
-    // Damping per oscillation (related to inverse Q), rather than a fixed
-    // absolute decay, reduces the natural pitch-register/decay confound.
     double whole_cycles = f0 * (d->bin_count - 1) * d->bin_frames / d->sample_rate;
     double segment_cycles = f0 * (d->reduced_count - count - start) / d->reduced_rate;
     out[8] = clamp(d->result.decay_db / fmax(whole_cycles, .1), -20, 20);
@@ -283,8 +264,6 @@ static void classify(PortableTechniqueDetector *d, bool final) {
     r->decay_db = 10 * log10((d->power_bins[bins - 1] + 1e-20) / (d->power_bins[0] + 1e-20));
     if (!final) d->decay_80 = r->decay_db;
     r->abrupt_drop_db = 0;
-    // Compare non-overlapping 20 ms powers: an abrupt dead stop is unknown,
-    // rather than being labelled PM merely because its tail disappeared.
     for (size_t i = 3; i < bins; i += 2) {
         double before = d->power_bins[i - 3] + d->power_bins[i - 2];
         double after = d->power_bins[i - 1] + d->power_bins[i];
@@ -339,7 +318,6 @@ static void classify(PortableTechniqueDetector *d, bool final) {
         r->label = PORTABLE_TECHNIQUE_PALM_MUTE;
         r->confidence = clamp(.5 + .45 * (evidence - pm_threshold) / fmax(1e-9, 1 - pm_threshold), .5, .95);
     } else if (evidence <= normal_threshold) {
-        // A non-PM percussive counterexample is not a normal pitched note.
         if (r->periodicity < .8 || harmonicity < .5 || temporal[1] < .4) return;
         r->label = PORTABLE_TECHNIQUE_NORMAL;
         r->confidence = clamp(.5 + .45 * (normal_threshold - evidence) / fmax(1e-9, normal_threshold), .5, .95);

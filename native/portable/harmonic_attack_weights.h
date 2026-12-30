@@ -1,4 +1,4 @@
-// Generated from the GuitarSet pickup training split, CC BY 4.0 (Xi et al.).
+// GuitarSet, CC BY 4.0 (Xi et al.).
 // https://doi.org/10.5281/zenodo.3371780
 #pragma once
 

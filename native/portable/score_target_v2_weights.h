@@ -1,4 +1,3 @@
-/* Generated model parameters; do not hand-edit. */
 #pragma once
 #include "score_target_verifier.h"
 

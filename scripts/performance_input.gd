@@ -1,10 +1,8 @@
 extends Control
-## Read-only visuals. A chart target is never evidence of a played pitch.
 const MusicDisplay = preload("res://scripts/music_display.gd")
 const Reading = preload("res://scripts/lab_input_reading.gd").Reading
 const Fallback = preload("res://scripts/performance_input_fallback.gd")
 const BANDS := Fallback.BANDS
-# Keep the saved "waveform" ID for the spectrum line. All styles share a log frequency axis.
 const STYLES := ["bars", "waveform", "analyzer"]
 const POSITIONS := ["bottom", "center", "top"]
 const CHORD_FONT_PATH := "res://assets/notation/MuseJazzText.otf"
@@ -23,7 +21,6 @@ var _harmony := Reading.new()
 var _caption := ""
 var _is_chord := false
 var spectrum_style := "bars"
-# Local Y at zero amplitude, shared by the two shader styles and the FFT line.
 var _baseline := 1.0
 var _peaks := PackedFloat32Array()
 var _hold := PackedFloat32Array()
@@ -38,8 +35,6 @@ static var _chord_font: Font
 
 
 static func _load_chord_font(path: String) -> Font:
-	# A pull while the editor is open can leave the .import sidecar ahead
-	# of the local font cache. A missing optional face must not stop Main.
 	if FileAccess.file_exists(path):
 		var face := FontFile.new()
 		if face.load_dynamic_font(path) == OK: return face
@@ -140,7 +135,6 @@ func observe(lane: Dictionary) -> void:
 func present(bands: PackedFloat32Array, caption: String, chord := "",
 		bins := PackedFloat32Array(), bin_hz := 0.0) -> void:
 	if wants_bins():
-		# Helpers before input_bins supply only log bands.
 		_bin_hz = bin_hz if bin_hz > 0 and (bins.size() - 1) * bin_hz >= Fallback.MAX_HZ else 0.0
 		_line = bins if _bin_hz > 0 else bands
 		queue_redraw()
@@ -153,8 +147,6 @@ func present(bands: PackedFloat32Array, caption: String, chord := "",
 
 
 func _update_caption(single: String, chord: String) -> void:
-	# A strum often starts and ends on a single ringing string. A confirmed
-	# chord must not compete with that note for the same debounce window.
 	var now := Time.get_ticks_msec() * 0.001
 	_single.observe(single, {"name": single}, now)
 	_harmony.observe(chord, {"name": chord}, now)
@@ -169,8 +161,6 @@ func _update_caption(single: String, chord: String) -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	if _elapsed < 1.0 / 60.0: return
-	# AudioProbe runs first. A long preceding frame must not age out the
-	# new snapshot before it has ever been drawn.
 	if not _fresh: _age += _elapsed
 	_fresh = false
 	if _age >= 0.15:
@@ -197,7 +187,6 @@ func _advance_spectrum(elapsed: float) -> bool:
 	for i in BANDS:
 		var current := _levels[i]
 		var level := _target[i]
-		# Lift quiet bands without raising the floor or clipping loud attacks.
 		var height := level + 0.28 * level * (1.0 - level)
 		var value := lerpf(current, height, attack if height > current else release)
 		_levels[i] = value
@@ -217,10 +206,7 @@ func _advance_spectrum(elapsed: float) -> bool:
 	return active
 
 
-# Use the FFT points directly, without peak spreading, gain lift, attack/release
-# or spline interpolation. Only the stroke edges are antialiased.
 func _draw_line_spectrum() -> void:
-	# Independent segments avoid beveling or clipping acute tips at subpixel spacing.
 	var segments := PackedVector2Array()
 	var previous := Vector2.ZERO
 	var previous_alpha := 0.0
@@ -237,12 +223,9 @@ func _draw_line_spectrum() -> void:
 		var x := (i + 0.5) / BANDS
 		var level := _line[i]
 		if _bin_hz > 0:
-			# Thousands of silent treble bins often share the same baseline.
-			# Keep both ends of every flat run and every nonzero measurement.
 			if level == 0 and i > start + 1 and i < end - 2 and _line[i - 1] == 0 and _line[i + 1] == 0:
 				continue
 			var hz := i * _bin_hz
-			# Interpolate only at the two screen edges, between adjacent FFT bins.
 			var edge := clampf(hz, Fallback.MIN_HZ, Fallback.MAX_HZ)
 			if hz != edge:
 				var neighbor := i + 1 if hz < edge else i - 1

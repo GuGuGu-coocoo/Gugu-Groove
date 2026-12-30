@@ -7340,8 +7340,6 @@ func _midi_track_requires_extended_analysis() -> bool:
 		if midi < 40 or midi > 88 or note.get("pitch_curve", []).any(
 			func(point: Dictionary) -> bool: return float(point["midi"]) < 40 or float(point["midi"]) > 88):
 			return true
-		# The ordinary path emits a single foreground attack even when its
-		# sustained spectrum contains the complete in-range MIDI chord.
 		var beat := float(note["beat"])
 		if onset_midis.has(beat) and int(onset_midis[beat]) != midi: return true
 		onset_midis[beat] = midi

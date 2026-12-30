@@ -1,5 +1,4 @@
 extends RefCounted
-## Confirms when a public single-note onset is a semitone crossing of an older attack.
 
 const MIN_OLD_ATTACK_SECONDS := 0.100
 const PATH_MAX_GAP_SECONDS := 0.018
@@ -57,8 +56,6 @@ func blocks_edge(evidence: Dictionary, packet: Dictionary, midi: int, prior: Dic
 	if _alias_key == evidence.key and _alias_midi == midi:
 		if not measured: return true
 		if absf(origin - previous) <= 0.045 and attacked_midis.call(prior).has(midi): return false
-		# A later spectrum can simply be the held string settling on the target.
-		# Retry with the original source frontier, within the same short window.
 		return not _has_stationary_voice(prior, midi, origin, previous, sample, source)
 	if not measured or prior.get("analysis_profile", "") != "pitch_motion": return false
 	if previous <= 0.0 or origin - previous < 0.120 or source <= 0.0 or absf(source - sample) > 0.035 \
@@ -93,7 +90,6 @@ func _observe_peak(pitch: Dictionary, prior: Dictionary, onset: float, same_atta
 		_rms_floor = rms
 		_peak_time = 0.0
 		return
-	# Track decay promptly while retaining brief simultaneous peak and RMS rises.
 	if peak >= 1.25 * _peak_floor and rms >= _rms_floor + 1.0: _peak_time = sample
 	_peak_floor = minf(peak, lerpf(_peak_floor, peak, 0.10))
 	_rms_floor = minf(rms, lerpf(_rms_floor, rms, 0.10))
@@ -136,7 +132,6 @@ func _observe_path(pitch: Dictionary, onset: float, same_attack: bool) -> void:
 
 static func _has_stationary_voice(prior: Dictionary, midi: int, origin: float, previous: float, sample: float, source: float) -> bool:
 	if absf(source - sample) > 0.020: return false
-	# A weak new pick can establish a stationary voice without opening a native onset.
 	for voice: Dictionary in prior.get("notes", []):
 		var observed := float(voice.get("observed_host_seconds", 0.0))
 		if int(voice.midi) == midi and voice.get("stable", false) and float(voice.get("confidence", 0.0)) >= 0.90 \

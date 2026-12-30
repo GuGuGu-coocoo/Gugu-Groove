@@ -2,8 +2,6 @@
 #include "pulse_net.h"
 
 namespace stroke::early {
-// Versioned wrapper prevents running a model trained on 12 views with the
-// 10-view schedule. The predictor never sees a target or a timing label.
 struct Network : pulse::Net {
     bool init(const uint8_t* p,size_t n){
 #if defined(GG_FORECAST) || defined(GG_AFFINITY)
@@ -89,4 +87,4 @@ struct Listener {
         return out;
     }
 };
-} // namespace stroke::early
+}

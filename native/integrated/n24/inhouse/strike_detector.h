@@ -5,8 +5,6 @@ namespace stroke {
 inline uint64_t bit(int p){return uint64_t(1)<<p;}
 inline float sigmoid(float z){return 1.f/(1.f+std::exp(-std::clamp(z,-24.f,24.f)));}
 
-// Compare an independent-pitch posterior with the separately trained count
-// head. Temper the count correction. Never fill a chord from a count alone.
 struct Selection {
     uint64_t mask=0;
     float empty=0;
@@ -120,8 +118,6 @@ struct Detector {
             model.evaluate(f,raw);
             Selection s;
             s.choose(raw);
-            // Delay borderline decisions, never delay a strong supported voice
-            // until the final view. At most one claim per pitch and stroke.
             constexpr float now[nt]={.85f,.64f,.64f,.67f,.70f,.72f,.77f,.82f};
             for(int p=0;p<P;++p){
                 float v=s.voice[p];
@@ -142,4 +138,4 @@ struct Detector {
         return out;
     }
 };
-} // namespace stroke
+}

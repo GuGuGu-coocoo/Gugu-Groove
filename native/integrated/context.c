@@ -6,7 +6,6 @@ typedef struct {
     float explain[65*48], bg[49*H];
     float extra_local[(SIDE52+2)*16], extra_time[NEW52*32];
     float window[FFT52], twiddle[FFT52/2][2];
-    /* Immutable sparse band sums. Adjacent pairs are (bin,weight). */
     float row[ROWS52+1], pair[];
 } Model52;
 typedef struct {

@@ -1,5 +1,3 @@
-// Continuous branch. Inputs come only from the state preceding this callback
-// and N17's newly finished observation. No previous accepted-note labels.
 #pragma once
 #include "motion20.hpp"
 
@@ -43,4 +41,4 @@ struct Head {
         return (v[1]+v[2])/(v[0]+v[1]+v[2]+v[3]);
     }
 };
-} // namespace renew23
+}

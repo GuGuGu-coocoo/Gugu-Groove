@@ -82,7 +82,7 @@ sources=(
 )
 for target_arch in "${architectures[@]}"; do
   slice_dir="$staging_dir/$target_arch"
-  ./scripts/build_denoiser.sh "$target_arch" "$slice_dir"
+  mkdir -p "$slice_dir"
   objects=()
   for source in "${sources[@]}"; do
     object="${source##*/}"
@@ -109,26 +109,18 @@ for target_arch in "${architectures[@]}"; do
     -import-objc-header native/Sources/ProbeCore.h native/Sources/*.swift \
     "${objects[@]}" \
     -lc++ -framework Foundation -framework CoreAudio -framework AudioUnit -framework Accelerate -framework AVFoundation \
-    -L "$slice_dir" -lspecbleach -Xlinker -rpath -Xlinker @executable_path \
     -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker native/Info.plist \
     -o "$slice_dir/guitar-audio-integrated"
 done
 
-artifacts=(libspecbleach.0.dylib guitar-audio-integrated)
-for artifact in "${artifacts[@]}"; do
-  if [[ "$requested_arch" == universal ]]; then
-    xcrun lipo -create "$staging_dir/arm64/$artifact" "$staging_dir/x86_64/$artifact" \
-      -output "$staging_dir/$artifact"
-  else
-    mv -f "$slice_dir/$artifact" "$staging_dir/$artifact"
-  fi
-done
-codesign --force --sign - "$staging_dir/libspecbleach.0.dylib"
-codesign --force --sign - --identifier com.gugugroove.audio-engine "$staging_dir/guitar-audio-integrated"
-
-# Keep the current build in place until every requested slice has linked.
-for artifact in "${artifacts[@]}"; do
-  mv -f "$staging_dir/$artifact" "$output_dir/$artifact"
-done
-ln -sf libspecbleach.0.dylib "$output_dir/libspecbleach.dylib"
-printf 'Audio engine built (%s): %s\n' "${architectures[*]}" "$output_dir/guitar-audio-integrated"
+# Publish only after every requested slice links and the engine is signed.
+engine="guitar-audio-integrated"
+if [[ "$requested_arch" == universal ]]; then
+  xcrun lipo -create "$staging_dir/arm64/$engine" "$staging_dir/x86_64/$engine" \
+    -output "$staging_dir/$engine"
+else
+  mv -f "$slice_dir/$engine" "$staging_dir/$engine"
+fi
+codesign --force --sign - --identifier com.gugugroove.audio-engine "$staging_dir/$engine"
+mv -f "$staging_dir/$engine" "$output_dir/$engine"
+printf 'Audio engine built (%s): %s\n' "${architectures[*]}" "$output_dir/$engine"

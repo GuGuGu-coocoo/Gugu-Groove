@@ -21,7 +21,7 @@ New-Item -ItemType Directory -Path $backingDir -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $projectPath 'bin') -Force | Out-Null
 $env:ZIG_GLOBAL_CACHE_DIR = Join-Path $outputDir 'zig-global-cache'
 $env:ZIG_LOCAL_CACHE_DIR = Join-Path $outputDir 'zig-local-cache'
-# Use the same x64 target as specbleach.dll, independent of the build host CPU.
+# Keep the x64 target independent of the build host CPU.
 $targetFlags = @('-target', 'x86_64-windows-gnu')
 $sources = @(
     'native/Sources/DSP.c',
@@ -68,7 +68,6 @@ function Write-SourceStamp([string]$Path, [string[]]$Inputs) {
 Push-Location $projectPath
 try {
     if ($Components -contains 'audio') {
-        & (Join-Path $PSScriptRoot 'build_denoiser_windows.ps1') -ZigPath $ZigPath
         & python tools/build_integrated.py --zig $ZigPath
         if ($LASTEXITCODE -ne 0) { throw "Audio engine build failed with exit code $LASTEXITCODE" }
     }

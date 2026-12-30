@@ -1,5 +1,3 @@
-// W1 acoustic_soft. Fit the current and preceding PCM windows using the same
-// normalization. Each claimed voice must add energy after conditioning on the others.
 #include "acoustic_voicing.h"
 #define GUGU_FFT_ONLY
 #include "accelerate_compat.h"
@@ -39,7 +37,6 @@ typedef struct {
 } FitFactor;
 typedef struct {
     bool valid;
-    // Cached fits contain only written voices. Rival fits remain uncached.
     double lower[TARGET_COLUMNS * (TARGET_COLUMNS + 1) / 2];
 } FactorCache;
 enum { REPICK_FFT = 1024, REPICK_LOG = 10, RISE_ROWS = 5 };
@@ -88,8 +85,6 @@ struct AcousticVoicing {
     FactorCache factors[WINDOWS][MAX_VOICES + 1];
 };
 
-// Exact finite Hann inner product of two sinusoids. This avoids constructing a
-// full dictionary product by a cubic-sized loop when a device first opens.
 static double dirichlet(double w, int n) {
     double s = sin(w * .5);
     if (fabs(s) < 1e-10) return n * cos(w * .5 * (n - 1));
@@ -224,8 +219,6 @@ void acoustic_voicing_target(AcousticVoicing *v, const int *midis, int n, int ro
     if (previous_n != n || memcmp(previous_pitches, v->pitches, (size_t)n * sizeof(v->pitches[0])))
         for (int w = 0; w < WINDOWS; ++w)
             for (int i = 0; i <= MAX_VOICES; ++i) v->factors[w][i].valid = false;
-    // Single-string periods use only the small FFT. Preparing the joint
-    // chord bases on the first single would stall the capture consumer.
     if (n >= 2 && !v->windows[0].n) {
         for (int w = 0; w < WINDOWS; ++w) {
             int samples = (int)nearbyint(window_ms[w] * v->rate / 1000.) / v->stride;
@@ -247,8 +240,6 @@ void acoustic_voicing_target(AcousticVoicing *v, const int *midis, int n, int ro
     for (int i = 0; i < n; i++) v->weights[i] /= total;
     v->voices = n;
     PickChange *c = &v->change;
-    // Upper-string intervals can resolve separate peaks sooner. Lower guitar
-    // notes need more cycles before a semitone can be identified.
     int window = (int)lround((v->pitches[0] >= 65 ? .023 : .041) * v->rate / c->stride);
     if (window != c->n) {
         c->n = window;
@@ -275,8 +266,6 @@ void acoustic_voicing_recovery(AcousticVoicing *v, int id, uint64_t origin) {
     if (v && v->voices == 2 && id > 0 && origin >= v->target_start) v->recovery_id = id;
 }
 
-// Keep the box's addition order at a ring wrap so the samples used by the
-// detectors match a contiguous buffer exactly.
 static void pcm_group_sums(const float *ring, int capacity, int start, int stride, float *sums, int count) {
     if ((capacity - start) / stride >= count) {
         const float *sample = ring + start;
@@ -341,8 +330,6 @@ static void correlations(const Geometry *g, const FitSignal *signal, uint64_t wa
     }
 }
 
-// A neighboring pitch adds its columns after the retained voices. Reuse
-// their factor and forward solve, then back-substitute the current model.
 static void fit(const Geometry *g, const float b[DIM][2], const int *pitches, int count, int skip, int extra,
                 FitFactor *factor, int prefix, Fit *f, FactorCache *cache) {
     int n = 0;
@@ -407,7 +394,6 @@ static uint64_t neighbor_mask(const AcousticVoicing *v) {
 static double score(AcousticVoicing *v, const Geometry *g, const FitSignal *signal, bool follow_up,
                     AcousticVoicingHit *hit) {
     float b[DIM][2];
-    // Most rejected windows only need the written pitches and neighboring frets.
     uint64_t nearby = neighbor_mask(v);
     correlations(g, signal, nearby, b);
     Fit full, base, other;
@@ -421,7 +407,6 @@ static double score(AcousticVoicing *v, const Geometry *g, const FitSignal *sign
     for (int i = 0; i < v->voices; i++) {
         int pitch = v->pitches[i];
         pcs |= 1u << (pitch % 12);
-        // Omitting one voice leaves all the earlier matrix rows intact.
         int prefix = i * PAIRS;
         if (prefix) {
             memcpy(excluded_factor.lower, full_factor.lower, prefix * sizeof(full_factor.lower[0]));
@@ -446,9 +431,6 @@ static double score(AcousticVoicing *v, const Geometry *g, const FitSignal *sign
     double coverage = 0;
     hit->count = 0;
     for (int i = 0; i < v->voices; i++) {
-        // A rolling window may pick up room response or another string's
-        // leakage. Only use it for a complete voicing whose individual
-        // growth, fundamental and fret separation all hold.
         if (follow_up && (fresh[i] < .16 * reference || fund[i] < fmax(.012, .12 * reference) || separate[i] < .52))
             return 0;
         coverage += v->weights[i] * fresh[i] / (fresh[i] + .18 * reference + 1e-8) * (.5 + .5 * separate[i]);
@@ -459,7 +441,6 @@ static double score(AcousticVoicing *v, const Geometry *g, const FitSignal *sign
         }
     }
     if (hit->count < 2 || (v->voices > 2 && !(independent & (independent - 1)))) return 0;
-    // Only a viable target requires the rest of the dictionary.
     correlations(g, signal, ~nearby, b);
     double top[3] = {0};
     int index[3] = {0};
@@ -492,8 +473,6 @@ static double score(AcousticVoicing *v, const Geometry *g, const FitSignal *sign
            exp(-4 * excess * excess);
 }
 
-// Keep successive estimates tied to one pick. Added voices must be supported
-// together with the earlier ones in the new observation window.
 static bool adds_voices(const AcousticVoicingHit *hit, uint64_t *reported) {
     uint64_t mask = 0;
     for (int i = 0; i < hit->count; i++)
@@ -515,8 +494,6 @@ bool acoustic_voicing_poll(AcousticVoicing *v, const float *ring, int capacity, 
         const bool follow_up = attempt >= WINDOWS;
         const Geometry *g = &v->windows[follow_up ? WINDOWS - 1 : attempt];
         uint64_t count = (uint64_t)(g->n * v->stride);
-        // Reuse the longest cached geometry. The background stays anchored
-        // immediately before this pick while the foreground can follow a strum.
         uint64_t foreground = v->origin + (follow_up ? v->follow_up_shift[attempt - WINDOWS] : 0);
         if (total < foreground + count) return false;
         v->next_window++;
@@ -541,8 +518,6 @@ bool acoustic_voicing_poll(AcousticVoicing *v, const float *ring, int capacity, 
     return false;
 }
 
-// Detect a new pick edge from the broadband high-frequency transient. The
-// target has no influence on the onset. Verify its actual pitches separately.
 static void repick_edge(AcousticVoicing *v, const float *ring, int capacity, uint64_t end, bool gate) {
     Repick *r = &v->repick;
     uint64_t start = end - r->stride * REPICK_FFT;
@@ -572,7 +547,6 @@ static void repick_edge(AcousticVoicing *v, const float *ring, int capacity, uin
     r->last_rise = rise;
     if (!edge) return;
     r->last_edge = end;
-    // High-band friction precedes coherent vibration across the strings.
     r->origin = end + (uint64_t)lround(.008 * v->rate);
     r->window_index = 0;
     r->reported_voices = 0;
@@ -582,14 +556,11 @@ static bool poll_repick(AcousticVoicing *v, const float *ring, int capacity, uin
                                 bool gate_open, AcousticVoicingHit *hit) {
     if (!v || !ring || !hit || capacity < 1) return false;
 
-    // Repeated strumming is a polyphonic route. Short double stops and
-    // singles already have independent attack experts.
     if (v->voices < 3) return false;
     Repick *r = &v->repick;
     uint64_t history = (uint64_t)r->stride * REPICK_FFT;
     if (total < history || total - history < v->clean_start || history > (uint64_t)capacity ||
         r->end_bin <= r->first_bin) return false;
-    // The native backends poll every 256 samples, also on low-rate devices.
     uint64_t max_gap = (uint64_t)(2 * r->hop < 256 ? 256 : 2 * r->hop);
     if (!r->next_frame || (total >= r->next_frame && total - r->next_frame > max_gap)) {
         r->next_frame = total - total % r->hop;
@@ -628,8 +599,6 @@ static bool poll_repick(AcousticVoicing *v, const float *ring, int capacity, uin
     return false;
 }
 
-// Interpolate spectral maxima on log amplitude. Each physical peak belongs
-// to a single closest MIDI within each harmonic, including adjacent frets.
 static void change_spectrum(const AcousticVoicing *v, PickChange *c, const float *ring, int capacity, uint64_t end,
                             float mags[PITCHES][PARTIALS], float *highband, float *power) {
     memset(c->real + c->n, 0, (CHANGE_FFT - c->n) * sizeof(*c->real));
@@ -669,9 +638,6 @@ static void change_spectrum(const AcousticVoicing *v, PickChange *c, const float
     }
 }
 
-// A periodic octave can have a stronger second harmonic than its actual
-// fundamental. Compare the normalized waveform mismatch at one and two
-// hypothesized periods, and at each adjacent fret's own period.
 static double mono_period_residual(const float *ring, int cap, uint64_t end, double delay, int length) {
     unsigned lag = (unsigned)delay;
     double fraction = delay - lag, current_power = 0, delayed_power = 0, product = 0;
@@ -685,8 +651,6 @@ static double mono_period_residual(const float *ring, int cap, uint64_t end, dou
     return 1 - product / sqrt(fmax(1e-18, current_power * delayed_power));
 }
 
-// A lagged reference distinguishes an actual new fundamental from an already
-// ringing note. A semitone rival can disqualify a nominally omitted voice.
 static bool change_frame(AcousticVoicing *v, const float *ring, int capacity, uint64_t end, bool gate,
                          AcousticVoicingHit *hit) {
     PickChange *c = &v->change;
@@ -718,12 +682,9 @@ static bool change_frame(AcousticVoicing *v, const float *ring, int capacity, ui
         float harmonics = fmaxf(0, fmaxf(h2, fmaxf(.8f * h3, .65f * h4)));
         rise[i] = .7f * fund + .3f * fminf(2 * fund, harmonics);
         if (v->voices > 1) {
-            // A rival needs both a fundamental and an overtone. A weak
-            // companion may instead have two independently rising overtones.
             supported_growth[i] = fminf(fund, 2.f * fmaxf(0, fmaxf(h2, fmaxf(h3, h4))));
             weak_growth[i] = fmaxf(fund, fminf(h2, h3));
         }
-        // Discount a missing-fundamental octave of a stronger lower string.
         float upper = fmaxf(1.45f * fminf(h2, h3), fminf(.85f * h3, h4));
         if (!treble && (i < 12 || rise[i - 12] < 2.5f * upper)) rise[i] = fmaxf(rise[i], upper);
         if (i >= 12) rise[i] *= 1.f - fminf(.4f, .15f * cur[i - 12][0] / fmaxf(.00001f, cur[i][0]));
@@ -735,9 +696,6 @@ static bool change_frame(AcousticVoicing *v, const float *ring, int capacity, ui
         c->rows++;
         return false;
     }
-    // Close partials beat even on a strictly decaying held chord. A change in
-    // the winning MIDI bin alone cannot own a new attack. Require a separate
-    // broadband pick edge or the engine's measured direct attack.
     bool picking =
         power > .005f && (power > 7.f * fmaxf(.0001f, previous_power) ||
                           (highband > .003f && highband > 2.5f * previous_high && highband > .00012f * power));
@@ -758,8 +716,6 @@ static bool change_frame(AcousticVoicing *v, const float *ring, int capacity, ui
     hit->count = 0;
     for (int j = 0; j < v->voices; j++) {
         int m = v->pitches[j], i = m - LOW;
-        // The primary bass or a quiet written string can be displaced by one
-        // or two frets while louder correct upper voices still match.
         if (v->voices > 1) {
             for (int delta = -2; delta <= 2; delta++) {
                 int k = i + delta;
@@ -780,8 +736,6 @@ static bool change_frame(AcousticVoicing *v, const float *ring, int capacity, ui
         if (rise[i] < fmaxf(.014f, fmaxf(.17f * top, .065f * ref)) ||
             fmaxf(cur[i][0], fminf(cur[i][1], cur[i][2])) < .035f * ref)
             continue;
-        // Upper octave and twelfth partials alone cannot establish a second
-        // played string. Leave them for the residual joint-fit expert.
         bool shared = false;
         for (int k = 0; k < j; k++) {
             int d = m - v->pitches[k];
@@ -799,8 +753,6 @@ static bool change_frame(AcousticVoicing *v, const float *ring, int capacity, ui
             if ((observed & (1u << j)) || (recent_native && j != 0)) continue;
             int m = v->pitches[j];
             if (weak_growth[m - LOW] >= .045f * top) continue;
-            // Shared octave/fifth harmonics cannot establish this string; the
-            // earlier joint-fit expert handles those ambiguous duplicates.
             bool duplicate = false;
             for (int k = 0; k < j; k++) {
                 int interval = m - v->pitches[k];
@@ -811,8 +763,6 @@ static bool change_frame(AcousticVoicing *v, const float *ring, int capacity, ui
     }
     if (rival || !hit->count) return false;
     if (v->voices == 1) {
-        // Interpret the target's second to fourth partials as one string.
-        // The fundamental, adjacent frets, and period still have to agree.
         float octave_below = mono_index >= 12 ? cur[mono_index - 12][0] : 0;
         float neighbour = fmaxf(mono_index ? cur[mono_index - 1][0] : 0,
                                 mono_index + 1 < PITCHES ? cur[mono_index + 1][0] : 0);
@@ -940,8 +890,6 @@ static bool harmonic_observe(AcousticVoicing *v, const float *ring, int capacity
     uint64_t latest = (uint64_t)a->window_length[2] * a->stride;
     if (origin < v->clean_start + pre + before || end < origin || end - v->clean_start < latest ||
         end - (origin - pre - before) > (uint64_t)capacity || latest > (uint64_t)capacity) return false;
-    // Both the veto and confirmation can use the same model inputs. Pitch
-    // results are reusable only when the attack and sample frontiers agree.
     if (a->background_end != origin - pre || a->observation_end != end)
         for (int i = 0; i < PITCHES; i++) a->pitch_scores[i] = -1.f;
     float sums[HARMONIC_TAPS];
@@ -963,9 +911,6 @@ static bool harmonic_observe(AcousticVoicing *v, const float *ring, int capacity
     return true;
 }
 
-// Use the exact same audio frontier as the fitting route. A short fit can
-// explain the skirt of an adjacent fret; it cannot beat independent evidence
-// of the actual fret. The detector may try its next causal window after a veto.
 static bool rival_dominates(AcousticVoicing *v, const float *ring, int capacity, uint64_t end,
                            uint64_t origin, const AcousticVoicingHit *hit) {
     if (!harmonic_observe(v, ring, capacity, end, origin)) return false;
@@ -978,7 +923,6 @@ static bool rival_dominates(AcousticVoicing *v, const float *ring, int capacity,
     for (int i = 0; i < hit->count; i++) fitted |= UINT64_C(1) << (hit->midis[i] - LOW);
     for (int i = 0; i < v->voices; i++) {
         int midi = v->pitches[i];
-        // A genuinely omitted upper string stays optional.
         if (i > 0 && !(fitted & (UINT64_C(1) << (midi - LOW)))) continue;
         float target = cached_harmonic_score(a, midi, age);
         for (int offset = -2; offset <= 2; offset++) {
@@ -988,7 +932,6 @@ static bool rival_dominates(AcousticVoicing *v, const float *ring, int capacity,
             bool adjacent = abs(offset) == 1;
             float minimum = adjacent ? floor : 2.f * floor;
             float margin = adjacent ? ratio : 1.3f * ratio;
-            // Ratios alone hide a clear lead near the sigmoid ceiling.
             if (competing >= fmaxf(minimum, margin * target) ||
                 (adjacent && competing >= .90f && competing - target >= .23f)) return true;
         }
@@ -1027,12 +970,9 @@ static bool poll_harmonic_attack(AcousticVoicing *v, const float *ring, int capa
             minimum = fminf(minimum, score);
         }
     }
-    // A set of uniformly ambiguous matches cannot certify a voicing.
     if (strong < 2 || strongest < .70f) return false;
     int bass = v->pitches[0];
     if (a->pitch_scores[bass - LOW] <= .10f) return false;
-    // A substituted bass changes the voicing even when the upper notes agree.
-    // Require the neighboring frets to be quiet before using a learned fit.
     for (int d = -2; d <= 2; d++) {
         int rival = bass + d;
         if (rival < LOW || rival > HIGH || (written & (UINT64_C(1) << (rival - LOW)))) continue;
@@ -1044,8 +984,6 @@ static bool poll_harmonic_attack(AcousticVoicing *v, const float *ring, int capa
             int rival = midi + d;
             if (rival < LOW || rival > HIGH || (written & (UINT64_C(1) << (rival - LOW)))) continue;
             float competing = cached_harmonic_score(a, rival, seconds);
-            // A quiet optional upper string may be omitted. A nearby voice
-            // with enough evidence to compete with the written one may not.
             if (competing >= .10f && competing >= a->pitch_scores[midi - LOW]) return false;
         }
     }
@@ -1056,8 +994,6 @@ static bool poll_harmonic_attack(AcousticVoicing *v, const float *ring, int capa
     return true;
 }
 
-// A damped envelope can also arise from beating. Require joint, simultaneous
-// growth on both pitches and check nearby alternatives before forwarding it.
 static bool poll_recovered_dyad(AcousticVoicing *v, const float *ring, int capacity, uint64_t total,
                                 bool gate, AcousticVoicingHit *hit) {
     if (!v->recovery_id || total <= v->origin) return false;

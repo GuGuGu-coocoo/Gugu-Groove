@@ -1,7 +1,3 @@
-// A causal bank of nested windows. For a Hann on L samples zero-padded
-// to 2L, two shifts in the same rectangular transform supply both the
-// window and its derivative. Their complex ratio also measures growth.
-// Reassignment background: Auger & Flandrin (1995), Fitz & Fulop (2009).
 #pragma once
 #include "stroke.h"
 
@@ -62,8 +58,6 @@ struct Grid {
 };
 struct Density {
     float energy[grid],movement[grid],maximum;
-    // One FFT gives both location (real cross term) and rise (imaginary).
-    // Keep the signed slope rather than declaring an onset at a local maximum.
     void add(const Grid& g,int l,const float* x){
         const int len=finest<<l;
         Bin z[extent*2];
@@ -159,4 +153,4 @@ struct Extractor {
         previous=energy;
     }
 };
-} // namespace stroke::dyadic
+}

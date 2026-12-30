@@ -100,8 +100,6 @@ static bool measure_strength(PhaseHarmonic *detector, const float *samples_end,
     const Window *window = &detector->window[wide];
     const float *latest = samples_end - window->width;
     const float *earlier = latest - detector->shift;
-    // FFT(latest + i*earlier) carries both real spectra. For bin k,
-    // use symmetry at N-k to demultiplex their independent phases.
     for (int i = 0; i < window->width; ++i) {
         detector->real[i] = latest[i] * window->hann[i];
         detector->imag[i] = earlier[i] * window->hann[i];
@@ -247,7 +245,6 @@ static void capture_prior_spectrum(PhaseHarmonic *detector, bool wide) {
 static void capture_masking_pitch(PhaseHarmonic *detector, const float *ring, unsigned capacity,
                                   uint64_t floor, uint64_t onset, int midi, unsigned narrow, unsigned broad) {
     detector->masking_hz = 0;
-    // Allow the onset estimate to follow the actual attack by several ms.
     if (onset < floor + broad + detector->leakage_guard) return;
     const uint64_t prior_end = onset - detector->leakage_guard;
     PhaseHarmonicFit prior_long, prior_short;
@@ -273,9 +270,6 @@ static double amplitude_at(const PhaseHarmonic *detector, double hz, bool wide, 
     return (a + (b - a) * offset) * detector->window[wide].peak_normalizer;
 }
 
-// Magnitude response of a normalized Hann window at a fractional bin offset
-// of the unpadded window. The limits at DC and at the adjacent bins
-// avoid division by zero. Zero padding does not narrow this response.
 static double hann_leakage(double offset) {
     const double x = fabs(offset);
     if (x < 1e-6) return 1;
@@ -286,7 +280,7 @@ static double hann_leakage(double offset) {
 
 static double residual_support(const PhaseHarmonic *detector, double hz, bool wide, bool previous, int *votes) {
     const double upper_hz = 840.0 * 44100 / FFT;
-    const double semitone_ratio = 1.0210121257071934; // 0.36 semitones
+    const double semitone_ratio = 1.0210121257071934;
     const double span = detector->window[wide].width / (double)detector->rate;
     double rival_amplitude[PARTIALS];
     int rival_count = 0;
@@ -321,7 +315,7 @@ static double residual_support(const PhaseHarmonic *detector, double hz, bool wi
 static bool has_masked_tail(const PhaseHarmonic *detector, double midi) {
     if (detector->masking_hz <= 0) return false;
     const double hz = 440 * exp2((midi - 69) / 12);
-    const double min_ratio = 1.023373891996775; // 0.4 semitones
+    const double min_ratio = 1.023373891996775;
     const double ratio = hz / detector->masking_hz;
     if (ratio > 1 / min_ratio && ratio < min_ratio) return false;
     int votes;
@@ -348,8 +342,6 @@ bool phase_harmonic_observe(PhaseHarmonic *detector, const float *ring, unsigned
         detector->first_vote = 0;
         detector->prior_midi = -1;
         detector->prior_strength = 0;
-        // Cache an independently resolved pitch that was already ringing
-        // before this attack. It can qualify a later fit, never support it.
         const unsigned onset_guard = (unsigned)llround(.006 * detector->rate);
         if (origin_frame >= floor_frame + broad + onset_guard) {
             const uint64_t prior_end = origin_frame - onset_guard;
@@ -369,8 +361,6 @@ bool phase_harmonic_observe(PhaseHarmonic *detector, const float *ring, unsigned
     uint64_t eligible = origin_frame + detector->startup_frames - detector->hop;
     if (eligible < floor_frame + broad - 1) eligible = floor_frame + broad - 1;
     if (eligible < detector->last_frame) eligible = detector->last_frame;
-    // A late confirmation may examine its already available PCM. Bound the
-    // work to the most recent 40 ms, never the full age of a sustained note.
     if (head > detector->vote_timeout && eligible < head - detector->vote_timeout)
         eligible = head - detector->vote_timeout;
     if (detector->first_vote && (head - detector->first_vote > detector->vote_timeout ||

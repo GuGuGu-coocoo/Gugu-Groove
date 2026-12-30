@@ -1,4 +1,3 @@
-// Packet-causal N24 inference. All weights and buffers have fixed sizes.
 #pragma once
 #include "net23.hpp"
 #include "spectra24.hpp"
@@ -13,9 +12,6 @@ struct Grid : n23::Plan {
     void init(int sr){n23::Plan::init(sr);phase.init();}
 };
 
-// Evaluate exp(-x) with range reduction by nearest multiple of log(2).
-// The residual has magnitude <=0.347. The next term of the Taylor series
-// bounds the truncation error by 2e-7 there. Compare to the training library.
 using V=__m256;
 inline V val(float x){return _mm256_set1_ps(x);}
 inline V probability(V x){
@@ -34,8 +30,6 @@ inline V squash(V x){
     return _mm256_fmadd_ps(probability(_mm256_add_ps(x,x)),val(2),val(-1));
 }
 
-// Three voices reuse the same 32 weights per input channel. GRU gate inputs
-// must remain signed, so these affine maps do not apply a ReLU.
 template<int N> inline void multiply(const Affine<N,96>& m,const float (*x)[N],float (*out)[96]){
     for(int j=0;j<96;j+=32){
         V y[3][4];
@@ -85,8 +79,6 @@ struct Network {
         const size_t bytes=n-prefix_bytes-4;
         trained_extra=bytes==4*(nmain+naux);
         if((bytes!=nmain*4&&!trained_extra)||!finite_weights(raw+prefix_bytes+4,bytes))return false;
-        // Reuse the checked N23 prefix loader. Neither of the superseded
-        // continuous heads is serialized or consulted by N24.
         constexpr size_t all=n23::base_size+n23::head_size;
         auto temp=std::make_unique<uint8_t[]>(all);
         std::memcpy(temp.get(),raw,prefix_bytes);
@@ -159,4 +151,4 @@ struct Stream {
         }
     }
 };
-} // namespace n24
+}

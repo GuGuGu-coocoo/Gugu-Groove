@@ -11,7 +11,6 @@
 #include <cstdint>
 #include <iterator>
 
-// 44.1 kHz residual model. Prepare once, outside the callback.
 namespace experts {
 class HarmonicFit {
     static constexpr int bins=384, length=4096, span=2048, voices=108;
@@ -62,8 +61,6 @@ class HarmonicFit {
         return sumProducts(a,b.data(),bins);
 #endif
     }
-    // The trained Gaussian atoms have long, exactly zero tails in float32.
-    // Keep whole reduction blocks to preserve SIMD lane alignment on both paths.
     struct AtomRange { std::uint16_t first,count; };
     inline static const auto ranges=[] {
         constexpr int block=64;
@@ -86,8 +83,6 @@ class HarmonicFit {
         const float* row=atoms+i*bins+first;
         const float* band=spectrum.data()+first;
 #if GG_ACCELERATE_FIT
-        // Accelerate can change its reduction order for unaligned, shorter
-        // vectors. Retain the original full dot product in that case.
         if ((reinterpret_cast<std::uintptr_t>(row) | reinterpret_cast<std::uintptr_t>(band)) & 15u)
             return dot(atoms+i*bins,spectrum);
         return cblas_sdot(count,row,1,band,1);
@@ -122,8 +117,6 @@ public:
         }
         solve(16,.018f);
     }
-    // The continuous head fits all energy, including held pitches. Use a
-    // separate object so this fit never replaces the onset residual.
     template<class Sink>
     void current(const std::array<float,1024>& shortWindow, Sink sink) {
         spectrum(fresh,0,window.data(),span);

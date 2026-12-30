@@ -1,10 +1,7 @@
 extends RefCounted
-## Free-running rises measured in the model pitch row, sparse spectrum and lead pitch.
-## The score is consulted only after a candidate has acoustic support.
 
 const ABSENCE := .055
 const MAX_AGE := .075
-# Rounded semitone intervals of partials 2 through 6 of the stable lead.
 const LEAD_HARMONICS := [12, 19, 24, 28, 31]
 var _session := ""
 var _epoch := -1
@@ -21,7 +18,6 @@ var _awards := {}
 
 
 func _observe_pitch(t: float, midi: int, previous: Dictionary, kind: String, continuous: bool) -> void:
-	# Any channel that keeps hearing a spent pitch also keeps its attack identity.
 	if _awards.has(midi):
 		var award: Dictionary = _awards[midi]
 		if t - float(award.last) > ABSENCE: _awards.erase(midi)
@@ -105,8 +101,6 @@ func _has_rival(midi: int, model: float, sample: float) -> bool:
 	return false
 
 
-# Defer ambiguous transitions to the normal onset analysis. Ignore old
-# ringing strings and partials of the lead when checking concurrent rises.
 func contested(pitch: Dictionary, midi: int) -> bool:
 	var sample := float(pitch.sample_host_seconds)
 	var level := float(_spectral_levels.get(midi, -INF))
@@ -141,27 +135,20 @@ func origin(pitch: Dictionary, midi: int) -> float:
 	var has_lead := sample - float(_last_lead.get(midi, 0.0)) < .018
 	var repeated_model := _rises.size() == 1 and has_model and model > 0.0 and last_model >= model + .018
 	if not (has_spectral and (has_model or has_lead or _growing_partial(pitch, midi, sample)) or has_lead and has_model or repeated_model): return 0.0
-	# A template can dip below visibility during decay, then reappear quieter.
 	if edge.has("fading_return") and model <= 0.0 and lead <= 0.0 and not _growing_partial(pitch, midi, sample): return 0.0
 	if edge.has("model_return") and pitch.get("pitch_stable", false) and midi - int(pitch.get("midi", -1)) in LEAD_HARMONICS:
 		if sample - float(pitch.get("onset_host_seconds", 0.0)) > .150 and not _growing_partial(pitch, midi, sample):
 			var fit: Dictionary = pitch.get("causal_model", {}).get("refinement", {})
 			if fit.get("applied", false) and not fit.get("independent_acoustic_midis", []).has(midi): return 0.0
 	if not has_lead and _has_rival(midi, model, sample): return 0.0
-	# Estimate the edge from the detecting analysis window; all confirmation
-	# and decision timestamps remain on their actual, later sample frontiers.
 	var onset := model - .006 if model > 0.0 else spectral - .021
 	if model <= 0.0 and lead > 0.0: onset = minf(onset, lead - .010)
-	# While the earlier note still rings, only a second physical transient can re-arm it.
 	if _awards.has(midi):
 		var pluck := float(pitch.get("onset_host_seconds", 0.0))
 		if int(pitch.get("onset_id", 0)) <= 0 or pluck <= float(_awards[midi].origin) + .006 or absf(pluck - onset) > .045: return 0.0
 	return onset
 
 
-# When the broadband onset still names an older pick, require a current model row
-# and a centered component from the PCM spectrum. A lead estimate alone
-# can sit on the shoulder of a neighboring fret.
 func confirms_wait(pitch: Dictionary, midi: int) -> bool:
 	var sample := float(pitch.sample_host_seconds)
 	var model: Dictionary = pitch.get("causal_model", {})

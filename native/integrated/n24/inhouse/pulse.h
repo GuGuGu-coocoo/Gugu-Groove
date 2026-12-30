@@ -1,6 +1,3 @@
-// Device-clock-independent contrast between a sustained partial and a new
-// excitation. The grid is local to each detected attack. A view is only
-// available after the last tap of its sample-rate converter has arrived.
 #pragma once
 #include "strike_net.h"
 
@@ -46,7 +43,6 @@ struct Grid {
                 z.tap[j]=z.freq<5300?Bin{std::cos(theta*j)/length,std::sin(theta*j)/length}:Bin{};
             z.rotate={std::cos(theta*length),std::sin(theta*length)};
         }
-        // The 24 ms context is independent of the new-note view schedule.
         for(int j=0;j<past;++j)
             history_window[j]=1.f-std::cos((j+.5f)/past*2*pi);
         for(int i=0;i<views;++i)for(int j=0;j<times[i];++j){
@@ -64,8 +60,6 @@ struct Input {
     float energy,hf;
     int quiet;
     void reset(){std::memset(this,0,sizeof(*this));}
-    // Track the crossing per sample instead of assuming it occurs at the
-    // boundary of a device block. The caller owns retrigger suppression.
     int64_t accept(const float* src,int count,int rate,int64_t next){
         const float alpha=80.f/rate;
         int64_t hit=-1;
@@ -166,8 +160,6 @@ struct Field {
                     phase=phase*t.rotate;
                     center=center+q*g.taper[i][j];
                     slope=slope+q*g.slope[i][j];
-                    // First moment of the tapered signal cancels a stationary
-                    // component at the bin centre, even without pre-roll.
                     ramp=ramp+q*(g.taper[i][j]*((2*j+1.f)/n-1.f));
                     if(j<n/2)early=early+q;else late=late+q;
                 }
@@ -191,4 +183,4 @@ struct Field {
         }
     }
 };
-} // namespace stroke::pulse
+}

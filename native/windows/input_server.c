@@ -1,5 +1,3 @@
-// Windows input service. Capture is isolated from consumer-thread analysis,
-// control messages and diagnostic recording.
 #include <winsock2.h>
 #include <windows.h>
 #include <timeapi.h>
@@ -78,8 +76,6 @@ struct Server {
     bool recording_failure_pending;
     int quit, send_error, simulation, lane_count, chords, tuning, extended;
     bool compact_pitch, input_waveform;
-    // The alternate range profile needs seconds of scalar Gram preparation.
-    // Build it off the control/consumer thread so capture keeps draining.
     HANDLE prepare_thread;
     volatile LONG prepare_running, prepare_result;
     int pending_modes, pending_chords, pending_tuning, pending_extended;
@@ -87,7 +83,6 @@ struct Server {
 static const char *pitch_names[] = {"C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"};
 static double clock_now(void *unused) {
     (void)unused;
-    // This clock has multiple callers. Windows fixes the QPC frequency at boot.
     static _Thread_local LARGE_INTEGER frequency;
     LARGE_INTEGER counter;
     if ((!frequency.QuadPart && !QueryPerformanceFrequency(&frequency)) ||
@@ -157,8 +152,6 @@ static cJSON *capture_start_failure(int32_t error, bool opening) {
     return o;
 }
 
-// The control poll, synthetic feed and analysis share one thread. A synchronous
-// extended-profile build there stops draining the capture queue and drops input.
 static DWORD WINAPI prepare_modes_thread(void *context) {
     Server *s = context;
     int ok = 1;
@@ -240,8 +233,6 @@ static cJSON *monitor_reply(uint32_t stream, const char *error) {
 static cJSON *configure_effects(Server *s, const cJSON *message) {
     char error[256] = {0};
     char *json = cJSON_PrintUnformatted(message);
-    // Only the selected monitor consumes this configuration. Preparing a cold
-    // 8-bit dictionary twice here can starve the capture queue.
     int native = s->native_monitor && !s->monitor_stream;
     int ok = json && (native ? gg_monitor_configure_json(s->native_monitor, json, error, sizeof(error))
                              : gg_effects_configure_json(s->effects, json, error, sizeof(error)));
@@ -318,8 +309,6 @@ static cJSON *configure_native_monitor(Server *s, const cJSON *message) {
         gg_monitor_set_active(s->native_monitor, 0, gain); s->native_stream = 0;
         return native_monitor_reply(s, 0, NULL);
     }
-    // A new route identity is a new listening interval even on a warm device.
-    // Same-route gain updates keep DSP history; a replacement flushes it.
     if (s->native_stream && s->native_stream != requested_stream)
         gg_monitor_set_active(s->native_monitor, 0, gain);
     if (s->native_effects_stale) {
@@ -379,24 +368,19 @@ static cJSON *configure_monitor(Server *s, const cJSON *message) {
         return monitor_reply(stream->valueint, "Unable to prepare monitor effects.");
     }
     s->monitor_stream = (uint32_t)stream->valueint;
-    // Sleep(1) in the control/consumer loop otherwise batches real-time PCM
-    // to the default Windows timer period. Only request this while monitoring.
     s->monitor_timer_active = timeBeginPeriod(1) == TIMERR_NOERROR;
     s->monitor_started = clock_now(NULL);
     cJSON *o = monitor_reply(s->monitor_stream, NULL);
     if (o) {
         num(o, "sample_rate", s->rate);
-        // WASAPI's endpoint buffer can span multiple delivery periods.
         uint32_t frames = s->simulation ? DEMO_BLOCK_FRAMES : s->last_packet_frames;
         if (frames) num(o, "buffer_frames", frames);
     }
     return o;
 }
-// Runs on the consumer thread. Monitor backpressure never blocks capture or analysis.
 static void monitor_block(Server *s, const float *samples, const double *times,
                           uint32_t frames, uint64_t first, double available) {
     if (!s->monitor_stream) return;
-    // Input may already be running on a silent page when the route opens.
     uint32_t offset = 0;
     while (offset < frames && times[offset] < s->monitor_started) ++offset;
     uint8_t packet[GG_MONITOR_MAX_PACKET];
@@ -440,8 +424,6 @@ static void send_lane_event(LaneContext *lane, const cJSON *event) {
     WinEventBody body;
     if (win_control_send_with_body(s->control, event, save ? &body : NULL)) s->send_error = 1;
     if (save) {
-        // Enqueue copies this borrowed transport body before it can be reused.
-        // Oversized transport payloads still follow the original sidecar path.
         int32_t error = body.json ? win_recording_event(s->recording, body.json, body.length) : recording_event(s, event);
         if (error) defer_recording_failure(s, error);
     }
@@ -755,8 +737,6 @@ static void emit_onset(void *ctx, int onset_id, const PortableOnset *onset) {
     cJSON_AddItemToObject(msg, "onset", e);
     if (win_control_send_event(s->control, msg)) s->send_error = 1;
     if (lane->lane == 0 && s->events_path && !s->recording_failure_pending) {
-        // Keep the established sidecar schema used by offline analysis: onset
-        // evidence is flat, while transport wraps it in an onset object.
         cJSON *recorded = cJSON_Duplicate(e, 1);
         int32_t error = E_OUTOFMEMORY;
         if (recorded) { text(recorded, "type", "onset"); json_bool(recorded, "simulation", s->simulation); error = recording_event(s, recorded); cJSON_Delete(recorded); }
@@ -865,8 +845,6 @@ static cJSON *set_bend_pair(Server *s, const cJSON *message) {
 
 static void emit_pitch(void *ctx, const StreamingPitch *pitch) {
     LaneContext *lane = ctx; Server *s = lane->server;
-    // The recording writer borrows the serialized UDP body. Preserve that
-    // single serialization and the full vector when it is also being saved.
     bool include_logits = !s->compact_pitch || (lane->lane == 0 && s->events_path);
     cJSON *msg = cJSON_CreateObject(), *p = pitch_json(pitch, s->session, include_logits);
     if (!msg || !p) { cJSON_Delete(msg); cJSON_Delete(p); s->send_error = 1; return; }
@@ -988,7 +966,6 @@ static int add_device(const WinCaptureDeviceInfo *info, void *context) {
         !WideCharToMultiByte(CP_UTF8, 0, name, -1, utf8_name, sizeof(utf8_name), NULL, NULL)) return 1;
     cJSON *device = cJSON_CreateObject(); if (!device) return 0;
     text(device, "uid", utf8_id); text(device, "name", utf8_name);
-    // MMDevice endpoint IDs/names do not reliably expose the physical bus.
     text(device, "transport", "unknown");
     text(device, "input_kind", win_capture_input_kind(info->form_factor));
     if (info->form_factor < 0) cJSON_AddNullToObject(device, "form_factor");
@@ -1042,8 +1019,6 @@ static cJSON *lane_json(Server *s, int i) {
         num(lane, "stream_latency_ms", s->format.stream_latency_ms);
     }
     num(lane, "received_frames", (double)s->frames);
-    // Neither WASAPI's shared buffer size nor its raw QPC is a physical
-    // end-to-end latency measurement. Unknown values remain unknown.
     cJSON_AddNullToObject(lane, "reported_input_ms");
     if (!s->simulation) {
         text(lane, "sample_time_method", "device_frame_qpc_continuous_estimate");
@@ -1217,8 +1192,6 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         if (s->native_monitor && s->effects_json && !gg_monitor_configure_json(s->native_monitor, s->effects_json, effects_error, sizeof(effects_error))) {
             gg_monitor_destroy(s->native_monitor); s->native_monitor = NULL;
         }
-        // Monitoring capability must not decide whether raw capture, scoring
-        // and recording can use the device's actual format.
         win_capture_worker_set_monitor(s->worker, s->native_monitor);
         s->rate = s->format.sample_rate; s->chords = cJSON_IsTrue(chords); s->tuning = cJSON_IsTrue(tuning); s->extended = cJSON_IsTrue(extended);
         s->channel = channel->valueint; s->analysis_window = window->valueint;
@@ -1236,9 +1209,6 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         bool wants_phase_legato = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "phase_legato_witness"));
         bool low_legato_unavailable = wants_low_legato && !streaming_analyzer_set_low_legato_witness(s->lanes[0], true);
         bool phase_legato_unavailable = wants_phase_legato && !streaming_analyzer_set_phase_legato_witness(s->lanes[0], true);
-        // Do not pre-build the alternate range profile synchronously here. Its
-        // scalar Gram preparation can exceed the client's 8s startup watchdog;
-        // build it off-thread once capture is running instead.
         make_session(s->session); s->last_sample = s->sample_period = s->clock_residual = NAN; s->clock_rate_estimated = 0;
         s->active_config = cJSON_Duplicate(message, 1);
         if (s->active_config) {
@@ -1253,8 +1223,6 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
             }
         }
         s->capture_timing = (CaptureTiming){.max_analyze_packet_cpu_ms = NAN};
-        // The producer already uses Audio MMCSS. Give its time-sensitive
-        // consumer the corresponding priority while real capture is active.
         DWORD task = 0;
         s->capture_consumer_mmcss = AvSetMmThreadCharacteristicsW(L"Audio", &task);
         if (s->capture_consumer_mmcss)
@@ -1369,8 +1337,6 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         if (!s->lanes[0] || !cJSON_IsBool(chords) || !cJSON_IsBool(tuning) || (extended && !cJSON_IsBool(extended))) return fail("No active input or invalid analysis modes.");
         int want_chords = cJSON_IsTrue(chords), want_tuning = cJSON_IsTrue(tuning);
         int ext = extended ? cJSON_IsTrue(extended) : s->extended;
-        // Chords and tuning allocate little or nothing; the extended profile is
-        // prepared in the background and published only after it is ready.
         for (int i = 0; i < s->lane_count; ++i)
             if (!streaming_analyzer_set_modes(s->lanes[i], want_chords, want_tuning, s->extended)) return fail("Mode allocation failed.");
         s->chords = want_chords; s->tuning = want_tuning;
@@ -1436,7 +1402,7 @@ static void publish_frame(Server *s, double now) {
         }
         cJSON_AddItemToObject(msg, "monitor", native_monitor_reply(s, s->native_stream, info.error < 0 ? "The native monitor output stopped." : NULL));
     }
-    num(latency, "count", 0); // Pair matching not implemented; do not invent the 25ms measurement.
+    num(latency, "count", 0);
     cJSON_AddItemToObject(msg, "lanes", lanes); cJSON_AddItemToObject(msg, "warnings", warnings); cJSON_AddItemToObject(msg, "latency", latency);
     if (win_control_send_event(s->control, msg)) s->send_error = 1;
     cJSON_Delete(msg);
@@ -1452,8 +1418,6 @@ static void feed_demo(Server *s, double now) {
                 double t = (s->frames + i) / s->rate, shifted = t - 0.4 - (lane ? 0.025 : 0);
                 double phase = shifted >= 0 ? fmod(shifted, 1.4) : -1, value = 0;
                 if (s->lane_count == 1 && phase >= 0 && phase < 1.2) {
-                    // Single-input demo: decaying upper partials.
-                    // The original two-lane oscillator below is a calibration signal.
                     double angle = 2 * M_PI * 82.406889 * phase;
                     for (int k = 0; k < 12; ++k)
                         value += sin((k + 1) * angle + .17 * k) * exp(-phase * (2 + .65 * k)) / (k + 1);
@@ -1482,8 +1446,6 @@ static void stop_with_error(Server *s, const char *reason) {
 }
 static void stop_with_input_error(Server *s, const char *reason, const char *message,
                                   int32_t error, const WinCapturePacket *packet) {
-    // Preserve the rejected packet before closing the worker/recording. A clock
-    // warning, a position gap and a device failure require different repairs.
     WinCapturePacket pending;
     uint32_t queued = s->worker ? win_capture_worker_pending_packet(s->worker, &pending) : 0;
     if (!packet && queued) packet = &pending;
@@ -1526,7 +1488,6 @@ static void stop_with_input_error(Server *s, const char *reason, const char *mes
     if (!event || win_control_send_event(s->control, event)) s->send_error = 1;
     cJSON_Delete(event);
 }
-// Return 1 on exhausting the per-turn drain budget so queued packets can continue immediately.
 static int feed_real(Server *s) {
     if (s->simulation || !s->worker || !s->lanes[0]) return 0;
     for (int j = 0; j < 16; ++j) {
@@ -1579,8 +1540,6 @@ static int feed_real(Server *s) {
         double analysis_elapsed = (clock_now(NULL) - analysis_start) * 1000;
         if (analysis_elapsed > timing->max_analyze_packet_ms) {
             timing->max_analyze_packet_ms = analysis_elapsed;
-            // Sample CPU only for the same packet as the wall-clock maximum.
-            // Windows thread accounting is coarse for short packets.
             timing->max_analyze_packet_cpu_ms = analysis_elapsed >= 20 ? thread_cpu_ms() - analysis_cpu_start : NAN;
         }
         s->frames += packet.frames;
@@ -1609,8 +1568,6 @@ int main(int argc, char **argv) {
         for (int i = 0; i < 32; ++i) {
             int32_t result = win_control_poll(s.control);
             if (result < 0) { s.send_error = 1; break; }
-            // Several knob edits can already be waiting in the control socket.
-            // Drain arrived audio between edits, instead of after the whole batch.
             if (!result || win_capture_worker_pending_packet(s.worker, NULL)) break;
         }
         double now = clock_now(NULL); feed_demo(&s, now);
@@ -1626,8 +1583,6 @@ int main(int argc, char **argv) {
                 (clock_now(NULL) - maintenance_start) * 1000);
         if (drain_again) continue;
         if (!s.worker) {
-            // Windows may stretch a 1 ms sleep beyond the duration of a
-            // complete demo batch. Drain due samples before sleeping.
             if (s.simulation && s.lane_count == 1 &&
                 (clock_now(NULL) - s.start) * s.rate >= s.frames + DEMO_BLOCK_FRAMES) continue;
             Sleep(1);

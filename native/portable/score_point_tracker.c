@@ -8,8 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// One causal spectrum per hop. Only target point locations and their local
-// competitors enter the decision; no pitch list or generic onset is required.
 enum { FFT_N=4096, LOG_N=12, HISTORY=8, PARTIALS=6, VOICES=6, HOP=256, ATTACK_ROWS=96 };
 enum { REF_LENGTH=288, REF_PARTIALS=5, REF_COMPONENTS=2*REF_PARTIALS*VOICES };
 typedef struct { int bin, low, high; float weight; } ScoreFrequencyPoint;
@@ -45,8 +43,6 @@ ScorePointTracker *score_point_create(double rate) {
     t->high_bin=(int)fmin(FFT_N/2-2,2700*FFT_N/rate); score_point_reset(t);return t;
 }
 
-// A family of score-synthesized waveforms. Each target partial has two
-// quadratures so the player is free to choose phase, loudness and timbre.
 static void synthesize_reference(ScorePointTracker *t) {
     t->ref_components=0;
     for(int h=1;h<=REF_PARTIALS;h++) for(int v=0;v<t->voices;v++) {
@@ -63,9 +59,6 @@ static void synthesize_reference(ScorePointTracker *t) {
     }
 }
 
-// Fit relative amplitudes and phases against the direct PCM attack. The
-// squared residual after fitting is normalized by the player's own energy.
-// Two coordinate sweeps accommodate nonorthogonal partials in short chords.
 static float reference_similarity(const ScorePointTracker *t) {
     float residual[REF_LENGTH];
     double input=0;int index=t->write-t->ref_length*t->ref_stride+FFT_N;
@@ -109,8 +102,6 @@ void score_point_target(ScorePointTracker *t,const int *midis,int n) {
     }
     t->voices=n;synthesize_reference(t);double df=t->rate/FFT_N;
     t->bass_start=(int)ceil(60/df);t->bass_end=(int)floor(.78*lowest/df);
-    // Precompute which spectral peaks the intended voicing could explain.
-    // Aperture follows Hann resolution at low frequency and tuning at high frequency.
     for (int b=t->low_bin;b<=t->high_bin;b++) {
         float hz=(float)(b*df);t->residual[b]=1;
         for(int i=0;i<n;i++) {
@@ -173,10 +164,6 @@ static void measure(ScorePointTracker *t,ScorePointEvidence *e) {
     e->used=usable==t->voices && e->coverage>=.53f && e->strength>=.39f && e->attack>=.26f && e->competing<=.43f;
 }
 
-// Disjoint low-frequency energy cannot come from any intended harmonic.
-// Compare its largest observed amplitude with the weakest intended fundamental
-// during *this* attack. A short extra string must not disappear from the veto
-// when the target chord is still ringing at the eventual decision.
 static float bass_conflict(const ScorePointTracker *t,uint64_t origin) {
     float bass=0,peaks[VOICES]={0},weakest=INFINITY;
     int index=t->energy_write;
@@ -191,9 +178,6 @@ static float bass_conflict(const ScorePointTracker *t,uint64_t origin) {
     return bass/fmaxf(weakest,1.e-8f);
 }
 
-// A single pitched string repeats at its period. A sustained competing string
-// introduces nonperiodic energy relative to that period, even when a loud
-// target was detected first. Evaluate on later PCM, without backdating arrival.
 static float periodic_support(const ScorePointTracker *t) {
     int length=(int)fmin(FFT_N/2,lround(t->rate*.021));
     int lo=(int)fmax(1,lround(t->rate/t->midi_hz[0]*.98));
@@ -210,10 +194,6 @@ static float periodic_support(const ScorePointTracker *t) {
     return best;
 }
 
-// Annihilate each expected period in the mixture. In a double stop each
-// target overlaps the other, so single-period correlation alone is ambiguous.
-// The cascade suppresses components periodic at either target, leaving the
-// energy of unexplained strings. Use fractional sample delays at both pitches.
 static float dyad_residual(const ScorePointTracker *t) {
     int length=(int)fmin(FFT_N/3,lround(t->rate*.018));
     double d0=t->rate/t->midi_hz[0],d1=t->rate/t->midi_hz[1];
@@ -240,7 +220,6 @@ bool score_point_feed(ScorePointTracker *t,const float *pcm,int n,bool gate_open
         if(++t->hop<HOP) continue;
         t->hop=0;if(!t->voices) {t->rows=0;continue;}
         ScorePointEvidence e={0};measure(t,&e);
-        // Initial zeros or stale pre-target spectra cannot manufacture a rise.
         if(t->rows<HISTORY || t->total<(uint64_t)t->length+(HISTORY-1)*HOP || !gate_open) {t->rise_start=0;t->pending=false;continue;}
         if(t->pending) {
             if(t->total<t->inspection) continue;

@@ -4,8 +4,6 @@
 #include <stdbool.h>
 #include <string.h>
 
-// Log odds from a causal, gain-normalised waveform. All callers use the same
-// 2048-sample right edge, padding *only* before stream startup/reset.
 static inline double gg_vibration_logit(const float *ring, int size, int next, uint64_t used, int rate) {
     if (!ring || size < GG_VIBRATION_INPUT || next < 0 || next >= size ||
         used < 512 || (rate != 44100 && rate != 48000)) return gg_vibration_strong;
@@ -29,8 +27,6 @@ static inline double gg_vibration_logit(const float *ring, int size, int next, u
     return value;
 }
 
-// The companion covers D2..E6. The independent native pitch estimates
-// outside this band must also survive a transient before becoming stable.
 static inline bool gg_vibration_outside(int midi) {
     return midi >= 0 && (midi < 38 || midi > 88);
 }
@@ -39,8 +35,6 @@ static inline bool gg_vibration_clear(const float *ring, int size, int next, uin
     return gg_vibration_logit(ring, size, next, used, rate) >= gg_vibration_strong;
 }
 
-// Remember only consecutive evidence for the same note on this onset. A
-// decaying, admitted string need not produce another attack to remain stable.
 typedef struct {
     uint64_t lo, hi;
 } GGVibrationVoices;

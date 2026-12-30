@@ -1,4 +1,3 @@
-// Per-lane pitch evidence. All clocks count real input samples.
 #pragma once
 #include "../portable/causal_pitch_tracker.h"
 #ifdef __cplusplus

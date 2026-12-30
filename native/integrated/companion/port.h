@@ -1,4 +1,3 @@
-// Fixed packet API. Keep N24's floating point options local to backend.cpp.
 #pragma once
 namespace n24port {
 struct State;

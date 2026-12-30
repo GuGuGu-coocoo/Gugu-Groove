@@ -4,8 +4,6 @@
 
 namespace experts {
 
-// One aligned hypothesis per 512 frames. The short and long windows have the
-// same right edge; old rows are predictors only, never a union of pitch sets.
 class Current {
     using Row=std::array<float,pitches>;
     struct State {
@@ -19,7 +17,6 @@ class Current {
     const State& past(int lag) const {
         return history[(cursor+15-std::min(lag,validRows))%15];
     }
-    // Round features to float16 without an F16C dependency.
     static float half(float value) {
         if(!value) return 0;
         const int exponent=std::max(-24,std::ilogb(std::abs(value))-10);
@@ -30,7 +27,6 @@ public:
     Current() {
         for(int i=0;i<1024;++i) taper[i]=.5-.5*std::cos(2*std::acos(-1.)*i/1023);
     }
-    // After finish(), cursor already points to the next (empty) row.
     const auto& completed(int lag) const { return past(lag+1); }
     bool valid() const {return fit.valid();}
     void clear() {

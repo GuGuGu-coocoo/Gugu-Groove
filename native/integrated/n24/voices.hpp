@@ -1,4 +1,3 @@
-// N17, 0.17.0. Fixed storage per input. Never consult the future part of a clip.
 #pragma once
 #include "ear.hpp"
 #if defined(__AVX2__) && defined(__FMA__)
@@ -21,8 +20,6 @@ struct Head {
     }
 };
 using Scores=float[P][8];
-// Three pitches share one load of 32 consecutive weights. The summation
-// order on every pitch is unchanged. This is not a reduction over time.
 template<int N,int M>
 inline void dense3(const groove::Affine<N,M>& layer,const float (&x)[3][N],float (&y)[3][M]){
 #if defined(__AVX2__) && defined(__FMA__)
@@ -101,8 +98,6 @@ struct Tick {
     Pitch voice[P];
 };
 inline float age_ms(const float* z){
-    // Conditional expected lag of a recent onset. This is the estimated
-    // start, never the time at which a player can get feedback.
     constexpr float center[]={6,18,30,44};
     const float top=*std::max_element(z,z+4);
     float w=0,sum=0;
@@ -120,13 +115,9 @@ struct Front {
     bool feed(const Plan& g,const Head& head,const float* pcm,Tick& t){
         Row& r=ctx.history[ctx.pos];
         if(!ear.next(g,pcm,r))return false;
-        // The 4-ms RMS head crosses -50 dBFS at code 138. Hold a short
-        // decaying attack long enough to finish classification.
         gate=r[4*width]>=138?10:std::max(0,gate-1);
         t.audible=gate>0;
         t.edge=int(ear.prior.in.edge);
-        // Decisions while closed depend only on the dark/low timer. The
-        // next open frame still reads the complete preceding observations.
         if(!t.audible){
             ctx.pos=(ctx.pos+1)%pad;
             std::memset(t.voice,0,sizeof t.voice);
@@ -179,8 +170,6 @@ struct Ledger {
             if(!rising){v.high=0;continue;}
             ++v.high;
             if(!v.armed||t.edge-v.previous<.048f*sr)continue;
-            // A weaker voice can accumulate three consecutive observations.
-            // A strongly supported pitch can be sent on its very first one.
             bool immediate=score>=policy.cutoff+policy.release_margin;
             bool stable=score>=policy.cutoff&&v.high>=2;
             bool quiet=policy.weak>0&&v.high>=3&&y.ring>=.74f&&y.old<.52f;
@@ -205,4 +194,4 @@ struct Live {
         if(front.feed(*g,*net,pcm,tick))ledger.decide(tick,policy,g->bank.rate,sink);
     }
 };
-} // namespace n17
+}

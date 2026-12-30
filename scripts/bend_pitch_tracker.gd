@@ -1,6 +1,4 @@
 extends RefCounted
-## Written bend paths select a lane; only measured, gated frequency moves its light.
-## This is visual evidence, not proof of the player's hand motion or a score event.
 
 const SustainGroups = preload("res://scripts/sustain_visual_groups.gd")
 
@@ -28,8 +26,6 @@ static func route_for(note: Dictionary) -> Dictionary:
 	var base := float(note.get("midi", -1.0))
 	if base < 0.0: return {}
 	var points: Array[Vector2] = []
-	# Playback control points include inherited bends, partial releases, precise
-	# offsets and the fixed importer's timing. Raw GP points are a fallback only.
 	for point: Dictionary in note.get("pitch_curve", []):
 		var beat := float(point.get("beat", -1.0))
 		var midi := float(point.get("midi", -1.0))
@@ -87,8 +83,6 @@ static func amount_at(route: Dictionary, relative_beat: float) -> float:
 func configure(notes: Array[Dictionary]) -> void:
 	_routes.clear()
 	reset_round()
-	# Ties can extend an authored bend. With no bend mark there is no path
-	# for the grouping pass to extend.
 	if not notes.any(_has_bend_mark): return
 	var groups := SustainGroups.build(notes)
 	var visited := {}
@@ -101,8 +95,6 @@ func configure(notes: Array[Dictionary]) -> void:
 		var members: Array = group.get("members", [note])
 		var chunk: Array[Dictionary] = []
 		for member: Dictionary in members:
-			# A real slide/whammy owns its existing presentation. Keep a preceding
-			# bend, but never stretch it over a different physical motion.
 			if _other_motion(member):
 				_append_group(chunk)
 				chunk.clear()
@@ -134,8 +126,6 @@ func _append_group(members: Array[Dictionary]) -> void:
 	for member: Dictionary in members:
 		var data := member.duplicate(true)
 		data["bend_type"] = kind
-		# A continuation's actual playback curve can legitimately release to
-		# a partial bend or reset for a following gesture. Never overwrite it.
 		if data.get("pitch_curve", []).is_empty() and data.get("bend_points", []).is_empty():
 			var held := base + (points[-1].y if not points.is_empty() else 0.0)
 			data["pitch_curve"] = [{"beat": 0.0, "midi": held}, {"beat": float(member.duration_beats), "midi": held}]
@@ -179,9 +169,6 @@ func interrupt_input() -> void:
 
 func states_at(chart_usec: int, beat_clock: Callable, wall_usec: int, beat_at_time: Callable) -> Array[Dictionary]:
 	if wall_usec < 0: wall_usec = Time.get_ticks_usec()
-	# Drawing uses the current song time, while observations can arrive from
-	# an earlier sample. Only reset_round() resets the cursor; a late sample is not
-	# a loop/seek signal and must not destroy a continuous measured bend.
 	while _cursor < _routes.size():
 		var route := _routes[_cursor]
 		if chart_usec <= int(beat_clock.call(float(route.origin.beat) + float(route.duration_beats))) + RELEASE_USEC: break
@@ -251,8 +238,6 @@ func observe(pitch: Dictionary, chart_usec: int, sample_usec: int, wall_usec: in
 			var amount := float(voice.midi) - float(route.base_midi)
 			if amount < float(route.min_semitones) - RANGE_MARGIN or amount > float(route.max_semitones) + RANGE_MARGIN: continue
 			var distance := absf(amount - float(state.amount if continuing else state.target_amount))
-			# This is a measured cursor, not a technique-success decision. A fast
-			# bend may already be high when its first periodic window arrives.
 			if not continuing and not bool(voice.stable): continue
 			if int(voice.audio_usec) <= int(state.audio_usec): continue
 			candidates.append({"state": state, "voice": voice_index, "amount": amount,
@@ -271,8 +256,6 @@ func observe(pitch: Dictionary, chart_usec: int, sample_usec: int, wall_usec: in
 		assigned_states[index] = true
 		assigned_voices[voice] = true
 		assigned_strings[int(state.string)] = true
-		# The same physical string has one current contact. Retire an older
-		# light in this packet, rather than leaving its 90ms loss grace active.
 		for previous: Dictionary in states:
 			if int(previous.string) == int(state.string) and int(previous.route_index) != index:
 				previous.has_pitch = false
@@ -294,8 +277,6 @@ static func _measured_voices(pitch: Dictionary, sample_usec: int) -> Array[Dicti
 	for voice: Dictionary in pitch.get("notes", []):
 		frequency = float(voice.get("frequency", 0.0))
 		if not bool(voice.get("stable", false)) or not is_finite(frequency) or frequency <= 0.0: continue
-		# A sparse-voice confidence is not an MPM periodic-clarity value. Its
-		# explicit stable flag owns confirmation; never substitute a MIDI bin.
 		if float(voice.get("clarity", 1.0)) < MOVING_CLARITY: continue
 		var observed_sample := _observation_sample(voice, sample_usec)
 		if observed_sample < 0: continue
@@ -303,8 +284,6 @@ static func _measured_voices(pitch: Dictionary, sample_usec: int) -> Array[Dicti
 		var duplicate := false
 		for existing: Dictionary in voices:
 			if roundi(float(existing.midi)) == roundi(midi) or absf(float(existing.midi) - midi) < 0.12:
-				# Lead and poly windows can estimate the same MIDI more than
-				# 12 cents apart. They are not two distinguishable string voices.
 				if observed_sample >= int(existing.audio_usec): existing.stable = true
 				duplicate = true
 				break

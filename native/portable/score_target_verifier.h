@@ -1,5 +1,3 @@
-// Causal, score-conditioned acoustic observations. Presence never authorizes
-// an attack. Target changes and score times never reset the PCM onset clock.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -44,10 +42,10 @@ typedef struct {
     float voice_support[SCORE_TARGET_MAX_VOICES];
     float voice_onset_support[SCORE_TARGET_MAX_VOICES];
     float voice_loo_delta[SCORE_TARGET_MAX_VOICES];
-    uint64_t end_frame;       // Exclusive, actual PCM availability frontier.
-    uint64_t last_frame;      // end_frame-1, never a score or estimate frontier.
-    uint64_t onset_id;        // Independent portable_onset_detector identity.
-    uint64_t onset_frame;     // Actual detector's source estimate, zero-based.
+    uint64_t end_frame;
+    uint64_t last_frame;
+    uint64_t onset_id;
+    uint64_t onset_frame;
     uint32_t feature_version, feature_mask, target_count;
     bool ready, onset_context_ready, gate_open;
 } ScoreTargetFeatures;
@@ -77,12 +75,10 @@ typedef struct {
     uint64_t target_revision, attack_id, attack_source_frame;
     float presence_probability, fresh_probability, presence_logit, fresh_logit;
     bool model_ready, presence, fresh, open_rival, candidate, pending;
-    bool attack, early;       // attack is a once-only new independent identity.
-    uint32_t stage;           // 1=V1, 2=V2(+LOO), 3=V3(conditional early).
+    bool attack, early;
+    uint32_t stage;
 } ScoreTargetReadout;
 
-// Creation/plan preparation allocate; steady feed/query do not allocate.
-// rate is the original PCM rate. Both windows are actual past 2048/4096 samples.
 ScoreTargetVerifier *score_target_create(double rate);
 void score_target_destroy(ScoreTargetVerifier *verifier);
 void score_target_reset(ScoreTargetVerifier *verifier);
@@ -95,19 +91,12 @@ const char *score_target_feature_name(uint32_t column);
 
 typedef void (*ScoreTargetFrameCallback)(void *context, ScoreTargetVerifier *verifier,
                                         uint64_t exclusive_frontier);
-// Every 256 real samples calls callback, regardless of gate. No teacher onset,
-// due time, author offset, or expected-answer label is accepted by this API.
 bool score_target_feed(ScoreTargetVerifier *verifier, const float *pcm, size_t count,
                        bool gate_open, ScoreTargetFrameCallback callback, void *context);
-// Lightweight source-level detector journal; no target, FFT or fitted model.
 bool score_target_context(const ScoreTargetVerifier *verifier, ScoreTargetContext *context);
-// Read any prepared target against the current source snapshot. This does not
-// change targets, detector state, event ownership or the independent onset clock.
 bool score_target_features(ScoreTargetVerifier *verifier, const ScoreTargetPlan *plan,
                            ScoreTargetFeatures *features);
 
-// plan/heads remain caller-owned and immutable while bound. A new revision
-// cannot manufacture an attack from a preceding PCM onset or old target tail.
 bool score_target_bind(ScoreTargetVerifier *verifier, const ScoreTargetPlan *plan,
                        uint64_t revision, uint32_t stage, const ScoreTargetHeads *heads,
                        const ScoreTargetPolicy *policy);

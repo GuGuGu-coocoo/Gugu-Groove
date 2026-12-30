@@ -1,5 +1,3 @@
-// Onset-local, bounded palm-mute evidence. Consumer-thread only, no allocation.
-// This labels acoustic evidence; it never gates pitch or changes a score.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -21,7 +19,6 @@ typedef enum {
 typedef struct {
     uint64_t onset_id;
     PortableTechniqueLabel label;
-    // An uncalibrated evidence margin, NOT a probability of a correct technique.
     double confidence, observed_ms, decay_db, periodicity, abrupt_drop_db;
     bool final;
     int revision;
@@ -38,8 +35,6 @@ typedef struct {
     double decay_80;
     double harmonic_features_80[30];
     double harmonic_evidence_80;
-    // Per-detector, onset-local measurements. init/reset clear these; mode
-    // hot switches may retain them only with the same source/onset/rate.
     bool cached_early_ready, cached_prefix_ready, cached_attack_ready;
     size_t cached_early_count, cached_prefix_count, cached_attack_count;
     double cached_early[8], cached_early_f0, cached_prefix_f0;
@@ -48,11 +43,7 @@ typedef struct {
 } PortableTechniqueDetector;
 
 bool technique_detector_init(PortableTechniqueDetector *detector, double sample_rate);
-// Reset at the source onset sample. A delayed onset needs caller-owned ring
-// replay from that sample; do not pass old audio as if it followed a new onset.
 void technique_detector_reset(PortableTechniqueDetector *detector, uint64_t onset_id);
-// Returns true if 80/120 ms produced a new revision. Feed split/chunk size does
-// not change results. Before 80 ms: UNKNOWN/revision 0. Stops after 120 ms.
 bool technique_detector_feed(PortableTechniqueDetector *detector, const float *mono, size_t count);
 const PortableTechniqueResult *technique_detector_result(const PortableTechniqueDetector *detector);
 const char *technique_detector_label(PortableTechniqueLabel label);

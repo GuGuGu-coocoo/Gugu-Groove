@@ -4,7 +4,6 @@
 #else
 #include <cstring>
 
-// Clang splits each eight-lane expression into two NEON vectors.
 using __m256 = float __attribute__((ext_vector_type(8)));
 using Int8x32 = int __attribute__((ext_vector_type(8)));
 inline __m256 _mm256_loadu_ps(const float *p){__m256 v; std::memcpy(&v,p,sizeof v); return v;}

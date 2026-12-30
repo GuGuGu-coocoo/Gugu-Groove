@@ -2,7 +2,6 @@
 #include "packed.hpp"
 #include "../live.h"
 // SPDX-License-Identifier: MIT
-// State belongs to one reader, not the audio callback.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -63,8 +62,6 @@ struct Model {
     }
 };
 
-// Hooks at the old head interfaces. No historical posterior weights are loaded.
-// The independent delayed N24 and the two fits enter the new joint network.
 struct Rows {
     std::array<Candidate,pitches> rows;
     Model model;
@@ -119,8 +116,6 @@ struct Companion {
         auto attack=[&](Detector::Event e) {
             if(e.type==Detector::Event::Type::Start) fusion.head.attack(e.note);
         };
-        // Half-block phase offset. The last completed detector frame ends
-        // 64 samples behind the spectra, never beyond the delivery clock.
         if (edge==128) detector.Process(zeros,64,attack);
         {
             detector.Process(pcm,128,attack);
@@ -143,8 +138,6 @@ struct Companion {
                 fusion.residual.weights[m]=float(v[66]);
                 if(v[66]>.018 && v[70]>.12) ranked|=UINT64_C(1)<<m;
             }
-            // The legacy mask is deliberately discarded. New thresholds
-            // operate on the exported per-voice probabilities.
             fusion.finish(detector,ranked);
         }
     }

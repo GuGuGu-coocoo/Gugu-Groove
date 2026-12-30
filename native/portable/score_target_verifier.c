@@ -90,7 +90,6 @@ static Voice voice(const float*m,double rate,int window,int midi,const SpectralP
         double w=1./sqrt(h),a=peak(m,p),border=fmax(m[p.left],m[p.right]);
         double contrast=(a-border)/(a+border+1e-7);
         v.level+=a*w;v.contrast+=contrast*w;
-        // This is an acoustic feature, not a decision or a fitted probability.
         v.support+=clamp(contrast,0,1)*w;weights+=w;
         if(h==1)v.fundamental=a;
     }
@@ -122,7 +121,6 @@ static bool prepare_fit(ScoreTargetPlan*p) {
         double dot=0;for(int k=0;k<p->ref_count;++k)dot+=(double)p->reference[i*REF_N+k]*p->reference[j*REF_N+k];
         gram[i*COMPONENTS+j]=gram[j*COMPONENTS+i]=dot;
     }
-    // Ridge handles duplicated harmonics without claiming they identify strings.
     for(uint32_t omitted=0;omitted<=p->count;++omitted) {
         Fit*f=p->fits+omitted;
         for(int c=0;c<p->components;++c)if(!omitted||p->owner[c]!=(int)omitted-1)f->index[f->count++]=c;
@@ -350,8 +348,6 @@ bool score_target_readout(ScoreTargetVerifier*v,ScoreTargetReadout*r) {
         r->fresh_probability=score_target_head_probability(&v->heads->fresh,v->heads->feature_mask,r->features.values,&r->fresh_logit);
         r->presence=r->presence_probability>=v->policy.presence_threshold;
         r->fresh=r->fresh_probability>=v->policy.fresh_threshold;
-        // A pre-existing unrelated tail is not evidence of a newly struck rival.
-        // Actual off-target growth remains separate from both P/F task labels.
         float rival=r->features.values[ST_COMPETITOR_PEAK_RATIO]*r->features.values[ST_FOREIGN_POSITIVE_FLUX_FRACTION];
         bool observed=v->total>=v->onset_frame&&v->total-v->onset_frame>=v->policy.minimum_attack_samples;
         if(v->onset_id&&observed&&rival>v->policy.competitor_limit)v->rival_onset=v->onset_id;

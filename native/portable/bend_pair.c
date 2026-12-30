@@ -38,7 +38,6 @@ typedef struct {
     bool mixed;
 } PhaseProduct;
 
-// Quadratic difference, independent cubic products, and partial references.
 static const PhaseProduct products[PRODUCT_COUNT] = {
     {-1, 1, true}, {-2, 2, true}, {1, 1, true}, {2, -1, true},
     {1, 2, true}, {2, 1, true}, {3, 1, true}, {2, 2, true}, {1, 3, true},
@@ -60,7 +59,6 @@ typedef struct {
     int difference;
     double initial_difference;
     bool restricted, competing;
-    // Recheck the long spectrum on all subsequent revisions.
     bool divergent;
     PhaseVote octave[PHASE_HISTORY];
 } PhaseTrack;
@@ -77,13 +75,10 @@ typedef struct {
     uint64_t delayed_end;
 } FirstPluck;
 
-// The low ridge can be coupled to the two strings while its own
-// octave follows that measured ridge more closely than 2 * (H - L).
 enum {
     LINK_DELTA, LINK_OCTAVE, LINK_LOW_SUM, LINK_HIGH_SUM, LINK_LOW_SIDE, LINK_HIGH_SIDE,
     LINK_LOW_REF, LINK_HIGH_REF, LINK_SUM_REF, LINK_THIRD, LINK_TERMS
 };
-// LINK_OCTAVE uses the actual low peak as a reference in observe_link.
 static const PhaseProduct link_terms[LINK_TERMS] = {
     {-1, 1, true}, {-2, 2, true}, {2, 1, true}, {1, 2, true}, {2, -1, true}, {-1, 2, true},
     {2, 0, false}, {0, 2, false}, {2, 2, true}, {0, 3, false}
@@ -246,8 +241,6 @@ static void window_spectrum(BendPair *detector, const float *ring, unsigned capa
     vDSP_fft_zip(detector->fft, &data, 1, FFT_LOG, FFT_FORWARD);
     int first = (int)ceil(54 / detector->bin_hz);
     int harmonic_last = (int)(5500 / detector->bin_hz);
-    // High coupled products can share a fundamental with a real extra voice.
-    // Keep its third partial in range so independent_partials can detect it.
     int last = (int)(6700 / detector->bin_hz);
     for (int k = first - 1; k <= last + 1; ++k) {
         double x = detector->real[k], y = detector->imaginary[k];
@@ -330,8 +323,6 @@ static bool separate(const Voice *first, const Voice *second) {
     return independent >= 3;
 }
 
-// Measure the first attack before the second can contaminate its baseline.
-// Both orders are possible. An old sustain cannot be the leading pluck.
 static FirstPluck first_pluck(const BendPair *detector, bool distinct) {
     const Spectrum *data = &detector->current;
     int best[2] = {-1, -1};
@@ -340,10 +331,6 @@ static FirstPluck first_pluck(const BendPair *detector, bool distinct) {
         const Peak *peak = &data->peaks[k];
         if (peak->hz > detector->high[1]) break;
         for (int i = 0; i < 2; ++i) {
-            // A single upper starting pitch can also be the limit of a
-            // full bend on the lower string. Count it once in this
-            // tentative first attack. Only a later, independent lower
-            // attack and two rising roots may validate that hypothesis.
             if (distinct && i == 0 && peak->hz >= detector->low[1]) continue;
             if (peak->hz < detector->low[i] || peak->hz > detector->high[i] || peak->amplitude <= levels[i]) continue;
             best[i] = (int)k;
@@ -357,8 +344,6 @@ static FirstPluck first_pluck(const BendPair *detector, bool distinct) {
     return (FirstPluck){detector->onset_id, i, lead.hz, lead.amplitude, levels[1 - i], 0};
 }
 
-// A provisional first pluck may already include an extra string. It would
-// look like background if we tested growth only against the second pluck.
 static bool lead_rival(const BendPair *detector) {
     const Spectrum *data = &detector->current;
     int i = peak_near(data, detector->lead.hz, detector->lead.hz * .03);
@@ -409,8 +394,6 @@ static bool voices_for_bends(const BendPair *detector, Voice voices[2], bool pha
                 const double weakest = fmin(first.amplitude, second.amplitude);
                 const double ratio = split && track->count >= 7 ? .125 : .19;
                 if (second.hz - first.hz < 25 || weakest < fmax(.009, ratio * fmax(first.amplitude, second.amplitude))) continue;
-                // Track the later pluck from its base during a slow bend.
-                // Both strings still have to rise before publishing.
                 if (!split && (pitch(first.hz) < detector->bases[0] + .12 ||
                                pitch(second.hz) < detector->bases[1] + .12)) continue;
             } else if (!separate(&first, &second) || fmin(first.support, second.support) < .12 * fmax(first.support, second.support)) {
@@ -445,7 +428,6 @@ static double extra_voice(const BendPair *detector, const Voice voices[2], const
             ++independent;
             evidence = fmax(evidence, fmin(peak->amplitude, 3 * data->peaks[partial].amplitude));
         }
-        // High spectral peaks often come from the bend's distorted partials.
         const bool explained_root = covered && covered[i];
         if ((peak->hz > 800 || explained_root) && independent < 2) continue;
         if (evidence < fmax(.0012, .18 * weakest) || evidence <= score) continue;
@@ -455,9 +437,6 @@ static double extra_voice(const BendPair *detector, const Voice voices[2], const
     return hz;
 }
 
-// Audit independent partials on the nominal string frequency as well as a
-// nearby product. The measured product peak can be dominated by a louder
-// nonlinear component and shift away from the distinct string's frequency.
 static bool independent_partials(const BendPair *detector, const Voice voices[2],
                                  const bool *covered, int midi) {
     if (midi < 36 || midi > 96) return false;
@@ -481,8 +460,6 @@ static bool independent_partials(const BendPair *detector, const Voice voices[2]
     return false;
 }
 
-// A projected mixed component need not be a standalone FFT maximum:
-// nearby stronger peaks can hide it. Measure it at its measured phase path.
 static void project_tone(const BendPair *detector, const float *ring, unsigned capacity,
                          uint64_t end, double hz, double *amplitude, double *phase) {
     double arg = 2 * bend_pi * hz / detector->rate;
@@ -504,9 +481,6 @@ static void project_tone(const BendPair *detector, const float *ring, unsigned c
     *phase = atan2(im, re);
 }
 
-// A third string can share a strong difference tone's fundamental. Its
-// higher partials survive at the actual string frequency. A longer direct
-// projection resolves them even when 34-ms FFT peaks merge.
 static double narrow_projection(const BendPair *detector, const float *ring, unsigned capacity,
                                 uint64_t end, unsigned window, double hz, double *phase) {
     const double arg = 2 * bend_pi * hz / detector->rate;
@@ -537,9 +511,6 @@ static double narrow_amplitude(const BendPair *detector, const float *ring, unsi
     return narrow_projection(detector, ring, capacity, end, window, hz, NULL);
 }
 
-// Estimate each partial's implied fundamental from the phase advance
-// between two overlapping Hann windows. A true low note's upper
-// partials should agree even while it is being bent.
 static double partial_root(const BendPair *detector, const float *ring, unsigned capacity,
                            uint64_t end, unsigned window, double hz, int order) {
     const unsigned shift = detector->hop * 2;
@@ -578,9 +549,6 @@ static bool independent_low_partial(const BendPair *detector, const float *ring,
             if (narrow_amplitude(detector, ring, capacity, end - at, window, hz) < fmax(need, 2 * prior_amplitude(detector, hz)))
                 continue;
             if (++count < 2) continue;
-            // The current phase advance also measured the preceding
-            // interval. An earlier comparison is only possible if the
-            // third window belongs to this onset and is still available.
             if (window + at + lookback > capacity || end - at < detector->onset_frame + window + lookback)
                 return !current_diverges;
             if (!divergent || !divergent_partials(detector, ring, capacity, end - at, window, f0)) return true;
@@ -591,9 +559,6 @@ static bool independent_low_partial(const BendPair *detector, const float *ring,
     return false;
 }
 
-// A new attack can still be in the taper of the trailing 68 ms window.
-// Listen to its last 17 ms separately for renewed energy at the beat,
-// its subharmonic or nearby partials. Only the optional early path uses this.
 static bool quiet_tail(const BendPair *detector, const float *ring, unsigned capacity,
                        uint64_t end, double delta) {
     const unsigned n = detector->window / 2;
@@ -606,8 +571,6 @@ static bool quiet_tail(const BendPair *detector, const float *ring, unsigned cap
     return true;
 }
 
-// Only a decaying beat within half a bin can qualify. A third partial
-// tracking the fundamental to within 1/16 cycle keeps the bass veto.
 static bool fading_sideband(const BendPair *detector, const float *ring, unsigned capacity,
                              uint64_t end, unsigned window, double hz) {
     const PhaseTrack *track = &detector->split_track;
@@ -625,8 +588,6 @@ static bool fading_sideband(const BendPair *detector, const float *ring, unsigne
     return phase_slip > 1.0 / 16;
 }
 
-// Share each 68 ms window across low-note projections.
-// Each Goertzel lane has its own real resonator.
 static bool split_bass(const BendPair *detector, const float *ring, unsigned capacity,
                        uint64_t end, unsigned window, double limit, PhaseTrack *track, bool fading) {
     const double angle = 2 * bend_pi / (window - 1);
@@ -651,8 +612,6 @@ static bool split_bass(const BendPair *detector, const float *ring, unsigned cap
                             - 2.0 * detector->rate / window;
     for (int i = 0; i < detector->bases[0] - BASS_FIRST; ++i) {
         const double power = q1[i] * q1[i] + q2[i] * q2[i] - detector->bass_coefficient[i] * q1[i] * q2[i];
-        // A low pluck can share the beat while a separate transient is
-        // emerging below its main lobe. Defer even before harmonics settle.
         if (fading && power >= .09 * threshold * threshold && frequency(BASS_FIRST + i) < below_beat) return true;
         if (power < threshold * threshold) continue;
         const double hz = frequency(BASS_FIRST + i);
@@ -660,8 +619,6 @@ static bool split_bass(const BendPair *detector, const float *ring, unsigned cap
             narrow_amplitude(detector, ring, capacity, end, window, 3 * hz) >= .15 * limit) {
             if (fading && fading_sideband(detector, ring, capacity, end, window, hz)) continue;
             if (!track || !track->difference) return true;
-            // The 68 ms window cannot resolve adjacent bins around the
-            // coherent difference and its octave. Any other root is a veto.
             const double delta = frequency(track->difference);
             const double radius = (double)detector->rate / window;
             if (fabs(hz - delta) > radius && fabs(hz - 2 * delta) > radius) return true;
@@ -671,9 +628,6 @@ static bool split_bass(const BendPair *detector, const float *ring, unsigned cap
     return false;
 }
 
-// Inspect a fixed interval after the second attack, once per pair. A
-// moving peak can cross a stationary note without resolving it in 34 ms.
-// The close of this interval precedes the complete native pitch packet.
 static bool split_rival(BendPair *detector, const float *ring, unsigned capacity,
                         uint64_t end, const unsigned *labels, const unsigned *locked) {
     const unsigned window = 2 * detector->window;
@@ -694,10 +648,6 @@ static bool split_rival(BendPair *detector, const float *ring, unsigned capacity
             detector->product_check[midi] = narrow_amplitude(detector, ring, capacity, until, window, hz) >= limit
                 ? FIXED_TONE : CLEAR_BAND;
         }
-        // With a fading difference the game separately checks every high
-        // attack for growth and independent partials in the complete packet.
-        // A product can itself remain stationary at the written pitch.
-        // With tight phase locking, require separate partials for a rival.
         if (detector->product_check[midi] == FIXED_TONE && locked[midi] < 2 &&
             !detector->split_track.restricted) return true;
     }
@@ -712,9 +662,6 @@ static bool mixed_frequency(double hz, double low, double high, double radius) {
     return false;
 }
 
-// An extra fundamental can hide under a moving voice or an octave.
-// Look for two residual partials of the same root. Below the bent
-// voices a separate fundamental can also corroborate its 2nd or 3rd.
 static bool competing_partials(const BendPair *detector, double low, double high, double limit,
                                 const float *ring, unsigned capacity, uint64_t end) {
     const Spectrum *data = &detector->current;
@@ -729,9 +676,6 @@ static bool competing_partials(const BendPair *detector, double low, double high
         const double radius = fmax(.60 * resolution, .01 * hz);
         if (fabs(hz - round(hz / low) * low) <= radius || fabs(hz - round(hz / high) * high) <= radius ||
             mixed_frequency(hz, low, high, radius)) continue;
-        // A strong independent peak in the playable register is enough
-        // to withhold the low-frequency exception, even if its octave
-        // merges with a product. Keep the main lobes of both voices.
         if (hz <= 2 * detector->high[1] && peak->amplitude >= 2 * limit &&
             fabs(hz - low) > 2.7 * resolution && fabs(hz - high) > 2.7 * resolution &&
             !mixed_frequency(hz, low, high, resolution)) return true;
@@ -746,9 +690,6 @@ static bool competing_partials(const BendPair *detector, double low, double high
                     fmax(peak->amplitude, other->amplitude) < 2 * limit) continue;
                 const double tolerance = fmax(.25 * resolution, .007 * other->hz);
                 if (fabs(other->hz - m * root) > tolerance) continue;
-                // Two high-order peaks can momentarily line up as a harmonic stack.
-                // Keep the veto unless their phases disagree AND both low orders
-                // are absent. This extra check only applies to a verified sideband.
                 if (ring && m >= 3 &&
                     narrow_amplitude(detector, ring, capacity, end, detector->window, root) < .3 * limit &&
                     narrow_amplitude(detector, ring, capacity, end, detector->window, 2 * root) < .4 * limit) {
@@ -764,9 +705,6 @@ static bool competing_partials(const BendPair *detector, double low, double high
     return false;
 }
 
-// A second pluck one octave above a bent string can share its
-// even partials. Recheck the measured 2:4:6 stack for a new attack
-// behind the rising bend. A strong but decaying stack is not enough.
 static bool rising_octave(const BendPair *detector, const Voice voices[2], const float *ring,
                           unsigned capacity, uint64_t end) {
     const Spectrum *data = &detector->current;
@@ -787,15 +725,10 @@ static bool rising_octave(const BendPair *detector, const Voice voices[2], const
     return false;
 }
 
-// Recheck for a new attack after the fixed bass interval. A strong
-// off-model peak is sufficient to keep waiting for the final packet.
-// Only the early decision uses this conservative test.
 static bool isolated_split(const BendPair *detector, const Voice voices[2]) {
     const Spectrum *data = &detector->current;
     const double low = voices[0].hz, high = voices[1].hz;
     const double resolution = (double)detector->rate / detector->window;
-    // A new string close to the first can hide under that fundamental.
-    // Check for renewed energy at the ringing string's second partial.
     const int second = peak_near(data, 2 * voices[detector->prior.voice].hz, resolution);
     const int prior = peak_near(&detector->before, 2 * detector->prior.hz, resolution);
     if (prior >= 0 && second >= 0 && data->peaks[second].amplitude >
@@ -805,8 +738,6 @@ static bool isolated_split(const BendPair *detector, const Voice voices[2]) {
         const double hz = data->peaks[k].hz;
         const double amplitude = data->peaks[k].amplitude;
         if (fabs(hz - low) < 2.7 * resolution || fabs(hz - high) < 2.7 * resolution) continue;
-        // Allow a Hann main lobe at either root and a narrow band at
-        // combinations i*f_low + j*f_high of total order up to five.
         const double radius = fmax(.60 * resolution, .01 * hz);
         if (mixed_frequency(hz, low, high, radius) || contains_peak(&voices[0], k) || contains_peak(&voices[1], k)) continue;
         residual += amplitude * amplitude;
@@ -815,9 +746,6 @@ static bool isolated_split(const BendPair *detector, const Voice voices[2]) {
     return true;
 }
 
-// A new bass attack can enter the taper of the residual spectrum.
-// Defer this revision if the octave suddenly dominates both its own
-// preceding level and the low component it was meant to corroborate.
 static bool octave_surge(const BendPair *detector, const float *ring, unsigned capacity,
                          uint64_t end, int octave) {
     const unsigned width = detector->window;
@@ -828,9 +756,6 @@ static bool octave_surge(const BendPair *detector, const float *ring, unsigned c
         recent > 2 * narrow_amplitude(detector, ring, capacity, end, width, hz);
 }
 
-// The difference component of two bent strings can
-// land on an open string. Check two successive 68 ms windows for decay
-// at that pitch and for a separate third partial at the string frequency.
 static int fading_difference(const BendPair *detector, PhaseTrack *track,
                              const float *ring, unsigned capacity, uint64_t end) {
     const unsigned window = 2 * detector->window;
@@ -854,9 +779,6 @@ static int fading_difference(const BendPair *detector, PhaseTrack *track,
     return midi;
 }
 
-// Use the observed low ridge, not a rounded or score-derived pitch,
-// as the reference for its second partial. A drifting ridge may cross
-// several semitone labels within the same attack.
 static int locked_octave(const PhaseTrack *track, const unsigned labels[128], unsigned octaves[128]) {
     double real = 0, imaginary = 0;
     unsigned votes = 0;
@@ -957,21 +879,15 @@ static bool phase_pair(BendPair *detector, const float *ring, unsigned capacity,
         const double length2 = real * real + imaginary * imaginary;
         coherent[i] = count >= 6 && length2 >= threshold * threshold * count * count;
         strong[i] = count >= 6 && length2 >= .93 * .93 * count * count;
-        // Circular standard deviation below about 0.1 radian.
         tight[i] = count >= 6 && length2 >= .995 * .995 * count * count;
     }
     bool harmonic_reference = false;
     for (int i = UPPER_SECOND; i < PRODUCT_COUNT; ++i) harmonic_reference |= coherent[i];
-    // A fading string can lose the low difference ridge. For separate
-    // plucks require a fourth-order sum and two other phase references
-    // in its place. Neither route can omit either of the two cubic sums.
     const bool references = coherent[DIFFERENCE] || (split && coherent[CUBIC_DIFFERENCE] &&
         ((coherent[QUARTIC_SUM_LOW] && coherent[LOWER_SECOND]) ||
          (coherent[QUARTIC_SUM_HIGH] && coherent[UPPER_SECOND])));
     if (!references || !coherent[CUBIC_SUM_HIGH] || !coherent[CUBIC_SUM_LOW] || !harmonic_reference)
         return false;
-    // After the two cubic sums are established, a more recent direct
-    // projection can track the weaker difference product as the strings move.
     if (!coherent[CUBIC_DIFFERENCE]) {
         double real = 0, imaginary = 0;
         unsigned count = 0;
@@ -988,8 +904,6 @@ static bool phase_pair(BendPair *detector, const float *ring, unsigned capacity,
     if (!track->difference && coherent[DIFFERENCE] && (!split || age <= 4 * detector->window) &&
         (!split || (coherent[DOUBLE_DIFFERENCE] && coherent[DOUBLE_SUM] &&
                     coherent[LOWER_SECOND] && coherent[UPPER_SECOND]))) {
-        // Select only a repeatedly measured low ridge, never its
-        // theoretical MIDI value or a low harmonic of the written pair.
         int counts[16] = {0}, best = 3;
         for (unsigned t = 0; t < track->count; ++t) {
             int m = track->votes[t][DIFFERENCE].midi - BASS_FIRST;
@@ -1046,9 +960,6 @@ static bool phase_pair(BendPair *detector, const float *ring, unsigned capacity,
         const bool beat = joint && midi >= 36 && midi <= 51 &&
             fabs(frequency(midi) - (hi->hz - lo->hz)) <= .5 * detector->rate / detector->window;
         bool rival = independent_partials(detector, voices, covered, midi);
-        // Only recheck a veto from the original detector. A measured
-        // octave of the low beat cannot count as a second independent
-        // harmonic if its phase has been locked to that beat.
         if (rival && check_octave && beat) {
             covered[doubled] = true;
             rival = independent_partials(detector, voices, covered, midi);
@@ -1057,15 +968,12 @@ static bool phase_pair(BendPair *detector, const float *ring, unsigned capacity,
         }
         if (rival || independent_low_partial(detector, ring, capacity, end, voices, midi,
                                              beat ? &track->divergent : NULL)) {
-            // A separately measured string remains part of this attack as it fades.
             track->independent_rival = true;
             return false;
         }
         out->explained_midis[out->explained_count++] = midi;
     }
     if (track->divergent) {
-        // Keep two full 68 ms intervals. A late third note may still
-        // sit in the taper of the residual check on the preceding hop.
         if (!joint || age < 4 * detector->window || out->explained_count >= BEND_PAIR_EXPLAINED_LIMIT ||
             octave_surge(detector, ring, capacity, end, octave_midi) ||
             rising_octave(detector, voices, ring, capacity, end)) return false;
@@ -1083,8 +991,6 @@ static bool phase_pair(BendPair *detector, const float *ring, unsigned capacity,
             if (!low || !coherent[DOUBLE_SUM] || !coherent[DOUBLE_DIFFERENCE] ||
                 independent_partials(detector, voices, covered, low) ||
                 independent_low_partial(detector, ring, capacity, end, voices, low, NULL)) return false;
-            // In the restricted path this sum can explain an active
-            // spectral peak but must never erase an independent attack.
             uint8_t votes[128] = {0};
             for (unsigned t = 0; t < track->count; ++t) {
                 int m = track->votes[t][DOUBLE_SUM].midi;
@@ -1096,9 +1002,6 @@ static bool phase_pair(BendPair *detector, const float *ring, unsigned capacity,
         }
         out->difference_midi = low;
     }
-    // After the fixed bass interval, require another half-window and
-    // corroborating products before advancing the decision by one hop.
-    // Failure here must leave the ordinary four-window test unchanged.
     if (split && !track->restricted && age >= 3 * detector->window + detector->window / 2 &&
         age < 4 * detector->window && out->explained_count &&
         coherent[CUBIC_DIFFERENCE] && coherent[LOWER_SECOND] &&
@@ -1112,9 +1015,6 @@ static bool phase_pair(BendPair *detector, const float *ring, unsigned capacity,
     }
     if (split && !track->restricted && out->explained_count && !detector->early_rival &&
         age >= 4 * detector->window && age < 5 * detector->window) {
-        // A late attack can hide in the taper of the first bass check.
-        // A transient rival must not disappear into the ringing strings
-        // and enable an early decision on the next analysis hop.
         if (!isolated_split(detector, voices) ||
             (!detector->checked_late_bass && split_bass(detector, ring, capacity, end, 2 * detector->window, .006, NULL, false))) {
             detector->early_rival = true;
@@ -1126,8 +1026,6 @@ static bool phase_pair(BendPair *detector, const float *ring, unsigned capacity,
     return out->explained_count > 0;
 }
 
-// The coupled product does not explain a second low attack or an
-// off-axis peak between the first two partials of either voice.
 static bool sideband_rival(const BendPair *detector, const float *ring, unsigned capacity,
                            const BendPairObservation *proof) {
     const double low = frequency(proof->pitches[0]), high = frequency(proof->pitches[1]);
@@ -1139,14 +1037,9 @@ static bool sideband_rival(const BendPair *detector, const float *ring, unsigned
         narrow_amplitude(detector, ring, capacity, proof->end_frame, detector->window, high));
     if (competing_partials(detector, low, high, fmax(.009, .5 * level),
                            ring, capacity, proof->end_frame)) return true;
-    // A prominent octave can hide a second attack. Require a stable
-    // phase relation to the lower root, even for an unlabelled octave.
     const int octave = peak_near(s, 2 * low, resolution);
     if (octave >= 0 && s->peaks[octave].amplitude > .32 * s->peaks[a].amplitude &&
         !proof->moving_octave) return true;
-    // A third string can sit almost an octave above the upper bend.
-    // Reject a prominent peak there if both its instantaneous frequency
-    // and its phase advance diverge from the measured third partial.
     const int second = peak_near(s, 2 * high, resolution);
     const int third = peak_near(s, 3 * high, resolution);
     if (second >= 0 && third >= 0 && s->peaks[second].amplitude > .5 * level &&
@@ -1156,8 +1049,6 @@ static bool sideband_rival(const BendPair *detector, const float *ring, unsigned
         if (two <= 0 || three <= 0 || fabs(two - three) * 4 * detector->hop / detector->rate > 1.0 / 16)
             return true;
     }
-    // A played high note may coincide with a moving second or third
-    // partial. Check its own upper harmonics and an earlier window.
     const double floor = fmax(.003, .20 * level);
     for (unsigned i = 0; i < s->count; ++i) {
         const Peak *peak = &s->peaks[i];
@@ -1198,17 +1089,12 @@ static bool sideband_rival(const BendPair *detector, const float *ring, unsigned
     return false;
 }
 
-// A nonlinear sideband can follow the measured fourth partial of the
-// higher string even when its fundamental is biased by overlapping peaks.
-// Cross-check both 4H-L and 3H+H-L in phase, using the measured partials.
 static void observe_sideband(BendPair *detector, const Voice voices[2], uint64_t age, BendPairObservation *out) {
     SideTrack *track = &detector->motion;
     const Spectrum *s = &detector->current;
     const double lo = voices[0].hz, hi = voices[1].hz;
     const double resolution = (double)detector->rate / detector->window;
     const double level = fmin(voices[0].amplitude, voices[1].amplitude);
-    // Bound the history even if the roots remain detectable but too
-    // weak or too close to support a phase measurement for several hops.
     if (track->count) {
         const Sideband *last = &track->history[(track->cursor + PHASE_HISTORY - 1) % PHASE_HISTORY];
         if (age - track->last_age > 3 * detector->hop || fabs(pitch(lo) - pitch(last->hz[0])) > .55 ||
@@ -1248,8 +1134,6 @@ static void observe_sideband(BendPair *detector, const Voice voices[2], uint64_t
             now->amplitude = s->peaks[k].amplitude;
         }
     }
-    // The two loud upper partials independently constrain a slightly
-    // displaced local maximum. They cannot substitute for a root.
     double upper = hi;
     if (three >= 0 && four >= 0 && s->peaks[three].amplitude >= .5 * level &&
         s->peaks[four].amplitude >= .5 * level) {
@@ -1260,8 +1144,6 @@ static void observe_sideband(BendPair *detector, const Voice voices[2], uint64_t
     }
     if (age < 3 * detector->window || track->count < 6 ||
         pitch(lo) <= detector->bases[0] + .18 || pitch(upper) <= detector->bases[1] + .18) return;
-    // The octave must follow the lower voice over five observations,
-    // without a new increase relative to the first three.
     if (now->second > 0) {
         double x = 0, y = 0, previous = 0;
         for (unsigned i = 0; i < 5; ++i) {
@@ -1299,8 +1181,6 @@ static void observe_sideband(BendPair *detector, const Voice voices[2], uint64_t
     out->pitches[1] = pitch(upper);
 }
 
-// One local maximum may disappear between two loud moving peaks.
-// Check that both fundamentals are still present in the raw window.
 static void continuing_sideband(BendPair *detector, const float *ring, unsigned capacity,
                                 uint64_t end, uint64_t age, BendPairObservation *out) {
     const SideTrack *track = &detector->motion;
@@ -1358,7 +1238,6 @@ static bool harmonic_pair(BendPair *detector, uint64_t age, BendPairObservation 
     observe_sideband(detector, voices, age, out);
     if (age < (uint64_t)(.080 * detector->rate) || detector->consecutive < 3 ||
         detector->rival_count || first <= detector->bases[0] + .18 || second <= detector->bases[1] + .18) return false;
-    // A fresh, independent harmonic proof can outlive the retired sideband.
     if (!out->moving_sideband && detector->motion.product && age >= detector->motion.verified_age &&
         age - detector->motion.verified_age <= 2 * detector->window)
         out->moving_sideband = detector->motion.product;
@@ -1367,9 +1246,6 @@ static bool harmonic_pair(BendPair *detector, uint64_t age, BendPairObservation 
     return true;
 }
 
-// A late onset estimate can put the second string into the nominal
-// pre-attack window. Keep two independent observations of the first
-// string and the other register's level, both ending before pluck two.
 static void remember_lead(LinkTrack *track, FirstPluck next, uint64_t end) {
     if (track->lead_count == 2 || !next.onset_id || next.amplitude < 3 * next.other_floor) return;
     if (track->lead_count) {
@@ -1382,8 +1258,6 @@ static void remember_lead(LinkTrack *track, FirstPluck next, uint64_t end) {
     ++track->lead_count;
 }
 
-// A strong stationary partial can temporarily merge with a moving one.
-// One positive sum or harmonic can account for at most one resolved peak.
 static double outside_ridge(const Spectrum *data, double low, double high, double level, double resolution) {
     const double limit = fmax(.007, .037 * level);
     const double span = high - low;
@@ -1405,9 +1279,6 @@ static double outside_ridge(const Spectrum *data, double low, double high, doubl
     return 0;
 }
 
-// Inspect the intervals in which two strings may be temporarily
-// unresolved. A visibly separate second harmonic before the second
-// attack cannot have been generated by the later intermodulation.
 static bool prior_partial(const BendPair *detector, const float *ring, unsigned capacity) {
     const FirstPluck *first = &detector->link.prior;
     const Spectrum *data = &detector->before;
@@ -1420,9 +1291,6 @@ static bool prior_partial(const BendPair *detector, const float *ring, unsigned 
         const Peak *peak = &data->peaks[i];
         if (fabs(peak->hz - second) <= 1.55 * detector->rate / detector->window) continue;
         if (peak->hz >= 2 * detector->low[other] && peak->hz <= 2 * detector->high[other]) {
-            // A slightly late timestamp can already expose the second
-            // bend. A second partial present a full hop earlier, with
-            // its own fundamental, conflicts with an isolated lead.
             const uint64_t end = detector->onset_frame - detector->hop;
             if (peak->amplitude > .009 &&
                 narrow_amplitude(detector, ring, capacity, end, detector->window, peak->hz) > .009 &&
@@ -1436,8 +1304,6 @@ static bool prior_partial(const BendPair *detector, const float *ring, unsigned 
     return false;
 }
 
-// A strong octave of one of the high sums is also consistent with
-// another note in that register. Do not excuse the putative sum.
 static bool ambiguous_sum(const Spectrum *data, double low, double high, double limit) {
     double octaves[] = {4 * low + 2 * high, 2 * low + 4 * high, 4 * (low + high)};
     for (int i = 0; i < 3; ++i) {
@@ -1454,13 +1320,10 @@ static bool parallel_partials(const BendPair *detector, const float *ring, unsig
     const double limit = fmax(.010, .10 * level);
     for (unsigned k = 0; k < data->count; ++k) {
         const Peak *peak = &data->peaks[k];
-        // A real third root can put its second partial near the sum L+H.
         if (peak->hz > low + 2 * resolution && peak->hz < high - 2 * resolution && peak->amplitude >= limit) {
             int octave = peak_near(data, 2 * peak->hz, .7 * resolution);
             if (octave >= 0 && data->peaks[octave].amplitude >= limit) return true;
         }
-        // Treat this peak as a possible fifth partial. Look for a
-        // separate fourth, or for the same root in partials two and six.
         if (peak->amplitude < .002 || peak->hz < 4.5 * low || peak->hz > 5.5 * high) continue;
         const double root = peak->hz / 5;
         const double distance = fmin(fabs(root - low), fabs(root - high));
@@ -1477,7 +1340,6 @@ static bool parallel_partials(const BendPair *detector, const float *ring, unsig
             int second = peak_near(data, 2 * root, .6 * resolution);
             if (second >= 0 && data->peaks[second].amplitude > .009) {
                 if (5 * distance >= resolution) return true;
-                // Compare a second non-overlapping span at the same high frequencies.
                 if (2 * width <= capacity && end >= detector->onset_frame + 2 * width &&
                     narrow_amplitude(detector, ring, capacity, end - width, width, 5 * root) >= .0025 &&
                     narrow_amplitude(detector, ring, capacity, end - width, width, 6 * root) >= .0017) return true;
@@ -1487,9 +1349,6 @@ static bool parallel_partials(const BendPair *detector, const float *ring, unsig
     return false;
 }
 
-// Reuse the FFT scratch only after all short-window decisions. In the
-// 68 ms window a competing root may still be hidden under either bend,
-// so check for two residual partials even without a distinct fundamental.
 static bool clear_linked_spectrum(BendPair *detector, const float *ring, unsigned capacity,
                                   uint64_t end, double low, double high) {
     const unsigned width = 2 * detector->window;
@@ -1557,8 +1416,6 @@ static bool clear_linked_spectrum(BendPair *detector, const float *ring, unsigne
     return true;
 }
 
-// Samples are separated by one analysis hop. Only the most recent
-// PHASE_HISTORY observations can establish a current phase relation.
 static void advance_link(LinkTrack *track) {
     track->cursor = (track->cursor + 1) % PHASE_HISTORY;
     if (track->count < PHASE_HISTORY) ++track->count;
@@ -1569,7 +1426,6 @@ static bool linked_roots(const BendPair *detector, const Peak **roots) {
     for (unsigned k = 0; k < detector->current.count; ++k) {
         const Peak *peak = &detector->current.peaks[k];
         if (peak->hz > detector->high[1]) break;
-        // Assign an overlapping pitch bin to just one voice.
         int i = peak->hz >= detector->low[1];
         if (peak->hz < detector->low[i] || peak->hz > detector->high[i] || peak->amplitude < .009) continue;
         if (!roots[i] || peak->amplitude >= roots[i]->amplitude) roots[i] = peak;
@@ -1589,8 +1445,6 @@ static void observe_link(BendPair *detector, uint64_t age, const Peak *lo, const
     LinkTrack *track = &detector->link;
     const Spectrum *data = &detector->current;
     const double a = peak_phase(detector, lo), b = peak_phase(detector, hi);
-    // 2H-L sometimes fades before the final packet. Keep its early phase
-    // only if the peak has no strong second harmonic of its own.
     if (age <= 3 * detector->window && track->side_count < PHASE_HISTORY) {
         const int j = peak_near(data, 2 * hi->hz - lo->hz, (double)detector->rate / detector->window);
         if (j >= 0 && data->peaks[j].amplitude >= .004) {
@@ -1625,10 +1479,7 @@ static void observe_link(BendPair *detector, uint64_t age, const Peak *lo, const
 }
 
 static bool linked_labels(const LinkTrack *track, BendPairObservation *out) {
-    // The phase offset need not be zero. The magnitude of the mean
-    // unit vector measures whether that offset stays consistent.
     unsigned labels[128] = {0};
-    // The high third harmonic is only a reference for locked_sums.
     for (int i = 0; i < LINK_THIRD; ++i) {
         double real = 0, imaginary = 0;
         unsigned count = 0;
@@ -1660,7 +1511,6 @@ static bool linked_labels(const LinkTrack *track, BendPairObservation *out) {
             if (vote.midi > 0 && vote.midi < 128) ++side[vote.midi];
         }
         if (real * real + imaginary * imaginary >= .90 * .90 * track->side_count * track->side_count) {
-            // The same frame may also be present in the rolling history.
             for (int midi = 1; midi < 128; ++midi)
                 if (side[midi] > labels[midi]) labels[midi] = side[midi];
         }
@@ -1673,9 +1523,6 @@ static bool linked_labels(const LinkTrack *track, BendPairObservation *out) {
     return out->linked_count > 0;
 }
 
-// The high-partial fallback cannot explain a strong lower voice.
-// Check below both fundamentals, including pitches below the residual
-// search range. Do not exempt even an apparent difference frequency here.
 static bool strong_lower_voice(const BendPair *detector, double root, double weak) {
     const double limit = root - 2 * (double)detector->rate / detector->window;
     for (unsigned i = 0; i < detector->current.count; ++i) {
@@ -1686,10 +1533,6 @@ static bool strong_lower_voice(const BendPair *detector, double root, double wea
     return false;
 }
 
-// A fast bend smears its high harmonics across the long residual
-// window. Use only the two moving cubic sums, and require both roots,
-// their independent harmonics and the fourth-order sum to stay locked.
-// This cannot explain a low note or a single stationary high peak.
 static bool locked_sums(BendPair *detector, const Peak **roots, BendPairObservation *out) {
     const LinkTrack *track = &detector->link;
     if (track->count < 10) return false;
@@ -1721,7 +1564,6 @@ static bool locked_sums(BendPair *detector, const Peak **roots, BendPairObservat
             ++count;
             if (term == LINK_LOW_SUM || term == LINK_HIGH_SUM || term == LINK_THIRD) ++labels[v.midi];
         }
-        // The third harmonic magnifies root phase error.
         const double limit = term == LINK_THIRD ? .85 : .90;
         if (count < 9 || real * real + imaginary * imaginary < limit * limit * count * count) return false;
         if (term == LINK_LOW_REF && last <= first) return false;
@@ -1738,15 +1580,11 @@ static bool locked_sums(BendPair *detector, const Peak **roots, BendPairObservat
     return accepted != 0;
 }
 
-// Optional corroboration only. The primary observation wins at the same
-// frontier, and the two interpretations must agree on both measured roots.
 static void check_link(BendPair *detector, const float *ring, unsigned capacity, uint64_t end, uint64_t age) {
     LinkTrack *track = &detector->link;
     if (!track->prior.onset_id || track->third_voice) return;
     const Peak *voices[2] = {NULL, NULL};
     if (!linked_roots(detector, voices)) {
-        // One unresolved spectrum counts as a blank vote, never as
-        // evidence. Two break the track. Input gaps invalidate it outright.
         if (++track->missed >= 2) {
             track->cursor = track->count = track->side_count = 0;
         } else if (track->count) {
@@ -1788,9 +1626,6 @@ static void check_link(BendPair *detector, const float *ring, unsigned capacity,
     proof->linked_base = detector->bases[track->prior.voice];
 }
 
-// An upper string whose second harmonic is louder than its fundamental
-// can be reported as a third attack, even with two distinct rising roots.
-// Compare the relative phases over six successive analysis hops.
 static bool locked_upper(BendPair *detector, uint64_t age, BendPairObservation *out) {
     UpperStack *track = &detector->upper_stack;
     const Spectrum *data = &detector->current;
@@ -1839,8 +1674,6 @@ static bool locked_upper(BendPair *detector, uint64_t age, BendPairObservation *
     track->cursor = (slot + 1) % UPPER_WINDOWS;
     if (track->count < UPPER_WINDOWS) ++track->count;
     if (track->count < UPPER_WINDOWS || age < (uint64_t)(.120 * detector->rate)) return false;
-    // A short attack transient may have preceded a clean bend. The
-    // observed spectrum must still be clear at confirmation.
     if (strong_lower_voice(detector, voices[0].hz, weak)) return false;
     unsigned old = track->cursor;
     if (lower <= detector->bases[0] + .22 || upper <= detector->bases[1] + .055 ||
@@ -1869,8 +1702,6 @@ static bool locked_upper(BendPair *detector, uint64_t age, BendPairObservation *
     return true;
 }
 
-// A third string can hide under a mixed peak or an octave. Its second
-// and third partials reveal a root off both moving harmonic series.
 static bool independent_stack(const Spectrum *s, const Peak *p, const Voice v[2], double weak) {
     if (p->amplitude < fmax(.018, .25 * weak)) return false;
     const int second = peak_near(s, 2 * p->hz, .026 * p->hz);
@@ -1878,8 +1709,6 @@ static bool independent_stack(const Spectrum *s, const Peak *p, const Voice v[2]
     const double root = s->peaks[second].hz / 2;
     const int third = peak_near(s, 3 * root, .027 * root);
     if (third < 0 || s->peaks[third].amplitude < .08 * weak) return false;
-    // A stiff string stretches upper partials upward. Remain strict on
-    // the flat side, where a stationary octave trails an upward bend.
     for (int i = 0; i < 2; ++i) {
         const double offset = root - round(root / v[i].hz) * v[i].hz;
         if (offset >= -.004 * root && offset <= .008 * root) return false;
@@ -1887,8 +1716,6 @@ static bool independent_stack(const Spectrum *s, const Peak *p, const Voice v[2]
     return true;
 }
 
-// A new root must bring at least one of its own partials with it. An
-// already verified leading pluck may have started before this window.
 static bool new_bend_partial(const BendPair *d, const Voice *voice) {
     for (int i = 1; i < voice->count; ++i) {
         const Peak *p = &d->current.peaks[voice->peaks[i]];
@@ -1897,9 +1724,6 @@ static bool new_bend_partial(const BendPair *d, const Voice *voice) {
     return false;
 }
 
-// Two independent starting pitches already establish the attack. When
-// they have moved away from the frets, retain the rising-track fallback.
-// Both use the phase tracker's causal spectra and the same rival checks.
 static bool quick_bend(BendPair *d, uint64_t end, BendPairObservation *out) {
     const Spectrum *s = &d->current;
     const FirstPluck *lead = d->link.prior.onset_id ? &d->link.prior : &d->prior;
@@ -1943,13 +1767,11 @@ static bool quick_bend(BendPair *d, uint64_t end, BendPairObservation *out) {
         }
     }
     if (competing_partials(d, v[0].hz, v[1].hz, fmax(.018, .16 * weak), NULL, 0, 0)) return false;
-    // Check for a distinct string even under an apparent mixed product.
     for (unsigned i = 0; i < s->count; ++i) {
         const Peak *p = &s->peaks[i];
-        if (p->hz > frequency(96.5)) break;  // last rival label checked by independent_partials
+        if (p->hz > frequency(96.5)) break;
         if ((int)i == v[0].peaks[0] || (int)i == v[1].peaks[0]) continue;
         const bool partial = contains_peak(&v[0], i) || contains_peak(&v[1], i);
-        // Beyond the ordinary 2 kHz rival band, test only residual peaks.
         if (p->hz > 2000 && partial) continue;
         if (independent_stack(s, p, v, weak)) return false;
         if (partial || p->hz > 2000 || p->amplitude < fmax(.014, .36 * weak)) continue;
@@ -1958,8 +1780,6 @@ static bool quick_bend(BendPair *d, uint64_t end, BendPairObservation *out) {
     *out = (BendPairObservation){.end_frame = end, .bases = {d->bases[0], d->bases[1]},
         .pitches = {notes[0], notes[1]}, .quick_rise = rising, .base_attack = !rising};
     if (!rising) {
-        // A provisional high label can be the measured third harmonic.
-        // Do not excuse a separate octave or an independently picked note.
         for (int i = 0; i < 2; ++i) {
             for (int j = 1; j < v[i].count; ++j) {
                 const double hz = s->peaks[v[i].peaks[j]].hz;
@@ -2031,8 +1851,6 @@ bool bend_pair_observe(BendPair *detector, const float *ring, unsigned capacity,
     const bool early = age < detector->window + detector->hop;
     const bool delayed = age >= 2 * detector->window && age < 2 * detector->window + detector->hop;
     const bool primary = !detector->lead.onset_id && (early || (delayed && detector->weak_attack > 0));
-    // The lead can emerge late. Its two windows must still end before
-    // the next pluck and fit inside the original 75 ms pairing limit.
     const bool leading = detector->link.lead_count < 2 && age <= (uint64_t)(.075 * detector->rate);
     FirstPluck next = (FirstPluck){0};
     if (have_reference && (leading || primary)) next = first_pluck(detector, false);
@@ -2050,9 +1868,6 @@ bool bend_pair_observe(BendPair *detector, const float *ring, unsigned capacity,
                     detector->weak_attack = fmax(detector->weak_attack, detector->current.peaks[k].amplitude);
             }
         } else if (next.onset_id && next.amplitude > 4 * detector->weak_attack) {
-            // A transient triggered the onset before the fundamental grew.
-            // Allow one hop of uncertainty only for a confirmed difference
-            // product, without retiming either event or reusing its samples.
             next.delayed_end = end_frame;
             detector->lead = next;
         }
@@ -2065,8 +1880,6 @@ bool bend_pair_observe(BendPair *detector, const float *ring, unsigned capacity,
     const bool stack = have_reference && !detector->prior.onset_id && locked_upper(detector, age, &upper);
     const bool phase_proof = phase_pair(detector, ring, capacity, end_frame, age, false, &phase);
     BendPairObservation harmonic = {.end_frame = end_frame, .bases = {detector->bases[0], detector->bases[1]}};
-    // Preserve the original estimator's spectral span and capacity. The
-    // wider spectrum supplies only the extra partials for product separation.
     const unsigned before_count = detector->before.count, current_count = detector->current.count;
     detector->before.count = detector->before.harmonic_count;
     detector->current.count = detector->current.harmonic_count;

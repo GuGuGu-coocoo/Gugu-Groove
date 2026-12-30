@@ -1,6 +1,4 @@
 extends RefCounted
-## A second expert for an already waiting group. The note needs a measured new
-## attack and independent pitch support. Only the witnessed tone earns credit.
 
 const FastAttack = preload("res://scripts/fast_attack_route.gd")
 const NoiseEvidence = preload("res://scripts/attack_noise_evidence.gd")
@@ -40,15 +38,11 @@ static func observed(pitch: Dictionary, wanted: Array[int], edges: Array[Diction
 	for midi: int in wanted:
 		if not rising.has(midi) or float(rising[midi]) < strongest - 9.0: continue
 		if not picked.has(midi) and not (measured.has(midi) and stable.has(midi)): continue
-		# A fresh adjacent-fret competitor can distinguish a changed third
-		# even when louder unchanged voices agree with the score.
 		var rival := false
 		for other: int in rising:
 			if wanted.has(other) or float(rising[other]) < float(rising[midi]) - 4.0: continue
 			if absi(other-midi) <= 1 or (other < wanted.min() - 2 and stable.has(other)): rival = true
 		if not rival: out.append(midi)
-	# The additional native evidence may complete the voicing. It cannot
-	# make a partial strum eligible for the existing optional-voice policy.
 	if not measured.is_empty() and out.size() != wanted.size():
 		out = out.filter(func(midi: int) -> bool: return picked.has(midi))
 	if wanted.size() >= 3:
@@ -75,8 +69,6 @@ static func observed(pitch: Dictionary, wanted: Array[int], edges: Array[Diction
 	return out
 
 
-# Distinct string attacks can share a broadband onset identity. Require
-# fresh growth on each pitch and agreement from the causal pitch model.
 static func rolled_attack(pitch: Dictionary, bass: int, upper: Array[int], spacing: float) -> float:
 	if upper.size() < 2 or bass >= upper.min(): return 0.0
 	if not pitch.get("recognition_measured", false) or pitch.get("attack_revision_only", false): return 0.0
@@ -114,14 +106,11 @@ static func rolled_attack(pitch: Dictionary, bass: int, upper: Array[int], spaci
 	var upper_beginnings: Array[float] = []
 	for midi in upper: upper_beginnings.append(float(beginnings[midi]))
 	upper_beginnings.sort()
-	# The upper strings need their own later rise and a compact attack.
 	if upper_beginnings[0] - float(beginnings[bass]) < .014 or upper_beginnings[-1] - upper_beginnings[0] > .034: return 0.0
 	var upper_origin := upper_beginnings[upper_beginnings.size() >> 1]
 	return upper_origin if absf(upper_origin - origin - spacing) <= .030 else 0.0
 
 
-# Resolve a disputed extra pitch using the causal fit, stable pitch and fresh
-# harmonic growth on each written string. A real competing partial still vetoes.
 static func refined_voicing(pitch: Dictionary, wanted: Array[int]) -> bool:
 	if wanted.size() < 3 or not pitch.get("recognition_measured", false) or pitch.get("attack_revision_only", false): return false
 	var onset := int(pitch.get("onset_id", 0))
@@ -166,7 +155,6 @@ static func _has_dyad_rival(pitch: Dictionary, wanted: Array[int], onset: int, o
 		for midi: int in attacks:
 			if not wanted.has(midi): extras.append(midi)
 		return not extras.is_empty() and not NoiseEvidence.tolerates(pitch, wanted, extras)
-	# A current wider model plus a strong acoustic contradiction is unresolved.
 	var model: Dictionary = pitch.get("causal_model", {})
 	var present := PackedInt32Array(model.get("present_midis", []))
 	return model.get("available", false) and present.size() > wanted.size() and wanted.all(present.has) \
@@ -174,8 +162,6 @@ static func _has_dyad_rival(pitch: Dictionary, wanted: Array[int], onset: int, o
 		and not _resolved_target_pair(pitch, wanted, present, onset, origin, sample)
 
 
-# A wider model need not erase two actually resolved voices. This exception
-# cannot overrule a current independently measured attack on the model rival.
 static func _resolved_target_pair(pitch: Dictionary, wanted: Array[int], present: PackedInt32Array,
 		onset: int, origin: float, sample: float) -> bool:
 	var stable := {}

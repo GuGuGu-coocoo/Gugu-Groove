@@ -98,7 +98,6 @@ static double normalized_period(const float *samples, int lag, float fraction) {
     return 1 - (first + fraction * (second - first));
 }
 
-// The input is a complete 48 ms window of normalized 8 kHz mono PCM.
 bool low_legato_analyze(LowLegato *detector, const float *samples, LowLegatoObservation *out) {
     double sum = 0;
     for (int i = 0; i < WINDOW; i++) {
@@ -149,9 +148,6 @@ bool low_legato_analyze(LowLegato *detector, const float *samples, LowLegatoObse
         && out->periodicity >= .53 && out->odd_partials >= 2 && out->rms >= .0025;
 }
 
-// Input samples occupy OBSERVATION_RATE time units. A decimated sample occupies
-// capture_rate units. This integer phase accumulator averages only intervals
-// for which the corresponding hardware sample has already arrived.
 struct LowLegatoStream {
     LowLegato *pitch;
     float window[WINDOW], contiguous[WINDOW];
@@ -191,8 +187,6 @@ size_t low_legato_stream_state_bytes(void) {
     return sizeof(LowLegatoStream) + sizeof(LowLegato);
 }
 
-// Frame values are zero-based and source_frontier is exclusive. Skipping
-// frames discards the partial downsample and all pre-gap history.
 void low_legato_stream_push(LowLegatoStream *stream, const float *samples, unsigned count,
                             uint64_t first_source_frame, LowLegatoResult callback, void *context) {
     if (first_source_frame != stream->source_frontier) low_legato_stream_reset(stream, first_source_frame);

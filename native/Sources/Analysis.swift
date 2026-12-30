@@ -11,7 +11,6 @@ final class LatencyMatcher {
     func add(_ onset: Onset, lane: Int) { pending[lane].append(onset) }
 
     func advance(now: Double) {
-        // Wait for BOTH possible signs before pairing; one-to-one, mutual nearest.
         while let oldest = ([pending[0].first, pending[1].first].compactMap { $0 }).min(by: { $0.time < $1.time }),
               now - oldest.time > maxLag + 0.08 {
             let lane = pending[0].first?.time == oldest.time ? 0 : 1
@@ -61,8 +60,6 @@ func percentile(_ sorted: [Double], _ q: Double) -> Double {
     return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - Double(lower))
 }
 
-// MPM keeps precise monophonic tuning; short fresh-attack windows remove old
-// ringing samples. Sparse spectral voices independently track simultaneous notes.
 final class SignalAnalyzer {
     let rate: Double
     let window: Int
@@ -90,7 +87,6 @@ final class SignalAnalyzer {
     var inputWaveformEnabled = false
     var inputDisplayEnabled = false
     var extendedGuitarEnabled: Bool
-    // Read once per analyzer, outside the audio/analysis hot path.
     let protectedRefitEnabled = true
     let earlyPolyConfirmEnabled = true
     var midiMinimum: Int { extendedGuitarEnabled ? 24 : 40 }
@@ -145,7 +141,6 @@ final class SignalAnalyzer {
     var longAttackBaseline = [Double](repeating: -120, count: 49)
     var attackedComponents: Set<Int> = []
     var polyNotes: [[String: Any]] = []
-    // Direct-partial additions never belong to core pitch/attack decisions.
     var recoveredOutputNotes: [[String: Any]] = []
     var polyFrames = [Int](repeating: 0, count: 49)
     var activeMIDIs: [Int] = []
@@ -215,9 +210,6 @@ final class SignalAnalyzer {
     var modelRefinement = SignalAnalyzer.emptyModelRefinement
 
 
-    // At 60 ms minimum onset spacing only two preceding attacks can remain
-    // inside the unchanged 160 ms confirmation horizon. The candidate set is
-    // closed when superseded; later voices cannot join the earlier attack.
     struct PendingAttack {
         var onsetID: Int, revision: Int, primary: Int
         var onset: Double, available: Double, firstRecognition: Double
@@ -258,7 +250,6 @@ final class SignalAnalyzer {
         if lowLegatoWitness, let captureRate = UInt32(exactly: rate) {
             lowLegatoStream = low_legato_stream_create(captureRate)
             if lowLegatoStream != nil {
-                // The witness emits at most once per 5 ms, including at 8 kHz.
                 lowLegatoFrames.reserveCapacity(Int(ceil(Double(hop) * 200 / rate)))
             }
         } else {
@@ -407,8 +398,6 @@ final class SignalAnalyzer {
 
         if strict && !strictPointsActive {
             score_point_reset(scoreTracker)
-            // Prime with actual PCM, then mark the new score position. Ring-only
-            // warmup cannot emit or credit a note from the previous position.
             scoreEpoch = max(0, total - (4096 + 8 * 256))
             scoreFed = scoreEpoch
             midis.withUnsafeBufferPointer { score_point_target(scoreTracker, $0.baseAddress, Int32($0.count)) }
@@ -468,8 +457,6 @@ final class SignalAnalyzer {
 
     func feedCausalModel() {
         guard let tracker = causalModel else { modelFedTotal = total; return }
-        // The model receives only samples already consumed by this hop.
-        // An invalid clock ends this model epoch without changing the shared gate.
         var cleanStart = modelFedTotal
         for frame in modelFedTotal..<total {
             if !sampleTimes[frame % ring.count].isFinite || !sampleAvailableTimes[frame % ring.count].isFinite { cleanStart = frame + 1 }
@@ -513,8 +500,6 @@ final class SignalAnalyzer {
 
     private func feedLowLegato(gateWasOpen: Bool) {
         guard let stream = lowLegatoStream else { return }
-        // A gate may open on this hop. Begin with the next sample so that a
-        // later qualified window cannot reuse PCM acquired under a closed gate.
         let gateOpen = noiseGate.isOpen && !noiseGate.calibrating
         guard gateWasOpen && gateOpen else {
             if gateWasOpen || gateOpen { resetLowLegato(at: total) }
@@ -532,8 +517,6 @@ final class SignalAnalyzer {
                     guard qualified, let context, let observation, frontier > begin else { return }
                     let owner = Unmanaged<SignalAnalyzer>.fromOpaque(context).takeUnretainedValue()
                     guard frontier <= UInt64(owner.total), UInt64(owner.total) - begin <= UInt64(owner.ring.count) else { return }
-                    // Wire timestamps use the measured final sample, not the
-                    // position of the first sample outside the window.
                     let start = owner.sampleTimes[Int(begin) % owner.ring.count]
                     let end = owner.sampleTimes[Int(frontier - 1) % owner.ring.count]
                     guard start.isFinite, end.isFinite, start > 0, start < end, end <= owner.lastTime else { return }
@@ -649,9 +632,6 @@ final class SignalAnalyzer {
         guard midi > base, containsPolyMIDI(base), modelSupportsAttack(midi, time: time), modelSupportsAttack(base, time: time),
               modelEndTotal >= 2048, total >= modelEndTotal, total - modelEndTotal + 2048 <= ring.count,
               modelSourceHost - lastDetectedOnset >= 2048 / rate else { return false }
-        // A learned octave hypothesis alone also fires on dominant even
-        // partials. Keep that ambiguous case collapsed when the lower f0 is
-        // more than 6 dB weaker than the upper shared frequency itself.
         let begin = (modelEndTotal - 2048) % ring.count
         copyRing(from: begin, count: 2048)
         return scratch.withUnsafeBufferPointer { samples in
@@ -669,8 +649,6 @@ final class SignalAnalyzer {
             let ratio = pow(2, Double(midi - base) / 12), harmonic = ratio.rounded()
             return harmonic >= 2 && harmonic <= 8 && abs(1200 * log2(ratio / harmonic)) < 35
         }
-        // A shared FFT flag can be caused by an unobserved subharmonic alias.
-        // Only an independently supported lower voice makes this ambiguous.
         return lower.isEmpty || lower.contains { modelSupportsUpper(midi, base: $0, time: time) }
     }
 
@@ -693,8 +671,6 @@ final class SignalAnalyzer {
         modelRefinement["source_host_seconds"] = time; modelRefinement["window_ms"] = 1000 * Double(count) / rate
         let values = withUnsafeBytes(of: raw.notes) { Array($0.bindMemory(to: ProbePolyNote.self)) }
         let notes = Array(values.prefix(Int(raw.count)))
-        // Track original raw visibility for the separate negative-harmonic
-        // filter; refinement never owns this grace timer.
         let rawPresent = Set(notes.map { Int($0.midi) })
         for index in 0..<candidateCount {
             if rawPresent.contains(index + midiMinimum) {
@@ -711,8 +687,6 @@ final class SignalAnalyzer {
         }
         var independentlyObserved: Set<Int> = []
         var firstIndependentVeto: Int?
-        // Raw fallback preserves the old independent counter-evidence contract.
-        // Only accepting the actual refit may clear its veto for consumers.
         defer {
             if modelRefinement["applied"] as? Bool != true, let veto = firstIndependentVeto {
                 modelRefinement["veto_midi"] = veto
@@ -736,8 +710,6 @@ final class SignalAnalyzer {
             }
             if independent {
                 if firstIndependentVeto == nil { firstIndependentVeto = Int(voice.midi) }
-                // The existing periodic-growth guard needs an actual pre-onset
-                // 2048-sample window. Preserve the old raw-veto path at startup.
                 if attack && total < Int(age * rate) + 2048 {
                     modelRefinement["veto_midi"] = Int(voice.midi)
                     modelRefinement["cold_start_raw_fallback"] = true
@@ -750,9 +722,6 @@ final class SignalAnalyzer {
             }
         }
         var protectedRaw = independentlyObserved
-        // Only an existing hard raw veto opens this preservation branch.
-        // One positive model row cannot create a voice, but it can preserve
-        // a voice already independently measured by the raw dictionary.
         if !independentlyObserved.isEmpty {
             for voice in notes where !prior.contains(Int(voice.midi)) {
                 let midi = Int(voice.midi)
@@ -835,9 +804,6 @@ final class SignalAnalyzer {
     }
 
     func recoverStableVoices(_ original: [ProbePolyNote], notes: [ProbePolyNote], time: Double) -> [ProbePolyNote] {
-        // A voice can alternate between dictionary and direct-partial
-        // observations. Continuous stability counts their union; attack
-        // polyFrames remain independent and cannot borrow these observations.
         var observed = Set(notes.map { Int($0.midi) })
         for midi in observed { stableSupportFrames[midi - midiMinimum] += 1 }
         defer { for index in 0..<candidateCount where !observed.contains(index + midiMinimum) { stableSupportFrames[index] = 0 } }
@@ -845,7 +811,6 @@ final class SignalAnalyzer {
         guard modelRefinement["applied"] as? Bool == true, !prior.isEmpty,
               modelAvailable(time: time), !modelSilent else { return [] }
         copyWindow(4096)
-        // This immutable PCM transaction ends before any growth check rewrites scratch.
         probe_poly_frame_begin(polyDSP)
         defer { probe_poly_frame_end(polyDSP) }
         if (modelRefinement["coverage"] as? Double ?? -1) < 0 && !original.isEmpty {
@@ -891,8 +856,6 @@ final class SignalAnalyzer {
         return recovered
     }
 
-    // Union continuity is projected only for packets, frames and chord display.
-    // Core readers retain dictionary-only identities and two-long stability.
     func unfilteredContinuousOutputNotes() -> [[String: Any]] {
         var notes = polyNotes.map { observation in
             var voice = observation
@@ -904,8 +867,6 @@ final class SignalAnalyzer {
         return notes
     }
 
-    // This shared C identity state is output-only, including for chords/frames.
-    // Core dictionary voices and attack/pending explanations stay untouched.
     func updateOutputReliability(time: Double) {
         let voices = unfilteredContinuousOutputNotes()
         let observations = voices.map { voice -> GGVoiceReliabilityObservation in
@@ -1030,8 +991,6 @@ final class SignalAnalyzer {
         }
         if let extended = extendedGuitar, extended != extendedGuitarEnabled {
             extendedGuitarEnabled = extended
-            // The command is handled by the consumer, never the Core Audio callback.
-            // Only dictionary/range evidence is refreshed; ring/gate/onsets/statistics survive.
             for dsp in [pitchDSP, fastPolyDSP, polyDSP] + attackDSPs { probe_dsp_set_extended_guitar(dsp, extended) }
             if let dsp = tuningDSP { probe_dsp_set_extended_guitar(dsp, extended) }
             probe_poly_prepare(fastPolyDSP, rate); probe_poly_prepare(polyDSP, rate)
@@ -1062,8 +1021,6 @@ final class SignalAnalyzer {
         guard tuningEnabled, let dsp = tuningDSP else { return }
         guard noiseGate.isOpen && !noiseGate.calibrating else { resetTuning(); return }
         tuningFrames += hop
-        // Only the tuner pays for this steady, unshortened monophonic window.
-        // No foreground/polyphonic override, new attack or recognition statistic.
         guard total >= tuningWindow, tuningFrames >= tuningWindow, pitchCounter % 4 == 0 else { return }
         copyWindow(tuningWindow)
         let start = probe_host_seconds()
@@ -1072,8 +1029,6 @@ final class SignalAnalyzer {
         let fractional = valid ? 69 + 12 * log2(result.frequency / 440) : -1
         let midi = valid ? Int(fractional.rounded()) : -1
         let cents = valid ? (fractional - Double(midi)) * 100 : 0
-        // A steady MIDI alone is not enough: a mixed/settling window can move
-        // tens of cents while retaining the same nearest note and high clarity.
         tuningStableFrames = valid && midi == tuningMIDI && abs(cents - tuningCents) <= 3
             ? tuningStableFrames + 1 : (valid ? 1 : 0)
         tuningMIDI = midi
@@ -1214,8 +1169,6 @@ final class SignalAnalyzer {
     }
 
     func recordRecognitionLatency(_ latency: Double, onset: Int) {
-        // A late first confirmation must not make a subsequent current-onset
-        // correction overwrite the last (older onset's) statistic.
         if let index = recognitionIDs.firstIndex(of: onset) {
             recognitionTimes[index] = latency
         } else {
@@ -1288,14 +1241,12 @@ final class SignalAnalyzer {
             probe_polyphonic_support(fastPolyDSP, samples.baseAddress!, rate, noiseGate.analysisThresholdDB,
                                      nil, 0, out.baseAddress!, UInt32(out.count))
         } }
-        probe_poly_frame_end(fastPolyDSP) // Baseline extraction below rewrites scratch.
+        probe_poly_frame_end(fastPolyDSP)
         for voice in support.prefix(Int(length)) {
             let midi = Int(voice.midi), index = midi - midiMinimum
             guard containsPolyMIDI(midi), voice.amplitude_measured, voice.local_peak,
                   voice.harmonic_support >= 2, voice.relative_rms_amplitude >= 0.035,
                   voice.level_db >= gateDB - 3 else { continue }
-            // Both amplitudes use this fixed nominal f0. The baseline window
-            // ends strictly before the onset and never uses NMF coefficients.
             if !partialBaseline[index].isFinite {
                 let begin = (partialOnsetFrame - count) % ring.count
                 copyRing(from: begin, count: count)
@@ -1313,10 +1264,7 @@ final class SignalAnalyzer {
             if voice.amplitude > e.peakAmplitude { e.peakAmplitude = voice.amplitude; e.peakLevelDB = voice.level_db }
             e.harmonicSupport = max(e.harmonicSupport, voice.harmonic_support); e.spectralPeak = e.spectralPeak || voice.spectral_peak
             if voice.spectral_peak { e.spectralSupportHops += 1 }
-            // A persistent coherent sidelobe between two real f0s is still
-            // insufficient: observe at least two resolved FFT f0 peaks too.
             e.actualPartialSupport = e.growthHops >= 3 && e.spectralSupportHops >= 2; e.fundamentalGrowth = e.actualPartialSupport
-            // Counter-only: do not create confidence or an attack component.
             partialEvidence[midi] = e
         }
     }
@@ -1349,8 +1297,6 @@ final class SignalAnalyzer {
             var merged = value
             if let old = old, old.peakAmplitude >= value.peakAmplitude && old.fundamentalGrowth { merged = old }
             if let old = old, old.onsetID == onset && old.fundamentalGrowth {
-                // Peak/source choice cannot erase another qualified source's
-                // longer support or its first/last actual observation.
                 merged.supportMS = max(old.supportMS, value.supportMS)
                 merged.firstObserved = min(old.firstObserved, value.firstObserved)
                 merged.lastObserved = max(old.lastObserved, value.lastObserved)
@@ -1364,8 +1310,6 @@ final class SignalAnalyzer {
             let shadow = sources.contains { lower in
                 let frequency = 440 * pow(2, Double(e.midi - 69) / 12)
                 let other = 440 * pow(2, Double(lower - 69) / 12)
-                // Direct scans do not establish another source inside the
-                // two-bin Hann main lobe of an already confirmed partial.
                 let harmonics = e.actualPartialSupport ? 12 : 8
                 let mainLobe = rate / 2048 * (e.actualPartialSupport ? 2 : 1)
                 if (1...harmonics).contains(where: { abs(frequency - other * Double($0)) < mainLobe }) { return true }
@@ -1508,7 +1452,6 @@ final class SignalAnalyzer {
                     guard index >= 0 && index < Int(fastPoly.candidate_count) && voice.level_db >= gateDB - 3 && voice.confidence >= 0.5 else { continue }
                     let old = pow(10, attackBaseline[index] / 20) * sqrt(2)
                     let growth = max(0, voice.amplitude - old)
-                    // The decaying old string may be loud, but adds no new energy.
                     if growth > max(0.0003, old * 0.16) {
                         if extendedGuitarEnabled && (attackBaseline[index] >= noiseGate.closingDB ||
                             voice.flags & UInt32(PROBE_POLY_SHARED_HARMONICS) != 0) &&
@@ -1530,19 +1473,11 @@ final class SignalAnalyzer {
                         componentGrowthFrames[index] = growing.contains(index + midiMinimum) ? componentGrowthFrames[index] + 1 : 0
                     }
                 }
-                // An independently growing MPM fundamental is stronger evidence
-                // than a high partial that the short spectral model split off.
-                // A merely ringing old fundamental has no positive growth and
-                // cannot use this preference to hide a newly plucked string.
                 if containsPolyMIDI(preferredMIDI) && best > preferredMIDI && preferredGrowth >= bestGrowth * 0.20 && preferredGrowth > 0 {
                     let ratio = pow(2, Double(best - preferredMIDI) / 12)
                     let harmonic = ratio.rounded()
                     if harmonic >= 2 && harmonic <= 8 && abs(1200 * log2(ratio / harmonic)) < 35 { best = preferredMIDI }
                 }
-                // A 2048-point transient can split one stable pitch into an
-                // adjacent semitone. When precise periodic evidence disagrees,
-                // wait for the longer independent analysis instead of reporting
-                // that neighbour as a new attack.
                 if containsPolyMIDI(preferredMIDI) && abs(best - preferredMIDI) == 1 && preferredClarity >= 0.95 && !activeMIDIs.contains(best) {
                     best = -1
                 }
@@ -1551,14 +1486,9 @@ final class SignalAnalyzer {
                 previousForeground = best
                 if foregroundFrames >= 3 {
                     foregroundMIDI = best
-                    // Legacy single-lead feedback remains unchanged. Extended
-                    // guitar additionally confirms each growing chord component
-                    // against the independent longer-window analysis below.
                     if !extendedGuitarEnabled { attackNotes = [best] }
                 }
             }
-            // A nominal template frequency exists even for zero coefficients.
-            // Keep a foreground voice only while it is actually still present.
             if foregroundMIDI >= 0 && !values.prefix(Int(fastPoly.count)).contains(where: {
                 Int($0.midi) == foregroundMIDI && $0.level_db >= noiseGate.closingDB && $0.confidence >= 0.5
             }) {
@@ -1577,8 +1507,6 @@ final class SignalAnalyzer {
             probe_poly_frame_end(polyDSP)
             polyDSPMilliseconds = (probe_host_seconds() - start) * 1000
             let values = withUnsafeBytes(of: poly.notes) { Array($0.bindMemory(to: ProbePolyNote.self)) }
-            // Negative model evidence only filters the continuous voice set.
-            // Attack growth and old-onset confirmation keep the measured set.
             let notes = Array(values.prefix(Int(poly.count)))
             for voice in notes { observeAttackVoice(voice, time: time, windowMS: 1000 * 4096 / rate, growing: false) }
             let present = Set(notes.map { Int($0.midi) })
@@ -1647,10 +1575,6 @@ final class SignalAnalyzer {
                     guard let voice = notes.first(where: { Int($0.midi) == midi }) else { return false }
                     return sharedComponentQualified(midi, flags: voice.flags, candidates: preliminary, time: time)
                 }
-                // A lone harmonic family does not prove several strings. In
-                // particular, a strong second partial of E3 is not an E4 pluck.
-                // Nonharmonic chord components provide separate evidence; pure
-                // octave stacks remain acoustically ambiguous and conservative.
                 let base = directAttack && preferredClarity >= 0.90 && containsPolyMIDI(preferredMIDI) ? preferredMIDI : confirmed.min()
                 if let fundamental = base, confirmed.allSatisfy({ component in
                     let ratio = pow(2, Double(component - fundamental) / 12)
@@ -1684,9 +1608,6 @@ final class SignalAnalyzer {
             let old = probe_tone_amplitude(samples.baseAddress!, UInt32(count), rate, frequency)
             let fresh = probe_tone_amplitude(samples.baseAddress! + count, UInt32(count), rate, frequency)
             guard fresh > max(0.0003, old * 1.25) else { return false }
-            // A shared partial can receive a new template coefficient while
-            // the underlying string is already ringing. Require its second
-            // partial to grow too before treating it as another played voice.
             if voice.flags & UInt32(PROBE_POLY_SHARED_HARMONICS) != 0 {
                 let oldSecond = probe_tone_amplitude(samples.baseAddress!, UInt32(count), rate, frequency * 2)
                 let freshSecond = probe_tone_amplitude(samples.baseAddress! + count, UInt32(count), rate, frequency * 2)
@@ -1723,12 +1644,8 @@ final class SignalAnalyzer {
             }
             if localPeak { return true }
         }
-        // A ringing old fundamental can rise modestly when a new harmonic
-        // voice is picked. It needs its own partial or damping evidence below.
         if midi != preAttackMIDI && fresh > rms * 0.10 && fresh > max(0.0003, old * 1.25) {
             if pitch.clarity >= 0.95 { return true }
-            // A less periodic new fundamental needs its own local peak as well
-            // as independent growth; another voice's leakage is insufficient.
             let halfBin = rate / Double(count) * 0.5
             return scratch.withUnsafeBufferPointer { values in
                 let lower = probe_tone_amplitude(values.baseAddress! + count, UInt32(count), rate, pitch.frequency - halfBin)
@@ -1737,8 +1654,6 @@ final class SignalAnalyzer {
             }
         }
         guard pitch.clarity >= 0.95 else { return false }
-        // Check that each growing partial has its own local peak. Leakage
-        // from a nearby high note can also increase a fitted coefficient.
         func partialGrew(_ harmonic: Double) -> Bool {
             let amplitudes = scratch.withUnsafeBufferPointer { values in
                 (probe_tone_amplitude(values.baseAddress!, UInt32(count), rate, pitch.frequency * harmonic),
@@ -1757,8 +1672,6 @@ final class SignalAnalyzer {
         }
         if partialGrew(3) {
             if partialGrew(5) || partialGrew(7) { return true }
-            // New upper strings at 2f and 3f also generate 4f. Recover a damped
-            // single-string repick only if f itself fell and is now growing again.
             if !extendedGuitarEnabled && lastOnsetMethod == "damped_recovery" && midi == preAttackMIDI &&
                 count >= Int(ceil(8 * rate / pitch.frequency)) && partialGrew(2) && partialGrew(4) {
                 let half = count / 2
@@ -1771,8 +1684,6 @@ final class SignalAnalyzer {
             }
         }
         guard fresh > rms * 0.10 else { return false }
-        // A softer same-note repick can recover from damping without exceeding
-        // the older note. Require a real fall/recovery of this fundamental too.
         let shortCount = max(512, Int(ceil(3 * rate / pitch.frequency)))
         let step = Int((0.008 * rate).rounded()), lookback = 6 * step
         let needed = onsetSamples + lookback + shortCount
@@ -1790,8 +1701,6 @@ final class SignalAnalyzer {
             else if amplitude < trough { trough = amplitude; troughOffset = offset }
         }
         if trough < prior * 0.60 && fresh > max(0.0003, trough * 1.25) { return true }
-        // Refine the already-observed trough so a few samples of onset shift
-        // cannot skip its minimum between the 8ms history grid points.
         let refinement = Int((0.002 * rate).rounded())
         for side in [-1, 1] {
             let distance = troughOffset * step + side * refinement
@@ -1805,9 +1714,6 @@ final class SignalAnalyzer {
         return trough < prior * 0.60 && fresh > max(0.0003, trough * 1.25)
     }
 
-    // A changed pitch alone is not a new attack. Require a stable separated
-    // component plus a real fundamental trough and an abrupt recovery in past
-    // PCM. The previous confirmed principal stays owned by the envelope paths.
     func periodicRepick(_ pitch: ProbePitch, time: Double) -> Onset? {
         let midi = pitch.frequency > 0 ? Int((69 + 12 * log2(pitch.frequency / 440)).rounded()) : -1
         let cents = pitch.frequency > 0 ? (69 + 12 * log2(pitch.frequency / 440) - Double(midi)) * 100 : 0
@@ -1854,8 +1760,6 @@ final class SignalAnalyzer {
                         probe_tone_amplitude($0.baseAddress!, UInt32(count), rate, pitch.frequency + halfBin))
         }
         guard localPeak else { return nil }
-        // This is a signal estimate, not a chart time. Keep the original
-        // sample's callback availability so evidence waiting remains measured.
         let shift = Int((Double(recoveryOffsets[riseIndex]) * rate / 1000).rounded())
         let evidenceIndex = (cursor - shift - 1 + ring.count) % ring.count
         guard sampleTimes[evidenceIndex].isFinite, sampleAvailableTimes[evidenceIndex].isFinite else { return nil }
@@ -1874,8 +1778,6 @@ final class SignalAnalyzer {
         var motionPredictionCents = 0.0
         actualPitchWindow = window
         var age = time - lastDetectedOnset
-        // A high note can be confirmed from a few cycles instead of waiting for
-        // a complete low-E window. Never shorten below two-and-a-half cycles.
         if age >= 0 && age < 0.10 {
             let originalCount = min(2048, max(0, Int(age * rate)))
             let highCount = highAttackFrequency >= 300 ? max(512, Int(ceil(4 * rate / highAttackFrequency))) : originalCount
@@ -1916,10 +1818,6 @@ final class SignalAnalyzer {
                 result = low; actualPitchWindow = 4096; analysisProfile = "low_frequency"
             }
         }
-        // A verified fast trajectory may bridge a single estimator dropout.
-        // The reference expires after four hops; every output still needs new
-        // agreeing 2.5/3- and 4-cycle raw observations. The separately diagnosed
-        // endpoint prediction below never feeds back into these references.
         let fastReferenceFresh = fastMotionFrequency > 0 && fastMotionTime >= lastDetectedOnset && time >= fastMotionTime && time - fastMotionTime <= Double(4 * hop) / rate + 1e-9
         let previousMotionFrequency = fastReferenceFresh ? fastMotionFrequency : ((latest["pitch_stable"] as? Bool ?? false) ? (latest["raw_frequency"] as? Double ?? latest["frequency"] as? Double ?? 0) : 0)
         if age >= 0.10 && noiseGate.isOpen && attackNotes.count <= 1 && !polyphonicAttack &&
@@ -1938,8 +1836,6 @@ final class SignalAnalyzer {
                     }
                     guard pitch.frequency > 0, pitch.clarity >= 0.95 else { return nil }
                     if Double(count) / rate >= 2.5 / pitch.frequency { return pitch }
-                    // A descending f0 makes the previous-f0 window too short.
-                    // Refit once at the actually observed cycle requirement.
                     if attempt == 0 { count = max(count + 1, Int(ceil(2.5 * rate / pitch.frequency))) }
                 }
                 return nil
@@ -1984,9 +1880,6 @@ final class SignalAnalyzer {
             }
         }
         let wasCalibrating = noiseGate.calibrating
-        // A chord may have no single fundamental while separated voices remain
-        // stable. They protect noise learning only, never gate opening or attacks.
-        // The long-window voices refresh every four hops and clear on resets.
         let polyVoiced = polyNotes.contains {
             ($0["stable"] as? Bool ?? false) && ($0["confidence"] as? Double ?? 0) >= 0.5 &&
                 ($0["level_db"] as? Double ?? -120) >= noiseGate.closingDB
@@ -2003,14 +1896,7 @@ final class SignalAnalyzer {
         let elapsed = (probe_host_seconds() - start) * 1000
         let monoMIDI = result.frequency > 0 && result.clarity >= 0.90 ? Int((69 + 12 * log2(result.frequency / 440)).rounded()) : -1
         let periodicGrowth = hasPeriodicGrowth(result, age: age)
-        // Growth is evidence of an attack, not a requirement for its amplitude
-        // to keep increasing on every subsequent stable pitch frame.
         if periodicGrowth { periodicAttackMIDI = monoMIDI }
-        // Retain strong, independently confirmed periodic evidence while it
-        // remains present; a later harmonic residual cannot overwrite it.
-        // Bridge lower-clarity stability frames while growth is not yet confirmed.
-        // Once confirmed, use the original strong-evidence threshold so a
-        // provisional subharmonic cannot keep blocking a later correction.
         let continuationClarity = recognitionMIDI == periodicAttackMIDI ? 0.95 : 0.90
         let periodicContinuation = periodicAttackMIDI >= 0 && monoMIDI == periodicAttackMIDI &&
             result.clarity >= continuationClarity && age >= 0 && age < 0.25
@@ -2052,14 +1938,10 @@ final class SignalAnalyzer {
         if f > 0 {
             let fractional = 69 + 12 * log2(f / 440)
             midi = Int(fractional.rounded()); cents = (fractional - Double(midi)) * 100
-            // Rounded semitone agreement alone is insufficient while a weak
-            // first candidate is still moving in frequency.
             let steady = !awaitingPitch || result.clarity >= 0.95 || abs(cents - (latest["raw_cents"] as? Double ?? latest["cents"] as? Double ?? cents)) <= 8
             validPitchFrames = midi == lastPitchMIDI && steady ? validPitchFrames + 1 : 1
             lastPitchMIDI = midi
             let stable = validPitchFrames >= 2 && age >= 2 / f
-            // A provisional result may be corrected by actual new spectral
-            // evidence. It never creates a second attack or a second statistic.
             let freshWindow = age * rate >= Double(actualPitchWindow) && Double(actualPitchWindow) / rate >= 2 / f
             let newComponent = foregroundMIDI == midi && foregroundFrames >= 3
             let existedBefore = midi == preAttackMIDI || (containsPolyMIDI(midi) && attackBaseline[midi - midiMinimum] >= noiseGate.closingDB)
@@ -2079,12 +1961,8 @@ final class SignalAnalyzer {
         if directAttack && midi == monoMIDI && recognitionMIDI == midi {
             if !extendedGuitarEnabled { attackNotes = [midi] }
             else if containsPolyMIDI(midi) {
-                // Before the first fully post-attack polyphonic window, adjacent
-                // MPM estimates are revisions of one voice, not a double stop.
-                // Independent voices can still be added by the long-window path.
                 if age < min(correctionHorizon, 4096 / rate) && recognitionRevision > 1 {
                     for other in (midi - 2)...(midi + 2) where other != midi && attackedComponents.contains(other) {
-                        // A rolled double stop can still contain the first voice.
                         if componentGrowthFrames[other - midiMinimum] < 3 || !activeMIDIs.contains(other) {
                             attackedComponents.remove(other)
                         }
@@ -2096,9 +1974,6 @@ final class SignalAnalyzer {
         }
         let measuredComponents = extendedGuitarEnabled && !attackNotes.isEmpty && onsetID > 0
         if measuredComponents && firstRecognitionHost == 0 && lastOnsetAvailable.isFinite && decisionTime >= lastOnsetAvailable {
-            // A real chord may have no single high-clarity MPM fundamental.
-            // Its independently growing, stable components still provide a
-            // measured recognition event for this same physical attack.
             pitchAfterOnset = max(0, age * 1000); awaitingPitch = false
             recognitionLatency = (decisionTime - lastOnsetAvailable) * 1000
             sampleToRecognition = (decisionTime - lastDetectedOnset) * 1000
@@ -2107,8 +1982,6 @@ final class SignalAnalyzer {
             recognitionRevision += 1
             recordRecognitionLatency(recognitionLatency, onset: onsetID)
         }
-        // Bounded causal endpoint prediction is output-only: every recognition,
-        // growth, stability and next-hop reference above uses the raw MPM f0.
         let prediction = f > 0 && pitchMotion ? motionPredictionCents : 0
         let outputFrequency = f > 0 ? f * pow(2, prediction / 1200) : 0
         let outputFractional = outputFrequency > 0 ? 69 + 12 * log2(outputFrequency / 440) : -1
@@ -2167,8 +2040,6 @@ final class SignalAnalyzer {
             latest["tuning"] = tuning
         }
         latest["periodic_recovery_dsp_ms"] = recoveryElapsed
-        // Keep latest on the current observation and emit it last. Historical
-        // attack evidence is explicitly excluded from continuous-pitch input.
         emitPendingAttacks(time: time)
         var current = latest
         if let pair = currentSlidePair, fastSourceEndFrame == total {
@@ -2235,8 +2106,6 @@ final class SignalAnalyzer {
                  "method": "separated_pitch_classes"]
     }
 
-    // Use only stable simultaneous voices. Never infer a name from the score
-    // or enable the lab's independent chord-analysis mode during gameplay.
     private func inputChordName() -> String {
         guard noiseGate.isOpen, !noiseGate.calibrating,
               let notes = latest["active_midis"] as? [Int], notes.count >= 2 else { return "" }
@@ -2277,8 +2146,6 @@ final class SignalAnalyzer {
         let sorted = recognitionTimes.sorted()
         value["recognition_stats"] = ["count": sorted.count,
             "median_ms": percentile(sorted, 0.5), "p95_ms": percentile(sorted, 0.95)]
-        // The waveform is display-only: sample it at UI frame rate, not at every
-        // 256-sample pitch event or in the Core Audio callback.
         if inputDisplayEnabled && inputWaveformEnabled {
             var points = [Int32](repeating: 0, count: Int(PROBE_SCOPE_POINTS))
             probe_input_scope(ring, Int32(ring.count), Int32(cursor), UInt64(total), rate, &points)

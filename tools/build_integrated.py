@@ -56,7 +56,7 @@ def build(zig, tmp):
     output = tmp / "guitar-audio-integrated.exe"
     run("cc","-target","x86_64-windows-gnu","-std=c11","-O2","-Wall","-Wextra",
         "-DGUGU_PORTABLE_DSP","-DGUGU_INTEGRATED",f"-ffile-prefix-map={ROOT}=.",*sources,*obj,
-        "build/native-windows/denoiser/specbleach.lib","-lc++","-lws2_32","-lole32","-luuid",
+        "-lc++","-lws2_32","-lole32","-luuid",
         "-lavrt","-lwinmm","-o",output)
     if output.read_bytes().count((SRC/"frozen.gg52").read_bytes()) != 1:
         raise RuntimeError("Missing or duplicate model block")

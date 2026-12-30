@@ -4,8 +4,6 @@
 #include <bit>
 
 namespace experts {
-// 0.63. Fixed-size working storage, used by the companion worker only.
-// No score, target, future frames, or game mode enter this classifier.
 struct FusedPresence {
     using Row = std::array<float,pitches>;
     Current head;

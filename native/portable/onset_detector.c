@@ -34,16 +34,12 @@ static double recent_fall_peak(const PortableOnsetDetector *d, int channel, int 
     const double *peaks = d->fall_block_peaks + channel * PORTABLE_ONSET_FALL_BLOCKS;
     const double *writing = bins + writing_block * PORTABLE_ONSET_FALL_BLOCK;
     double peak = 0;
-    // The block being overwritten includes both old and new bins until its
-    // last bin is written. Every other block already has its exact maximum.
     for (int i = 0; i < PORTABLE_ONSET_FALL_BLOCK; ++i) peak = fmax(peak, writing[i]);
     for (int i = 0; i < PORTABLE_ONSET_FALL_BLOCKS; ++i) {
         if (i != writing_block) peak = fmax(peak, peaks[i]);
     }
     return peak;
 }
-// Compare upper-band energy share over two causal 5 ms windows. A rise of
-// the same spectral blend (e.g. beating) cannot on its own end the hold.
 static bool rapid_attack_brightness(const PortableOnsetDetector *d, double recent_energy, double prior_energy) {
     double recent_bands = 0, prior_bands = 0;
     for (int channel = 5; channel < PORTABLE_ONSET_CHANNELS; ++channel) {
@@ -115,8 +111,6 @@ bool portable_onset_feed(PortableOnsetDetector *d, float sample, double sample_t
         double level = d->current[ch], ref = fmax(d->baselines[ch], d->gate_energy * 0.0004);
         double fast = level / fmax(d->delayed[ch * 6 + d->delay_cursor], d->gate_energy * 0.0004);
         double novelty = level / ref;
-        // Lower novelty is accepted only with faster independent growth and
-        // the stronger band rise/fall evidence checked below.
         bool novel_band = (novelty > 2.2 && fast > 1.35) || (novelty > 2.0 && fast > 1.5);
         if (level > fmax(d->gate_energy * 0.01, energy * 0.002) && novel_band &&
             level - d->delayed[ch * 6 + d->delay_cursor] > d->peaks[ch] * 0.12 && novelty > band_novelty) {
@@ -142,13 +136,7 @@ bool portable_onset_feed(PortableOnsetDetector *d, float sample, double sample_t
     }
     d->fall_cursor = (d->fall_cursor + 1) % PORTABLE_ONSET_FALL_BINS;
     double recent_fall = recent_fall_peak(d, 0, writing_block);
-    // Harmonic beating can rise ~30% faster than its last local fall.
-    // Require a distinct new attack, rather than that smooth recovery.
     bool abrupt_rise = fast_rise > recent_fall * 1.5;
-    // Overlapping picks can keep the slow reference high. A smaller rise over
-    // that reference needs a larger, more asymmetric short rise, not merely
-    // another smooth maximum of the ringing string. The separate 5 ms jump
-    // rejects a slow cancellation release hidden by the 20 ms envelope.
     bool rearticulation = rise > 1.25 && fast_rise > d->peaks[0] * 0.20 && fast_rise > recent_fall * 1.7 &&
         short_energy > prior_short * 3;
     bool full_attack = d->quiet_armed || (d->rise_armed &&
@@ -157,19 +145,13 @@ bool portable_onset_feed(PortableOnsetDetector *d, float sample, double sample_t
         if (!isfinite(d->damping_at)) { d->damping_at = d->bin_time; d->damping_low = energy; }
     }
     if (isfinite(d->damping_at)) {
-        // A falling/settling tail can reach its trough well after the initial
-        // drop. Bound recovery from that trough, not from the first fall.
         if (energy < d->damping_low) { d->damping_low = energy; d->damping_at = d->bin_time; }
-        // Low residual ringing is still part of the damping trough. Keep its
-        // recovery evidence current while it stays far below the older note.
         if (energy <= d->damping_low * 4 && energy <= d->peaks[0] * 0.05) d->damping_at = d->bin_time;
         if (d->bin_time - d->damping_at > 0.060) { d->damping_at = -INFINITY; d->damping_low = INFINITY; }
     }
     int tail = strongest + 3 < PORTABLE_ONSET_CHANNELS - 2 ? strongest + 3 : PORTABLE_ONSET_CHANNELS - 2;
     bool harmonic_recovery = d->current[tail] * d->current[tail] > d->current[tail - 1] * d->current[tail + 1] * 1.02;
     double damping_rise = d->peaks[0] * 0.08;
-    // A deep mute followed by a softer pick need not regain a fixed share of
-    // the older loud note. Require an abrupt rise relative to that actual trough.
     if (d->damping_low < d->peaks[0] * 0.035) damping_rise = fmin(damping_rise, d->damping_low * 2);
     bool damped = (changed_shape || harmonic_recovery || isfinite(d->notch_at)) && isfinite(d->damping_at) &&
         d->bin_time - d->damping_at >= 0.004 && energy > d->damping_low * 3 && fast_rise > damping_rise && d->zero_crossing_rate < 0.30;
@@ -180,14 +162,10 @@ bool portable_onset_feed(PortableOnsetDetector *d, float sample, double sample_t
         double asymmetry = band_novelty > 2.2 ? 1.25 : 1.5;
         abrupt_band = d->current[ch] - d->delayed[ch * 6 + d->delay_cursor] > fall * asymmetry;
     }
-    // A sustained chord changes broad-band shape as partials beat.
-    // The winning band must itself rise abruptly against its own history.
     bool spectral = band_winner >= 0 && d->zero_crossing_rate < 0.30 && abrupt_band;
     d->selected_band = spectral ? band_winner : -1; d->last_rise = spectral ? band_novelty : rise;
     bool valid = isfinite(d->bin_time) && isfinite(available_time), above = energy > d->gate_energy;
     double age = d->bin_time - d->last_onset;
-    // Earlier separation needs a trough in the preceding window. A bright
-    // swell in the previous pick can otherwise steal the next attack's ID.
     bool separated = age >= 0.049 || prior_short < d->peaks[0] * 0.10;
     bool ready = age >= d->minimum_interval ||
         (d->rapid_attack_enabled && d->minimum_interval == 0.060 && age >= 0.042 && separated && above && spectral &&

@@ -1,5 +1,3 @@
-// Two independent, interleaved U17 histories. The 256-sample phase lag
-// belongs to each track, while posterior observations arrive every 128.
 #pragma once
 #include "packed.hpp"
 #include <algorithm>
@@ -19,8 +17,6 @@ inline void activate(float* x,const float* skip=nullptr){
         _mm256_storeu_ps(x+j,_mm256_mul_ps(a,n24::probability(a)));
     }
 }
-// Four pitches use the same coefficient vectors. Keep all eight accumulators
-// in registers instead of walking the weight matrix once per pitch.
 template<int N> void mix(float (&in)[52][N],const float *w,const float *bias,float (&out)[52][64]){
     for(int j=0;j<64;j+=16)for(int m=0;m<52;m+=4){
         __m256 a[4],b[4];

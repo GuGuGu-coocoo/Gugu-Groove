@@ -3,10 +3,6 @@
 
 #include <math.h>
 
-/* A fit uses DC plus six quadratures centered on the fit window.
-   Rotating these sine/cosine pairs preserves the isotropic ridge penalty.
-   On this grid the even and odd columns are orthogonal, so the 13x13
-   problem splits into two independent 7x7 and 6x6 systems. */
 typedef struct {
     double even[7], odd[6], step;
 } GGHeldTone;
@@ -17,7 +13,6 @@ static inline double gg_held_solve(const double *sum, int odd, double *b) {
     double explained = 0;
     for (int i = 0; i < n; ++i) {
         for (int j = 0; j <= i; ++j) {
-            /* cos(i)cos(j) and sin(i)sin(j) by product-to-sum. */
             double cross = sum[i + j + 2 * odd];
             double v = 0.5 * (sum[i - j] + (odd ? -cross : cross));
             for (int k = 0; k < j; ++k) v -= lower[i][k] * lower[j][k];
@@ -31,7 +26,6 @@ static inline double gg_held_solve(const double *sum, int odd, double *b) {
         b[i] *= lower[i][i];
         explained += b[i] * b[i];
     }
-    /* ||L^-1 X'y||^2 above ranks the three ridge fits. */
     for (int i = n - 1; i >= 0; --i) {
         for (int j = i + 1; j < n; ++j) b[i] -= lower[j][i] * b[j];
         b[i] *= lower[i][i];
@@ -44,8 +38,6 @@ static inline double gg_held_fit_at(const float *x, int n, double step, GGHeldTo
     double dc = 0.0;
     tone->step = step;
     sums[0] = n;
-    /* Centered sums of cos(k*w*t) are the real Dirichlet kernel.
-       All k=1..12 are below one cycle/sample even for MIDI 88+12. */
     const double sh = sin(0.5 * step), ch = cos(0.5 * step);
     const double sw = sin(0.5 * n * step), cw = cos(0.5 * n * step);
     double hs = sh, hc = ch, ws = sw, wc = cw;
@@ -58,7 +50,6 @@ static inline double gg_held_fit_at(const float *x, int n, double step, GGHeldTo
         ws = ws * cw + wc * sw;
         wc = wc * cw - old_ws * sw;
     }
-    /* Six Goertzel recurrences, with no per-sample trig or basis storage. */
     for (int i = 0; i < n; ++i) {
         const double v = x[i];
         dc += v;
@@ -74,7 +65,6 @@ static inline double gg_held_fit_at(const float *x, int n, double step, GGHeldTo
     ws = sw;
     wc = cw;
     for (int h = 0; h < 6; ++h) {
-        /* Rotate the endpoint back to the window center. */
         double diff = a[h] - b[h], add = a[h] + b[h];
         tone->even[h + 1] = diff * wc * hc + add * ws * hs;
         tone->odd[h] = diff * ws * hc - add * wc * hs;
@@ -90,7 +80,7 @@ static inline double gg_held_fit_at(const float *x, int n, double step, GGHeldTo
 static inline double gg_held_error(const float *x, int n, int rate, int midi,
                                    const float *check, int hold, int offset) {
     const double base = (6.2831853071795864769 * 440.0 / rate) * exp2((midi - 69) / 12.0);
-    const double tuning[3] = {0.9885140203528962, 1.0, 1.0116194403019225}; /* +/-20 cents */
+    const double tuning[3] = {0.9885140203528962, 1.0, 1.0116194403019225};
     GGHeldTone best, trial;
     double top = -1.0;
     for (int k = 0; k < 3; ++k) {
@@ -124,9 +114,6 @@ static inline double gg_held_error(const float *x, int n, int rate, int midi,
     return error;
 }
 
-/* A pluck can grow during the observation. Compare the shape of
-   two complete cycles after the pick, independent of gain and DC offset.
-   Never pad a missing first period with pre-attack audio. */
 static inline int gg_wave_repeat(const float *end, int age, int rate, int midi) {
     if (midi < 38 || midi > 88 || (rate != 44100 && rate != 48000)) return 0;
     const int n = (int)lround(rate / (440.0 * exp2((midi - 69) / 12.0)));
@@ -146,15 +133,11 @@ static inline int gg_wave_repeat(const float *end, int age, int rate, int midi) 
     return xx > 1e-9 && yy > 1e-9 && xy - a * b / n > 0.90 * sqrt(xx * yy);
 }
 
-/* PCM ends immediately before index length; age = length - onset.
-   Pass up to four distinct acoustic candidates, never score targets.
-   Need age + 13 or 19 ms of contiguous samples, at most 4752 frames. */
 static inline int gg_held_wave(const float *pcm, int length, int rate, int age,
                                const int *candidates, int count) {
     if (!pcm || !candidates || count < 1 || count > 4 ||
         (rate != 44100 && rate != 48000) || age < 0 || age > 3840 ||
         age * 1000 < 18 * rate || age * 1000 > 80 * rate) return -1;
-    /* Round 220.5 to the nearest even integer. */
     const int hold = rate / 200;
     const int fit = (rate * (age * 1000 >= 24 * rate ? 19 : 13) + 500) / 1000;
     if (length < age + fit || age < fit + hold) return -1;

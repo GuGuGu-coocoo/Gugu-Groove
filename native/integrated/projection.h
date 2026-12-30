@@ -16,7 +16,6 @@ typedef struct {
 } Stream;
 
 static inline unsigned position(unsigned next,int i) {
-    /* At the last hop the just-written slot is next-1. */
     return (next+(i<7?3+4*i:21+i))&31;
 }
 
@@ -66,9 +65,6 @@ static void encode(const Stream *s,const Model *model,int idx,const float *inv,
     }
 }
 
-/* Fused log odds = a - log(1 + (1 + exp(a)) exp(-b)) <= a.
- * The pruned interface only promises decisions above cut, not raw logits
- * below cut. Below-threshold neighbours cannot suppress an accepted peak. */
 static int pitch(const Stream *s,const Model *model,int m,const float *inv,
                  const float *floor,const float *extra,float cut,int prune,float *out) {
     float x[DIM+64],in[MIX],state[3],timing[32];
@@ -94,8 +90,6 @@ static int pitch(const Stream *s,const Model *model,int m,const float *inv,
     return 1;
 }
 
-/* -1 when only analysis was done. Otherwise return the number of timing
- * evaluations, including zero for a fully pruned but valid score vector. */
 static int gg51_step(Stream *s,const Model *model,const float *pcm,float cut,int prune,float *scores) {
     memmove(s->samples,s->samples+STEP,(W-STEP)*sizeof(float));
     memcpy(s->samples+W-STEP,pcm,STEP*sizeof(float));

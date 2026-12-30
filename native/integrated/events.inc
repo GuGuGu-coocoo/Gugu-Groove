@@ -1,5 +1,3 @@
-// Included by the Windows control server. Messages are created on the
-// analyzer thread. The hardware callback only hands over PCM packets.
 static cJSON *integrated_notes(uint64_t bits) {
     int pitches[51], n=0;
     for (int i=0; i<51; ++i) if (bits & (UINT64_C(1)<<i)) pitches[n++]=i+38;
@@ -64,8 +62,6 @@ static void emit_integrated(void *ctx, const IntegratedFrame *f, int epoch, doub
     LaneContext *lane=ctx;
     if (!lane || !lane->server || available<sample) return;
     bool full=f->edge%512==0;
-    // Keep native/revision -> worker attack -> current set order. A half-hop
-    // pulse reuses the attack ID and cannot open an independent score event.
     for (int kind=0; kind<3; ++kind) {
         if (kind==0 && (!full || !f->starts)) continue;
         if (kind==1 && (f->edge%256==0 || !f->measured || !f->view[1] || f->previous_blocked)) continue;

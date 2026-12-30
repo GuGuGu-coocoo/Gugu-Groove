@@ -1,6 +1,3 @@
-// A causal prefix observer for the first attack after low-energy history.
-// N17 and I29 are evaluated once. No trigger offset, reference, song ID or
-// packet count is a feature. The alignment clock is entirely acoustic.
 #pragma once
 #include "voices.hpp"
 #include <cstdlib>
@@ -12,9 +9,6 @@ constexpr int views=11, channels=320;
 using Frame=uint8_t[P][channels];
 static_assert(views<=pulse::views && pulse::times[views-1]==34);
 
-// Analytical real-sinusoid fit on each available prefix. Collapse exactly
-// shared partials before peeling. All frequency and window tables are shared
-// by the streams. No dynamic allocation or trigonometry in the callback.
 constexpr int orders=8, maxbins=256, spans=2*views;
 struct Dictionary {
     struct Key { float hz; int raw; };
@@ -141,8 +135,6 @@ struct Dictionary {
         }
     }
 };
-// A complex step is compared with an arbitrary affine complex envelope.
-// Precompute the residualized unit step on each available acoustic prefix.
 struct Changes {
     struct Split {float mean,slope,scale;};
     Split table[views][35];
@@ -208,8 +200,6 @@ struct Prefix {
         fresh=false;
         if(start!=hit){
             start=hit;view=-1;old=0;
-            // Use the real signal immediately before this per-sample crossing.
-            // The ring is zero only for samples that genuinely predate capture.
             const int span=int(.018f*g.bank.rate);
             auto* past=a.in.at(hit,-span);
             float e=0;
@@ -251,16 +241,10 @@ struct Prefix {
             for(float u:{v.ring,v.attack,v.early,v.old,v.age*.02f})y[pos++]=n17::encode(u);
             for(float x:weight)y[pos++]=n17::encode(x/total);
             for(float x:common)y[pos++]=n17::encode(x);
-            // Compare the first 4 ms, the rest, and the last 4 ms after
-            // demodulation. A decaying partial can be strong at the cut,
-            // whereas a new excitation often builds after that boundary.
             for(int h=0;h<10;++h){
                 int k=p*pulse::octaves+h;
                 const auto& basis=g.attacks.basis[k];
                 Bin front{},back{},all{},phase{1,0};
-                // A phase coherent change of complex amplitude is evidence
-                // for an excitation. A loud stationary string can be predicted
-                // from the samples before a candidate division.
                 const int split=n/2;
                 Bin early_sum{},late_sum{},trend{},slope{},series[34];
                 float incoherent=0;
@@ -308,4 +292,4 @@ struct Prefix {
         g.dict.augment(g.attacks,z,view,power,row);
     }
 };
-} // namespace n23
+}

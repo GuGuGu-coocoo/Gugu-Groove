@@ -1,21 +1,16 @@
 extends RefCounted
-## Tracks continuous pitch by capture and source frame. The performance decides
-## whether that evidence belongs to a particular note and awards the result.
 
 const SlidePitch = preload("res://scripts/slide_pitch_tracker.gd")
 const LOW_LEGATO_MIN_MIDI := 38
 const LOW_LEGATO_MAX_MIDI := 57
 const LOW_LEGATO_WINDOW_USEC := 48000
-# An inclusive last sample can shorten the span by one sample (125 µs at 8 kHz).
 const LOW_LEGATO_WINDOW_TOLERANCE_USEC := 160
 const LOW_LEGATO_DESTINATION_AGE_USEC := 21000
 const LOW_LEGATO_ORIGIN_LOOKBACK_USEC := 80000
 const LOW_LEGATO_VOTE_SPAN_USEC := 10000
 const LOW_LEGATO_VOTE_GAP_USEC := 11000
-# Allow the origin lookback, two target gaps and the target freshness lease.
 const LOW_LEGATO_HISTORY_USEC := 125000
 const LOW_LEGATO_MAX_FRAMES := 32
-# 20 * log10(1.25), the same renewal ratio as the native phase observer.
 const PHASE_RENEWAL_DB := 1.9382
 
 var context := ""
@@ -109,8 +104,6 @@ func context_floor_for_capture(session: String, packet_epoch: int) -> int:
 	return _context_floor if not session.is_empty() and session == _session and packet_epoch == epoch else -1
 
 
-# A missing raw sample can reset this detector even when the primary detector
-# keeps continuity. Apply its own generation before scoring an open gate.
 func observe_low_legato_epoch(value: Variant) -> bool:
 	if not (value is int or value is float) or not is_finite(float(value)): return false
 	var generation := int(value)
@@ -130,8 +123,6 @@ func low_legato_epoch_at_origin(origin_usec: int) -> int:
 	return low_legato_epoch if origin_usec >= _low_legato_epoch_floor else 0
 
 
-# Only called for the current open-gate parent packet. The producer has
-# already qualified each independent harmonic observation.
 func observe_low_legato(observations: Variant, input_host_floor: int, host_now: int) -> void:
 	if not observations is Array or observations.is_empty(): return
 	var earliest := maxi(maxi(_context_floor, input_host_floor), _low_legato_epoch_floor)
@@ -267,8 +258,6 @@ func _remember_phase_attack_levels(pitch: Dictionary) -> void:
 				"window": window, "latest": observed, "latest_level": level, "previous": -1}
 			continue
 		if earlier.is_empty() or window != int(earlier.window) or observed <= int(earlier.latest): continue
-		# A full interval without overlapping support breaks the connection to the older attack.
-		# A quieter retrigger after that interval is free to qualify through phase.
 		if observed - window > int(earlier.latest) or observed - int(earlier.observed) > 3 * window:
 			_phase_prior_levels.erase(midi)
 			continue
@@ -284,10 +273,7 @@ func phase_tail_competes(midi: int, onset: int, onset_usec: int, start_usec: int
 	var window := int(earlier.window)
 	if int(earlier.onset) >= onset: return false
 	var since_earlier := onset_usec - int(earlier.observed)
-	# Compare with a previous attack still measured around this onset and for at most three windows.
 	if since_earlier <= 0 or since_earlier > window or end_usec - int(earlier.observed) > 3 * window: return false
-	# Read the newest comparable endpoint inside the proof. A sparse row can reach the game
-	# in the same packet using samples after the proof has ended.
 	var use_latest := int(earlier.latest) <= end_usec
 	var observed := int(earlier.latest if use_latest else earlier.previous)
 	if observed < start_usec or observed > end_usec or observed - window < onset_usec: return false
@@ -321,8 +307,6 @@ func primary_path_matches(target: float, origin: int, origin_tick: int, has_pred
 	if _primary_birth_sample < 0 or sample_usec - _primary_birth_sample > SlidePitch.SAMPLE_GAP_USEC \
 			or (has_predecessor and seen_primary_tick(origin) < origin_tick) or not recent_primary_matches(target, 0.65):
 		return false
-	# The usual tolerances overlap at a semitone. Both existing observations
-	# must be on the destination side of the midpoint to establish movement.
 	return not require_nearer_destination or (_primary_endpoint == roundi(target)
 		and absf(_recent_primary[0] - target) < absf(_recent_primary[0] - origin)
 		and absf(_recent_primary[1] - target) < absf(_recent_primary[1] - origin))

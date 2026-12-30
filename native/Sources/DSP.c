@@ -37,7 +37,6 @@ static const ChordPattern chord_patterns[] = {
     {"13", CHORD_PC(0)|CHORD_PC(4)|CHORD_PC(10)|CHORD_PC(9), CHORD_PC(7)|CHORD_PC(2)|CHORD_PC(5)},
     {"maj13", CHORD_PC(0)|CHORD_PC(4)|CHORD_PC(11)|CHORD_PC(9), CHORD_PC(7)|CHORD_PC(2)|CHORD_PC(5)},
     {"m13", CHORD_PC(0)|CHORD_PC(3)|CHORD_PC(10)|CHORD_PC(9), CHORD_PC(7)|CHORD_PC(2)|CHORD_PC(5)},
-    // These ordinary alternatives expose real same-pitch-set ambiguities.
     {"6", CHORD_PC(0)|CHORD_PC(4)|CHORD_PC(9), CHORD_PC(7)},
     {"m6", CHORD_PC(0)|CHORD_PC(3)|CHORD_PC(9), CHORD_PC(7)}
 };
@@ -83,13 +82,10 @@ ProbeChord probe_chord_classify(uint16_t pitch_mask, int bass_midi) {
             uint16_t required = chord_transpose(chord_patterns[q].required, root);
             uint16_t optional = chord_transpose(chord_patterns[q].optional, root);
             if ((pitch_mask & required) != required || (pitch_mask & ~(required | optional))) continue;
-            // Only the explicit power-chord quality can name a two-class dyad.
             if (count < 3 && q != 2) continue;
             double score = 1.0 - 0.015 * chord_pitch_count(optional & ~pitch_mask);
             ++candidates;
             result.alternatives.qualities[root] |= 1u << q;
-            // Bass orders the displayed interpretation; it is not evidence
-            // that resolves C6/Am7, dim7 inversions or omitted extensions.
             if (result.root < 0 || (root == bass && result.root != bass) ||
                 ((root == bass) == (result.root == bass) && score > best + 1e-9)) {
                 best = score; result.root = root; result.quality = (int)q;
@@ -105,8 +101,6 @@ ProbeChord probe_chord_classify(uint16_t pitch_mask, int bass_midi) {
 }
 
 const char *probe_input_chord(uint16_t pitch_mask, int *root) {
-    // Without a bass preference the classifier ranks a complete voicing
-    // first. E-G-B can display Em despite G6(no5), but C6/Am7 stays unnamed.
     ProbeChord result = probe_chord_classify(pitch_mask, -1);
     if (result.root < 0) return NULL;
     if (result.margin == 0) {
@@ -124,7 +118,6 @@ const char *probe_input_chord(uint16_t pitch_mask, int *root) {
 }
 
 enum { POLY_SUPPORT_FREQUENCIES = PROBE_POLY_CANDIDATES * 3 };
-// Window/frequency geometry only: no PCM, onset, level or voice identity.
 typedef struct {
     double frequency, cc, ss, cs, sc, sn;
     bool ready;
@@ -221,8 +214,6 @@ static void invalidate_spectral_cache(ProbeDSP *d) {
     ++d->feature_stats.invalidations;
     d->spectrum_cached = false;
     d->projected = false;
-    // Generation tags invalidate cached measurements without clearing ~30 KB
-    // at each MPM transform or explicit scope boundary.
     ++d->peak_generation;
 }
 
@@ -324,8 +315,6 @@ static float transform_count(ProbeDSP *d, const float *x, uint32_t count, bool w
         if (window) vDSP_vmul(d->real, 1, d->window, 1, d->real, 1, count);
         vDSP_fft_zip(d->fft, &split, 1, d->log_n, FFT_FORWARD);
     }
-    // Autocorrelation needs both halves. Windowed spectral readers only use
-    // nonnegative frequencies, including the Nyquist bin.
     vDSP_zvmags(&split, 1, d->work, 1, window ? d->n + 1 : d->fft_n);
     return mean;
 }
@@ -345,8 +334,6 @@ ProbePitch probe_pitch_count(ProbeDSP *d, const float *x, uint32_t sample_count,
     p.peak = peak;
     if (p.rms_db < gate_db) return p;
     float mean = transform_count(d, x, sample_count, false);
-    // FFT capacity remains 2N, giving a linear autocorrelation of the valid
-    // samples. Padding contributes neither mean/RMS nor NSDF overlap energy.
     memset(d->imag, 0, d->fft_n * sizeof(float));
     DSPSplitComplex split = {d->work, d->imag};
     vDSP_fft_zip(d->fft, &split, 1, d->log_n, FFT_INVERSE);
@@ -356,7 +343,6 @@ ProbePitch probe_pitch_count(ProbeDSP *d, const float *x, uint32_t sample_count,
         d->prefix[i + 1] = d->prefix[i] + value * value;
     }
     uint32_t min_lag = (uint32_t)fmax(2, floor(rate / d->pitch_max_frequency));
-    // Require at least two periods; short mode intentionally cannot cover low B.
     uint32_t max_lag = (uint32_t)fmin(sample_count / 2, ceil(rate / d->pitch_min_frequency));
     float scale = 1.0f / d->fft_n;
     vDSP_vsmul(d->work, 1, &scale, d->work, 1, max_lag + 2);
@@ -364,7 +350,6 @@ ProbePitch probe_pitch_count(ProbeDSP *d, const float *x, uint32_t sample_count,
         float energy = d->prefix[sample_count - lag] + d->prefix[sample_count] - d->prefix[lag];
         d->nsdf[lag] = energy > 1e-12 ? 2 * d->work[lag] / energy : 0;
     }
-    // McLeod peak selection: only maxima of positive lobes AFTER first zero crossing.
     uint32_t peaks[1024], count = 0;
     bool negative_seen = false;
     float best = 0;
@@ -398,9 +383,6 @@ ProbePitch probe_pitch_count(ProbeDSP *d, const float *x, uint32_t sample_count,
     return p;
 }
 
-// Hann-weighted sine/cosine/DC fit, used only in the bounded attack interval.
-// Unlike a raw FFT bin, this compares exactly the same candidate frequency
-// before/after the onset without allocating or changing the shared noise gate.
 double probe_tone_amplitude(const float *samples, uint32_t count, double rate, double frequency) {
     if (!samples || count < 128 || rate <= 0 || frequency <= 0) return 0;
     double omega = 2 * M_PI * frequency / rate;
@@ -455,8 +437,6 @@ ProbeChord probe_chord(ProbeDSP *d, const float *x, double rate, double gate_db)
     float rms;
     vDSP_rmsqv(x, 1, &rms, d->n);
     if (20 * log10(fmax(rms, 1e-6)) < gate_db) return result;
-    // Allocate the dense chord table on demand.
-    // Live chord naming uses probe_chord_classify on already separated voices.
     if (!d->templates) {
         d->templates = malloc((size_t)49 * d->n * sizeof(float));
         if (!d->templates) return result;
@@ -466,8 +446,6 @@ ProbeChord probe_chord(ProbeDSP *d, const float *x, double rate, double gate_db)
     for (uint32_t bin = 0; bin < d->n; bin++)
         d->residual[bin] = sqrtf(fmaxf(0, d->work[bin]));
     double notes[49] = {0};
-    // Sparse nonnegative spectral matching pursuit. A note template explains its
-    // own harmonics before remaining spectral energy is assigned to other notes.
     for (int iteration = 0; iteration < 14; iteration++) {
         float best = 0; int winner = 0;
         for (int note = 0; note < 49; note++) {
@@ -492,7 +470,6 @@ ProbeChord probe_chord(ProbeDSP *d, const float *x, double rate, double gate_db)
         total_sq += result.chroma[pc] * result.chroma[pc];
     }
     if (active < 2 || active > 6) return result;
-    // major, minor, power, sus2, sus4, diminished, dominant7, major7, minor7.
     static const int intervals[9][5] = {
         {0,4,7,-1,-1}, {0,3,7,-1,-1}, {0,7,-1,-1,-1},
         {0,2,7,-1,-1}, {0,5,7,-1,-1}, {0,3,6,-1,-1},
@@ -506,7 +483,6 @@ ProbeChord probe_chord(ProbeDSP *d, const float *x, double rate, double gate_db)
             if (energy < 0.18) supported = false;
             dot += energy; count++;
         }
-        // A clearly present third rules out a two-note power-chord candidate.
         if (!supported || active > count + 1 || (q == 2 && active > 2)) continue;
         double score = dot / sqrt(count * total_sq);
         if (score > best) {
@@ -520,14 +496,6 @@ ProbeChord probe_chord(ProbeDSP *d, const float *x, double rate, double gate_db)
     return result;
 }
 
-// The multi-F0 path fits a small nonnegative harmonic dictionary to one Hann
-// spectrum. A Gram matrix is cached, so sparse coordinate updates avoid the old
-// chord detector's repeated full-spectrum scan/subtraction. Mild fixed spectral
-// emphasis reduces domination by low-string tails; it is not another noise gate.
-// Cached -20/0/+20 cent variants merge into the same MIDI component: small
-// guitar tuning deviations must not become adjacent independently played notes.
-// Harmonic summation/cancellation follows the family described by Klapuri,
-// ISMIR 2006, https://archives.ismir.net/ismir2006/paper/000125.pdf .
 static float hann_response(double cycles) {
     cycles = fabs(cycles);
     if (cycles < 1e-7) return 1;
@@ -568,8 +536,6 @@ static bool allocate_poly_buffers(ProbeDSP *d, uint32_t bins) {
 #ifdef GUGU_PORTABLE_DSP
 static bool prepare_portable_poly_gram(ProbeDSP *d, uint32_t bins) {
     const uint32_t columns = d->poly_columns;
-    // Templates have compact frequency support. Accumulate the upper triangle
-    // in increasing bin order, visiting only columns present in that bin.
     uint32_t *indices = malloc(columns * sizeof(*indices));
     float *values = malloc(columns * sizeof(*values));
     if (!indices || !values) {
@@ -591,8 +557,6 @@ static bool prepare_portable_poly_gram(ProbeDSP *d, uint32_t bins) {
         for (uint32_t i = 0; i < count; ++i) {
             float *row = d->poly_gram + indices[i] * columns;
             for (uint32_t j = i; j < count; ++j) {
-                // The dense reference rounds each float product before adding.
-                // Avoid a fused outer product with different rounding on ARM.
 #if defined(__clang__)
 #pragma clang fp contract(off)
 #endif
@@ -600,8 +564,6 @@ static bool prepare_portable_poly_gram(ProbeDSP *d, uint32_t bins) {
             }
         }
     }
-    // The original dense dot's final scalar iterations may fuse on ARM.
-    // Use the same dot loop for templates present in the last partial group.
     uint32_t tail_count = 0;
     for (uint32_t i = 0; i < columns; ++i) {
         for (uint32_t bin = bulk; bin < bins; ++bin) {
@@ -690,9 +652,6 @@ static void prepare_windows_poly_projection(ProbeDSP *d) {
     free(d->poly_sparse_entries); free(d->poly_sparse_offsets);
     d->poly_sparse_entries = NULL; d->poly_sparse_offsets = NULL;
     d->poly_sparse_columns = d->poly_sparse_count = 0;
-    // Group the eight timbre profiles of one note/tuning. Profile 3 has
-    // all 12 partials and the same bin support as the other long profiles.
-    // Build the union explicitly so zero/underflow cannot discard a product.
     uint32_t groups = d->poly_candidates * POLY_TUNINGS;
     uint32_t *offsets = malloc((size_t)(groups + 1) * sizeof(*offsets));
     if (!offsets) return;
@@ -733,7 +692,6 @@ static void project_poly_spectrum(ProbeDSP *d) {
     if (use_sparse) for (uint32_t bin = 0; bin < d->poly_bins; ++bin)
         if (!isfinite(d->poly_spectrum[bin])) { use_sparse = false; break; }
     if (use_sparse) {
-        // One independent dot product per lane, still in ascending bin order.
         for (uint32_t group = 0; group < d->poly_sparse_columns; ++group) {
             float sum[POLY_PROFILES] = {0};
             for (uint32_t i = d->poly_sparse_offsets[group]; i < d->poly_sparse_offsets[group + 1]; ++i) {
@@ -802,9 +760,6 @@ void probe_poly_prepare(ProbeDSP *d, double rate) {
                     (int)bins, 1, d->poly_templates, (int)bins, d->poly_templates, (int)bins,
                     0, d->poly_gram, d->poly_columns);
     }
-    // Compact-support Hann templates have exact zero correlations outside
-    // their overlapping harmonic bands. Cache each row's nonzero extent so
-    // coordinate updates need not multiply those zero edges on every pass.
     for (uint32_t column = 0; column < d->poly_columns; ++column) {
         const float *row = d->poly_gram + column * d->poly_columns;
         uint32_t first = 0, last = d->poly_columns;
@@ -829,8 +784,6 @@ static double poly_peak_bins(const ProbeDSP *d, double expected, double rate, in
         }
     }
     if (winner < 0) return 0;
-    // Log-spectrum parabolic interpolation is markedly less biased for a Hann
-    // lobe than interpolation of its raw magnitude.
     double a = log(fmax(1e-24, d->work[winner - 1]));
     double b = log(fmax(1e-24, d->work[winner]));
     double c = log(fmax(1e-24, d->work[winner + 1]));
@@ -907,8 +860,6 @@ static bool polyphonic_spectrum(ProbeDSP *d, const float *x, double rate, double
         accumulated += histogram[i];
         if (accumulated >= measured / 5) { result->noise_db = i - 119.5; break; }
     }
-    // Noise can cross a user-selected gate. Periodic/sparse spectral support is
-    // independent evidence; it does not silently raise that gate's threshold.
     bool accepted = result->tonality >= 0.70;
     if (d->poly_frame_active) {
         d->spectrum_cached = true; d->spectrum_accepted = accepted;
@@ -920,8 +871,6 @@ static bool polyphonic_spectrum(ProbeDSP *d, const float *x, double rate, double
 
 void probe_input_scope(const float *ring, int capacity, int cursor, uint64_t total,
                        double rate, int out[PROBE_SCOPE_POINTS]) {
-    // Show the latest 80 ms, including the newest sample. Average each short
-    // interval instead of picking one arbitrary sample out of every 5-22.
     int length = (int)lround(rate * 0.080);
     if (length > capacity) length = capacity;
     int first = (cursor + capacity - length) % capacity;
@@ -947,8 +896,6 @@ ProbeLineSpectrum *probe_line_create(void) {
     if (!line) return NULL;
     line->fft = vDSP_create_fftsetup(PROBE_LINE_LOG, kFFTRadix2);
     if (!line->fft) { free(line); return NULL; }
-    // A shorter falling half brings new attacks into view promptly. Keep both
-    // ends tapered so a discontinuity at the edge doesn't create false peaks.
     const int last = PROBE_LINE_FFT - 1, peak = last - 2048;
     double sum = 0;
     for (int i = 0; i <= last; ++i) {
@@ -998,8 +945,6 @@ void probe_input_bands(const int *bins, int count, double rate, double levels[PR
     double low = PROBE_DISPLAY_MIN_HZ * PROBE_LINE_FFT / rate;
     for (int i = 0; i < PROBE_INPUT_BANDS; ++i) {
         double high = low * ratio;
-        // Below ~55 Hz a column is narrower than a bin. Interpolate its
-        // centre. At high frequencies keep narrow peaks even in wide bands.
         double center = sqrt(low * high);
         int left = (int)center;
         if (left + 1 >= count) break;
@@ -1007,12 +952,9 @@ void probe_input_bands(const int *bins, int count, double rate, double levels[PR
         int end = i == PROBE_INPUT_BANDS - 1 ? count : (int)ceil(high);
         for (int j = (int)ceil(low); j < end && j < count; ++j)
             peak = fmax(peak, bins[j]);
-        // Keep the bars' existing -72..0 dB scale. The line reaches -90 dB.
-        // As before, avoid filling a whole row of bass bars with one lobe.
         levels[i] = fmax(0, (peak - 200) / 800) * fmin(1, (high - low) / 4);
         low = high;
     }
-    // Restore each resolved bass maximum at its interpolated log position.
     double first = PROBE_DISPLAY_MIN_HZ * PROBE_LINE_FFT / rate;
     for (int i = (int)first; i + 1 < count && i * (ratio - 1) < 4; ++i) {
         if (i < 1 || bins[i] <= 200 || bins[i] < bins[i - 1] || bins[i] <= bins[i + 1]) continue;
@@ -1046,8 +988,6 @@ bool probe_poly_spectrum_view(ProbeDSP *d, const float *x, double rate, double g
     return true;
 }
 
-// A pair of resolved roots from the *current* fast frame. Never launch a
-// transform or read the scratch window after the polyphonic frame has ended.
 bool probe_poly_slide_pair(const ProbeDSP *d, bool octave, ProbeSlidePair *out) {
     if (!out) return false;
     *out = (ProbeSlidePair){0};
@@ -1098,7 +1038,6 @@ bool probe_poly_slide_pair(const ProbeDSP *d, bool octave, ProbeSlidePair *out) 
                     continue;
                 }
                 energy += amp * amp;
-                // Outside octave mode, shared peaks support neither voice.
                 if (low && high) continue;
                 int z = high ? 1 : 0;
                 unsigned m = high ? b : a;
@@ -1124,8 +1063,6 @@ bool probe_poly_slide_pair(const ProbeDSP *d, bool octave, ProbeSlidePair *out) 
             out->phase = 0;
             int root = i, upper = octave ? j : -1;
             if (!octave) {
-                // A third string at either octave can fit the same magnitude
-                // template. Test the phase of a prominent second partial too.
                 double loudest = .80 * fmin(peaks[i].amp, peaks[j].amp);
                 for (int k = j + 1; k < count && peaks[k].hz < 2.06 * hi; ++k) {
                     if (peaks[k].amp < loudest) continue;
@@ -1137,7 +1074,6 @@ bool probe_poly_slide_pair(const ProbeDSP *d, bool octave, ProbeSlidePair *out) 
                 }
             }
             if (upper >= 0) {
-                // Phase at the window centre, not the bin origin.
                 unsigned u = peaks[root].bin, v = peaks[upper].bin;
                 double angle = atan2(d->imag[v], d->real[v]) - 2 * atan2(d->imag[u], d->real[u]);
                 angle += ((int)v - 2 * (int)u) * M_PI * (d->n - 1) / d->fft_n;
@@ -1149,13 +1085,8 @@ bool probe_poly_slide_pair(const ProbeDSP *d, bool octave, ProbeSlidePair *out) 
     return best > 0;
 }
 
-// Recheck each note at its turn in every sweep. If all 24 coordinates
-// are zero and no gradient is positive, not even the first coordinate
-// can move. Every other note keeps the original sequential update order.
 #ifdef GG_AVX2
 #include <immintrin.h>
-// A negative coordinate update may bring a later candidate back into play.
-// Discard the mask after every accepted update, even within a vector.
 GG_AVX2 static void solve_poly_wide(ProbeDSP *d, float strongest, const unsigned char *locked_note) {
     const __m256 zero = _mm256_setzero_ps(), limit = _mm256_set1_ps(strongest * .00001f);
     const __m256 sign = _mm256_set1_ps(-0.f);
@@ -1231,18 +1162,11 @@ static void solve_poly_fit(ProbeDSP *d, float strongest, const unsigned char *lo
     }
 }
 
-// A protected refit changes the allowed notes, not the input spectrum.
-// Mask the private gradient below so the full projection stays reusable.
 static float filtered_projection(ProbeDSP *d, double rate, double noise_db) {
     if (d->projected) return d->projection_max;
     project_poly_spectrum(d);
     float strongest = 0;
     vDSP_maxv(d->poly_projection, 1, &strongest, d->poly_columns);
-    // A more flexible envelope must not invent a missing low note or absorb
-    // a genuine octave. Enable these two shapes only when an actual resolved
-    // fundamental and its measured partial balance support that hypothesis.
-    // In particular, no even-dominant shape is added: static evidence cannot
-    // reliably distinguish it from two independently sounding octave notes.
     const double profile_peak_floor = fmax(pow(10, noise_db / 20) * 4, strongest * 0.025);
     for (int note = 0; note < (int)d->poly_candidates; ++note) {
         double frequency = 0, cents = 0;
@@ -1251,11 +1175,6 @@ static float filtered_projection(ProbeDSP *d, double rate, double noise_db) {
         bool resolved = first >= profile_peak_floor && fabs(cents) <= 35;
         double second = poly_peak_note(d, (uint32_t)note, 2, rate, &frequency, &cents);
         double third = poly_peak_note(d, (uint32_t)note, 3, rate, &frequency, &cents);
-        // A short window can merge a 3:2 dyad into the second/third partials
-        // of a nonexistent lower fundamental. Its apparent interpolated peak
-        // is insufficient to open a missing-fundamental shape unless this
-        // analysis window accommodates three cycles of that candidate f0.
-        // The ordinary six shapes still compete.
         bool eligible[2] = {resolved && d->n * fundamental / rate >= 3 &&
                             first < fmax(second, third) * 0.60 && third > second * 0.10,
                             resolved && second < first * 0.15 && third > first * 0.10};
@@ -1280,9 +1199,6 @@ static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, doubl
     if (!polyphonic_spectrum(d, x, rate, gate_db, &result)) return result;
     const uint32_t bins = d->poly_bins;
     float strongest = filtered_projection(d, rate, result.noise_db);
-    // A small acoustic candidate hypothesis can be jointly rechecked against
-    // the full, unchanged PCM spectrum. Retain the unrestricted regularization
-    // scale: restricting candidates does not relax the noise gate or penalty.
     const float penalty = strongest * 0.045f;
     memset(d->poly_coefficients, 0, d->poly_columns * sizeof(float));
     for (uint32_t column = 0; column < d->poly_columns; column++)
@@ -1296,8 +1212,6 @@ static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, doubl
         locked_note[locked[i].note] = 1;
         memcpy(d->poly_coefficients + first, locked[i].coefficients, sizeof(locked[i].coefficients));
     }
-    // Conditional convex fit: gradient_U = b_U - lambda - G_UP*x_P_raw.
-    // Fixed coefficients are copied before any refit modifies the same DSP.
     for (uint32_t column = 0; locked_count && column < d->poly_columns; ++column) {
         if (!locked_note[column / POLY_VARIANTS] || d->poly_coefficients[column] == 0) continue;
         float negative = -d->poly_coefficients[column];
@@ -1318,9 +1232,6 @@ static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, doubl
         result.frequencies[note] = nominal_frequency(d, (uint32_t)note);
     }
     float *predicted = d->residual;
-    // The fitted dictionary is sparse even though its cached storage is dense.
-    // Reconstruct only selected atoms, in the same column order; zero weights
-    // contribute nothing and need no full-spectrum matrix row traversal.
     memset(predicted, 0, bins * sizeof(float));
     for (uint32_t column = 0; column < d->poly_columns; ++column) {
         float coefficient = d->poly_coefficients[column];
@@ -1372,17 +1283,8 @@ static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, doubl
             }
             if (nominal_related) { related = true; break; }
         }
-        // A weak but resolved fundamental need not have audible upper partials.
-        // Require the existing peak/SNR checks and verify that other fitted
-        // notes explain at most 20% of its observed peak. Relative loudness is
-        // then not a second proxy for confidence. Shared harmonic families keep
-        // their original conservative checks; no gate or amplitude floor moves.
         bool independent_fundamental = false;
         if (support && !related && fundamental_magnitude > 0 && fabs(nearest_cents) <= 35) {
-            // A seventh partial is about 31 cents from its nearest MIDI note:
-            // it lies outside the old 28-cent nominal-note relation but inside
-            // peak support. Compare the measured frequencies before rescuing
-            // such a weak candidate, rather than promoting that rounding gap.
             bool shared_peak = false;
             for (int lower = 0; lower < note; ++lower) {
                 if (amplitudes[lower] < maximum_amplitude * 0.12) continue;
@@ -1404,9 +1306,6 @@ static ProbePoly polyphonic_impl(ProbeDSP *d, const float *x, double rate, doubl
                 independent_fundamental = observed > 0 && unexplained_by_others >= observed * 0.80;
             }
         }
-        // A lone partial related to a lower note is an overtone, not evidence
-        // of an additional independently played note. Octaves with several
-        // supported partials remain candidates, explicitly marked as shared.
         if (support < 2 && (related || (!independent_fundamental && amplitude < maximum_amplitude * 0.25) || fabs(nearest_cents) > 35)) continue;
         if (!support) continue;
         double confidence = result.explained_ratio * fmin(1, 0.48 + 0.14 * support) *
@@ -1439,8 +1338,6 @@ ProbePoly probe_polyphonic(ProbeDSP *d, const float *x, double rate, double gate
     return result;
 }
 
-// Preserve the existing game counter-evidence boundary without changing
-// fitted amplitudes or the score rule. Comparisons are from this same raw frame.
 int32_t probe_polyphonic_counter_veto(const ProbePoly *raw, const ProbePoly *hypothesis,
     const int32_t *protected_midis, uint32_t protected_count) {
     if (!raw || !hypothesis || !protected_midis || !protected_count) return -1;
@@ -1463,7 +1360,6 @@ int32_t probe_polyphonic_counter_veto(const ProbePoly *raw, const ProbePoly *hyp
                 if (revised->midi != target->midi || revised->amplitude <= 0) continue;
                 double raw_gap = 20 * log10(target->amplitude / before->amplitude);
                 double revised_gap = 20 * log10(revised->amplitude / after->amplitude);
-                // Conservative roundoff handling at the existing boundary.
                 if (raw_gap < boundary_db + tolerance_db && revised_gap >= boundary_db - tolerance_db)
                     return protected_midis[p];
             }
@@ -1523,9 +1419,6 @@ double probe_polyphonic_coverage(ProbeDSP *d, const float *x, double rate, doubl
             observed_midis[i] < d->poly_midi_min + (int32_t)d->poly_candidates)
             observed[observed_midis[i] - d->poly_midi_min] = 1;
 
-    // This small, temporary dictionary measures whether a candidate set can
-    // cover the spectrum with its actual partials. It does not allocate energy
-    // to individual voices: shared harmonic lattices are inherently ambiguous.
     enum { PARTIALS = 12, ATOMS = PROBE_POLY_NOTES * PARTIALS, ATOM_BINS = 13 };
     struct { uint32_t first, count; float value[ATOM_BINS]; } atoms[ATOMS];
     float projection[ATOMS], coefficient[ATOMS] = {0}, gradient[ATOMS], gram[ATOMS * ATOMS];
@@ -1572,9 +1465,6 @@ double probe_polyphonic_coverage(ProbeDSP *d, const float *x, double rate, doubl
             gram[a * atom_count + b] = gram[b * atom_count + a] = dot;
         }
     }
-    // Keep the same relative regularization and convergence bounds as the
-    // ordinary dictionary. Free partial strengths are a separate fit metric,
-    // never a replacement for its note amplitudes or confidence.
     for (uint32_t a = 0; a < atom_count; ++a) gradient[a] = projection[a] - strongest * .045f;
     for (int iteration = 0; iteration < 48; ++iteration) {
         float maximum_change = 0;
@@ -1602,13 +1492,9 @@ double probe_polyphonic_coverage(ProbeDSP *d, const float *x, double rate, doubl
     return fmax(0, fmin(1, 1 - error / fmax(energy, 1e-18)));
 }
 
-// Same sine/cosine/DC fit as probe_tone_amplitude. Independent frequencies
-// share the window recurrence and run across contiguous arrays, so the compiler
-// can vectorize them without changing each frequency's sample accumulation.
 static void support_tone_amplitudes(ProbeDSP *d, const float *x, uint32_t count, double rate,
                                     const double *frequency, uint32_t frequencies, double *out) {
     if (!frequencies) return;
-    // The DSP window size is immutable; a new rate invalidates its geometry.
     if (d->support_gram_rate != rate) {
         d->support_gram_count = 0;
         d->support_gram_rate = rate;
@@ -1636,8 +1522,6 @@ static void support_tone_amplitudes(ProbeDSP *d, const float *x, uint32_t count,
     }
     double step = 2 * M_PI / (count - 1), wc = 1, ws = 0, wco = cos(step), wsi = sin(step);
     double sx = 0, sumw = 0;
-    // Cold calls retain the original joint geometry/PCM pass. Warm calls
-    // still project every current sample; only signal-independent sums reuse.
     if (all_cached) {
         for (uint32_t j = 0; j < frequencies; ++j) {
             const SupportToneGram *g = grams[j];
@@ -1709,9 +1593,6 @@ uint32_t probe_polyphonic_support(ProbeDSP *d, const float *x, double rate, doub
         double reference = nominal_frequency(d, note);
         out[written] = (ProbePartialSupport){.midi = midi, .frequency = reference,
             .reference_frequency = reference, .level_db = -120};
-        // A conservative PSD-band screen, not just a strict FFT maximum:
-        // overlapping transients can hide a real peak between bins. Keep
-        // 12dB of headroom below the caller's existing strong-support floor.
         double center = reference * d->fft_n / rate, band_power = 0;
         int first = (int)fmax(2, floor(center) - 1);
         int last = (int)fmin(d->poly_bins - 2, ceil(center) + 1);
@@ -1735,9 +1616,6 @@ uint32_t probe_polyphonic_support(ProbeDSP *d, const float *x, double rate, doub
         double peak = poly_peak_note(d, (uint32_t)(support->midi - d->poly_midi_min), 1, rate, &frequency, &cents);
         bool enough_cycles = d->n * reference / rate >= 3;
         support->spectral_peak = enough_cycles && peak >= noise_amplitude * 4 && fabs(cents) <= 35;
-        // Preserve every measured amplitude for a same-frequency baseline.
-        // Only strong-support candidates need the two expensive neighbor fits;
-        // the caller already requires this .035*RMS floor for counterevidence.
         offsets[i] = UINT32_MAX;
         if (enough_cycles && amplitude >= fmax(noise_amplitude * 4, rms * .035)) {
             offsets[i] = frequencies;

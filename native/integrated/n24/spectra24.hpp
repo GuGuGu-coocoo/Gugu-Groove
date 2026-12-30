@@ -1,4 +1,3 @@
-// N24. Per-pitch phase innovations from the shared 12 kHz stream.
 #pragma once
 #include "ear.hpp"
 #include "vector8.hpp"
@@ -71,7 +70,6 @@ struct Innovation {
         at^=1;
     }
 };
-// Finite difference of aligned center bins at the last 4-hop lag.
 constexpr int point(int j){return (j/4)*39+(j%4)*3+1;}
 struct History {
     uint8_t earlier[4][P][16];
@@ -92,4 +90,4 @@ struct History {
     }
     void advance(){slot=(slot+1)%4;}
 };
-} // namespace n24
+}

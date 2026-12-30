@@ -1,5 +1,5 @@
 extends RefCounted
-# Trained on EG-IPT, CC BY 4.0. See ASSETS.md for attribution.
+# EG-IPT, CC BY 4.0. See ASSETS.md for attribution.
 
 const ROOT := [
 	0, 11, 22, 33, 44, 55, 66, 77, 88, 99,

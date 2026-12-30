@@ -1,5 +1,3 @@
-// N17. I28's four-window reassignment runs continuously. I29 proposes
-// short-lived per-pitch attacks without controlling the spectral clock.
 #pragma once
 #define GG_EARLY 1
 #include "inhouse/early.h"
@@ -22,7 +20,6 @@ struct Plan {
     dyadic::Grid bank;
     pulse::Grid attacks;
     early::Network prior;
-    // An additional all-zero slot represents out-of-band energy.
     uint16_t lookup[P][stride];
     void init(int rate){
         bank.init(rate);
@@ -83,8 +80,6 @@ struct Ear {
         bool ready=false;
         for(int j=0;j<step;++j)ready|=samples.push(g.bank,block[j]);
         if(!ready)return false;
-        // 4 ms > one input packet. The newest complete observation is
-        // available at the end of this packet, including I29.
         auto* end=samples.audio+samples.pos+dyadic::extent;
         float rms=0,noise=0,strongest=0;
         for(int j=-dyadic::hop;j<0;++j){
@@ -129,4 +124,4 @@ struct Ear {
         return true;
     }
 };
-} // namespace n17
+}

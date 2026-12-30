@@ -1,7 +1,5 @@
 #pragma once
 
-// Waveform-only impact expert, on a completed PCM window.
-// All windows share the same right edge. No stream allocation, score or clock.
 #include <math.h>
 #include <stddef.h>
 
@@ -87,8 +85,6 @@ static inline void gg_damping_features(const float *x,float *out) {
         float total=0;
         for(int t=0;t<GG_VIBRATION_HALF;++t) total+=a[t]*a[t];
         energy[j][0]=total;
-        // A bank of successively longer first differences. No high-Q
-        // response tied to one instrument, pickup or percussive resonance.
         for(int k=1;k<GG_VIBRATION_BANDS;++k) {
             const int lag=1<<(k-1);
             float value=0;

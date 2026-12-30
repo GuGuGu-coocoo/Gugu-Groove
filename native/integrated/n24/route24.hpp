@@ -1,11 +1,8 @@
-// Acoustic events alone. The grid, sample clock and every threshold are
-// independent of song identity, questions, reference width and clip end.
 #pragma once
 #include "temporal24.hpp"
 
 namespace n24 {
 struct Policy {
-    // Normal continuous decision, first attack, weak member, optional RC.
     float fire,first,member,aux;
 };
 struct Front24 : n23::Prefix {
@@ -20,8 +17,6 @@ struct Front24 : n23::Prefix {
         fresh=false;
         if(start!=hit){
             start=hit;view=-1;old=0;
-            // Use the real signal immediately before this per-sample crossing.
-            // The ring is zero only for samples that genuinely predate capture.
             const int span=int(.018f*g.bank.rate);
             auto* past=a.in.at(hit,-span);
             float e=0;
@@ -38,8 +33,6 @@ struct Front24 : n23::Prefix {
         live.gate=r[4*width]>=138?10:std::max(0,live.gate-1);
         last.audible=live.gate>0;
         last.edge=edge();
-        // N17 is just a feature of the unchanged N23 attack expert.
-        // Never use it to decide a continuous onset or release.
         if(!last.audible||!routed||(view>=views-1&&!fresh)||edge()-start>.096f*g.bank.rate){
             ctx.pos=(ctx.pos+1)%pad;
             std::memset(last.voice,0,sizeof last.voice);
@@ -195,8 +188,6 @@ struct Ledger24 {
             if(!rising||!a.armed||edge-a.previous<.048f*sr||likely_hit||
                (hard_hit&&!(n.attack>.96f&&n.ring>.88f)))continue;
             if(group&&(f.view<0||barred||(here&&elapsed<.056f*sr)))continue;
-            // An already sounding pitch needs separate evidence of a new
-            // excitation. A stable chord can otherwise self-trigger.
             if(a.sounding&&n.repeat<.32f&&n.early<.50f&&n.attack<.90f)continue;
             bool instant=value>=std::min(.966f,s.fire+.125f)&&n.ring>.67f;
             bool sustained=twice>=s.fire&&a.rising>=2;
@@ -205,8 +196,6 @@ struct Ledger24 {
             if(group){
                 if(!here&&spent<6&&elapsed<=.067f*sr){
                     const auto& q=node.posterior;
-                    // Recent excitation, supported ringing, and a pitch-specific
-                    // acoustic posterior. No assumed chord size is supplied.
                     float fused=.35f*q.prob[p]+.40f*n.cohort+.15f*n.ring+.10f*n.attack;
                     fused+=blend*(.62f*n.other_ring+.38f*n.other_attack-.54f);
                     adopt=playing>.61f&&n.old<.59f&&s.member>=0.f&&
@@ -243,9 +232,6 @@ struct Ledger24 {
             const int edge=f.edge();
             if(edge-v[p].previous<.048f*sr)continue;
             float value=q.prob[p];
-            // Only mature evidence can modify the isolated N23 proposal.
-            // Cap the correction in both directions. Negative aux encodes
-            // the unmodified prefix ablation, never an advertised mode.
             if(s.aux>=0.f&&f.view>=2){
                 float confirm=.54f*n.cohort+.25f*n.ring+.21f*n.attack;
                 float alpha=std::min(.29f,.04f*(f.view-1));
@@ -268,4 +254,4 @@ struct Session {
         ledger.decide(state,policy,g->bank.rate,sink);
     }
 };
-} // namespace n24
+}

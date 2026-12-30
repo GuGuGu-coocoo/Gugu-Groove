@@ -1,4 +1,3 @@
-// Portable counterpart of native/Sources/Onset.swift. No allocation in feed.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

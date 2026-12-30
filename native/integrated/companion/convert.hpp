@@ -4,8 +4,6 @@
 #include <cmath>
 
 namespace experts {
-// 48 kHz input -> 44.1 kHz acoustic branch only. Integer phase in 1/147 sample
-// units, causal low-pass filter with eight input samples of nominal delay.
 class Convert48 {
     static constexpr int taps=17;
     std::array<std::array<float,taps>,147> bank{};

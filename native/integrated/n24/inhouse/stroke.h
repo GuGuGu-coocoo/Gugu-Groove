@@ -1,5 +1,3 @@
-// Phase-referenced segments. One history of short complex projections is shared
-// by the onset clock and all incomplete attacks. It sees exactly one channel.
 #pragma once
 #include "frontend.h"
 
@@ -84,7 +82,6 @@ struct History {
             }
             x[i]=(a+b)/block;
         }
-        // Accumulate in four independent lanes. No runtime sine or cosine.
         for(int j=0;j<frequencies;++j){
             const Bin* t=bank.basis[j].taps;
             Bin a{},b{},c{},d{};
@@ -155,4 +152,4 @@ struct History {
         for(auto& r:dest)for(auto& v:r)v=int(std::clamp(v,0.f,2.55f)*100+.5f)*.01f;
     }
 };
-} // namespace stroke
+}

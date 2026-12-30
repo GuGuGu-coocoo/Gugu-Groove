@@ -1,5 +1,4 @@
 #include "packed.hpp"
-// This translation unit is compiled with the original N24 flags.
 #include "port.h"
 #include "route24.hpp"
 #include <memory>

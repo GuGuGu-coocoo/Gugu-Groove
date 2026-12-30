@@ -1,5 +1,3 @@
-// A causal transition classifier for the warm path. Its inputs are discretized
-// observations, never accepted event IDs, labels, score or a look-ahead buffer.
 #pragma once
 #include "voices.hpp"
 
@@ -57,4 +55,4 @@ struct Head {
         return v[1]/(v[0]+v[1]+v[2]);
     }
 };
-} // namespace motion20
+}

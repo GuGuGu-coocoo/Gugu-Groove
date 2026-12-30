@@ -1,5 +1,3 @@
-// Portable streaming analyzer shared by the Windows input service and checks.
-// All methods are called by one consumer thread, never a hardware callback.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -25,14 +23,11 @@ bool streaming_analyzer_set_score_points(StreamingAnalyzer *a, int revision, con
     StreamingScorePointCallback callback, void *context);
 typedef void (*StreamingVoicingCallback)(void *context, int revision, int discontinuities,
     double onset, double sample, double available, double decision, const char *path, const AcousticVoicingHit *hit);
-// Schedule on the consumer, in the same target revision as score points.
 bool streaming_analyzer_set_voicing(StreamingAnalyzer *a, const int *midis, int count, int root_pc,
                                     StreamingVoicingCallback callback);
-// Selected only by a single fixed-pitch upper-string score position.
 bool streaming_analyzer_set_upper_string_expert(StreamingAnalyzer *a, const int *midis, int count, bool enabled);
 typedef void (*StreamingJointDyadCallback)(void *context, int revision, int discontinuities,
     double onset, double sample, double available, double decision, const JointDyadHit *hit);
-// Optional dyad-only model. Unsupported device rates leave the other routes available.
 void streaming_analyzer_set_joint_dyad(StreamingAnalyzer *a, const int *midis, int count,
                                        StreamingJointDyadCallback callback);
 typedef struct {
@@ -45,19 +40,16 @@ typedef struct {
     ProbePolyNote note;
     bool stable;
     bool actual_partial_support;
-    // Actual PCM observation frontier, retained when the voice is cached.
-    // source_end_frame is exclusive; observed_host_seconds belongs to frame end-1.
     double observed_host_seconds, window_ms;
     uint64_t source_end_frame;
 } StreamingVoice;
 
 typedef struct {
-    const char *source; // mpm, fast_polyphonic_foreground, or none
+    const char *source;
     double frequency, observed_host_seconds, window_ms;
     uint64_t source_end_frame;
 } StreamingLeadObservation;
 
-// A 256-sample pitch hop can span 32 ms at the minimum 8 kHz rate.
 enum { STREAMING_LOW_LEGATO_ROWS = 7 };
 typedef struct {
     int midi, odd_partials;
@@ -65,8 +57,6 @@ typedef struct {
     double support, margin, periodicity;
 } StreamingLowLegatoObservation;
 
-// Bound to one attack, not the continuous notes array. Peak fields never decay.
-// support_ms counts supported analysis hops, not physical note duration.
 typedef struct {
     int onset_id, midi;
     double level_db, amplitude, peak_level_db, peak_amplitude, relative_energy;
@@ -75,7 +65,6 @@ typedef struct {
     double last_growth_host_seconds;
     uint32_t harmonic_support, flags, growth_hops, spectral_support_hops;
     bool fundamental_growth;
-    // Counter-only direct PCM evidence; confidence remains unassigned (zero).
     bool actual_partial_support, spectral_peak;
 } StreamingAttackEvidence;
 
@@ -97,7 +86,6 @@ typedef struct {
     double raw_frequency, raw_cents, motion_prediction_cents;
     int raw_midi;
     StreamingLeadObservation lead_observation;
-    // Independent continuity marker. Zero denotes a disabled or historical packet.
     uint64_t low_legato_epoch;
     StreamingLowLegatoObservation low_legato_observations[STREAMING_LOW_LEGATO_ROWS];
     int low_legato_observation_count;
@@ -123,23 +111,19 @@ typedef struct {
     bool attack_revision_only;
     bool polyphonic_attack_measured, timestamp_valid, extended_guitar;
     const char *pitch_rejection, *onset_method;
-    PortableNoiseGate gate; // Snapshot: levels pointer is analyzer-owned and may change on the next feed.
+    PortableNoiseGate gate;
     int poly_midi_min, poly_candidate_count;
     StreamingVoice notes[PROBE_POLY_NOTES];
     int note_count, active_midis[PROBE_POLY_NOTES], active_count;
     int onset_notes[PROBE_POLY_CANDIDATES], onset_count;
     StreamingAttackEvidence onset_evidence[PROBE_POLY_CANDIDATES];
     int onset_evidence_count;
-    // Independent short-window growth is useful counterevidence even when a
-    // brief voice ends before long-window attack confirmation. Never score it.
     StreamingAttackEvidence onset_candidates[PROBE_POLY_CANDIDATES];
     int onset_candidate_count;
     bool onset_evidence_complete;
     double onset_evidence_observed_until_host_seconds;
     const char *analysis_profile;
     PortableTechniqueResult technique;
-    // Same-epoch causal observation. Historical revisions carry the old
-    // onset's frozen model result; age still uses the packet's sample time.
     CausalPitchResult causal_model;
     double model_source_host_seconds, model_row_age_ms;
     bool model_available;
@@ -154,8 +138,6 @@ typedef struct {
 typedef void (*StreamingOnsetCallback)(void *context, int onset_id, const PortableOnset *onset);
 typedef void (*StreamingPitchCallback)(void *context, const StreamingPitch *pitch);
 
-// Lane status sampled by the consumer at its chosen frame rate. Pointers
-// are borrowed from the analyzer. Consume before its next update.
 typedef struct {
     double rate, polyphonic_dsp_ms, fast_polyphonic_dsp_ms;
     bool has_pitch, chords_enabled, extended_guitar;
@@ -178,36 +160,24 @@ StreamingAnalyzer *streaming_analyzer_create(double rate, int window, double gat
     bool automatic, double margin_db, bool chords, bool tuning, bool extended,
     StreamingClock clock, void *clock_context);
 void streaming_analyzer_destroy(StreamingAnalyzer *a);
-// Optional continuous evidence, independent of attack identity. Allocate only
-// on the consumer's configuration path, before feeding capture samples.
 bool streaming_analyzer_set_low_legato_witness(StreamingAnalyzer *a, bool enabled);
 bool streaming_analyzer_low_legato_witness_enabled(const StreamingAnalyzer *a);
 bool streaming_analyzer_set_phase_legato_witness(StreamingAnalyzer *a, bool enabled);
 bool streaming_analyzer_phase_legato_witness_enabled(const StreamingAnalyzer *a);
-// Arm two ascending score bases for this revision, or disarm with no bases.
 void streaming_analyzer_set_slide_pair_span(StreamingAnalyzer *a, int span);
 bool streaming_analyzer_set_bend_pair(StreamingAnalyzer *a, int revision, const int *bases, int count);
-// Prepare both pitch ranges before a live capture producer starts. This keeps
-// later normal/extended switches from rebuilding the polyphonic Gram matrices
-// while audio is queued. Does not reset gate or onset state.
 bool streaming_analyzer_prepare_modes(StreamingAnalyzer *a);
-// Non-blocking check for an already prepared alternate range profile.
 bool streaming_analyzer_modes_ready(const StreamingAnalyzer *a);
-// Configuration is consumer-thread only. Returns false on DSP allocation failure.
 bool streaming_analyzer_set_modes(StreamingAnalyzer *a, bool chords, bool tuning, bool extended);
 void streaming_analyzer_set_input_display(StreamingAnalyzer *a, bool enabled, bool bins);
 void streaming_analyzer_set_gate(StreamingAnalyzer *a, double gate_db, bool automatic,
     double margin_db, bool recalibrate);
-// Returns false on allocation failure (e.g. during automatic calibration).
 bool streaming_analyzer_feed(StreamingAnalyzer *a, const float *samples, const double *times,
     const double *available_times, size_t count, StreamingOnsetCallback onset_callback,
     StreamingPitchCallback pitch_callback, void *context);
 const StreamingPitch *streaming_analyzer_latest(const StreamingAnalyzer *a);
 const PortableNoiseGate *streaming_analyzer_gate(const StreamingAnalyzer *a);
-// Read-only consumer-thread diagnostics. Pointer remains analyzer-owned.
 const PortableOnsetDetector *streaming_analyzer_onset_diagnostics(const StreamingAnalyzer *a);
-// Returns number written, following Swift window/180 stride. Zero when the
-// first window is not yet available; the caller supplies room for 256 floats.
 size_t streaming_analyzer_waveform(const StreamingAnalyzer *a, float *out, size_t capacity);
 void streaming_analyzer_scope(const StreamingAnalyzer *a, int out[PROBE_SCOPE_POINTS]);
 bool streaming_analyzer_frame(const StreamingAnalyzer *a, StreamingFrame *frame);

@@ -21,8 +21,6 @@ typedef struct {
 static inline void gg_voice_reliability_reset(GGVoiceReliability *state) {
     memset(state, 0, sizeof(*state));
 }
-// Read only actual PCM observations; cached packets cannot advance the age.
-// The returned mask applies only to this public projection, never attack state.
 static inline uint8_t gg_voice_reliability_mask(GGVoiceReliability *state, uint64_t epoch,
     const GGVoiceReliabilityObservation *notes, int count, bool model_available, bool model_silent, int onset_id, double onset_age) {
     if (!state->initialized || state->epoch != epoch) {
