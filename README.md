@@ -121,9 +121,11 @@ Gugu Groove 使用 Godot 开发，支持 macOS 和 Windows。界面支持简体�
 
 [代码许可](LICENSE) · [原创素材许可](ASSET_LICENSE.md) · [第三方许可与署名](ASSETS.md)
 
-### Steam 与 GitHub
+### GitHub 与 Steam
 
-我们计划在 GitHub 免费提供源代码和 Release，也在准备 Steam 版。同一版本在两个平台上的游戏功能一致。GitHub 开发版可能更早收到更新，稳定性也可能有所不同。Steam 版上线时间尚未确定。
+我们计划在 GitHub 上免费提供源代码和可直接运行的游戏包（Releases）。想提前体验新功能，可以按下方步骤从源码运行开发版，但开发版可能不如发行版稳定。
+
+Steam 版正在筹备，发售日期未定。按目前的计划，同一版本在 GitHub 和 Steam 上的游戏功能一致。
 
 ### 在本地运行
 
@@ -200,9 +202,11 @@ Gugu Groove is a guitar practice game that listens to a real guitar. Choose a sc
 
 [Code license](LICENSE) · [Original asset license](ASSET_LICENSE.md) · [Third-party licenses and credits](ASSETS.md)
 
-### Steam and GitHub
+### GitHub and Steam
 
-Gugu Groove is being prepared for a future Steam release. The plan is to provide the source code and releases free on GitHub alongside a Steam version, with the same game features in matching versions. GitHub development versions may arrive earlier and may be less stable. The Steam version is not yet available, and no release date has been announced.
+We plan to offer the source code and ready-to-play builds for free on GitHub. To try new features early, follow the steps below to run the development version from source. It may be less stable than the builds on GitHub Releases.
+
+We're preparing a Steam version, but we haven't set a release date. We plan to offer the same game features on both platforms for each version.
 
 ### Running locally
 
