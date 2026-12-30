@@ -119,7 +119,7 @@ Gugu Groove 使用 Godot 开发，支持 macOS 和 Windows。界面支持简体�
 
 可以在游戏中导入曲谱，也可以把文件放进曲库目录。复杂曲谱的导入效果取决于文件内容。
 
-[代码许可 / Code license](LICENSE) · [素材与第三方许可 / Assets and third-party licenses](ASSETS.md)
+[代码许可](LICENSE) · [原创素材许可](ASSET_LICENSE.md) · [第三方许可与署名](ASSETS.md)
 
 ### Steam 与 GitHub
 
@@ -165,7 +165,7 @@ Gugu Groove 使用 Godot 开发，支持 macOS 和 Windows。界面支持简体�
    node tools/guitar_pro/prepare_alphatab.cjs
    ```
 
-3. 在项目目录运行对应平台的构建命令。macOS 和 Windows 均使用识别引擎 **1.2.12**，模型随源码提供并在构建时嵌入。支持 Apple Silicon 和具备 AVX2、FMA 的 x86-64 处理器。音频接口的采样率请选择 44.1 或 48 kHz。
+3. 在项目目录运行对应平台的构建命令。支持 Apple Silicon 和具备 AVX2、FMA 的 x86-64 处理器。音频接口的采样率请选择 44.1 或 48 kHz。
 
    ```sh
    # macOS
@@ -198,7 +198,7 @@ Gugu Groove is a guitar practice game that listens to a real guitar. Choose a sc
 - **Practice tools:** Use the tuner, metronome, and latency calibration, and review your results and practice history. The interface supports Simplified Chinese, Traditional Chinese, English, French, Japanese, Spanish, and Finnish.
 - **Results and player profiles:** Review scores and combos after a regular performance, or check fluency and extra waiting time in note-by-note mode. You can skip profile creation and see results for the current session. To save practice history, create a local player with **+** on the home screen before playing. Each profile keeps its own song history and supports `.ggsave` import and export.
 
-[Code license](LICENSE) · [Assets and third-party licenses](ASSETS.md)
+[Code license](LICENSE) · [Original asset license](ASSET_LICENSE.md) · [Third-party licenses and credits](ASSETS.md)
 
 ### Steam and GitHub
 
@@ -244,7 +244,7 @@ You will need [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.
    node tools/guitar_pro/prepare_alphatab.cjs
    ```
 
-3. From the project directory, run the build command for your platform. Both macOS and Windows use recognition engine **1.2.12**. The build embeds the included model. Use Apple Silicon or an x86-64 processor with AVX2 and FMA. Set your audio interface to 44.1 or 48 kHz.
+3. From the project directory, run the build command for your platform. Use Apple Silicon or an x86-64 processor with AVX2 and FMA. Set your audio interface to 44.1 or 48 kHz.
 
    ```sh
    # macOS
