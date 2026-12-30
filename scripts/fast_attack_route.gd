@@ -426,7 +426,7 @@ static func ringing_neighbor(pitch: Dictionary, target: int, origin: float, fron
 	return is_finite(neighbor_level) and neighbor_level >= target_level + 12.0
 
 
-# Compare independent, rising fundamentals during this physical pick. A JIT
+# Compare independent, rising fundamentals during this physical pick. A model
 # logit carries neither loudness nor ownership of a different ringing string.
 static func has_strong_contradiction(pitch: Dictionary, wanted: Array[int], public_origin: float, require_settled_packet := true) -> bool:
 	var onset := int(pitch.get("onset_id", 0))

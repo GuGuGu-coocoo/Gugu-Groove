@@ -19,8 +19,7 @@
 #include "../portable/streaming_analyzer.h"
 #include "../portable/monitor_pcm.h"
 #include "../portable/monitor_effects.h"
-#include "../portable/causal_pitch_model.h"
-#include "../portable/polyphonic_witness.h"
+#include "../integrated/live.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -51,8 +50,6 @@ struct Server {
     double monitor_started;
     int monitor_timer_active;
     StreamingAnalyzer *lanes[2];
-    PolyphonicWitness *polyphonic_witness;
-    uint16_t polyphonic_witness_port;
     LaneContext contexts[2];
     double rate, start, last_frame;
     uint64_t frames, next_device_frame;
@@ -672,11 +669,7 @@ static cJSON *pitch_json(const StreamingPitch *p, const char *session, bool incl
     cJSON *model = cJSON_AddObjectToObject(o, "causal_model");
     if (!model) { cJSON_Delete(o); return NULL; }
     text(model, "version", causal_pitch_model_version());
-#ifdef GUGU_INTEGRATED
     num(model, "label_offset_ms", 0.0);
-#else
-    num(model, "label_offset_ms", 10.0);
-#endif
     json_bool(model, "available", p->model_available);
     num(model, "rows", (double)p->causal_model.rows);
     num(model, "source_end_frame", p->causal_model.source_end_frame);
@@ -868,108 +861,7 @@ static cJSON *set_bend_pair(Server *s, const cJSON *message) {
     return ack;
 }
 
-static cJSON *set_group_queries(Server *s, const cJSON *message) {
-    const cJSON *session = cJSON_GetObjectItemCaseSensitive(message, "session_id");
-    const cJSON *revision = cJSON_GetObjectItemCaseSensitive(message, "revision");
-    const cJSON *targets = cJSON_GetObjectItemCaseSensitive(message, "targets");
-    cJSON *ack = reply("group_queries_updated");
-    if (!ack) return NULL;
-    int applied = 0;
-    if (s->polyphonic_witness && s->session[0] && cJSON_IsString(session) && !strcmp(session->valuestring, s->session) &&
-        query_integer(revision) && revision->valueint > 0 && cJSON_IsArray(targets) &&
-        cJSON_GetArraySize(targets) <= POLYPHONIC_GROUP_QUERY_LIMIT) {
-        PolyphonicGroupQuery rows[POLYPHONIC_GROUP_QUERY_LIMIT];
-        int count = 0;
-        const cJSON *target = NULL;
-        cJSON_ArrayForEach(target, targets) {
-            const cJSON *group = cJSON_GetObjectItemCaseSensitive(target, "group");
-            const cJSON *due = cJSON_GetObjectItemCaseSensitive(target, "due_host_seconds");
-            const cJSON *previous = cJSON_GetObjectItemCaseSensitive(target, "previous_due_host_seconds");
-            const cJSON *midis = cJSON_GetObjectItemCaseSensitive(target, "midis");
-            int n = cJSON_GetArraySize(midis);
-            const cJSON *m0 = cJSON_GetArrayItem(midis, 0), *m1 = cJSON_GetArrayItem(midis, 1);
-            if (!query_integer(group) || !cJSON_IsNumber(due) || !cJSON_IsNumber(previous) ||
-                !cJSON_IsArray(midis) || n < 1 || n > 2 || !query_integer(m0) || (n == 2 && !query_integer(m1))) break;
-            rows[count++] = (PolyphonicGroupQuery){group->valueint, n, m0->valueint, n == 2 ? m1->valueint : 0,
-                                                  previous->valuedouble, due->valuedouble};
-        }
-        if (count == cJSON_GetArraySize(targets))
-            applied = polyphonic_witness_set_queries(s->polyphonic_witness, revision->valueint, rows, (size_t)count);
-        num(ack, "revision", revision->valueint);
-    }
-    json_bool(ack, "applied", applied);
-    return ack;
-}
-
-static void poll_polyphonic_witness(Server *s) {
-    if (!s->polyphonic_witness) return;
-    PolyphonicWitnessEvent event;
-    for (int i = 0; i < 16 && polyphonic_witness_poll(s->polyphonic_witness, clock_now(NULL), &event); ++i) {
-        const char *kind = "polyphonic_witness";
-        if (event.presence_snapshot || event.joint_pitch_mask) kind = "joint_pitch_set";
-        else if (event.roll_count > 0) kind = "slow_roll_witness";
-        else if (event.is_group) kind = "group_query_witness";
-        cJSON *msg = reply(kind);
-        if (!msg) return;
-        text(msg, "session_id", s->session); num(msg, "lane", 0);
-        num(msg, "discontinuities", event.epoch); json_bool(msg, "gate_open", 1);
-        num(msg, "source_host_seconds", event.sample_host_seconds);
-        if (event.wave_midi) {
-            num(msg, "wave_midi", event.wave_midi);
-            num(msg, "wave_pick", event.wave_pick);
-            if (event.wave_repeat) json_bool(msg, "wave_repeat", 1);
-            event.available_host_seconds = clock_now(NULL);
-        }
-        num(msg, "available_host_seconds", event.available_host_seconds); num(msg, "decision_host_seconds", event.available_host_seconds);
-        if (event.presence_snapshot || event.joint_pitch_mask) {
-            if (event.presence_snapshot) {
-                json_bool(msg, "presence_snapshot", 1);
-                if (event.corroborated_midi) cJSON_AddNumberToObject(msg, "corroborated_midi", event.corroborated_midi);
-            }
-            if (event.stream_expert) json_bool(msg, "stream_expert", 1);
-            if (event.rival_inside) num(msg, "rival_inside", event.rival_inside);
-            int midis[54], count = 0;
-            for (int i = 0; i < 54; ++i)
-                if (event.joint_pitch_mask & (UINT64_C(1) << i)) midis[count++] = 35+i;
-            cJSON_AddItemToObject(msg, event.presence_snapshot ? "present_midis" : "onset_notes", cJSON_CreateIntArray(midis, count));
-            num(msg, "onset_host_seconds", event.estimated_host_seconds);
-            num(msg, "sample_host_seconds", event.sample_host_seconds);
-            num(msg, "pcm_available_host_seconds", event.pcm_available_host_seconds);
-        } else if (event.roll_count > 0) {
-            int midis[POLYPHONIC_ROLL_VOICE_LIMIT];
-            double sample_times[POLYPHONIC_ROLL_VOICE_LIMIT];
-            for (int voice = 0; voice < event.roll_count; ++voice) {
-                midis[voice] = event.roll_voices[voice].midi;
-                sample_times[voice] = event.roll_voices[voice].source_host_seconds;
-            }
-            cJSON_AddItemToObject(msg, "midis", cJSON_CreateIntArray(midis, event.roll_count));
-            cJSON_AddItemToObject(msg, "voice_sample_host_seconds", cJSON_CreateDoubleArray(sample_times, event.roll_count));
-            num(msg, "sample_host_seconds", event.sample_host_seconds);
-            num(msg, "pcm_available_host_seconds", event.pcm_available_host_seconds);
-        } else if (event.is_group) {
-            int midis[2] = {event.midi0, event.midi1};
-            double origins[2] = {event.origin0, event.origin1};
-            cJSON_AddItemToObject(msg, "midis", cJSON_CreateIntArray(midis, event.count));
-            cJSON_AddItemToObject(msg, "origin_host_seconds", cJSON_CreateDoubleArray(origins, event.count));
-            num(msg, "group", event.group); num(msg, "revision", event.revision);
-            num(msg, "sample_host_seconds", event.sample_host_seconds);
-            num(msg, "pcm_available_host_seconds", event.pcm_available_host_seconds);
-            num(msg, "deadline_host_seconds", event.deadline_host_seconds);
-            num(msg, "probability", event.probability); num(msg, "horizon_ms", event.horizon_ms);
-        } else {
-            num(msg, "midi", event.midi);
-            num(msg, "start_probability", event.start_probability); num(msg, "sounding_probability", event.sounding_probability);
-            num(msg, "estimated_host_seconds", event.estimated_host_seconds);
-            if (event.is_voice_attack) text(msg, "detector", "voice_attack");
-        }
-        send_lane_event(&s->contexts[0], msg);
-        cJSON_Delete(msg);
-    }
-}
-
-#ifdef GUGU_INTEGRATED
 #include "../integrated/events.inc"
-#endif
 
 static void emit_pitch(void *ctx, const StreamingPitch *pitch) {
     LaneContext *lane = ctx; Server *s = lane->server;
@@ -978,10 +870,8 @@ static void emit_pitch(void *ctx, const StreamingPitch *pitch) {
     bool include_logits = !s->compact_pitch || (lane->lane == 0 && s->events_path);
     cJSON *msg = cJSON_CreateObject(), *p = pitch_json(pitch, s->session, include_logits);
     if (!msg || !p) { cJSON_Delete(msg); cJSON_Delete(p); s->send_error = 1; return; }
-#ifdef GUGU_INTEGRATED
     const IntegratedFrame *voices = streaming_integrated_frame(s->lanes[lane->lane]);
     if (voices) integrated_evidence(p, voices, s->rate, true);
-#endif
     if (!pitch->attack_revision_only && pitch->bend_pair_revision > 0) {
         const BendPairObservation *row = &pitch->bend_pair;
         cJSON *pair = cJSON_AddObjectToObject(p, "bend_pair");
@@ -1064,9 +954,6 @@ static void emit_pitch(void *ctx, const StreamingPitch *pitch) {
 }
 static void stop_demo(Server *s) {
     stop_monitor(s);
-    polyphonic_witness_destroy(s->polyphonic_witness);
-    s->polyphonic_witness = NULL;
-    s->polyphonic_witness_port = 0;
     finish_recording(s, "capture_stopped", 0, 1);
     if (s->worker) { win_capture_worker_close(s->worker); s->worker = NULL; }
     if (s->capture_consumer_mmcss) {
@@ -1135,17 +1022,6 @@ static cJSON *lane_json(Server *s, int i) {
     cJSON *lane = pitch_json(p, s->session, true); if (!lane) return NULL;
     StreamingFrame frame;
     json_bool(lane, "simulation", s->simulation); num(lane, "channel", s->channel + 1);
-    if (i == 0 && s->events_path && !s->simulation) {
-        const PolyphonicWitnessStats stats = polyphonic_witness_stats(s->polyphonic_witness);
-        cJSON *link = cJSON_AddObjectToObject(lane, "witness_link_v1");
-        if (link) {
-            json_bool(link, "receiver", s->polyphonic_witness != NULL);
-            num(link, "open_frames", (double)stats.open_frames);
-            num(link, "sent_frames", (double)stats.sent_frames);
-            num(link, "replies", (double)stats.replies);
-            num(link, "snapshots", (double)stats.snapshots);
-        }
-    }
     if (streaming_analyzer_low_legato_witness_enabled(s->lanes[i])) json_bool(lane, "low_legato_witness", 1);
     if (streaming_analyzer_phase_legato_witness_enabled(s->lanes[i])) json_bool(lane, "phase_legato_witness", 1);
     if (!s->simulation) text(lane, "uid", s->device_uid);
@@ -1436,7 +1312,6 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         if (warnings && phase_legato_unavailable) cJSON_AddItemToArray(warnings, cJSON_CreateString("Unable to prepare the optional phase legato witness."));
         return o;
     }
-    if (!strcmp(command, "set_group_queries")) return set_group_queries(s, message);
     if (!strcmp(command, "set_bend_pair")) return set_bend_pair(s, message);
     if (!strcmp(command, "set_score_points")) {
         cJSON *session = cJSON_GetObjectItemCaseSensitive(message, "session_id");
@@ -1485,23 +1360,8 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         for (int i = 0; i < s->lane_count; ++i) {
             if (!streaming_analyzer_observe_public_onsets(s->lanes[i], cJSON_IsTrue(enabled) ? emit_public_onset : NULL, &s->contexts[i]))
                 return fail("Public onset model is unavailable.");
-#ifdef GUGU_INTEGRATED
             streaming_integrated_listen(s->lanes[i], cJSON_IsTrue(enabled) ? emit_integrated : NULL);
-#endif
         }
-#ifndef GUGU_INTEGRATED
-        const cJSON *port_value = cJSON_GetObjectItemCaseSensitive(message, "polyphonic_witness_port");
-        uint16_t port = 0;
-        if (!s->simulation && s->lane_count == 1 && cJSON_IsTrue(enabled) && cJSON_IsNumber(port_value) &&
-            port_value->valueint > 0 && port_value->valueint <= UINT16_MAX && port_value->valuedouble == port_value->valueint) {
-            port = (uint16_t)port_value->valueint;
-        }
-        if (port != s->polyphonic_witness_port) {
-            polyphonic_witness_destroy(s->polyphonic_witness);
-            s->polyphonic_witness = port ? polyphonic_witness_create(s->rate, port) : NULL;
-            s->polyphonic_witness_port = s->polyphonic_witness ? port : 0;
-        }
-#endif
         return reply("public_onsets_updated");
     }
     if (!strcmp(command, "set_analysis_modes")) {
@@ -1712,24 +1572,9 @@ static int feed_real(Server *s) {
         }
         double analysis_cpu_start = thread_cpu_ms();
         double analysis_start = clock_now(NULL);
-        // Bound gate observations to less than one analysis hop while a score query is pending.
-        uint32_t stride = polyphonic_witness_has_queries(s->polyphonic_witness) ? 128 : packet.frames;
-        for (uint32_t offset = 0; offset < packet.frames; offset += stride) {
-            uint32_t n = packet.frames - offset < stride ? packet.frames - offset : stride;
-            if (!streaming_analyzer_feed(s->lanes[0], s->capture_samples + offset, s->sample_times + offset,
-                                         s->available_times + offset, n, emit_onset, emit_pitch, &s->contexts[0])) {
-                stop_with_error(s, "Windows input analysis failed."); return 0;
-            }
-            if (s->polyphonic_witness) {
-                const StreamingPitch *pitch = streaming_analyzer_latest(s->lanes[0]);
-                const PortableNoiseGate *gate = streaming_analyzer_gate(s->lanes[0]);
-                if (pitch && gate) {
-                    polyphonic_witness_feed(s->polyphonic_witness, s->capture_samples + offset,
-                        s->sample_times + offset, s->available_times + offset, n, pitch->discontinuities,
-                        gate->is_open && !gate->calibrating);
-                    polyphonic_witness_send_onset(s->polyphonic_witness, pitch->onset_id, pitch->onset_host_seconds);
-                }
-            }
+        if (!streaming_analyzer_feed(s->lanes[0], s->capture_samples, s->sample_times,
+                                     s->available_times, packet.frames, emit_onset, emit_pitch, &s->contexts[0])) {
+            stop_with_error(s, "Windows input analysis failed."); return 0;
         }
         double analysis_elapsed = (clock_now(NULL) - analysis_start) * 1000;
         if (analysis_elapsed > timing->max_analyze_packet_ms) {
@@ -1774,7 +1619,6 @@ int main(int argc, char **argv) {
         int drain_again = feed_real(&s);
         double maintenance_start = clock_now(NULL);
         poll_recording(&s);
-        poll_polyphonic_witness(&s);
         apply_pending_modes(&s);
         if (now - s.last_frame >= 1.0 / 30) { s.last_frame = now; publish_frame(&s, now); }
         if (s.worker)

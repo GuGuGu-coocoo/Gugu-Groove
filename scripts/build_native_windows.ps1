@@ -21,14 +21,11 @@ New-Item -ItemType Directory -Path $backingDir -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $projectPath 'bin') -Force | Out-Null
 $env:ZIG_GLOBAL_CACHE_DIR = Join-Path $outputDir 'zig-global-cache'
 $env:ZIG_LOCAL_CACHE_DIR = Join-Path $outputDir 'zig-local-cache'
-$output = Join-Path $outputDir 'guitar-audio-engine.exe'
 # Use the same x64 target as specbleach.dll, independent of the build host CPU.
 $targetFlags = @('-target', 'x86_64-windows-gnu')
 $sources = @(
     'native/Sources/DSP.c',
     'native/portable/technique_detector.c',
-    'native/portable/causal_pitch_model.c',
-    'native/portable/causal_pitch_tracker.c',
     'native/portable/score_point_tracker.c',
     'native/portable/acoustic_voicing.c',
     'native/portable/joint_dyad.c',
@@ -42,7 +39,6 @@ $sources = @(
     'native/portable/low_legato_witness.c',
     'native/portable/phase_harmonic.c',
     'native/portable/bend_pair.c',
-    'native/portable/polyphonic_witness.c',
     'native/portable/streaming_analyzer.c',
     'native/windows/wasapi_capture.c',
     'native/windows/wasapi_monitor.c',
@@ -73,14 +69,8 @@ Push-Location $projectPath
 try {
     if ($Components -contains 'audio') {
         & (Join-Path $PSScriptRoot 'build_denoiser_windows.ps1') -ZigPath $ZigPath
-        $denoiserImport = Join-Path $outputDir 'denoiser\specbleach.lib'
-        $env:ZIG_GLOBAL_CACHE_DIR = Join-Path $outputDir 'zig-global-cache'
-        $env:ZIG_LOCAL_CACHE_DIR = Join-Path $outputDir 'zig-local-cache'
-        & $ZigPath cc @targetFlags -std=c11 -O2 -Wall -Wextra -DGUGU_PORTABLE_DSP "-ffile-prefix-map=$projectPath=." @sources $denoiserImport -lws2_32 -lole32 -luuid -lavrt -lwinmm -o $output
-        if ($LASTEXITCODE -ne 0) { throw "Windows audio engine build failed with exit code $LASTEXITCODE" }
-        $installed = Join-Path $projectPath 'bin\guitar-audio-engine.exe'
-        Copy-Item -LiteralPath $output -Destination $installed -Force
-        Write-Output "Audio engine built: $installed"
+        & python tools/build_integrated.py --zig $ZigPath
+        if ($LASTEXITCODE -ne 0) { throw "Audio engine build failed with exit code $LASTEXITCODE" }
     }
 
     if ($Components -contains 'backing') {

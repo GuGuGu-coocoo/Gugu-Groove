@@ -84,9 +84,6 @@ final class CaptureLane {
     var previousDiscontinuities = 0
     let channel: Int
     var recording: DiagnosticRecording?
-    private var polyphonicWitness: OpaquePointer?
-    private var polyphonicWitnessPort: UInt16 = 0
-
     init(device: AudioDevice, channel: Int, buffer: Int, window: Int, gate: Double, chords: Bool,
          automaticGate: Bool = false, margin: Double = 10, tuning: Bool = false, extendedGuitar: Bool = false,
          lowLegatoWitness: Bool = false, phaseLegatoWitness: Bool = false) throws {
@@ -95,38 +92,19 @@ final class CaptureLane {
         guard let capture = probe_capture_open(device.id, UInt32(channel), UInt32(buffer), &error) else {
             throw LabError.message("无法打开 \(device.name) 的通道 \(channel + 1)（Core Audio \(error)）。请检查权限、连接和设备占用。")
         }
-        handle = capture
         let info = probe_capture_info(capture)
+        guard info.sample_rate == 44100 || info.sample_rate == 48000 else {
+            probe_capture_close(capture)
+            throw LabError.message("Select 44.1 or 48 kHz for the guitar input.")
+        }
+        handle = capture
         analyzer = SignalAnalyzer(rate: info.sample_rate, window: window, gateDB: gate, chords: chords,
                                   automaticGate: automaticGate, gateMargin: margin, tuning: tuning, extendedGuitar: extendedGuitar,
                                   lowLegatoWitness: lowLegatoWitness, phaseLegatoWitness: phaseLegatoWitness)
     }
 
     deinit {
-        polyphonic_witness_destroy(polyphonicWitness)
         probe_capture_close(handle)
-    }
-
-    func setPolyphonicWitness(port: UInt16) {
-        guard port != polyphonicWitnessPort else { return }
-        polyphonic_witness_destroy(polyphonicWitness)
-        polyphonicWitness = port == 0 ? nil : polyphonic_witness_create(analyzer.rate, port)
-        polyphonicWitnessPort = polyphonicWitness == nil ? 0 : port
-    }
-
-    func setGroupQueries(_ revision: Int32, _ targets: [PolyphonicGroupQuery]) -> Bool {
-        targets.withUnsafeBufferPointer {
-            polyphonic_witness_set_queries(polyphonicWitness, revision, $0.baseAddress, $0.count)
-        }
-    }
-
-    func pollPolyphonicWitness(_ emit: (PolyphonicWitnessEvent) -> Void) {
-        guard let witness = polyphonicWitness else { return }
-        for _ in 0..<16 {
-            var event = PolyphonicWitnessEvent()
-            guard polyphonic_witness_poll(witness, probe_host_seconds(), &event) else { break }
-            if Int(event.epoch) == analyzer.discontinuities { emit(event) }
-        }
     }
 
     func drain(monitor: MonitorOutput?) {
@@ -165,25 +143,9 @@ final class CaptureLane {
                             }
                         }
                         framePositions.withUnsafeBufferPointer { positions in
-                            // A group result must not inherit the final gate of an entire capture backlog.
-                            // At 128 samples at most one analysis hop can change the shared gate.
-                            let stride = polyphonic_witness_has_queries(polyphonicWitness) ? 128 : Int(count)
-                            var offset = 0
-                            while offset < Int(count) {
-                                let n = min(stride, Int(count) - offset)
-                                let epoch = analyzer.discontinuities
-                                let pcm = sampleBuffer.baseAddress! + offset
-                                let stamp = timeBuffer.baseAddress! + offset
-                                let arrival = availableBuffer.baseAddress! + offset
-                                analyzer.feed(samples: pcm, times: stamp, count: n, availableTimes: arrival,
-                                              framePositions: witnessEnabled ? positions.baseAddress! + offset : nil)
-                                if let witness = polyphonicWitness, epoch == analyzer.discontinuities {
-                                    polyphonic_witness_feed(witness, pcm, stamp, arrival, n, Int32(epoch),
-                                        analyzer.noiseGate.isOpen && !analyzer.noiseGate.calibrating)
-                                    polyphonic_witness_send_onset(witness, Int32(analyzer.onsetID), analyzer.lastDetectedOnset)
-                                }
-                                offset += n
-                            }
+                            analyzer.feed(samples: sampleBuffer.baseAddress!, times: timeBuffer.baseAddress!,
+                                          count: Int(count), availableTimes: availableBuffer.baseAddress!,
+                                          framePositions: witnessEnabled ? positions.baseAddress! : nil)
                         }
                     }
                 }
@@ -203,13 +165,6 @@ final class CaptureLane {
         value["render_errors"] = info.render_errors
         value["invalid_timestamps"] = info.invalid_timestamps
         value["received_frames"] = info.received_frames
-        if recording != nil {
-            let stats = polyphonic_witness_stats(polyphonicWitness)
-            let link: [String: Any] = ["receiver": polyphonicWitness != nil,
-                "open_frames": stats.open_frames, "sent_frames": stats.sent_frames,
-                "replies": stats.replies, "snapshots": stats.snapshots]
-            value["witness_link_v1"] = link
-        }
         if analyzer.lowLegatoWitnessEnabled { value["low_legato_witness"] = true }
         if analyzer.phaseLegatoWitnessEnabled { value["phase_legato_witness"] = true }
         value["reported_input_ms"] = device.json["reported_input_ms"]
@@ -466,29 +421,6 @@ final class AudioServerProcess {
                 respond(id, ["type": "error", "message": "请先完成系统麦克风权限提示，再停止或重新开始。"])
             } else { stop(); respond(id, ["type": "stopped"]) }
         case "reset": matcher.reset(); respond(id, ["type": "reset"])
-        case "set_group_queries":
-            guard message["session_id"] as? String == sessionID, !sessionID.isEmpty,
-                  lanes.count == 1, let lane = lanes.first,
-                  let revision = Self.queryNumber(message["revision"]).flatMap(Int32.init(exactly:)), revision > 0,
-                  let rows = message["targets"] as? [[String: Any]], rows.count <= POLYPHONIC_GROUP_QUERY_LIMIT else {
-                respond(id, ["type": "group_queries_updated", "applied": false]); return
-            }
-            var queries: [PolyphonicGroupQuery] = []
-            for row in rows {
-                guard let group = Self.queryNumber(row["group"]).flatMap(Int32.init(exactly:)),
-                      let due = Self.queryNumber(row["due_host_seconds"]),
-                      let previous = Self.queryNumber(row["previous_due_host_seconds"]),
-                      let values = row["midis"] as? [Any], (1...2).contains(values.count) else {
-                    respond(id, ["type": "group_queries_updated", "applied": false]); return
-                }
-                let midis = values.compactMap { Self.queryNumber($0).flatMap(Int32.init(exactly:)) }
-                guard midis.count == values.count else {
-                    respond(id, ["type": "group_queries_updated", "applied": false]); return
-                }
-                queries.append(PolyphonicGroupQuery(group: group, count: Int32(midis.count), midi0: midis[0],
-                    midi1: midis.count == 2 ? midis[1] : 0, previous_due_host_seconds: previous, due_host_seconds: due))
-            }
-            respond(id, ["type": "group_queries_updated", "revision": revision, "applied": lane.setGroupQueries(revision, queries)])
         case "set_bend_pair":
             guard message["session_id"] as? String == sessionID, !sessionID.isEmpty,
                   let analyzer = lanes.first?.analyzer ?? demoAnalyzers.first,
@@ -568,10 +500,16 @@ final class AudioServerProcess {
                     self.recordEvent(event, index: index)
                 }
                 _ = analyzer.observePublicOnsets(enabled ? dispatch : nil)
+                analyzer.onIntegrated = enabled ? { [weak self] observation in
+                    guard let self = self else { return }
+                    var event = observation
+                    event["type"] = "joint_pitch_set"
+                    event["lane"] = index
+                    event["session_id"] = self.sessionID
+                    self.transport.send(event)
+                    self.recordEvent(event, index: index)
+                } : nil
             }
-            let port = enabled && lanes.count == 1
-                ? UInt16(exactly: message["polyphonic_witness_port"] as? Int ?? 0) ?? 0 : 0
-            lanes.first?.setPolyphonicWitness(port: port)
             respond(id, ["type": "public_onsets_updated"])
         case "set_analysis_modes":
             let analyzers = lanes.isEmpty ? demoAnalyzers : lanes.map { $0.analyzer }
@@ -621,7 +559,8 @@ final class AudioServerProcess {
             let phaseLegatoWitness = message["phase_legato_witness"] as? Bool ?? false
             demoRate = (message["rate"] as? NSNumber)?.doubleValue == 48000 ? 48000 : 44100
             demoStart = probe_host_seconds(); demoFrames = 0
-            for index in 0..<2 {
+            let single = message["single_lane"] as? Bool ?? false
+            for index in 0..<(single ? 1 : 2) {
                 let analyzer = SignalAnalyzer(rate: demoRate, window: 2048, gateDB: -48, chords: false,
                                               tuning: message["tuning"] as? Bool ?? false,
                                               lowLegatoWitness: lowLegatoWitness, phaseLegatoWitness: phaseLegatoWitness)
@@ -632,7 +571,7 @@ final class AudioServerProcess {
                 demoAnalyzers.append(analyzer)
             }
             sessionID = UUID().uuidString
-            lastWarnings = ["合成演示：B 比 A 晚 25 ms，所有结果来自生成的测试信号，未测量硬件。"]
+            lastWarnings = single ? [] : ["合成演示：B 比 A 晚 25 ms，所有结果来自生成的测试信号，未测量硬件。"]
             activeConfig = ["simulation": true, "rate": demoRate, "window": 2048,
                             "tuning": message["tuning"] as? Bool ?? false]
             if lowLegatoWitness {
@@ -861,64 +800,6 @@ final class AudioServerProcess {
         }
         if now - lastPing > 15 || (parentPID > 1 && kill(parentPID, 0) != 0 && errno == ESRCH) { shutdown() }
         for (index, lane) in lanes.enumerated() { lane.drain(monitor: index == 0 ? monitor : nil) }
-        lanes.first?.pollPolyphonicWitness { evidence in
-            var event: [String: Any] = ["lane": 0, "session_id": sessionID, "discontinuities": Int(evidence.epoch),
-                "gate_open": true, "source_host_seconds": evidence.sample_host_seconds,
-                "available_host_seconds": evidence.available_host_seconds, "decision_host_seconds": evidence.available_host_seconds]
-            if evidence.presence_snapshot || evidence.joint_pitch_mask != 0 {
-                if evidence.presence_snapshot {
-                    event["presence_snapshot"] = true
-                    if evidence.wave_midi != 0 {
-                        event["wave_midi"] = Int(evidence.wave_midi)
-                        event["wave_pick"] = Int(evidence.wave_pick)
-                        if evidence.wave_repeat { event["wave_repeat"] = true }
-                        let ready = probe_host_seconds()
-                        event["available_host_seconds"] = ready
-                        event["decision_host_seconds"] = ready
-                    }
-                    if evidence.corroborated_midi != 0 { event["corroborated_midi"] = Int(evidence.corroborated_midi) }
-                }
-                event["type"] = "joint_pitch_set"
-                if evidence.stream_expert { event["stream_expert"] = true }
-                if evidence.rival_inside != 0 { event["rival_inside"] = Int(evidence.rival_inside) }
-                event[evidence.presence_snapshot ? "present_midis" : "onset_notes"] = (0..<54).compactMap { index in
-                    evidence.joint_pitch_mask & (UInt64(1) << index) != 0 ? index + 35 : nil
-                }
-                event["onset_host_seconds"] = evidence.estimated_host_seconds
-                event["sample_host_seconds"] = evidence.sample_host_seconds
-                event["pcm_available_host_seconds"] = evidence.pcm_available_host_seconds
-            } else if evidence.roll_count > 0 {
-                var packet = evidence
-                let voices = (0..<Int(evidence.roll_count)).map { index in
-                    polyphonic_witness_roll_voice(&packet, index)
-                }
-                event["type"] = "slow_roll_witness"
-                event["midis"] = voices.map { Int($0.midi) }
-                event["voice_sample_host_seconds"] = voices.map(\.source_host_seconds)
-                event["sample_host_seconds"] = evidence.sample_host_seconds
-                event["pcm_available_host_seconds"] = evidence.pcm_available_host_seconds
-            } else if evidence.is_group {
-                event["type"] = "group_query_witness"
-                event["group"] = Int(evidence.group)
-                event["revision"] = Int(evidence.revision)
-                event["midis"] = evidence.count == 2 ? [Int(evidence.midi0), Int(evidence.midi1)] : [Int(evidence.midi0)]
-                event["origin_host_seconds"] = evidence.count == 2 ? [evidence.origin0, evidence.origin1] : [evidence.origin0]
-                event["sample_host_seconds"] = evidence.sample_host_seconds
-                event["pcm_available_host_seconds"] = evidence.pcm_available_host_seconds
-                event["deadline_host_seconds"] = evidence.deadline_host_seconds
-                event["probability"] = Double(evidence.probability)
-                event["horizon_ms"] = Int(evidence.horizon_ms)
-            } else {
-                event["type"] = "polyphonic_witness"
-                event["midi"] = Int(evidence.midi)
-                event["start_probability"] = Double(evidence.start_probability)
-                event["sounding_probability"] = Double(evidence.sounding_probability)
-                event["estimated_host_seconds"] = evidence.estimated_host_seconds
-                if evidence.is_voice_attack { event["detector"] = "voice_attack" }
-            }
-            _ = transport.send(event)
-            recordEvent(event, index: 0)
-        }
         if let failure = lanes.first?.recordingFailure {
             lanes.first?.recordingFailure = nil
             finishRecording(reason: "write_error", failure: failure)
@@ -1005,7 +886,7 @@ final class AudioServerProcess {
         let target = Int((now - demoStart) * demoRate)
         let count = min(4096, target - demoFrames)
         guard count > 0 else { return }
-        for lane in 0..<2 {
+        for lane in demoAnalyzers.indices {
             var samples = [Float](repeating: 0, count: count)
             var times = [Double](repeating: 0, count: count)
             for i in 0..<count {
@@ -1013,7 +894,15 @@ final class AudioServerProcess {
                 let shifted = t - 0.4 - (lane == 0 ? 0 : 0.025)
                 if shifted >= 0 {
                     let phase = shifted.truncatingRemainder(dividingBy: 1.4)
-                    if phase < 0.65 {
+                    if demoAnalyzers.count == 1 && phase < 1.2 {
+                        let angle = 2 * Double.pi * 82.406889 * phase
+                        var value = 0.0
+                        for k in 0..<12 {
+                            let partial = sin(Double(k + 1) * angle + 0.17 * Double(k))
+                            value += partial * exp(-phase * (2 + 0.65 * Double(k))) / Double(k + 1)
+                        }
+                        samples[i] = Float(value * 0.24 * min(1, phase / 0.003) * min(1, (1.2 - phase) / 0.025))
+                    } else if phase < 0.65 {
                         let attack = min(1, phase / 0.001)
                         let envelope = attack * exp(-phase * 7)
                         samples[i] = Float(envelope * (0.35 * sin(2 * .pi * 82.406889 * phase) +

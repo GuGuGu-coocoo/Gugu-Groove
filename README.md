@@ -165,7 +165,7 @@ Gugu Groove 使用 Godot 开发，支持 macOS 和 Windows。界面支持简体�
    node tools/guitar_pro/prepare_alphatab.cjs
    ```
 
-3. 在项目目录构建音频引擎。
+3. 在项目目录运行对应平台的构建命令。macOS 和 Windows 均使用识别引擎 **1.2.12**，模型随源码提供并在构建时嵌入。支持 Apple Silicon 和具备 AVX2、FMA 的 x86-64 处理器。音频接口的采样率请选择 44.1 或 48 kHz。
 
    ```sh
    # macOS
@@ -177,31 +177,9 @@ Gugu Groove 使用 Godot 开发，支持 macOS 和 Windows。界面支持简体�
    powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
-4. 按平台选择识别引擎。macOS 使用 **1.2.11**。Windows x64 支持两版，先完成上一步，再按需构建下列组件。
-
-   **Windows 1.2.12** 需要支持 AVX2 和 FMA 的处理器。复音识别和模型已集成到音频引擎中，使用这一版可以跳过下方的伴随程序。
-
-   ```powershell
-   python tools/build_integrated.py --zig (Get-Command zig).Source
-   ```
-
-   **macOS 和 Windows 1.2.11** 使用独立的复音识别伴随程序。以下命令下载固定版本的 SoundShed 源码并在本机编译。
-
-   ```sh
-   # macOS
-   python3 tools/polyphonic_witness/build.py
-   ```
-
-   ```powershell
-   # Windows PowerShell
-   python tools/polyphonic_witness/build.py --compiler (Get-Command zig).Source
-   ```
-
-   Windows 上两版都构建后，首次启动默认使用 1.2.12。切换前请关闭游戏，双击 `scripts/Use-1.2.11.cmd` 或 `scripts/Use-1.2.12.cmd`，再启动游戏。可在「设置 → 关于」查看当前版本。
-
    Windows 如需流式播放 WAV 伴奏，可运行 `python tools/build_pcm_stream.py --godot "C:\path\to\Godot.exe" --cxx (Get-Command zig).Source`，将示例路径换成实际的 Godot 路径。
 
-5. 在 Godot 中打开 `project.godot`，等待资源导入完成，再按 **F5** 或点击 **Run**。在设置中选择吉他输入设备和通道。可以跟随新手引导，也可以直接从「开始游戏」进入曲库，选择「空弦练习」试弹。
+4. 在 Godot 中打开 `project.godot`，等待资源导入完成，再按 **F5** 或点击 **Run**。在设置中选择吉他输入设备和通道。可以跟随新手引导，也可以直接从「开始游戏」进入曲库，选择「空弦练习」试弹。
 
 ---
 
@@ -266,7 +244,7 @@ You will need [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.
    node tools/guitar_pro/prepare_alphatab.cjs
    ```
 
-3. Build the audio engine from the project directory.
+3. From the project directory, run the build command for your platform. Both macOS and Windows use recognition engine **1.2.12**. The build embeds the included model. Use Apple Silicon or an x86-64 processor with AVX2 and FMA. Set your audio interface to 44.1 or 48 kHz.
 
    ```sh
    # macOS
@@ -278,28 +256,6 @@ You will need [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.
    powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
-4. Choose a recognition engine after completing step 3. macOS uses **1.2.11**. On Windows x64 you can build either version or both.
-
-   **Windows 1.2.12** requires AVX2 and FMA. The engine includes polyphonic recognition and its model. You can skip the companion below if you only use this version.
-
-   ```powershell
-   python tools/build_integrated.py --zig (Get-Command zig).Source
-   ```
-
-   **macOS and Windows 1.2.11** use a separate polyphonic companion. These commands download a pinned revision of SoundShed and compile it locally.
-
-   ```sh
-   # macOS
-   python3 tools/polyphonic_witness/build.py
-   ```
-
-   ```powershell
-   # Windows PowerShell
-   python tools/polyphonic_witness/build.py --compiler (Get-Command zig).Source
-   ```
-
-   If both versions are installed, Windows uses 1.2.12 on first launch. To switch, close the game, run `scripts/Use-1.2.11.cmd` or `scripts/Use-1.2.12.cmd`, then restart. Check the active version in Settings → About.
-
    On Windows, optionally build streaming WAV playback with `python tools/build_pcm_stream.py --godot "C:\path\to\Godot.exe" --cxx (Get-Command zig).Source`. Use the actual path to your Godot executable.
 
-5. Open `project.godot` in Godot, wait for the resources to import, and press **F5** or click **Run**. Choose your guitar input device and channel in Settings. Follow the tutorial or go straight to the library and try the open-string exercise.
+4. Open `project.godot` in Godot, wait for the resources to import, and press **F5** or click **Run**. Choose your guitar input device and channel in Settings. Follow the tutorial or go straight to the library and try the open-string exercise.

@@ -64,9 +64,8 @@ sources=(
   native/Sources/Capture.c
   native/Sources/NativeMonitor.c
   native/Sources/DSP.c
+  native/integrated/context.c
   native/portable/technique_detector.c
-  native/portable/causal_pitch_model.c
-  native/portable/causal_pitch_tracker.c
   native/portable/acoustic_voicing.c
   native/portable/joint_dyad.c
   native/portable/fresh_dyad.c
@@ -77,7 +76,6 @@ sources=(
   native/portable/low_legato_witness.c
   native/portable/phase_harmonic.c
   native/portable/bend_pair.c
-  native/portable/polyphonic_witness.c
   native/portable/monitor_effects.c
   native/portable/monitor_runtime.c
   native/third_party/cjson/cJSON.c
@@ -90,19 +88,33 @@ for target_arch in "${architectures[@]}"; do
     object="${source##*/}"
     object="$slice_dir/${object%.c}.o"
     xcrun clang -arch "$target_arch" -mmacosx-version-min=13.0 \
-      -O3 -std=c11 -Wall -Wextra -c "$source" -o "$object"
+      -O3 -ffp-contract=off -std=c11 -Wall -Wextra -c "$source" -o "$object"
+    objects+=("$object")
+  done
+  python3 tools/build_integrated.py --mac-headers "$slice_dir"
+  xcrun clang -arch "$target_arch" -mmacosx-version-min=13.0 -c "$slice_dir/data.S" -o "$slice_dir/data.o"
+  objects+=("$slice_dir/data.o")
+  cpu_flags=()
+  if [[ "$target_arch" == x86_64 ]]; then cpu_flags=(-mavx2 -mfma); fi
+  for source in native/integrated/{tracker,companion/backend,companion/expert}.cpp; do
+    object="$slice_dir/$(basename "$source" .cpp).o"
+    contract=fast
+    if [[ "$source" == */expert.cpp ]]; then contract=off; fi
+    xcrun clang++ -arch "$target_arch" -mmacosx-version-min=13.0 -std=c++20 -O3 -DNDEBUG \
+      -DGG_PORTABLE_FIT -ffp-contract="$contract" "${cpu_flags[@]}" -I "$slice_dir" \
+      -I native/integrated/n24 -I native/portable -c "$source" -o "$object"
     objects+=("$object")
   done
   xcrun swiftc -O -swift-version 5 -target "$target_arch-apple-macosx13.0" \
     -import-objc-header native/Sources/ProbeCore.h native/Sources/*.swift \
     "${objects[@]}" \
-    -framework Foundation -framework CoreAudio -framework AudioUnit -framework Accelerate -framework AVFoundation \
+    -lc++ -framework Foundation -framework CoreAudio -framework AudioUnit -framework Accelerate -framework AVFoundation \
     -L "$slice_dir" -lspecbleach -Xlinker -rpath -Xlinker @executable_path \
     -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker native/Info.plist \
-    -o "$slice_dir/guitar-audio-engine"
+    -o "$slice_dir/guitar-audio-integrated"
 done
 
-artifacts=(libspecbleach.0.dylib guitar-audio-engine)
+artifacts=(libspecbleach.0.dylib guitar-audio-integrated)
 for artifact in "${artifacts[@]}"; do
   if [[ "$requested_arch" == universal ]]; then
     xcrun lipo -create "$staging_dir/arm64/$artifact" "$staging_dir/x86_64/$artifact" \
@@ -112,11 +124,11 @@ for artifact in "${artifacts[@]}"; do
   fi
 done
 codesign --force --sign - "$staging_dir/libspecbleach.0.dylib"
-codesign --force --sign - --identifier com.gugugroove.audio-engine "$staging_dir/guitar-audio-engine"
+codesign --force --sign - --identifier com.gugugroove.audio-engine "$staging_dir/guitar-audio-integrated"
 
 # Keep the current build in place until every requested slice has linked.
 for artifact in "${artifacts[@]}"; do
   mv -f "$staging_dir/$artifact" "$output_dir/$artifact"
 done
 ln -sf libspecbleach.0.dylib "$output_dir/libspecbleach.dylib"
-printf 'Audio engine built (%s): %s\n' "${architectures[*]}" "$output_dir/guitar-audio-engine"
+printf 'Audio engine built (%s): %s\n' "${architectures[*]}" "$output_dir/guitar-audio-integrated"

@@ -1,7 +1,7 @@
 // N24. Per-pitch phase innovations from the shared 12 kHz stream.
 #pragma once
 #include "ear.hpp"
-#include <immintrin.h>
+#include "vector8.hpp"
 namespace n24 {
 using namespace n17;
 constexpr int orders=6,win=144,nh=P*orders,phase_bytes=4*nh;
@@ -31,9 +31,14 @@ struct Sinusoids {
     }
 };
 inline float reduce(__m256 x){
+#if defined(__aarch64__)
+    auto u=x.lo+x.hi;
+    return (u[0]+u[2])+(u[1]+u[3]);
+#else
     __m128 u=_mm_add_ps(_mm256_castps256_ps128(x),_mm256_extractf128_ps(x,1));
     __m128 v=_mm_add_ps(u,_mm_movehl_ps(u,u));
     return _mm_cvtss_f32(_mm_add_ss(v,_mm_shuffle_ps(v,v,1)));
+#endif
 }
 inline Bin extract(const Sinusoids::Basis& b,const float* x){
     __m256 r=_mm256_setzero_ps(),i=r;

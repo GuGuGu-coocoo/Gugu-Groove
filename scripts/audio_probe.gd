@@ -10,9 +10,6 @@ signal pitch_received(lane: int, pitch: Dictionary)
 signal onset_received(lane: int, onset: Dictionary)
 signal score_points_received(lane: int, evidence: Dictionary)
 signal public_onset_voice_received(lane: int, evidence: Dictionary)
-signal group_query_received(lane: int, evidence: Dictionary)
-signal polyphonic_witness_received(lane: int, evidence: Dictionary)
-signal slow_roll_received(lane: int, evidence: Dictionary)
 signal joint_pitch_set_received(lane: int, evidence: Dictionary)
 signal recording_updated(status: Dictionary)
 signal recording_observation(kind: String, packet: Dictionary, received_usec: int)
@@ -24,7 +21,6 @@ const Locale = preload("res://scripts/ui_locale.gd")
 const ENGLISH_TEXT = preload("res://locales/en.po")
 const DEFAULT_MONITOR_VOLUME := 0.5
 const RECORDING_COMMANDS := ["record_start", "record_audio_only", "record_stop"]
-const WINDOWS_WITNESS_RETRY_MSEC := 5000
 var input_display := false
 var input_waveform := false
 var input_bins := false
@@ -41,13 +37,9 @@ var _native_monitor_stream := 0
 var _native_monitor_serial := 0
 var _native_monitor_stats: Dictionary = {}
 var _monitor_request := -1
-var _polyphonic_witness_pid := -1
-var _polyphonic_witness_port := 0
 var polyphonic_stream_available := false
 var _witness_requested := false
-var _witness_port_sent := false
 var _witness_request_state := "idle"
-var _polyphonic_witness_retry_at := 0
 var _monitor_started_usec := 0
 var _monitor_device := ""
 var _monitor_mix_rate := 0.0
@@ -85,9 +77,6 @@ var _score_point_request := -1
 var slide_pair_span := 0
 var _bend_pair_request := -1
 var _bend_pair_revision := 0
-var _group_query_request := -1
-var _group_query_revision := 0
-var _group_query_unavailable := ""
 var _score_point_serial := 0
 var _heartbeat := 0.0
 var _boot_age := 0.0
@@ -106,17 +95,7 @@ var _capture_session := ""
 const RECORDING_COMMAND_TIMEOUT_SECONDS := 5.0
 
 
-# Windows keeps the previous executable and witness as an independent fallback.
-# Resolve once, before launch, so diagnostics and About describe the same session.
-var _use_integrated := false
-
-
 func _init() -> void:
-	if ProjectSettings.has_setting("audio/recognition/fallback_engine_version"):
-		_use_integrated = OS.get_name() == "Windows" and not FileAccess.file_exists("res://build/windows-prepare/use-1211.flag") \
-				and FileAccess.file_exists(GuguGrooveIdentity.file_path("res://bin/guitar-audio-integrated.exe"))
-		if not _use_integrated:
-			ProjectSettings.set_setting("audio/recognition/engine_version", ProjectSettings.get_setting("audio/recognition/fallback_engine_version"))
 	# Drain already received evidence before consumers expire this frame's notes.
 	# Main creates Feel before this node; default tree order would judge first.
 	process_priority = -100
@@ -150,9 +129,9 @@ func _ready() -> void:
 # and raw PCM route; game pages do not select or open capture devices themselves.
 func _native_engine_path() -> String:
 	if OS.get_name() == "Windows":
-		return GuguGrooveIdentity.file_path("res://bin/guitar-audio-integrated.exe" if _use_integrated else "res://bin/guitar-audio-engine.exe")
-	var bundled := OS.get_executable_path().get_base_dir().path_join("../Helpers/guitar-audio-engine").simplify_path()
-	return bundled if FileAccess.file_exists(bundled) else ProjectSettings.globalize_path("res://bin/guitar-audio-engine")
+		return GuguGrooveIdentity.file_path("res://bin/guitar-audio-integrated.exe")
+	var bundled := OS.get_executable_path().get_base_dir().path_join("../Helpers/guitar-audio-integrated").simplify_path()
+	return bundled if FileAccess.file_exists(bundled) else ProjectSettings.globalize_path("res://bin/guitar-audio-integrated")
 
 
 func recording_build_identity() -> Dictionary:
@@ -194,9 +173,6 @@ func _process(delta: float) -> void:
 		_pending.erase(ack)
 		if acknowledged.get("command") == "set_bend_pair":
 			continue
-		if acknowledged.get("command") == "set_group_queries":
-			if message.get("type") == "error": _group_query_unavailable = str(acknowledged.get("session_id", ""))
-			continue
 		if acknowledged.get("command") == "set_score_points":
 			if message.get("type") == "error": push_warning(str(message.get("message", "Score point observer unavailable")))
 			continue
@@ -222,14 +198,14 @@ func _process(delta: float) -> void:
 			continue
 		var kind := str(message.get("type", ""))
 		if record_observations and (kind == "error" or (kind in ["frame", "onset", "score_points",
-				"public_onset_voice", "group_query_witness", "polyphonic_witness", "slow_roll_witness", "joint_pitch_set"] and _current_capture_event(message))):
+				"public_onset_voice", "joint_pitch_set"] and _current_capture_event(message))):
 			if kind == "frame":
 				# Only the diagnostic record needs these fields. An ack does not
 				# prove that the receiver actually accepted a single snapshot.
 				var diagnostic := message.duplicate()
 				diagnostic["witness_request_v1"] = {"requested": _witness_requested,
-					"port_sent": _witness_port_sent, "control": _witness_request_state}
-				if _use_integrated: diagnostic["integrated_engine"] = true
+					"control": _witness_request_state}
+				diagnostic["integrated_engine"] = true
 				recording_observation.emit(kind, diagnostic, _last_receive_usec)
 			else:
 				recording_observation.emit(kind, message, _last_receive_usec)
@@ -275,18 +251,6 @@ func _process(delta: float) -> void:
 				if state != "running" or not _current_capture_event(message): continue
 				message["received_usec"] = Time.get_ticks_usec()
 				public_onset_voice_received.emit(int(message.get("lane", 0)), message)
-			"group_query_witness":
-				if state == "running" and _current_capture_event(message):
-					message["received_usec"] = Time.get_ticks_usec()
-					group_query_received.emit(int(message.get("lane", 0)), message)
-			"polyphonic_witness":
-				if state != "running" or not _current_capture_event(message): continue
-				message["received_usec"] = Time.get_ticks_usec()
-				polyphonic_witness_received.emit(int(message.get("lane", 0)), message)
-			"slow_roll_witness":
-				if state != "running" or not _current_capture_event(message): continue
-				message["received_usec"] = _last_receive_usec
-				slow_roll_received.emit(int(message.get("lane", 0)), message)
 			"joint_pitch_set":
 				if state != "running" or not _current_capture_event(message): continue
 				message["received_usec"] = _last_receive_usec
@@ -346,7 +310,7 @@ func _process(delta: float) -> void:
 		var item: Dictionary = _pending[key]
 		item["age"] = float(item["age"]) + delta
 		item["retry"] = float(item["retry"]) + delta
-		if item["message"].get("command") in ["observe_public_onsets", "set_score_points", "set_group_queries", "set_bend_pair"] and float(item["age"]) > 2.5:
+		if item["message"].get("command") in ["observe_public_onsets", "set_score_points", "set_bend_pair"] and float(item["age"]) > 2.5:
 			if key == _public_onset_request and _witness_request_state == "pending":
 				_witness_request_state = "timeout"
 			_pending.erase(key)
@@ -658,64 +622,14 @@ func set_bend_pair(bases: Array[int]) -> int:
 	return _bend_pair_revision
 
 
-func set_group_queries(targets: Array[Dictionary]) -> int:
-	if score_point_session().is_empty() or _group_query_unavailable == _capture_session: return 0
-	_pending.erase(_group_query_request)
-	_group_query_request = _request_id + 1
-	_group_query_revision += 1
-	_command({"command": "set_group_queries", "session_id": _capture_session,
-		"revision": _group_query_revision, "targets": targets})
-	return _group_query_revision
-
-
 func observe_public_onsets(enabled: bool, witness_enabled := false) -> void:
 	if state != "running": return
 	_pending.erase(_public_onset_request)
 	_public_onset_request = _request_id + 1
-	var port := _ensure_polyphonic_witness() if enabled and witness_enabled and _connected and not simulation else 0
 	_witness_requested = enabled and witness_enabled
-	_witness_port_sent = port > 0
 	_witness_request_state = "pending"
-	polyphonic_stream_available = port > 0 or (_use_integrated and enabled and witness_enabled)
-	_command({"command": "observe_public_onsets", "enabled": enabled, "polyphonic_witness_port": port})
-
-
-func _ensure_polyphonic_witness() -> int:
-	if _use_integrated: return 0
-	if not ProjectSettings.get_setting("audio/recognition/polyphonic_witness", true): return 0
-	if _polyphonic_witness_pid > 0 and OS.is_process_running(_polyphonic_witness_pid): return _polyphonic_witness_port
-	var windows := OS.get_name() == "Windows"
-	if windows and Time.get_ticks_msec() < _polyphonic_witness_retry_at: return 0
-	var port := _launch_polyphonic_witness()
-	# The witness is owned by this probe, so reconnecting the input device does
-	# not restart process creation while the optional component is unavailable.
-	if windows:
-		_polyphonic_witness_retry_at = 0 if port > 0 else Time.get_ticks_msec() + WINDOWS_WITNESS_RETRY_MSEC
-	return port
-
-
-func _launch_polyphonic_witness() -> int:
-	var suffix := ".exe" if OS.get_name() == "Windows" else ""
-	var helper := ProjectSettings.globalize_path("res://build/polyphonic-witness/gg-polyphonic-witness" + suffix)
-	if not FileAccess.file_exists(helper): return 0
-	var socket := PacketPeerUDP.new()
-	if socket.bind(0, "127.0.0.1") != OK: return 0
-	_polyphonic_witness_port = socket.get_local_port()
-	socket.close()
-	var args := PackedStringArray(["--port", str(_polyphonic_witness_port), "--parent-pid", str(OS.get_process_id())])
-	if ProjectSettings.get_setting("audio/recognition/slow_roll_witness", false) or ProjectSettings.get_setting("audio/recognition/wait_ordered_plucks", false):
-		args.append("--slow-roll")
-	if ProjectSettings.get_setting("audio/recognition/voice_attack_witness", false): args.append("--voice-attacks")
-	if ProjectSettings.get_setting("audio/recognition/joint_pitch_sets", true):
-		args.append("--joint-pitch-sets")
-		if ProjectSettings.get_setting("audio/recognition/stream_experts", false):
-			args.append("--stream-experts")
-			if ProjectSettings.get_setting("audio/recognition/current_fusion", false):
-				args.append("--current-fusion")
-				if ProjectSettings.get_setting("audio/recognition/blind_sets", false): args.append("--blind-sets")
-		if not ProjectSettings.get_setting("audio/recognition/joint_pitch_set_recovery", true): args.append("--joint-fast-only")
-	_polyphonic_witness_pid = OS.create_process(helper, args)
-	return _polyphonic_witness_port if _polyphonic_witness_pid > 0 else 0
+	polyphonic_stream_available = _witness_requested
+	_command({"command": "observe_public_onsets", "enabled": enabled})
 
 
 func refresh_devices() -> void:
@@ -781,7 +695,6 @@ func _set_state(value: String, detail: String) -> void:
 	if value != "running":
 		polyphonic_stream_available = false
 		_witness_requested = false
-		_witness_port_sent = false
 		_witness_request_state = "idle"
 	state = value
 	_state_source = detail
@@ -889,6 +802,4 @@ func localize_native_message(message: String) -> String:
 func _exit_tree() -> void:
 	_send({"command": "quit"})
 	_peer.close()
-	if _polyphonic_witness_pid > 0 and OS.is_process_running(_polyphonic_witness_pid):
-		OS.kill(_polyphonic_witness_pid)
 	# The helper also watches our PID and heartbeat, and releases devices on exit.

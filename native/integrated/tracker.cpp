@@ -1,10 +1,6 @@
 // 1.2.12. Live pitch readout on the portable analyzer's causal model port.
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#undef near
-#undef far
-#include <atomic>
+#include <thread>
+#include <semaphore>
 #include "live.h"
 #include "n24/route24.hpp"
 #include "arrival.hpp"
@@ -85,19 +81,17 @@ struct CausalPitchTracker {
     // A single bounded job on the analysis side. No queue, no input lookahead.
     // The capture worker never calls this code. No new job is allowed until
     // the matching sample edge has consumed both results.
-    HANDLE ready=nullptr,done=nullptr,thread=nullptr;
-    std::atomic<int> pending{0};
+    std::binary_semaphore ready{0}, done{0};
+    int pending=0;
     live::History::Row decoded{};
-    static DWORD WINAPI decode_pitch(void* ptr){
-        auto* t=static_cast<CausalPitchTracker*>(ptr);
-        while(WaitForSingleObject(t->ready,INFINITE)==WAIT_OBJECT_0){
-            int id=t->pending.load(std::memory_order_acquire);
-            if(id<0)break;
-            t->mem.pitch[id%2].step(t->bank.filters,t->mem.pcm+4096,id/2,t->decoded);
-            t->pending.store(0,std::memory_order_release);
-            SetEvent(t->done);
+    std::thread thread;
+    void decode_pitch(){
+        for (;;) {
+            ready.acquire();
+            if (pending<0) return;
+            mem.pitch[pending%2].step(bank.filters,mem.pcm+4096,pending/2,decoded);
+            done.release();
         }
-        return 0;
     }
     bool seed=false;
     float block[128];
@@ -106,19 +100,12 @@ struct CausalPitchTracker {
         worker(experts::create(rate)),context(new unsigned char[gg52_state_size()]),sr(rate) {
         fft.prepare_third();
         net.g=&bank.grid;net.net=&bank.net;net.policy=bank.policy;
-        ready=CreateEventW(nullptr,FALSE,FALSE,nullptr);
-        done=CreateEventW(nullptr,FALSE,FALSE,nullptr);
-        if(ready&&done)thread=CreateThread(nullptr,0,decode_pitch,this,0,nullptr);
+        thread=std::thread(&CausalPitchTracker::decode_pitch,this);
     }
     ~CausalPitchTracker(){
-        if(thread){
-            pending.store(-1,std::memory_order_release);
-            SetEvent(ready);
-            WaitForSingleObject(thread,INFINITE);
-            CloseHandle(thread);
-        }
-        if(ready)CloseHandle(ready);
-        if(done)CloseHandle(done);
+        pending=-1;
+        ready.release();
+        thread.join();
         experts::destroy(worker);
     }
     void evidence(){
@@ -128,7 +115,6 @@ struct CausalPitchTracker {
         auto& y=h.advance();
         int edge=mem.edge,step=edge/128;
         auto end=mem.pcm+4096;
-        if(!thread)mem.pitch[(step-1)%2].step(bank.filters,end,(step-1)/2,y);
         experts::Prediction rows[54];
         int n=experts::update(worker,sr,edge,block,rows);
         f.edge=edge;
@@ -153,11 +139,8 @@ struct CausalPitchTracker {
         bool tick=state.input.has_tick;
         bool audible=tick&&state.input.last.audible;
         bool alarm=fft.impact(end,sr);
-        if(thread){
-            WaitForSingleObject(done,INFINITE);
-            (void)pending.load(std::memory_order_acquire);
-            for(int i=0;i<P;++i)std::copy_n(decoded[i],3,y[i]);
-        }
+        done.acquire();
+        for(int i=0;i<P;++i)std::copy_n(decoded[i],3,y[i]);
         if(mem.alarm&&alarm)mem.contact=edge;
         mem.alarm=alarm;
         bool suspect=mem.contact>0&&edge-mem.contact<.160*sr;
@@ -243,10 +226,8 @@ struct CausalPitchTracker {
         mem.edge+=128;
         std::memmove(mem.pcm,mem.pcm+128,3968*sizeof(float));
         std::copy_n(block,128,mem.pcm+3968);
-        if(thread){
-            pending.store(mem.edge/128-1,std::memory_order_release);
-            SetEvent(ready);
-        }
+        pending=mem.edge/128-1;
+        ready.release();
         net.push(block,sink);
         evidence();
         const auto& state=net.state;

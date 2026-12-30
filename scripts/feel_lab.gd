@@ -101,8 +101,6 @@ var _companion_requested := false
 # The native engine can deliver revisions for older plucks after a newer pluck
 # has scored. Keep awarded attacks across near-future chart groups.
 var _wait_awarded_attacks: Array[Dictionary] = []
-var _group_queries_enabled := bool(ProjectSettings.get_setting("audio/recognition/score_informed_group", true))
-var _group_queries := preload("res://scripts/small_group_queries.gd").new()
 var _aligned_dyad_enabled := bool(ProjectSettings.get_setting("audio/recognition/aligned_dyad", true))
 var _joint_dyad_tail_enabled := bool(ProjectSettings.get_setting("audio/recognition/joint_dyad_tail", true))
 var _polyphonic_capture_clock := bool(ProjectSettings.get_setting("audio/recognition/polyphonic_capture_clock", true))
@@ -451,7 +449,6 @@ func _clear_score_points() -> void:
 	_bend_pair_target = -1
 	_bend_pair_session = ""
 	_bend_pair_revision = 0
-	_group_queries.stop(probe)
 	_public_pitch_motion.clear()
 	_wait_omitted_attack.clear()
 	_two_voice_fit = {}
@@ -891,7 +888,6 @@ func _try_aligned_dyad(event: Dictionary, companion: bool) -> bool:
 	var strength := float(event.get("start_probability", 0.0)) if companion else 1.0 / (1.0 + exp(-float(event.get("onset_logit", -INF))))
 	var presence := float(event.get("sounding_probability", 0.0)) if companion else 1.0 / (1.0 + exp(-float(event.get("presence_logit", -INF))))
 	if not is_finite(strength) or not is_finite(presence) or strength > 1.0 or presence > 1.0 or strength < (.35 if companion else .62) or presence < .52: return false
-	# SoundShed marks the analysis hop; JIT-MPE backdates its onset estimate.
 	# Align only the candidate origins. Sample and delivery frontiers stay intact.
 	var origin := minf(observed, onset + (-.025 if companion else .012))
 	var wall := probe.host_to_ticks_usec(origin)
@@ -1089,10 +1085,6 @@ func _was_preceding_dyad_rise(rise: Dictionary, note: Dictionary) -> bool:
 		var advance := float(rise.origin) - float(prior.origin)
 		if absf(advance) <= .036 and advance <= .5 * spacing: return true
 	return false
-
-
-func handle_group_query(lane: int, event: Dictionary) -> void:
-	if lane == source and _group_queries_enabled and not awaiting_start_backing: _group_queries.receive(self, event)
 
 
 # A fresh native frame can still describe the previous finalized attack.
@@ -2071,135 +2063,6 @@ func handle_joint_pitch_set(lane: int, event: Dictionary) -> void:
 	_accept_fast_group(group, packet, played, "public_attack", false, delta)
 
 
-func handle_polyphonic_witness(lane: int, event: Dictionary) -> void:
-	if awaiting_start_backing: return
-	var voice_attack: bool = event.get("detector", "") == "voice_attack"
-	if voice_attack and not _voice_attack_witness_enabled: return
-	if lane == source and _wait_companion_dyad_enabled and not voice_attack: _observe_wait_dyad_companion(event)
-	if not voice_attack and lane == source and _try_aligned_dyad(event, true): return
-	if not polyphonic_witness_enabled or not _public_dyad_wanted or not fast_routes_enabled: return
-	if lane != source or not follow_active or not capture_active or paused or calibrating or practice_mode == "calibration": return
-	if probe == null or not probe.clock_ready or str(event.get("session_id", "")) != probe.score_point_session(): return
-	if not event.get("gate_open", false) or _pitch_sources.is_older_epoch(str(event.session_id), int(event.get("discontinuities", 0))): return
-	var origin := float(event.get("estimated_host_seconds", 0.0))
-	if not is_finite(origin) or origin <= 0.0: return
-	if _companion_chord_revision_enabled and not voice_attack and _try_companion_chord_revision(event): return
-	var wall := probe.host_to_ticks_usec(origin)
-	var tick := wall - _active_offset_usec - _wait_shift_usec
-	var group := _fast_group(tick)
-	var delta := 0
-	if _adjacent_single_rise and not voice_attack and wait_mode and not waiting_for_input and not group.is_empty() \
-			and group[0].status == "hit" and float(event.get("start_probability", 0.0)) >= .8:
-		var midi := int(event.get("midi", -1))
-		# SoundShed timestamps its analysis hop. Both the calibrated rise and
-		# that hop must select the same single note on the capture clock.
-		var epoch := int(event.get("discontinuities", 0))
-		var calibrated := wall - 25000
-		var shift := _polyphonic_capture_delta(calibrated, str(event.session_id), epoch, 0, midi)
-		if shift > 0 and _dyad_closed_gate.get("session") == event.session_id and _dyad_closed_gate.get("epoch") == epoch \
-				and calibrated <= probe.host_to_ticks_usec(float(_dyad_closed_gate.at)): return
-		if shift > 0:
-			var next := _nearest_fast_group(tick + shift)
-			if next.size() == 1 and next[0].id == _next_wait_group(true)[0].id:
-				delta = shift
-				tick += delta
-				group = next
-	if _sweep_enabled and not voice_attack: _observe_sweep(event, group)
-	var chord_group := _polyphonic_witness_group(group, _plain_public_notes(group, true), tick)
-	if voice_attack and (chord_group < 0 or not _eligible_voice_attack(event, group, origin)): return
-	var roll: Array[Dictionary] = []
-	if chord_group < 0:
-		roll = _rolled_rival_group(origin)
-		if roll.is_empty(): return
-		chord_group = int(roll[0].id)
-	var start := float(event.get("start_probability", -1.0))
-	var sounding := float(event.get("sounding_probability", -1.0))
-	if not is_finite(start) or not is_finite(sounding) or start < 0.0 or start > 1.0 or sounding < 0.0 or sounding > 1.0: return
-	var edge := event.duplicate()
-	start = clampf(start, 0.000001, 0.999999)
-	sounding = clampf(sounding, 0.000001, 0.999999)
-	edge["onset_logit"] = log(start / (1.0 - start))
-	edge["presence_logit"] = log(sounding / (1.0 - sounding))
-	if not voice_attack and not _public_dyad_route.observe(edge, chord_group): return
-	if not roll.is_empty():
-		# Marked-roll companion edges only supply counterevidence here.
-		_reject_rolled_rival(roll)
-		return
-	if group.size() == 1:
-		if start < .70 or sounding < .65 or int(edge.midi) != _attack_midi(group[0]): return
-		var alias := _polyphonic_native_alias(_fast_latest_pitch, str(event.session_id), int(event.get("discontinuities", 0)), origin, chord_group, delta)
-		if alias > 0: edge["native_onset_alias"] = alias
-		_try_single_rise(edge, true, delta)
-	elif not _try_open_group_edge(edge):
-		_try_native_witness_complement(_fast_latest_pitch, edge)
-
-
-func _eligible_voice_attack(event: Dictionary, group: Array[Dictionary], origin: float) -> bool:
-	var midi := int(event.get("midi", -1))
-	if group.size() != 1 or group[0].status != "pending" or _plain_public_notes(group) != [midi]: return false
-	var prior := _fast_latest_pitch
-	if prior.get("session_id", "") != event.session_id or int(prior.get("discontinuities", -1)) != int(event.discontinuities): return false
-	var gate: Dictionary = prior.get("noise_gate", {})
-	var sample := float(event.get("source_host_seconds", 0))
-	var available := float(event.get("available_host_seconds", 0))
-	var age := available - float(prior.get("sample_host_seconds", 0))
-	if not gate.get("gate_open", false) or gate.get("calibrating", false) or not is_finite(sample) \
-			or not is_finite(age) or sample < origin or sample > available or age < 0.0 or age >= .034: return false
-	if prior.get("recognition_measured", false) and absf(float(prior.get("onset_host_seconds", 0)) - origin) < .025:
-		return _attacked_midis(prior) == [midi]
-	return true
-
-
-func _try_companion_chord_revision(event: Dictionary) -> bool:
-	var pending := _wait_omitted_attack
-	if pending.is_empty() or not _omitted_attack_is_current(pending): return false
-	var onset_probability := float(event.get("start_probability", 0.0))
-	var sounding_probability := float(event.get("sounding_probability", 0.0))
-	if not (onset_probability >= .90 and onset_probability <= 1.0 and sounding_probability >= .65 and sounding_probability <= 1.0): return false
-	var midi := int(event.get("midi", -1))
-	if not pending.notes.any(func(note: Dictionary) -> bool:
-		return note.status == "omitted" and target_notes.has(note) and _attack_midi(note) == midi): return false
-	var owner: Dictionary = pending.evidence
-	var session := str(event.session_id)
-	var epoch := int(event.get("discontinuities", -1))
-	if session != owner.capture_session or epoch != int(owner.epoch): return false
-	var origin := float(owner.onset_host_seconds)
-	var sample := float(event.get("source_host_seconds", 0.0))
-	var delivered := float(event.get("decision_host_seconds", 0.0))
-	if not (origin > 0.0 and origin <= sample and sample <= delivered and sample - origin <= .065): return false
-	var wall := int(clock_usec.call())
-	if wall - probe.host_to_ticks_usec(sample) > 35000 or probe.host_to_ticks_usec(delivered) > wall + 1: return false
-	var pitch := _fast_latest_pitch
-	if pitch.get("session_id", "") != session or int(pitch.get("discontinuities", -1)) != epoch: return false
-	var gate: Dictionary = pitch.get("noise_gate", {})
-	if not gate.get("gate_open", false) or gate.get("calibrating", false): return false
-	var native_sample := float(pitch.get("sample_host_seconds", 0.0))
-	if not is_finite(native_sample) or probe.host_to_ticks_usec(native_sample) > wall + 1: return false
-	if float(pitch.get("onset_host_seconds", 0.0)) > origin + .020: return false
-	var wanted: Array[int] = pending.wanted
-	if FastAttack.has_established_rival(pitch, wanted, _public_dyad_route.has_rival_edge): return false
-	# A neighbouring fret or shared harmonic needs an independent rise.
-	if wanted.any(func(other: int) -> bool: return other != midi and (absi(other - midi) == 1 or midi - other in [12, 19, 24, 28, 31, 34, 36])):
-		var evidence := {"onset_host_seconds": origin, "sample_host_seconds": sample, "available_host_seconds": delivered,
-			"session_id": session, "discontinuities": epoch}
-		var native_onset := int(pitch.get("onset_id", 0))
-		var growing: bool = pitch.get("onset_candidates", []).any(func(voice: Dictionary) -> bool:
-			return int(voice.midi) == midi and int(voice.get("onset_id", 0)) == native_onset \
-				and voice.get("fundamental_growth", false) and voice.get("actual_partial_support", false) \
-				and float(voice.get("first_observed_host_seconds", 0.0)) >= origin - .010 \
-				and float(voice.get("last_observed_host_seconds", 0.0)) <= native_sample)
-		if not growing and not _public_dyad_route.has_rival_edge(evidence, midi): return false
-	var heard: Array[int] = [midi]
-	for prior in _wait_awarded_attacks:
-		if prior.key != owner.key or int(prior.epoch) != epoch: continue
-		for previous: int in prior.midis:
-			if wanted.has(previous) and not heard.has(previous): heard.append(previous)
-		break
-	_confirm_omitted_voices(pending, owner, heard, {"sample_host_seconds": sample, "decision_host_seconds": delivered,
-		"witness_detector": "soundshed"})
-	return true
-
-
 func _try_native_witness_complement(pitch: Dictionary, trigger: Dictionary = {}) -> bool:
 	if not polyphonic_witness_enabled or not _public_dyad_wanted or probe == null or not probe.clock_ready or _now() < count_in_until: return false
 	var session := str(pitch.get("session_id", ""))
@@ -2902,7 +2765,7 @@ func _repeated_voicing_reference_age(group: Array[Dictionary], wanted: Array[int
 
 func _native_single_fret_conflict(pitch: Dictionary) -> bool:
 	# Only disagree with an uncorroborated native candidate. A strong
-	# adjacent JIT attack must also be present in the independent PCM voices.
+	# adjacent detected attack must also be present in the independent PCM voices.
 	if not pitch.get("recognition_measured", false): return false
 	var attacked := _attacked_midis(pitch)
 	if attacked.is_empty(): return false
@@ -4153,9 +4016,6 @@ func _process(_delta: float) -> void:
 	_update_score_points(now)
 	if public_dyad_enabled or public_single_enabled or score_points_enabled or fast_routes_enabled:
 		var wanted := practice_mode != "calibration" and fast_routes_enabled and _public_dyad_near(now - _active_offset_usec)
-		var query_wanted := _group_queries_enabled and _small_group_witness_enabled and polyphonic_witness_enabled and fast_routes_enabled and capture_active and practice_mode != "calibration"
-		if query_wanted: wanted = _group_queries.schedule(self, now) or wanted
-		elif _group_queries.revision > 0: _group_queries.stop(probe)
 		_schedule_public_dyad(wanted)
 	if fast_routes_enabled and practice_mode != "calibration" and not _fast_edge.is_empty():
 		_try_detached_edge()
@@ -4247,8 +4107,6 @@ func _process(_delta: float) -> void:
 func handle_pitch(lane: int, pitch: Dictionary) -> void:
 	if awaiting_start_backing or pitch.get("integrated_blocked", false): return
 	_handle_pitch(lane, pitch)
-	if lane == source and _group_queries_enabled and _group_queries.revision > 0:
-		_group_queries.after_pitch(self)
 
 
 func _handle_pitch(lane: int, pitch: Dictionary) -> void:
@@ -4269,8 +4127,6 @@ func _handle_pitch(lane: int, pitch: Dictionary) -> void:
 	var gate_calibrating := bool(gate.get("calibrating", false))
 	var gate_open := bool(gate.get("gate_open", false)) and not gate_calibrating
 	if current_sample: _observe_presence(pitch, gate_open)
-	if current_sample and _group_queries_enabled and _group_queries.revision > 0:
-		_group_queries.observe(self, pitch, gate_open)
 	if current_sample and fast_routes_enabled and follow_active:
 		if _single_pitch_transition_enabled and _wait_single_pitch_transition_enabled and practice_mode != "calibration":
 			_single_pitch_transition.observe(pitch, _input_wall_floor, gate_open)
@@ -7197,41 +7053,6 @@ func _native_backed_public_plucks(group: Array[Dictionary], pitch: Dictionary, w
 			anchored = true
 			plucks.erase(note.id)
 	return plucks if anchored else {}
-
-
-func handle_slow_roll(lane: int, packet: Dictionary) -> void:
-	if awaiting_start_backing: return
-	if lane != source or not _wait_ordered_plucks_enabled or not _public_dyad_wanted \
-			or not fast_routes_enabled or not follow_active or not capture_active or paused or calibrating \
-			or practice_mode == "calibration" or probe == null or not probe.clock_ready: return
-	var capture := str(packet.get("session_id", ""))
-	var epoch := int(packet.get("discontinuities", -1))
-	if capture != probe.score_point_session() or not packet.get("gate_open", false) \
-			or _pitch_sources.context_floor_for_capture(capture, epoch) < 0: return
-	var sample := float(packet.get("sample_host_seconds", 0))
-	var pcm := float(packet.get("pcm_available_host_seconds", -1))
-	var delivery := float(packet.get("available_host_seconds", -1))
-	var now_host := float(clock_usec.call()) / 1e6 + probe.clock_offset_seconds
-	if not (sample > 0 and sample <= pcm and pcm <= delivery and delivery <= now_host + .000001 \
-			and now_host - sample <= .090): return
-	var group := _fast_group(_recognition_tick(probe.host_to_ticks_usec(float(packet.get("sample_host_seconds",0)))))
-	if not _staggered_feedback_group(group) or group.size() < 3 or group.size() > 6: return
-	var midis: Array = packet.get("midis", [])
-	var marks: Array = packet.get("voice_sample_host_seconds", [])
-	if not _wait_roll_packet.is_empty() and sample <= float(_wait_roll_packet.sample): return
-	# A later, larger measured set supersedes its shorter prefix, including on a wrong chart.
-	_wait_roll_packet = {}
-	if midis.size() != group.size() or marks.size() != group.size(): return
-	var wanted := _plain_public_notes(group, true)
-	if wanted.size() != group.size(): return
-	var previous := 0.0
-	for i in group.size():
-		var mark := float(marks[i])
-		if midis[i] != wanted[i] or not (mark > previous and mark <= sample): return
-		previous = mark
-	if not _roll_timing_matches(group, marks): return
-	_wait_roll_packet = {"group": int(group[0].id), "sample": sample, "marks": marks,
-		"capture": capture, "epoch": epoch, "context_floor": _pitch_sources.context_floor_for_capture(capture, epoch)}
 
 
 func _ordered_wait_plucks(group: Array[Dictionary], pitch: Dictionary, wanted: Array[int]) -> Dictionary:

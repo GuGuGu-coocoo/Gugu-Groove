@@ -8,6 +8,7 @@
 extern "C" {
 #endif
 
+const char *causal_pitch_model_version(void);
 typedef struct CausalPitchTracker CausalPitchTracker;
 typedef struct {
     uint64_t rows;
@@ -19,9 +20,7 @@ typedef struct {
     // Both counters are relative to create/reset; valid only when rows > 0.
     uint64_t source_last_frame;
 } CausalPitchResult;
-// One independent physical attack candidate per threshold crossing (MIDI 35..93).
-// frame indices are relative to the tracker reset. estimate_frame uses the
-// midpoint of the target cell two rows behind; source_last_frame is causal.
+// MIDI 38..88, sample indices relative to the last reset.
 typedef void (*CausalOnsetVoiceCallback)(void *context, int midi, float onset_logit, float presence_logit,
                                          uint64_t estimate_frame, uint64_t source_last_frame);
 // Optional. Attach before the target; the first row after a midstream enable

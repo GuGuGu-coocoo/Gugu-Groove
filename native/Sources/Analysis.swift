@@ -127,6 +127,7 @@ final class SignalAnalyzer {
     var pitchAfterOnset = 0.0
     var validPitchFrames = 0, lastPitchMIDI = -1, gateNoteMIDI = -1
     var onOnset: ((Onset) -> Void)?
+    var onIntegrated: (([String: Any]) -> Void)?
     var onPitch: (([String: Any]) -> Void)?
     var fastPoly: ProbePoly = ProbePoly()
     var fastObservedHost = 0.0, fastSourceEndFrame = 0
@@ -459,6 +460,12 @@ final class SignalAnalyzer {
         return true
     }
 
+    private func sendPitch(_ pitch: [String: Any]) {
+        var result = pitch
+        integrated_frame(causalModel)?.pointee.addEvidence(to: &result, rate: rate, pitch: true)
+        onPitch?(result)
+    }
+
     func feedCausalModel() {
         guard let tracker = causalModel else { modelFedTotal = total; return }
         // The model receives only samples already consumed by this hop.
@@ -481,6 +488,12 @@ final class SignalAnalyzer {
         modelRows = row.rows; modelGridEndFrame = row.source_end_frame; modelEndTotal = end; modelSourceHost = sampleTimes[(end - 1) % ring.count]; modelSilent = row.silent
         modelLogits = withUnsafeBytes(of: row.logits) { Array($0.bindMemory(to: Float.self)) }
         for index in 0..<88 {
+            guard (38...88).contains(index + 21) else {
+                modelPositiveRows[index] = 0
+                modelNegativeRows[index] = 0
+                attackModelRows[index] = 0
+                continue
+            }
             let positive = !row.silent && modelLogits[index] >= 0
             modelPositiveRows[index] = positive ? min(100, modelPositiveRows[index] + 1) : 0
             modelNegativeRows[index] = positive ? 0 : min(100, modelNegativeRows[index] + 1)
@@ -942,7 +955,7 @@ final class SignalAnalyzer {
 
     func causalModelSnapshot(time: Double) -> [String: Any] {
         let available = modelAvailable(time: time)
-        return ["available": available, "version": String(cString: causal_pitch_model_version()), "label_offset_ms": 10.0, "rows": modelRows,
+        return ["available": available, "version": String(cString: causal_pitch_model_version()), "label_offset_ms": 0.0, "rows": modelRows,
                 "source_end_frame": modelGridEndFrame, "source_last_frame": modelRows > 0 ? modelEndTotal - modelEpoch - 1 : 0,
                 "rejected_harmonic_midis": modelRejectedMIDIs,
                 "refinement": modelRefinement,
@@ -1134,6 +1147,16 @@ final class SignalAnalyzer {
             }
             if total >= 512 && sincePitch >= hop {
                 sincePitch = 0; analyzePitch(time: time, availableTime: available)
+            } else if (total - modelEpoch) % 128 == 0 {
+                feedCausalModel()
+            }
+            if let publish = onIntegrated, (total - modelEpoch) % 128 == 0,
+               latest["timestamp_valid"] as? Bool == true, noiseGate.isOpen, !noiseGate.calibrating,
+               time.isFinite, available.isFinite, available >= time,
+               let frame = integrated_frame(causalModel)?.pointee,
+               !frame.blocked, frame.edge > 0, Int(frame.edge) == total - modelEpoch {
+                frame.publish(epoch: discontinuities, time: time, available: available,
+                              decision: decisionClock(), rate: rate, emit: publish)
             }
             if scoreObserver != nil {
                 if !sampleIsFinite || !time.isFinite || !available.isFinite {
@@ -1427,7 +1450,7 @@ final class SignalAnalyzer {
                 revised["recognition_latency_ms"] = (pending.recognitionHost - pending.available) * 1000
                 revised["sample_to_recognition_ms"] = (pending.recognitionHost - pending.onset) * 1000
                 revised["pitch_after_onset_ms"] = pending.pitchAfterOnset
-                onPitch?(revised)
+                sendPitch(revised)
                 pending.changed = false; pending.emitted = true
             }
             pendingAttacks[slot] = pending
@@ -2177,7 +2200,7 @@ final class SignalAnalyzer {
                                           decision: decisionTime) {
             current["bend_pair"] = pair
         }
-        onPitch?(current)
+        sendPitch(current)
     }
 
     func clearChord() {
