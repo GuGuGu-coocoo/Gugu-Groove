@@ -3557,7 +3557,7 @@ msgid "确定退出"
 msgstr "Quitter"
 
 msgctxt "home menu"
-msgid "音频实验室"
+msgid "工具"
 msgstr "Outils"
 
 msgctxt "home menu"
@@ -5254,3 +5254,9 @@ msgstr "Opacité du spectre"
 
 msgid "performance.height"
 msgstr "Hauteur max. du spectre"
+
+msgid "performance.notation_width"
+msgstr "Espacement des notes"
+
+msgid "performance.notation_height"
+msgstr "Hauteur de portée"

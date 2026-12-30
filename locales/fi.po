@@ -3556,7 +3556,7 @@ msgid "确定退出"
 msgstr "Lopeta peli"
 
 msgctxt "home menu"
-msgid "音频实验室"
+msgid "工具"
 msgstr "Työkalut"
 
 msgctxt "home menu"
@@ -5249,3 +5249,9 @@ msgstr "Spektrin peittävyys"
 
 msgid "performance.height"
 msgstr "Spektrin enimmäiskorkeus"
+
+msgid "performance.notation_width"
+msgstr "Nuottiväli"
+
+msgid "performance.notation_height"
+msgstr "Viivaston korkeus"

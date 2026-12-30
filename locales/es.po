@@ -3556,7 +3556,7 @@ msgid "确定退出"
 msgstr "Salir del juego"
 
 msgctxt "home menu"
-msgid "音频实验室"
+msgid "工具"
 msgstr "Herramientas"
 
 msgctxt "home menu"
@@ -5253,3 +5253,9 @@ msgstr "Opacidad del espectro"
 
 msgid "performance.height"
 msgstr "Altura máx. del espectro"
+
+msgid "performance.notation_width"
+msgstr "Espaciado de notas"
+
+msgid "performance.notation_height"
+msgstr "Altura de la pauta"
