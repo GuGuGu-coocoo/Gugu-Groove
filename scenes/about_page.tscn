@@ -229,12 +229,6 @@ metadata/i18n_text = {"source": "音频引擎", "values": null}
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Name1" type="Label" parent="Production/Credits/AudioEngine/Names"]
-layout_mode = 2
-text = "GPT-6 Astra"
-horizontal_alignment = 1
-metadata/font_role = "body"
-
 [node name="Name63" type="Label" parent="Production/Credits/AudioEngine/Names"]
 layout_mode = 2
 text = "GPT-6.3 Astra"
@@ -244,6 +238,12 @@ metadata/font_role = "body"
 [node name="Name2" type="Label" parent="Production/Credits/AudioEngine/Names"]
 layout_mode = 2
 text = "GuGuGu?cocoo!"
+horizontal_alignment = 1
+metadata/font_role = "body"
+
+[node name="Name1" type="Label" parent="Production/Credits/AudioEngine/Names"]
+layout_mode = 2
+text = "GPT-6 Astra"
 horizontal_alignment = 1
 metadata/font_role = "body"
 
@@ -382,7 +382,7 @@ theme_override_constants/separation = 14
 layout_mode = 2
 size_flags_horizontal = 3
 auto_translate_mode = 2
-text = "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\nLightweight accompaniment sound bank from alphaTab 1.8.4, used without modifying the sound bank file. [url=source:sonivox]Source[/url] · [url=license:sonivox]License notice[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\nMenu cues use an 800 ms excerpt from each open-string recording, with adjusted levels and fades. [url=source:menu_strings]Sample source[/url] · [url=license:menu_strings]License[/url]\n\n[b]Airwindows Cabs[/b] · Chris Johnson / Airwindows · MIT\nCabinet sounds use the static left-channel responses from LargeCombo and HighPowerStack, resampled and level-matched. [url=source:airwindows]Source[/url] · [url=license:airwindows]License[/url]\n\n[b]Freeverb[/b] · Jezar at Dreampoint · Public domain\nThe reverb retains Freeverb's 12 delay lengths. Its feedback network was rebuilt with mixing based on [url=source:signalsmith]Geraint Luff's Signalsmith Audio design[/url]. [url=source:freeverb]Original implementation mirror[/url] · [url=license:freeverb]Author’s notice[/url]"
+text = "[b]SONiVOX GM SoundFont[/b] · Sonic Network Inc., 2004–2006 · Apache-2.0\nLightweight accompaniment sound bank from alphaTab 1.8.4, used without modifying the sound bank file. [url=source:sonivox]Source[/url] · [url=license:sonivox]License notice[/url]\n\n[b]Meta Steel Guitar[/b] · Meta Platforms, Inc. · CC0-1.0\nMenu cues use an 800 ms excerpt from each open-string recording, with adjusted levels and fades. [url=source:menu_strings]Sample source[/url] · [url=license:menu_strings]License[/url]\n\n[b]Reverb design reference[/b] · Geraint Luff, Signalsmith Audio\nGugu Groove uses its own reflection timings and feedback network based on the [url=source:signalsmith]published design[/url]."
 metadata/font_role = "caption"
 bbcode_enabled = true
 fit_content = true

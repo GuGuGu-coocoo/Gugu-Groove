@@ -1,9 +1,8 @@
 #ifndef GG_MONITOR_REVERB_H
 #define GG_MONITOR_REVERB_H
 
-/* Mono diffused feedback delay network. The previously used Freeverb delay
- * tunings are retained. Householder mixing follows the published Signalsmith
- * Audio design (https://signalsmith-audio.com/writing/2021/lets-write-a-reverb/).
+/* Mono diffused feedback delay network. Householder mixing background:
+ * https://signalsmith-audio.com/writing/2021/lets-write-a-reverb/
  *
  * The consumer thread owns this object. Create/prepare/destroy may allocate;
  * process/reset do not. Process returns wet sound only: the monitoring chain
@@ -35,12 +34,29 @@ static inline void gg_reverb_reset(GGReverb *reverb) {
     memset(reverb->damp_history, 0, sizeof(reverb->damp_history));
 }
 
+/* Derive the scatter paths in seconds. The eight late paths span the room
+ * with slightly staggered spacing. A geometric cascade makes the four
+ * early reflections progressively closer. Round to distinct prime lengths
+ * at the actual device rate to avoid short common echo periods. */
+static inline unsigned int gg_reverb_path_samples(int line, double rate) {
+    double ms;
+    if (line < GG_REVERB_TANK) {
+        double scatter = fmod((line + 1) * 0.61803398875, 1.0) - 0.5;
+        ms = 23.65 + 2.1 * line + 1.1 * scatter;
+    } else {
+        ms = 12.5 * pow(0.74, line - GG_REVERB_TANK);
+    }
+    unsigned int length = (unsigned int)(ms * 0.001 * rate) | 1u;
+    for (;; length += 2) {
+        unsigned int divisor = 3;
+        while (divisor * divisor <= length && length % divisor != 0) divisor += 2;
+        if (divisor * divisor > length) return length;
+    }
+}
+
 /* Rate preparation has a bounded size (under 220 KiB at 192 kHz). If an
  * allocation fails, the previous usable object is retained unchanged. */
 static inline int gg_reverb_prepare(GGReverb *reverb, double sample_rate) {
-    static const unsigned int tuning[GG_REVERB_LINES] = {
-        1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617, 556, 441, 341, 225
-    };
     if (!reverb || !isfinite(sample_rate) || sample_rate < 8000 || sample_rate > 192000) return 0;
     if (reverb->storage && reverb->sample_rate == sample_rate) {
         gg_reverb_reset(reverb);
@@ -49,8 +65,7 @@ static inline int gg_reverb_prepare(GGReverb *reverb, double sample_rate) {
     unsigned int lengths[GG_REVERB_LINES];
     size_t offsets[GG_REVERB_LINES], count = 0;
     for (int i = 0; i < GG_REVERB_LINES; ++i) {
-        unsigned int length = (unsigned int)lround(tuning[i] * sample_rate / 44100.0);
-        lengths[i] = length > 0 ? length : 1;
+        lengths[i] = gg_reverb_path_samples(i, sample_rate);
         offsets[i] = count;
         count += lengths[i];
     }

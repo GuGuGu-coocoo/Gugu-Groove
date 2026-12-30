@@ -12,8 +12,6 @@ const SOURCE_URLS := {
 	"bravura": "https://github.com/steinbergmedia/bravura",
 	"sonivox": "https://github.com/CoderLine/alphaTab/tree/v1.8.4/packages/alphatab/font/sonivox",
 	"menu_strings": "https://github.com/facebookincubator/Meta-open-sound/blob/251c0be57d5d1b3242b91f53e0cde62ab1cb42d9/systems/instruments/meta-steel-guitar/README.md",
-	"airwindows": "https://github.com/airwindows/airwindows/blob/f06250c08225d4040af3addab2026e99779ef42e/plugins/LinuxVST/src/Cabs/CabsProc.cpp",
-	"freeverb": "https://github.com/sinshu/freeverb/tree/cfcea55553fb59ac57ebf2a237f72cad4296f2b0",
 	"signalsmith": "https://signalsmith-audio.com/writing/2021/lets-write-a-reverb/",
 	"es335": "https://sketchfab.com/3d-models/guitar-gibson-es-335-studio-5d5e8d3259bd46a6ae1a63c8d9497727",
 	"piano": "https://www.innerscene.com/tools/library/3d-parts/grand-piano-open-lid-b0c88240",
@@ -39,8 +37,6 @@ const LICENSE_URLS := {
 	"bravura": "https://github.com/steinbergmedia/bravura/blob/bravura-1.380/LICENSE.txt",
 	"sonivox": "https://github.com/CoderLine/alphaTab/blob/v1.8.4/packages/alphatab/font/sonivox/LICENSE",
 	"menu_strings": "https://github.com/facebookincubator/Meta-open-sound/blob/251c0be57d5d1b3242b91f53e0cde62ab1cb42d9/systems/instruments/meta-steel-guitar/LICENSE",
-	"airwindows": "https://github.com/airwindows/airwindows/blob/f06250c08225d4040af3addab2026e99779ef42e/plugins/LinuxVST/LICENSE",
-	"freeverb": "https://github.com/sinshu/freeverb/blob/cfcea55553fb59ac57ebf2a237f72cad4296f2b0/Components/tuning.h#L1-L7",
 	"es335": "https://creativecommons.org/licenses/by/4.0/",
 	"polyhaven": "https://polyhaven.com/license",
 }
