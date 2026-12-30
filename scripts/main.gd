@@ -83,7 +83,6 @@ const SCORE_EDITOR_AUDITION_PATH := "res://scripts/score_editor_audition.gd"
 const SCORE_EDITOR_COLLECTIONS_PATH := "res://scripts/score_collection_dialogs.gd"
 const Instruments = preload("res://scripts/midi_instruments.gd")
 const Career = preload("res://scripts/player_career.gd")
-const Vault = preload("res://scripts/echo_vault.gd")
 const SongLibraryRow = preload("res://scenes/song_library_row.tscn")
 const LibraryActionsScene = preload("res://scenes/song_library_actions.tscn")
 const SongLibraryActions = preload("res://scripts/song_library_actions.gd")
@@ -284,8 +283,6 @@ var _library_visible_entries: Array[Dictionary] = []
 var _library_visible_indices := {}
 var _library_search_titles := {}
 var _library_search_locale := ""
-var _vault_button: Button
-var _vault: Vault
 var _library_window: Control
 var _library_drag: SongLibraryDrag
 var _library_actions: SongLibraryActions
@@ -1076,7 +1073,7 @@ func _process(delta: float) -> void:
 		_gate_age += delta
 		if _gate_age >= 0.15:
 			_gate_dirty = false
-			if _vault == null and probe.state == "running": probe.configure_gates(_gate_settings())
+			if probe.state == "running": probe.configure_gates(_gate_settings())
 	if current_page == "latency": _sync_denoise_capture_access()
 	if current_page in ["game", "calibration"]:
 		_update_game_progress()
@@ -1096,11 +1093,6 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var entry := get_viewport().gui_get_focus_owner()
 		if entry is LineEdit and entry.has_meta("mixer_gain_input"): return
-	if _vault != null:
-		if event is InputEventKey:
-			if event.pressed and not event.echo: _vault.handle(event)
-			get_viewport().set_input_as_handled()
-		return
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	if is_instance_valid(_recording_analysis_dialog) and _recording_analysis_dialog.visible: return
 	if is_instance_valid(player_panel) and player_panel.visible: return
@@ -1174,7 +1166,7 @@ func _input(event: InputEvent) -> void:
 		else: return
 		get_viewport().set_input_as_handled()
 		return
-	if current_page == "songs" and (is_instance_valid(_library_window) or _vault_button.visible) and is_instance_valid(library_primary) \
+	if current_page == "songs" and is_instance_valid(_library_window) and is_instance_valid(library_primary) \
 			and get_viewport().gui_get_focus_owner() == library_primary and event.keycode in [KEY_DOWN, KEY_UP]:
 		_move_library_selection(1 if event.keycode == KEY_DOWN else -1)
 		get_viewport().set_input_as_handled()
@@ -2226,7 +2218,6 @@ func _build_tuner(parent: Node) -> void:
 
 func _on_selected_pitch(lane: int, pitch: Dictionary) -> void:
 	if lane != 0: return
-	if _vault != null: _vault.pitch(pitch)
 	var revises_attack := bool(pitch.get("attack_revision_only", false))
 	if not revises_attack and not bool(pitch.get("simulation", false)) and bool(pitch.get("clipping", false)):
 		_input_clip_until_usec = Time.get_ticks_usec() + INPUT_CLIP_HOLD_USEC
@@ -3281,39 +3272,9 @@ func _sync_header_shortcuts() -> void:
 	pause_button.visible = interaction_state == InteractionState.TESTING and not _is_performance_page()
 
 
-func _open_vault() -> void:
-	if _vault != null or current_page != "songs" or not _vault_button.is_visible_in_tree(): return
-	_library_pending_open = ""
-	_library_actions.clear_selection()
-	navigation.force_release()
-	_vault = preload("res://scenes/echo_vault.tscn").instantiate()
-	add_child(_vault)
-	_vault.closed.connect(_close_vault)
-	_vault.configure.connect(probe.configure_gates)
-	_game_shell.hide()
-	if probe.state == "running": _vault.capture(not probe.simulation)
-	elif probe.state == "idle": _begin_capture()
-
-
-func _close_vault() -> void:
-	_vault.queue_free()
-	_vault = null
-	if not note_control_enabled and probe.state in ["running", "starting"]: probe.stop_capture()
-	elif probe.state == "running": probe.configure_gates(_gate_settings())
-	_game_shell.show()
-	_vault_button.grab_focus()
-
-
 func _build_song_library(parent: Node) -> void:
 	var view := SongLibraryScene.instantiate()
 	parent.add_child(view)
-	_vault_button = view.get_node("%VaultButton")
-	_vault_button.get_node("BestResult").hide()
-	_vault_button.focus_entered.connect(func() -> void:
-		library_primary = _vault_button
-		_library_pending_open = ""
-		_prepare_library_selection())
-	_bind_action_button(_vault_button, _open_vault)
 	_song_search = view.get_node("%SongSearch")
 	_set_text(_song_search, "library.search", null, "placeholder_text")
 	_set_text(_song_search, "library.search", null, "accessibility_name")
@@ -4017,7 +3978,6 @@ func _refresh_songs(force_reload := false, stamp := "") -> void:
 			if FileAccess.file_exists(_library_pending_open): _queue_library_import(_library_pending_open)
 			else: _library_pending_open = ""
 	if _library_catalog == null and not ChartLibrary.can_read_small_catalog(library_folder):
-		_vault_button.visible = not _is_editor_library() and _library_collection.is_empty()
 		_check_library_changes()
 		_update_library_status()
 		return
@@ -4034,7 +3994,6 @@ func _refresh_songs(force_reload := false, stamp := "") -> void:
 		_library_collection = ""
 		if not _is_editor_library(): _reset_song_search()
 	if _library_drag.current_collection() != _library_collection: _library_actions.reset()
-	_vault_button.visible = not _is_editor_library() and _library_collection.is_empty()
 	_library_drag.collection_path(_library_collection)
 	var query := _editor_library_search.text.strip_edges().to_lower() if _is_editor_library() else ""
 	var list_key := _library_collection if query.is_empty() else _library_collection + "\n" + query
@@ -4216,8 +4175,6 @@ func _matches_song_query(row: Button, query: String) -> bool:
 
 
 func _update_library_navigation_enabled() -> void:
-	if library_primary == null and _vault_button.visible and _song_search.text.is_empty():
-		library_primary = _vault_button
 	for button: Button in [library_previous, library_next, library_confirm]:
 		button.disabled = not is_instance_valid(library_primary)
 
@@ -4926,9 +4883,6 @@ func _refresh_library_preview_text() -> void:
 	_library_collection_titles.hide()
 	var row := _library_drag.hovered_collection()
 	if row == null: row = library_primary
-	if row == _vault_button:
-		library_info_card.show_status(tr("vault.title"), tr("vault.entry").get_slice("\n", 0), "")
-		return
 	if not is_instance_valid(row):
 		library_info_card.show_status(tr("选择曲谱"), "", _empty_library_hint())
 		return
@@ -4995,24 +4949,18 @@ func _song_info_fields(song: Dictionary, track: Dictionary) -> Dictionary:
 
 
 func _move_library_selection(direction: int) -> void:
-	var include_vault := _vault_button.visible and not _onboarding_visible() and _song_search.text.is_empty()
 	if is_instance_valid(_library_window):
 		if _library_visible_entries.is_empty():
-			if include_vault: UISelection.focus(_vault_button)
 			return
 		var selected := str(_library_location().selected)
 		var current := int(_library_visible_indices.get(selected, -1))
 		var index := current + direction
-		if include_vault and library_primary != _vault_button and (index < 0 or index >= _library_visible_entries.size()):
-			UISelection.focus(_vault_button)
-			return
 		if current < 0: index = 0 if direction > 0 else -1
 		index = posmod(index, _library_visible_entries.size())
 		_library_window.ensure_row(index)
 		UISelection.focus(_library_rows[_library_visible_entries[index].path])
 		return
 	var items: Array[Button] = []
-	if include_vault: items.append(_vault_button)
 	for child in song_list.get_children():
 		if child is Button and child.visible and not child.disabled and not child.is_queued_for_deletion(): items.append(child)
 	if items.is_empty(): return
@@ -7341,7 +7289,6 @@ func _handle_navigation_pitch(lane: int, pitch: Dictionary) -> void:
 
 
 func _note_navigation_ready() -> bool:
-	if _vault != null: return false
 	if is_instance_valid(_library_drag) and (_library_drag.is_dragging() or _library_actions.has_popup()): return false
 	if _fullscreen_score_preview != null or not feel.capture_active or feel.calibrating: return false
 	var page := _open_string_page()
@@ -8022,7 +7969,6 @@ func _on_state(state: String, detail: String) -> void:
 	feel.set_capture(state == "running" and not probe.simulation, preserve)
 	noise_learning.set_capture_active(state == "running" and not probe.simulation)
 	recognition_gate.set_capture_active(state == "running" and not probe.simulation)
-	if _vault != null: _vault.capture(state == "running" and not probe.simulation)
 	if current_page in ["settings", "calibration"]: _update_game()
 	if state != "running":
 		_input_visuals.clear()
@@ -8170,8 +8116,7 @@ func _on_frame(frame: Dictionary) -> void:
 		_sync_actual_input_rate(lanes[0])
 		noise_learning.update_monitor(lanes[0], Time.get_ticks_usec() / 1e6)
 		var prior_fixed := recognition_gate.manual_db
-		if _vault != null: _vault.observe(lanes[0].get("noise_gate", {}))
-		else: recognition_gate.update_lane(lanes[0])
+		recognition_gate.update_lane(lanes[0])
 		if prior_fixed != recognition_gate.manual_db:
 			recognition_gate.save(_interface_settings)
 			_save_audio_preferences()

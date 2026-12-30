@@ -5220,30 +5220,6 @@ msgstr "Lines"
 msgid "文字与记号"
 msgstr "Text and symbols"
 
-msgid "vault.entry"
-msgstr "Game (Beta)\nEcho Vault"
-
-msgid "vault.title"
-msgstr "Echo Vault"
-
-msgid "vault.flask"
-msgstr "Flask"
-
-msgid "vault.quiet"
-msgstr "Measuring noise · Keep quiet for 2 s"
-
-msgid "vault.keys"
-msgstr "No guitar input"
-
-msgid "vault.pause"
-msgstr "Paused"
-
-msgid "vault.won"
-msgstr "Vault cleared"
-
-msgid "vault.lost"
-msgstr "Defeated"
-
 msgid "performance.input_name"
 msgstr "Show notes and chords"
 

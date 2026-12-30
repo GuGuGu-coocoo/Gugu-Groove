@@ -5212,30 +5212,6 @@ msgstr "谱线"
 msgid "文字与记号"
 msgstr "文字与记号"
 
-msgid "vault.entry"
-msgstr "游戏（Beta）\n回声井"
-
-msgid "vault.title"
-msgstr "回声井"
-
-msgid "vault.flask"
-msgstr "血瓶"
-
-msgid "vault.quiet"
-msgstr "正在测底噪，请保持安静 2 秒"
-
-msgid "vault.keys"
-msgstr "未连接吉他"
-
-msgid "vault.pause"
-msgstr "暂停"
-
-msgid "vault.won"
-msgstr "守卫已倒下"
-
-msgid "vault.lost"
-msgstr "挑战失败"
-
 msgid "performance.input_name"
 msgstr "显示音名与和弦"
 

@@ -5218,30 +5218,6 @@ msgstr "Líneas"
 msgid "文字与记号"
 msgstr "Texto y símbolos"
 
-msgid "vault.entry"
-msgstr "Juego (beta)\nPozo del eco"
-
-msgid "vault.title"
-msgstr "Pozo del eco"
-
-msgid "vault.flask"
-msgstr "Poción"
-
-msgid "vault.quiet"
-msgstr "Midiendo ruido · Silencio durante 2 s"
-
-msgid "vault.keys"
-msgstr "Sin guitarra"
-
-msgid "vault.pause"
-msgstr "Pausa"
-
-msgid "vault.won"
-msgstr "Victoria"
-
-msgid "vault.lost"
-msgstr "Derrota"
-
 msgid "performance.input_name"
 msgstr "Mostrar notas y acordes"
 

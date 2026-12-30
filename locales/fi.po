@@ -5214,30 +5214,6 @@ msgstr "Viivat"
 msgid "文字与记号"
 msgstr "Teksti ja merkit"
 
-msgid "vault.entry"
-msgstr "Peli (beta)\nKaikokuilu"
-
-msgid "vault.title"
-msgstr "Kaikokuilu"
-
-msgid "vault.flask"
-msgstr "Pullo"
-
-msgid "vault.quiet"
-msgstr "Kohinan mittaus · Ole hiljaa 2 s"
-
-msgid "vault.keys"
-msgstr "Ei kitaratuloa"
-
-msgid "vault.pause"
-msgstr "Tauko"
-
-msgid "vault.won"
-msgstr "Voitto"
-
-msgid "vault.lost"
-msgstr "Häviö"
-
 msgid "performance.input_name"
 msgstr "Näytä sävelet ja soinnut"
 

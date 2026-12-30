@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="840">
-<defs>
- <linearGradient id="top" x2="0" y2="1"><stop stop-color="#030621" stop-opacity=".89"/><stop offset=".15" stop-color="#050725" stop-opacity=".24"/><stop offset=".29" stop-color="#04061f" stop-opacity="0"/><stop offset=".8" stop-color="#031425" stop-opacity="0"/><stop offset="1" stop-color="#05061b" stop-opacity=".85"/></linearGradient>
- <radialGradient id="corners" r=".69"><stop offset=".6" stop-color="#131531" stop-opacity="0"/><stop offset="1" stop-color="#04041d" stop-opacity=".68"/></radialGradient>
-</defs>
-<path fill="url(#top)" d="M0 0H1400V840H0Z"/>
-<path fill="url(#corners)" d="M0 0H1400V840H0Z"/>
-</svg>

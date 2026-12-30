@@ -12,7 +12,7 @@
 
 以下内容中由 Gugu Groove 项目创作且有权授权的部分采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans)。分享或修改时，请署名 **Gugu Groove / GuGuGu-coocoo**，链接到作品与许可证，并注明你所做的修改。
 
-- `assets/effects/` 中的效果器图层，以及 `assets/ui/` 和 `assets/vault/` 中的界面图像、主题纹理和装饰图形。效果器及部分主题使用生成图像，部分图层经过裁切、配色调整或矢量重绘。官方标识除外，见下方品牌条款。
+- `assets/effects/` 中的效果器图层，以及 `assets/ui/` 中的界面图像、主题纹理和装饰图形。效果器及部分主题使用生成图像，部分图层经过裁切、配色调整或矢量重绘。官方标识除外，见下方品牌条款。
 - `songs/` 随项目提供的三份自编练习 MusicXML 及其配套资料：空弦练习、全指板爬格子和 1234 组合爬格子。
 - `assets/jazz_stage/video/` 和 `assets/skylight_studio/video/` 中的舞台成片，仅授权项目有权授权的布景、渲染及剪辑等原创部分。成片中的第三方元素适用各自的权利和许可。
 - `native/portable/` 中项目自行训练的权重数据，包括 `harmonic_attack_weights.h`、`joint_dyad_weights.h`、`score_target_v2_weights.h`、`string_vibration_weights.h` 和 `technique_forest_model.h` 中本项目有权授权的参数。训练来源见下方。
@@ -46,7 +46,7 @@ The original software and accompanying software documentation that the Gugu Groo
 
 The portions of the following works created by the Gugu Groove project that it has the rights to license are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). When sharing or adapting them, credit **Gugu Groove / GuGuGu-coocoo**, link to the work and the license, and identify any changes you made.
 
-- Effects artwork layers under `assets/effects/` and interface images, theme textures, and decorative graphics under `assets/ui/` and `assets/vault/`. The effects and some themes use generated images, with selected layers cropped, recolored, or redrawn as vectors. See the branding terms below for official marks.
+- Effects artwork layers under `assets/effects/` and interface images, theme textures, and decorative graphics under `assets/ui/`. The effects and some themes use generated images, with selected layers cropped, recolored, or redrawn as vectors. See the branding terms below for official marks.
 - The three original practice MusicXML files and their accompanying metadata in `songs/`: the open-string exercise and the two chromatic exercises.
 - Original staging, rendering, and editing in the finished videos under `assets/jazz_stage/video/` and `assets/skylight_studio/video/`, to the extent the project holds the rights to license them. Third-party elements in the videos retain their own rights and terms.
 - Original trained parameter data in `native/portable/harmonic_attack_weights.h`, `joint_dyad_weights.h`, `score_target_v2_weights.h`, `string_vibration_weights.h`, and `technique_forest_model.h`, to the extent the project holds the rights to license the data. See below for the training sources.

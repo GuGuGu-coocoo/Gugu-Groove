@@ -5212,30 +5212,6 @@ msgstr "五線"
 msgid "文字与记号"
 msgstr "文字と記号"
 
-msgid "vault.entry"
-msgstr "ゲーム（ベータ）\n残響の井戸"
-
-msgid "vault.title"
-msgstr "残響の井戸"
-
-msgid "vault.flask"
-msgstr "回復薬"
-
-msgid "vault.quiet"
-msgstr "ノイズ測定中 · 2 秒間静かにしてください"
-
-msgid "vault.keys"
-msgstr "ギター入力なし"
-
-msgid "vault.pause"
-msgstr "一時停止"
-
-msgid "vault.won"
-msgstr "クリア"
-
-msgid "vault.lost"
-msgstr "敗北"
-
 msgid "performance.input_name"
 msgstr "音名とコードを表示"
 

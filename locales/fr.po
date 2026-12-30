@@ -5219,30 +5219,6 @@ msgstr "Lignes"
 msgid "文字与记号"
 msgstr "Texte et symboles"
 
-msgid "vault.entry"
-msgstr "Jeu (bêta)\nLe puits aux échos"
-
-msgid "vault.title"
-msgstr "Le puits aux échos"
-
-msgid "vault.flask"
-msgstr "Fiole"
-
-msgid "vault.quiet"
-msgstr "Mesure du bruit · Silence pendant 2 s"
-
-msgid "vault.keys"
-msgstr "Sans guitare"
-
-msgid "vault.pause"
-msgstr "Pause"
-
-msgid "vault.won"
-msgstr "Victoire"
-
-msgid "vault.lost"
-msgstr "Défaite"
-
 msgid "performance.input_name"
 msgstr "Afficher les notes et les accords"
 
