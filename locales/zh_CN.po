@@ -1348,6 +1348,46 @@ msgstr "声卡已连接：%s"
 msgid "弹一弦空弦，观察音高偏高还是偏低。"
 msgstr "弹一弦空弦，观察音高偏高还是偏低。"
 
+#. Skip profile creation only. The guide continues in the song library.
+msgid "onboarding.skip_profile"
+msgstr "跳过"
+
+msgid "onboarding.string_badges"
+msgstr "圈里的数字是弦号。松开按弦的手，拨对应的空弦，就能按下这个按钮。"
+
+msgid "onboarding.guide_shortcuts"
+msgstr "引导中，四弦返回，六弦前进。试着拨最粗的六弦，进入下一步。"
+
+msgid "onboarding.tune"
+msgstr "从最细的一弦开始，逐根弹空弦。音偏低就稍微拧紧，偏高就稍微放松。回到首页后，弹四弦可打开调音器。"
+
+msgid "onboarding.profile_optional"
+msgstr "建档后会保存练习记录和成绩。也可以先跳过，照常演奏并查看本局得分。以后点首页左上角的加号就能建档。"
+
+msgid "onboarding.library"
+msgstr "首页弹一弦进入曲库。点「自行选歌」可搜索曲名或打开曲集。也能弹一弦选下一首、二弦选上一首、三弦确认。"
+
+msgid "onboarding.next_practice"
+msgstr "点「下一步」可直接预览空弦练习。"
+
+msgid "onboarding.next_calibration"
+msgstr "点「下一步」可直接进入延迟校准。"
+
+msgid "onboarding.practice"
+msgstr "先选演奏轨道，调好 BPM。弹二弦切换练习方式。普通演奏跟着节拍走，逐音符会等你弹对再继续。开启小节循环可反复练习一段。"
+
+msgid "onboarding.start_playing"
+msgstr "点「开始跟弹」或弹三弦，预备四拍后开始。按空格或 Esc 暂停。"
+
+msgid "onboarding.calibration"
+msgstr "首页弹三弦可进入校准。这里弹二弦换模式，三弦开始。跟着节拍弹一弦空弦，结束后可选择「应用延迟补偿」。"
+
+msgid "onboarding.tools"
+msgstr "首页弹二弦打开工具。开启「吉他声音」，把效果器拖到效果链里试听。左侧还能查和弦指法、打开曲谱编辑器。"
+
+msgid "onboarding.game_settings"
+msgstr "游戏：谱式、指板、频谱、空弦控制和引导。"
+
 msgid "创建玩家档案"
 msgstr "创建玩家档案"
 

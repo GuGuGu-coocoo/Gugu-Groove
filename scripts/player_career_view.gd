@@ -43,6 +43,7 @@ var _profiles: Array[Dictionary] = []
 var _active_id := ""
 var _stats: Dictionary = {}
 var _can_switch := true
+var _creating_during_guide := false
 var _song_id := ""
 var _song_groups: Dictionary = {}
 var _avatar_crop_id := ""
@@ -91,6 +92,8 @@ func _ready() -> void:
 		var value := name_edit.text.strip_edges()
 		if value.is_empty(): return
 		create_requested.emit(value))
+	%NameDialog.canceled.connect(func() -> void:
+		if _creating_during_guide: _close())
 	name_edit.text_changed.connect(func(value: String) -> void: %NameDialog.get_ok_button().disabled = value.strip_edges().is_empty())
 	name_edit.text_submitted.connect(func(_value: String) -> void:
 		if not %NameDialog.get_ok_button().disabled:
@@ -162,7 +165,8 @@ func apply_colors(colors: Dictionary, style_id := "staff", ui_theme: Theme = nul
 	_style_id = style_id
 	%SharePreview.theme = ui_theme
 	_tint_menu()
-	_style_conflict_dialog(colors)
+	%SaveConflictArchive.add_theme_color_override("font_color", colors.accent)
+	%SaveConflictTime.add_theme_color_override("font_color", colors.accent)
 	for row in %HistoryRows.get_children(): _color_record(row)
 	for row in %SongRows.get_children():
 		if row is Button: _color_song(row)
@@ -179,21 +183,6 @@ func apply_colors(colors: Dictionary, style_id := "staff", ui_theme: Theme = nul
 		box.anti_aliasing_size = 1.5
 		%Portrait.add_theme_stylebox_override(state, box)
 	%PortraitRim.color = colors.accent
-
-
-func _style_conflict_dialog(colors: Dictionary) -> void:
-	var dialog: ConfirmationDialog = %ConflictDialog
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color(colors.panel, 1.0)
-	frame.border_color = colors.line
-	frame.set_border_width_all(1)
-	frame.set_expand_margin(SIDE_TOP, dialog.get_theme_constant("title_height"))
-	dialog.add_theme_stylebox_override("embedded_border", frame)
-	dialog.add_theme_stylebox_override("embedded_unfocused_border", frame)
-	dialog.add_theme_color_override("title_color", colors.ink)
-	dialog.add_theme_stylebox_override("panel", get_theme_stylebox("panel", "PanelContainer"))
-	%SaveConflictArchive.add_theme_color_override("font_color", colors.accent)
-	%SaveConflictTime.add_theme_color_override("font_color", colors.accent)
 
 
 func show_message(message: String) -> void:
@@ -312,10 +301,7 @@ func _refresh_labels() -> void:
 	_icon_label(%Switch, "切换到此玩家")
 	%Portrait.tooltip_text = tr("更换头像")
 	_icon_label(%Close, "关闭")
-	%NameDialog.title = tr("新增玩家")
-	%NameDialog.ok_button_text = tr("创建")
-	name_edit.placeholder_text = tr("输入玩家名称")
-	%NameDialog.cancel_button_text = tr("取消")
+	_refresh_creation_labels()
 	%AvatarDialog.title = tr("选择玩家头像")
 	%AvatarDialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; " + tr("图片")])
 	%ImportDialog.title = tr("导入玩家存档")
@@ -605,11 +591,18 @@ func _manage(action: int) -> void:
 		Action.DELETE: _confirm_delete()
 
 
-func begin_create() -> void:
-	if not _can_switch: return
-	name_edit.text = ""
+func _refresh_creation_labels() -> void:
 	%NameDialog.title = tr("新增玩家")
 	%NameDialog.ok_button_text = tr("创建")
+	name_edit.placeholder_text = tr("输入玩家名称")
+	%NameDialog.cancel_button_text = tr("onboarding.skip_profile") if _creating_during_guide else tr("取消")
+
+
+func begin_create(during_guide := false) -> void:
+	if not _can_switch: return
+	_creating_during_guide = during_guide
+	_refresh_creation_labels()
+	name_edit.text = ""
 	%NameDialog.get_ok_button().disabled = true
 	%NameDialog.popup_centered(Vector2i(440, 160))
 	name_edit.grab_focus()

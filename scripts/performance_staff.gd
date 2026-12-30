@@ -23,6 +23,7 @@ const FRAME_ROW_GAP := 6.0
 const FRAME_COLUMN_GAP := 8.0
 const FRAME_DOT_CONTRAST := Color("23272c")
 const MAX_SIGNATURE_GLYPHS := 14
+const METER_SCALE := 0.82
 const TECHNIQUE_CAPTIONS := [["palm_mute", "P.M."], ["let_ring", "l.r."], ["tap", "T"], ["slap", "S"],
 	["pop", "P"], ["trill", "tr."], ["tremolo", "trem."]]
 
@@ -41,7 +42,8 @@ var _shared_beams: Array[Dictionary] = []
 var _ending_keys := PackedInt32Array()
 var _span_order := PackedInt32Array()
 var _span_end_prefix := PackedFloat64Array()
-var _minimum_step := 37
+var ledger_spaces := Vector2.ZERO
+var opening_left_spaces := 0.0
 var _maximum_step := 45
 var _space := 18.0
 var _top := 0.0
@@ -108,8 +110,9 @@ func set_track(track: Dictionary, prepared: Dictionary = {}) -> void:
 	_chord_frame_slots.clear()
 	_chord_frame_layout_key.clear()
 	_head_beat_offsets = prepared.head_offsets
-	_minimum_step = prepared.minimum_step
 	_maximum_step = prepared.maximum_step
+	var base := 25 if _notation.clef == "bass" else 37
+	ledger_spaces = Vector2(_maximum_step - (base + 8), base - int(prepared.minimum_step)) * 0.5
 	queue_redraw()
 
 
@@ -281,10 +284,26 @@ func _draw() -> void:
 		_hit = 108.0
 		_timeline_right = size.x
 	var show_past: bool = highway != null and not highway.show_fretboard
-	_ink_left = 0.0 if show_past else _hit
+	var fixed_header := show_past or highway == null
+	# Staff rules, the fixed signature and past notes use one shader and cutoff.
+	material = highway.passed_ink if show_past else null
+	_scroll_content.material = material
+	var rule_start := 0.0 if fixed_header else _hit
+	for line in 5:
+		var y := _top + line * _space
+		_canvas.draw_line(Vector2(rule_start, y), Vector2(_timeline_right, y), _line_color, 1.8, true)
+	_score_right = _timeline_right
+	var header_end := _draw_header(controller, fixed_header)
+	var clip_left := header_end if fixed_header else 0.0
+	_ink_left = clip_left if fixed_header else _hit
 	# Retain a head whose anchor has exited until its flags and dots also leave.
-	_head_left = -4.0 * _space if show_past else _hit
-	_scroll_content.material = highway.passed_ink if show_past else null
+	_head_left = clip_left - 4.0 * _space if show_past else _hit
+	# Clip passed notes before they cross the fixed signature. Keep both
+	# drawing layers in staff coordinates so the judgement line never shifts.
+	_scroll_clip.position.x = clip_left
+	_scroll_clip.size = Vector2(maxf(1.0, _score_right - clip_left), size.y)
+	_scroll_content.offset_left = -clip_left
+	_live_feedback.offset_left = -clip_left
 	_beat_positions.clear()
 	_targets.clear()
 	_source_targets.clear()
@@ -304,18 +323,11 @@ func _draw() -> void:
 			_runtime_by_id[int(note.id)] = note
 			_targets[_note_key(note)] = note
 			if note.has("source_note_id"): _source_targets[_source_key(note)] = note
-	for line in 5:
-		var y := _top + line * _space
-		_canvas.draw_line(Vector2(_ink_left, y), Vector2(_timeline_right, y), _line_color, 1.8, true)
-	# Preserve the four-bar x scale. Only clip scrolling ink at the left edge
-	# of the fixed time signature; staff rules continue to the screen edge.
-	_score_right = _draw_header(controller) - 6.0
 	_left_beat = _beat_at_x(_ink_left, controller)
 	_right_beat = _beat_at_x(_score_right, controller)
 	var curve_margin := _space * 3.0
 	_curve_beat_bounds = Vector2(_beat_at_x(_ink_left - curve_margin, controller) - _head_beat_offsets.y,
 		_beat_at_x(_score_right + curve_margin, controller) - _head_beat_offsets.x)
-	_scroll_clip.size = Vector2(maxf(1.0, _score_right), size.y)
 	_scroll_content.queue_redraw()
 	_live_feedback.queue_redraw()
 
@@ -419,10 +431,7 @@ func _layout_staff() -> void:
 
 
 func content_extents(line_space: float) -> Vector2:
-	var base := 25 if _notation.clef == "bass" else 37
-	var above := maxf(0, float(_maximum_step - (base + 8)) * 0.5)
-	var below := maxf(0, float(base - _minimum_step) * 0.5)
-	return Vector2(above + 5.8, below + 3.5) * line_space
+	return (ledger_spaces + Vector2(5.8, 3.5)) * line_space
 
 
 func line_spacing() -> float:
@@ -692,40 +701,73 @@ func _accidental_clearance(info: Dictionary, unit: float, scale: float, include_
 	return width + maxf(compound - ordinary, 0.0)
 
 
-func _draw_header(controller: GuitarFeelLab) -> float:
-	var beat := controller.beat_at_time(_now) if controller != null else 0.0
+func _draw_header(controller: GuitarFeelLab, fixed: bool) -> float:
+	# The opening signature leads the first bar. Use the playhead, including
+	# pauses, restarts and loop count-ins, rather than a separate animation.
+	var playing := controller != null and controller.follow_active
+	if playing and not fixed and _now >= controller.count_in_until: return 0.0
+	var beat := maxf(controller.practice_start_beat, controller.beat_at_time(_now)) if playing else 0.0
 	var bars := _notation.bars
 	var index := _first_at_or_after(bars, beat, true) - 1
 	var current: Dictionary = bars[maxi(0, index)] if not bars.is_empty() else {}
 	var bass := _notation.clef == "bass"
+	var clef := 0xE062 if bass else 0xE050
 	var fifths := Written.key_at(current, beat)
-	var glyph_scale := minf(1.0, 18.0 / _space)
-	var symbol_size := roundi(_space * 4.0 * glyph_scale)
-	var meter_width := _space * 2.2 * glyph_scale
-	var key_width := absi(fifths) * _space * 0.65 * glyph_scale
-	var clef_x := meter_width + key_width + 14.0
-	var header_width := clef_x + MUSIC.get_string_size(String.chr(0xE062 if bass else 0xE050), HORIZONTAL_ALIGNMENT_LEFT, -1, symbol_size).x + 6.0
-	var origin := Vector2(size.x - header_width - 4.0, _top)
-	_canvas.draw_set_transform(origin, 0.0, Vector2.ONE)
-	var x := meter_width + 6.0
+	var numerator := int(current.get("numerator", 4))
+	var denominator := int(current.get("denominator", 4))
+	var symbol: String = current.get("time_symbol", "")
+	var common := symbol in ["common", "cut"]
+	# Measure in staff spaces. Fit even seven accidentals and a two-digit
+	# metre before the fixed hit line without changing the note time scale.
+	var clef_spaces := MUSIC.get_char_size(clef, 400).x / 100.0
+	var key_spaces := absi(fifths) * 1.02
+	var meter_spaces := 1.7 if common else maxf(_meter_spaces(numerator), _meter_spaces(denominator))
+	var spaces := clef_spaces + key_spaces + meter_spaces + (1.0 if fifths else 0.6)
+	var available := _hit - maxf(40.0, 1.8 * _space) if fixed else _timeline_right - _hit - 24.0
+	var origin := 12.0 if fixed else _hit + 10.0
+	var opening := 0.0
+	var gap := (opening_left_spaces + 0.5) * _space
+	if playing and not fixed:
+		opening = _local_x(highway._time_x(controller.count_in_until, _now, _highway_hit, _highway_end))
+		var count_start := controller.count_in_until - roundi(4.0 * 60000000.0 / controller.count_in_tempo())
+		available = minf(available, _local_x(highway._time_x(controller.count_in_until, count_start, _highway_hit, _highway_end)) - origin - gap)
+	var unit := clampf(available / spaces, 6.0, _space)
+	var width := spaces * unit
+	if playing and not fixed:
+		origin = minf(origin, opening - gap - width)
+		if origin + width < 0: return 0.0
+	var glyph_scale := unit / _space
+	_canvas.draw_set_transform(Vector2(origin, _top), 0.0, Vector2.ONE)
+	_glyph(clef, Vector2(0, (1 if bass else 3) * _space), _ink_color, glyph_scale, true)
+	var x := (clef_spaces + 0.6) * unit
 	for i in absi(fifths):
 		var half_step := Written.signature_step(fifths, i) + (2 if bass else 0)
 		_glyph(0xE262 if fifths > 0 else 0xE260, Vector2(x, half_step * _space * 0.5), _ink_color, glyph_scale)
-		x += _space * 0.65 * glyph_scale
-	_glyph(0xE062 if bass else 0xE050, Vector2(clef_x, (1 if bass else 3) * _space), _ink_color, glyph_scale, true)
-	if current.get("time_symbol", "") in ["common", "cut"]:
-		_glyph(0xE08A if current.time_symbol == "common" else 0xE08B, Vector2(0, 2 * _space), _ink_color, 0.8 * glyph_scale, true)
+		x += 1.02 * unit
+	if fifths: x += 0.4 * unit
+	if common:
+		_glyph(0xE08A if symbol == "common" else 0xE08B, Vector2(x, 2 * _space), _ink_color, glyph_scale, true)
 	else:
-		_meter(int(current.get("numerator", 4)), 0, _space, glyph_scale)
-		_meter(int(current.get("denominator", 4)), 0, 3 * _space, glyph_scale)
+		_meter(numerator, x, _space, glyph_scale, meter_spaces)
+		_meter(denominator, x, 3 * _space, glyph_scale, meter_spaces)
 	_canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	return origin.x
+	return origin + width + 10.0
 
 
-func _meter(value: int, x: float, y: float, glyph_scale := 1.0) -> void:
+func _meter_spaces(value: int) -> float:
+	var width := 0.0
 	for digit in str(value):
-		_glyph(0xE080 + int(digit), Vector2(x, y), _ink_color, 0.82 * glyph_scale, true)
-		x += _space * 0.88 * glyph_scale
+		width += MUSIC.get_char_size(0xE080 + int(digit), 400).x
+	return width * METER_SCALE / 100.0
+
+
+func _meter(value: int, x: float, y: float, glyph_scale := 1.0, column_spaces := 0.0) -> void:
+	var unit := _space * glyph_scale
+	if column_spaces > 0.0: x += (column_spaces - _meter_spaces(value)) * unit * 0.5
+	for digit in str(value):
+		var code := 0xE080 + int(digit)
+		_glyph(code, Vector2(x, y), _ink_color, METER_SCALE * glyph_scale, true)
+		x += MUSIC.get_char_size(code, 400).x * METER_SCALE / 100.0 * unit
 
 
 func _draw_bars(controller: GuitarFeelLab) -> void:
@@ -1006,7 +1048,9 @@ func _harmonic_mark_point(point: Vector2, head_width: float) -> Vector2:
 
 
 func _draw_ledger(point: Vector2, head_width: float) -> void:
-	for i in range(1, 1 + floori(maxf(_top - point.y, point.y - _top - 4 * _space) / _space)):
+	var bottom := _top + 4 * _space
+	var distance := maxf(_top - point.y, point.y - bottom)
+	for i in range(1, 1 + floori(distance / _space + 0.0001)):
 		var y := _top - i * _space if point.y < _top else _top + (4 + i) * _space
 		_canvas.draw_line(Vector2(point.x - _space * 0.23, y), Vector2(point.x + head_width + _space * 0.23, y), Color(_end_line, 0.7), 1.8, true)
 

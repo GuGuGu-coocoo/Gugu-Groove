@@ -175,6 +175,17 @@ metadata/font_role = "compact_button"
 metadata/layout_owned_height = true
 metadata/compact_shortcut_padding = true
 
+[node name="SkipProfile" type="Button" parent="Placement/Card/Content/Navigation"]
+unique_name_in_owner = true
+visible = false
+auto_translate_mode = 2
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_type_variation = &"SettingsButton"
+text = "onboarding.skip_profile"
+metadata/font_role = "compact_button"
+metadata/layout_owned_height = true
+
 [node name="Next" type="Button" parent="Placement/Card/Content/Navigation"]
 metadata/menu_string = 6
 unique_name_in_owner = true

@@ -106,7 +106,17 @@ var _capture_session := ""
 const RECORDING_COMMAND_TIMEOUT_SECONDS := 5.0
 
 
+# Windows keeps the previous executable and witness as an independent fallback.
+# Resolve once, before launch, so diagnostics and About describe the same session.
+var _use_integrated := false
+
+
 func _init() -> void:
+	if ProjectSettings.has_setting("audio/recognition/fallback_engine_version"):
+		_use_integrated = OS.get_name() == "Windows" and not FileAccess.file_exists("res://build/windows-prepare/use-1211.flag") \
+				and FileAccess.file_exists(GuguGrooveIdentity.file_path("res://bin/guitar-audio-integrated.exe"))
+		if not _use_integrated:
+			ProjectSettings.set_setting("audio/recognition/engine_version", ProjectSettings.get_setting("audio/recognition/fallback_engine_version"))
 	# Drain already received evidence before consumers expire this frame's notes.
 	# Main creates Feel before this node; default tree order would judge first.
 	process_priority = -100
@@ -140,7 +150,7 @@ func _ready() -> void:
 # and raw PCM route; game pages do not select or open capture devices themselves.
 func _native_engine_path() -> String:
 	if OS.get_name() == "Windows":
-		return GuguGrooveIdentity.file_path("res://bin/guitar-audio-engine.exe")
+		return GuguGrooveIdentity.file_path("res://bin/guitar-audio-integrated.exe" if _use_integrated else "res://bin/guitar-audio-engine.exe")
 	var bundled := OS.get_executable_path().get_base_dir().path_join("../Helpers/guitar-audio-engine").simplify_path()
 	return bundled if FileAccess.file_exists(bundled) else ProjectSettings.globalize_path("res://bin/guitar-audio-engine")
 
@@ -218,8 +228,8 @@ func _process(delta: float) -> void:
 				# prove that the receiver actually accepted a single snapshot.
 				var diagnostic := message.duplicate()
 				diagnostic["witness_request_v1"] = {"requested": _witness_requested,
-					"port_sent": _witness_port_sent,
-					"control": _witness_request_state}
+					"port_sent": _witness_port_sent, "control": _witness_request_state}
+				if _use_integrated: diagnostic["integrated_engine"] = true
 				recording_observation.emit(kind, diagnostic, _last_receive_usec)
 			else:
 				recording_observation.emit(kind, message, _last_receive_usec)
@@ -594,13 +604,14 @@ func start_capture(lanes: Array[Dictionary], rate := 44100, buffer := 128,
 	_command(command)
 
 
-func start_demo(rate := 44100, tuning := false) -> void:
+func start_demo(rate := 44100, tuning := false, single_lane := false) -> void:
 	if not _connected:
 		return
 	_prepare_capture()
 	_set_state("starting", "正在生成测试信号…")
 	var command := {"command": "demo", "rate": rate, "tuning": tuning, "input_display": input_display,
 		"input_bins": input_bins, "input_waveform": input_waveform, "compact_pitch": true}
+	if single_lane: command["single_lane"] = true
 	if wait_low_legato_enabled(): command["low_legato_witness"] = true
 	if phase_legato_enabled(): command["phase_legato_witness"] = true
 	_command(command)
@@ -665,11 +676,12 @@ func observe_public_onsets(enabled: bool, witness_enabled := false) -> void:
 	_witness_requested = enabled and witness_enabled
 	_witness_port_sent = port > 0
 	_witness_request_state = "pending"
-	polyphonic_stream_available = port > 0
+	polyphonic_stream_available = port > 0 or (_use_integrated and enabled and witness_enabled)
 	_command({"command": "observe_public_onsets", "enabled": enabled, "polyphonic_witness_port": port})
 
 
 func _ensure_polyphonic_witness() -> int:
+	if _use_integrated: return 0
 	if not ProjectSettings.get_setting("audio/recognition/polyphonic_witness", true): return 0
 	if _polyphonic_witness_pid > 0 and OS.is_process_running(_polyphonic_witness_pid): return _polyphonic_witness_port
 	var windows := OS.get_name() == "Windows"

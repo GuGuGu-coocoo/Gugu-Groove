@@ -1348,6 +1348,46 @@ msgstr "音訊介面已連接：%s"
 msgid "弹一弦空弦，观察音高偏高还是偏低。"
 msgstr "彈一弦空弦，觀察音高偏高還是偏低。"
 
+#. Skip profile creation only. The guide continues in the song library.
+msgid "onboarding.skip_profile"
+msgstr "略過"
+
+msgid "onboarding.string_badges"
+msgstr "圈裡的數字是弦號。放開按弦的手，撥對應的空弦，就能按下這個按鈕。"
+
+msgid "onboarding.guide_shortcuts"
+msgstr "引導中，四弦返回，六弦前進。試著撥最粗的六弦，進入下一步。"
+
+msgid "onboarding.tune"
+msgstr "從最細的一弦開始，逐根彈空弦。音偏低就稍微轉緊，偏高就稍微放鬆。回到首頁後，彈四弦可開啟調音器。"
+
+msgid "onboarding.profile_optional"
+msgstr "建立檔案後會儲存練習紀錄和成績。也可以先略過，照常演奏並查看本局得分。日後按首頁左上角的加號就能建立檔案。"
+
+msgid "onboarding.library"
+msgstr "在首頁彈一弦進入曲庫。點「自行選歌」可搜尋曲名或開啟曲集。也能彈一弦選下一首、二弦選上一首、三弦確認。"
+
+msgid "onboarding.next_practice"
+msgstr "點「下一步」可直接預覽空弦練習。"
+
+msgid "onboarding.next_calibration"
+msgstr "點「下一步」可直接進入延遲校準。"
+
+msgid "onboarding.practice"
+msgstr "先選演奏音軌，調好 BPM。彈二弦切換練習方式。普通演奏跟著節拍走，逐音符會等你彈對再繼續。開啟小節循環可反覆練習一段。"
+
+msgid "onboarding.start_playing"
+msgstr "點「開始跟彈」或彈三弦，預備四拍後開始。按空白鍵或 Esc 暫停。"
+
+msgid "onboarding.calibration"
+msgstr "首頁彈三弦可進入校準。這裡彈二弦換模式，三弦開始。跟著節拍彈一弦空弦，結束後可選擇「應用延遲補償」。"
+
+msgid "onboarding.tools"
+msgstr "首頁彈二弦開啟工具。開啟「吉他聲音」，把效果器拖到效果鏈裡試聽。左側還能查和弦指法、開啟曲譜編輯器。"
+
+msgid "onboarding.game_settings"
+msgstr "遊戲：譜式、指板、頻譜、空弦控制和引導。"
+
 msgid "创建玩家档案"
 msgstr "建立玩家檔案"
 

@@ -164,6 +164,7 @@ var _input_visuals: InputVisuals
 var _missing_display_frames := 0
 var _performance_preview: Control
 var _adjusting_spectrum := false
+var _adjusting_notation := false
 var _show_spectrum := true
 var _show_input_name := true
 var _spectrum_opacity := InputVisuals.DEFAULT_OPACITY
@@ -366,8 +367,7 @@ var _onboarding_step := -1
 var _onboarding_auto_device := false
 var _onboarding_scan_due := 0
 var _onboarding_device_name := ""
-var _onboarding_profile_prompted := false
-var _onboarding_return_from_profile := false
+var _onboarding_profile_skipped := false
 var _pause_return_focus: Control
 var _resume_needs_restart := false
 var _restart_when_backing_ready := false
@@ -851,6 +851,7 @@ func _refresh_tab_titles() -> void:
 func _refresh_localized_ui() -> void:
 	_refresh_tab_titles()
 	_sync_input_settings()
+	_sync_notation_size()
 	_sync_scale_key_row()
 	UIMessages.refresh_tree(self)
 	_set_text(get_window(), AppIdentity.DISPLAY_NAME, null, "title")
@@ -1571,6 +1572,7 @@ func _apply_ui_theme(rebuild := true) -> void:
 	_apply_ui_colors(self)
 	_sync_scale_key_row()
 	if is_instance_valid(_score_shell): _style_score_editor_shell(_ui_colors())
+	if is_instance_valid(_score_collections): _score_collections.apply_theme(theme)
 	_apply_judgment_contrast()
 	if is_instance_valid(pause_song_title):
 		# Leave the clipboard clip and the pedalboard's lowered corner clear.
@@ -2666,8 +2668,7 @@ func _configure_tooltip(node: Node) -> void:
 	if not node is Label or node.theme_type_variation != &"TooltipLabel": return
 	var popup := node.get_parent() as PopupPanel
 	if popup == null or not is_ancestor_of(popup): return
-	# A dialog under a non-Control owner may not inherit the game's theme.
-	# Bind just its tooltip, without reskinning the dialog or its contents.
+	# Some engine-created tooltip windows have no Control theme owner.
 	if popup.get_theme_stylebox("panel") != theme.get_stylebox("panel", "TooltipPanel"):
 		popup.theme = theme
 	# Godot sizes the popup immediately after adding this label to the tree.
@@ -2738,6 +2739,7 @@ func _build_ui() -> void:
 	_onboarding_guide.previous_requested.connect(_move_onboarding.bind(-1))
 	_onboarding_guide.next_requested.connect(_move_onboarding.bind(1))
 	_onboarding_guide.skipped.connect(_finish_onboarding)
+	_onboarding_guide.profile_skipped.connect(_skip_onboarding_profile)
 	_onboarding_guide.input_settings_requested.connect(func() -> void:
 		if _onboarding_device_page() and current_page == "home": _show_page("settings"))
 	_onboarding_guide.library_requested.connect(_browse_onboarding_library)
@@ -2931,7 +2933,7 @@ func _style_action_button(candidate: Variant) -> void:
 	var button := candidate as Button
 	if button == null or button.is_queued_for_deletion(): return
 	if button.has_meta("player_avatar") or button.has_meta("layout_owned_style"): return
-	if button is OptionButton or button is CheckBox or button is ColorPickerButton: return
+	if button is OptionButton or button is CheckBox or button is CheckButton or button is ColorPickerButton: return
 	if button.get_parent() == home_menu: return
 	var is_navigation := button.has_meta("navigation_action")
 	if is_navigation: button.theme_type_variation = "NavigationButton"
@@ -3593,11 +3595,12 @@ func _ensure_score_editor() -> void:
 	_apply_font_roles(_score_shell)
 	_score_editor = load(SCORE_EDITOR_SESSION_PATH).new()
 	add_child(_score_editor)
-	_style_score_editor_shell(_ui_colors())
 	_score_editor.title_for_display = _song_title
 	_score_editor.preferred_track_for_path = _preferred_score_editor_track
 	_score_editor.preferred_track_selected.connect(_remember_score_editor_track)
 	_score_editor.bind_workspace(_score_workspace)
+	# bind_workspace creates the legacy conversion dialogs.
+	_style_score_editor_shell(_ui_colors())
 	_score_workspace.before_change = func(action: Callable) -> void: _run_editor_action(action, true)
 	_score_workspace.open_requested.connect(_run_editor_action.bind(_open_editor_library))
 	_score_workspace.external_open_requested.connect(_score_editor.open_picker)
@@ -3703,6 +3706,7 @@ func _collection_dialogs() -> Node:
 	if not is_instance_valid(_score_collections):
 		_score_collections = load(SCORE_EDITOR_COLLECTIONS_PATH).new()
 		add_child(_score_collections)
+		_score_collections.apply_theme(theme)
 		_score_collections.imported.connect(_on_collection_imported)
 		_score_collections.exported.connect(_on_collection_exported)
 	_score_collections.library_root = library_folder
@@ -5869,8 +5873,9 @@ func _restore_default_settings() -> void:
 	for section in defaults.get_sections():
 		if section in ["interface", "audio", "gameplay", "diagnostics", "score_editor"] or section.begins_with("ui_colors_"):
 			defaults.erase_section(section)
-	if _interface_settings.has_section_key("interface", "onboarding_seen"):
-		defaults.set_value("interface", "onboarding_seen", _interface_settings.get_value("interface", "onboarding_seen"))
+	for key in ["onboarding_seen", "onboarding_profile_skipped"]:
+		if _interface_settings.has_section_key("interface", key):
+			defaults.set_value("interface", key, _interface_settings.get_value("interface", key))
 	if _save_settings(defaults) != OK:
 		_set_text(notice, "无法保存默认设置。")
 		notice.show()
@@ -6207,6 +6212,13 @@ func _build_settings(parent: Node) -> void:
 	settings_view.get_node("%RestoreDefaultSettings").pressed.connect(_restore_default_settings)
 	notation_mode_select = settings_view.get_node("%NotationMode")
 	notation_order_select = settings_view.get_node("%NotationOrder")
+	for axis in ["Width", "Height"]:
+		var slider: HSlider = settings_view.get_node("%Notation" + axis)
+		slider.value_changed.connect(_on_notation_size_changed.bind(axis.to_lower()))
+		slider.drag_started.connect(func() -> void: _adjusting_notation = true)
+		slider.drag_ended.connect(func(changed: bool) -> void:
+			_adjusting_notation = false
+			if changed: _save_notation_size())
 	accept_song_notation_switch = settings_view.get_node("%AcceptSongNotation")
 	_set_text(accept_song_notation_switch, "曲谱未指定谱式时，使用这里选择的显示方式。", null, "tooltip_text")
 	accept_song_notation_switch.set_pressed_no_signal(accept_song_notation)
@@ -6529,6 +6541,32 @@ func set_score_scroll_mode(mode: String) -> void:
 		push_warning("Could not save the score scrolling preference.")
 
 
+func _on_notation_size_changed(value: float, axis: String) -> void:
+	# A song can override the preferred mode while its pause menu is open.
+	var key := "notation_" + axis + "_" + _game_notation_mode()
+	_interface_settings.set_value("interface", key, roundi(value))
+	_sync_notation_size()
+	if not _adjusting_notation: _save_notation_size()
+
+
+func _save_notation_size() -> void:
+	if _save_settings() != OK: push_warning("Could not save the notation size.")
+
+
+func _sync_notation_size() -> void:
+	if not is_instance_valid(_performance_preview): return
+	var mode := _game_notation_mode()
+	var values := Vector2i(
+		clampi(int(_interface_settings.get_value("interface", "notation_width_" + mode, 50)), 0, 100),
+		clampi(int(_interface_settings.get_value("interface", "notation_height_" + mode, 50)), 0, 100))
+	settings_view.get_node("%NotationWidth").set_value_no_signal(values.x)
+	settings_view.get_node("%NotationHeight").set_value_no_signal(values.y)
+	settings_view.get_node("%NotationWidthValue").text = Locale.percent(values.x)
+	settings_view.get_node("%NotationHeightValue").text = Locale.percent(values.y)
+	_performance_preview.highway.set_notation_size(values)
+	game_highway.set_notation_size(values)
+
+
 func _apply_judgment_style() -> void:
 	game_highway.judgment_style = judgment_style
 	settings_view.get_node("%JudgmentStyle").select(JudgmentText.STYLE_IDS.find(judgment_style))
@@ -6650,6 +6688,7 @@ func _sync_preview_notation() -> void:
 		board.set_notation_display(mode, notation_order)
 	board.staff_string_colors_enabled = not hide_staff_string_colors
 	board.show_fretboard = show_fretboard
+	_sync_notation_size()
 
 
 func _refresh_game_score_track() -> void:
@@ -6672,9 +6711,14 @@ func _on_settings_section_changed(section: String) -> void:
 
 
 func _style_settings_controls(node: Node) -> void:
+	# The live performance preview owns its transport and monitor variations.
+	if node is SubViewport: return
 	if node is PanelContainer and node.has_meta("ui_panel"):
 		node.set_meta("settings_panel", true)
 		node.add_theme_stylebox_override("panel", _ui_panel_style(node))
+	elif node is ColorPickerButton:
+		node.theme_type_variation = &"SettingsButton"
+		node.picker_created.connect(_style_color_picker.bind(node))
 	elif node is OptionButton:
 		node.theme_type_variation = "SettingsOption"
 	elif node is CheckBox:
@@ -6684,6 +6728,15 @@ func _style_settings_controls(node: Node) -> void:
 	elif node is LineEdit:
 		node.theme_type_variation = "SettingsLineEdit"
 	for child in node.get_children(): _style_settings_controls(child)
+
+
+func _style_color_picker(source: ColorPickerButton) -> void:
+	# The picker owns its tabs, swatches and icon geometry. A page-wide
+	# refresh must not add a second full-size button underneath each one.
+	for button: Button in source.get_picker().find_children("*", "Button", true, false):
+		button.set_meta("layout_owned_style", true)
+		button.set_meta("layout_owned_width", true)
+		button.theme_type_variation = &"PickerControl"
 
 
 func _set_settings_header_style(_active: bool) -> void:
@@ -6700,15 +6753,15 @@ func _start_onboarding_if_needed(fresh_settings: bool) -> void:
 	_interface_settings.set_value("interface", "onboarding_seen", false)
 	if _save_settings() != OK:
 		push_warning("Could not save onboarding progress.")
-	_start_onboarding.call_deferred()
+	_start_onboarding.call_deferred(true)
 
 
-func _start_onboarding() -> void:
+func _start_onboarding(automatic := false) -> void:
 	if _onboarding_step >= 0 or not _settings_return_page.is_empty(): return
 	_onboarding_auto_device = true
 	_onboarding_scan_due = 0
 	_onboarding_device_name = ""
-	_onboarding_profile_prompted = false
+	_onboarding_profile_skipped = automatic and bool(_interface_settings.get_value("interface", "onboarding_profile_skipped", false))
 	_onboarding_library_explained = false
 	_open_onboarding_step(OnboardingStep.DEVICE)
 	if _onboarding_input_uid().is_empty() and probe.state in ["starting", "running"]:
@@ -6722,7 +6775,7 @@ func _open_onboarding_step(step: int) -> void:
 		OnboardingStep.TUNER: _show_page("tuner")
 		OnboardingStep.TECHNIQUES: _show_page("home", true)
 		OnboardingStep.SONG:
-			if not _onboarding_profile_prompted and not career.store.has_profile(career.active_id):
+			if not _onboarding_profile_skipped and not career.store.has_profile(career.active_id):
 				_show_page("home", true)
 			else:
 				_show_page("songs")
@@ -6743,6 +6796,15 @@ func _onboarding_device_page() -> bool:
 
 func _onboarding_profile_page() -> bool:
 	return _onboarding_step == OnboardingStep.SONG and current_page == "home"
+
+
+func _skip_onboarding_profile() -> void:
+	if not _onboarding_profile_page(): return
+	_onboarding_profile_skipped = true
+	# An interrupted first tour can restart without asking for a profile again.
+	_interface_settings.set_value("interface", "onboarding_profile_skipped", true)
+	if _save_settings() != OK: push_warning("Could not save onboarding progress.")
+	_show_page("songs")
 
 
 func _onboarding_input_uid() -> String:
@@ -6798,8 +6860,7 @@ func _move_onboarding(direction: int) -> void:
 	if not _onboarding_visible() or _onboarding_step + direction < 0: return
 	if direction > 0 and _onboarding_step == OnboardingStep.SONG:
 		if _onboarding_profile_page():
-			if _onboarding_profile_prompted: _show_page("songs")
-			else: _open_player_career()
+			_open_player_career()
 			return
 		var path := _onboarding_practice_path()
 		if not path.is_empty():
@@ -6839,6 +6900,7 @@ func _sync_onboarding_guide() -> void:
 	var welcome := _onboarding_device_page() and current_page == "home"
 	var string_intro := _onboarding_step == OnboardingStep.STRING_CONTROLS and current_page == "home"
 	var technique_intro := _onboarding_step == OnboardingStep.TECHNIQUES and current_page == "home"
+	var profile_intro := _onboarding_profile_page()
 	var library_intro := false
 	var string_hint := ""
 	match _onboarding_step:
@@ -6855,46 +6917,44 @@ func _sync_onboarding_guide() -> void:
 		OnboardingStep.STRING_CONTROLS:
 			if string_intro:
 				heading = tr("用琴弦操作")
-				body = tr("吉他接好并启动采集后，带圈数字的按钮都能用琴弦操作。圈里的数字就是弦号，弹对应的空弦就等于点这个按钮。")
-				string_hint = tr("试一试：不按琴品，拨最粗的第 6 弦，就能进入调音器。")
+				body = tr("onboarding.string_badges")
+				string_hint = tr("onboarding.guide_shortcuts")
 				if not _onboarding_device_name.is_empty(): status = tr("声卡已连接：%s") % _onboarding_device_name
 		OnboardingStep.TUNER:
 			if current_page == "tuner":
 				heading = tr("调音器")
-				body = tr("弹一弦空弦，观察音高偏高还是偏低。")
+				body = tr("onboarding.tune")
 				if not _onboarding_device_name.is_empty(): status = tr("声卡已连接：%s") % _onboarding_device_name
 		OnboardingStep.TECHNIQUES:
 			if technique_intro:
 				heading = tr("读懂特殊音符")
 				body = tr("这些是六线谱上的技巧提示。选择下方的技巧，看它在游戏里怎样出现。")
 		OnboardingStep.SONG:
-			if _onboarding_profile_page():
+			if profile_intro:
 				heading = tr("创建玩家档案")
-				body = tr("点首页左上角的加号，建立自己的玩家档案。档案会记录你的练习和成绩。")
+				body = tr("onboarding.profile_optional")
 				target = player_corner.get_node("AvatarButton")
-				if not _onboarding_profile_prompted: next_label = tr("创建档案")
+				next_label = tr("创建档案")
 			elif current_page == "songs" and not _onboarding_library_explained:
 				library_intro = true
 				heading = tr("选择曲谱")
-				body = tr("可以点选一首曲谱，或用一弦选下一首、二弦选上一首、三弦确认。")
+				body = tr("onboarding.library")
+				string_hint = tr("onboarding.next_calibration") if _onboarding_practice_path().is_empty() else tr("onboarding.next_practice")
 			elif current_page == "song_detail":
 				heading = tr("准备跟弹")
 				target = song_start
-				body = "\n".join([
-					tr("普通演奏：跟着节拍走。"),
-					tr("等待模式：弹对才继续。"),
-					tr("小节循环：反复练习指定小节。"),
-					tr("点「开始跟弹」或弹三弦试弹。")])
+				body = tr("onboarding.practice")
+				string_hint = tr("onboarding.start_playing")
 		OnboardingStep.CALIBRATION:
 			if current_page == "calibration_setup":
 				heading = tr("延迟校准")
-				body = tr("点开始校准或弹三弦。跟着节拍弹一弦空弦，结束后可应用建议补偿值。")
+				body = tr("onboarding.calibration")
 				target = calibration_start
 		OnboardingStep.LAB:
 			if current_page == "latency":
-				heading = tr("音频实验室")
-				body = tr("查看音高、和弦和识别耗时。打开「吉他声音」，拖入效果器，就能试听音色。")
-				target = monitor_switch
+				heading = tr("工具", "home menu")
+				body = tr("onboarding.tools")
+				if _audio_lab_tab() == AudioLabTab.EFFECTS: target = monitor_switch
 		OnboardingStep.SETTINGS:
 			if current_page == "settings" and _settings_return_page.is_empty():
 				heading = tr("设置")
@@ -6904,7 +6964,7 @@ func _sync_onboarding_guide() -> void:
 				body = "\n".join([
 					tr("通用：音量、语言、主题和曲库。"),
 					tr("音频设备：输入、输出和采样率。"),
-					tr("游戏：谱面、节拍器、判定和新手引导。"),
+					tr("onboarding.game_settings"),
 					tr("高级：延迟补偿、识别参数和开发录音。"),
 					tr("关于：评分系统、制作人员和素材来源。")])
 	_onboarding_guide.visible = not heading.is_empty()
@@ -6912,7 +6972,7 @@ func _sync_onboarding_guide() -> void:
 		var alignment := Control.SIZE_SHRINK_CENTER
 		if current_page == "tuner": alignment = Control.SIZE_SHRINK_BEGIN
 		elif current_page in ["home", "settings"]: alignment = Control.SIZE_SHRINK_END
-		var wide := _onboarding_step == OnboardingStep.SETTINGS or (current_page == "tuner" and ui_text_scale > 1.0)
+		var wide := profile_intro or _onboarding_step == OnboardingStep.SETTINGS or (current_page == "tuner" and ui_text_scale > 1.0)
 		var last := _onboarding_step == OnboardingStep.SETTINGS
 		var action := tr("完成引导") if last else tr("下一步")
 		if not next_label.is_empty(): action = next_label
@@ -6920,6 +6980,7 @@ func _sync_onboarding_guide() -> void:
 		_set_text(_onboarding_guide.previous_button, "4弦 · 上一步", null, "accessibility_name")
 		_set_text(_onboarding_guide.next_button, "第 6 弦 · %s", action)
 		_set_text(_onboarding_guide.next_button, "6弦 · %s", action, "accessibility_name")
+		_onboarding_guide.skip_profile_button.visible = profile_intro
 		_onboarding_guide.present(_onboarding_step + 1, OnboardingStep.size(), heading, body, _onboarding_step > 0,
 			alignment, welcome or string_intro or library_intro or technique_intro, status, wide, string_hint,
 			welcome, library_intro, technique_intro)
@@ -6931,6 +6992,8 @@ func _is_score_editor_page(page_key: String) -> bool:
 
 
 func _style_score_editor_shell(colors: Dictionary) -> void:
+	# This overlay is a Node2D to keep it out of the score's VBox layout.
+	_score_notes.get_node("%Preview").get_node("%FretEntry").theme = theme
 	var surface: StyleBoxFlat = _score_shell.get_theme_stylebox("panel")
 	var toolbar: StyleBoxFlat = _score_shell.get_node("%Navigation").get_theme_stylebox("panel")
 	var inspector: StyleBoxFlat = _score_notes.get_node("%Inspector").get_theme_stylebox("panel")
@@ -7243,7 +7306,13 @@ func _configure_navigation() -> void:
 			direct_actions[number] = _activate_guitar_menu_button.bind(button)
 			if number == 6:
 				sixth_string_exits = button.get_meta("navigation_action", "") == "home" or button == home_menu.get_node("Exit")
-	navigation.configure(navigation_root, primary, _go_back, direct_actions, sixth_string_exits)
+	var phrase_action := _on_home_phrase if page == "home" else Callable()
+	navigation.configure(navigation_root, primary, _go_back, direct_actions, sixth_string_exits, phrase_action)
+
+
+func _on_home_phrase() -> void:
+	if background_video != "jazz_bar":
+		_activate_theme_pack("jazz_bar")
 
 
 func _sync_analysis_modes() -> void:
@@ -7397,7 +7466,6 @@ func _refresh_player_ui(refresh_ratings := true) -> void:
 func _open_player_career() -> void:
 	if not _can_manage_players(): return
 	career.refresh_profiles()
-	if _onboarding_profile_page(): _onboarding_profile_prompted = true
 	_player_return_focus = get_viewport().gui_get_focus_owner()
 	navigation.force_release()
 	pages["home"].hide()
@@ -7409,7 +7477,8 @@ func _open_player_career() -> void:
 	_refresh_player_ui()
 	player_panel.get_node("%Close").grab_focus()
 	_refresh_button_widths(player_panel)
-	if not _show_player_save_conflict() and career.store.list_profiles().is_empty(): player_panel.begin_create()
+	if not _show_player_save_conflict() and career.store.list_profiles().is_empty():
+		player_panel.begin_create(_onboarding_profile_page())
 
 
 func _close_player_career() -> void:
@@ -7419,19 +7488,10 @@ func _close_player_career() -> void:
 	_pending_save_conflict_id = ""
 	_refresh_player_ui()
 	navigation.force_release()
-	if _onboarding_return_from_profile:
-		_onboarding_return_from_profile = false
-		_onboarding_step = OnboardingStep.SONG
-		_show_page("song_detail")
-		_prepare_selected_chart()
-		_refresh_score_preview()
-		_request_backing_preparation()
-		_update_song_info()
-		return
 	if _onboarding_profile_page():
-		if career.store.has_profile(career.active_id):
-			_show_page("songs")
-			return
+		if career.store.has_profile(career.active_id): _show_page("songs")
+		else: _skip_onboarding_profile()
+		return
 	_sync_onboarding_guide()
 	_configure_navigation()
 	if is_instance_valid(_player_return_focus) and _player_return_focus.is_visible_in_tree(): _player_return_focus.grab_focus()
@@ -7460,7 +7520,9 @@ func _create_player(player_name: String) -> void:
 		return
 	var id: String = career.store.create_profile(player_name)
 	if id.is_empty(): _player_error(career.store.error)
-	else: _switch_player(id)
+	else:
+		_switch_player(id)
+		if _onboarding_profile_page() and career.active_id == id: _close_player_career()
 
 
 func _delete_player(id: String) -> void:
@@ -7579,7 +7641,8 @@ func _player_error(message: String) -> void:
 
 
 func _begin_career_attempt() -> void:
-	if career == null or probe.simulation: return
+	# A guest still gets the in-game score and results, without a saved attempt.
+	if career == null or probe.simulation or career.active_id.is_empty(): return
 	if active_track.is_empty(): return
 	var path := str(active_song.get("path", ""))
 	var song_id := str(active_song.get("_record_song_id", ""))
@@ -7729,12 +7792,6 @@ func _restart_game() -> void:
 	if current_page == "game" and not _backing_can_begin_count_in(): return
 	if not _finish_career_attempt("restart"): return
 	if current_page == "game" and _career_conflict_blocks_play(): return
-	if current_page == "game" and career != null and not career.store.has_profile(career.active_id):
-		_onboarding_return_from_profile = _onboarding_step == OnboardingStep.SONG
-		_show_page("home")
-		_open_player_career()
-		player_panel.show_message("请先创建或选择玩家。")
-		return
 	if is_instance_valid(backing_player): backing_player.stop()
 	_stop_diagnostic_recording("restart")
 	_new_track_record = false

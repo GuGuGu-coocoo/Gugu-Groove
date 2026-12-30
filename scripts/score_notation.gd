@@ -10,6 +10,20 @@ const FLAT_LINES := [4, 1, 5, 2, 6, 3, 7]
 var _spellings := {}
 
 
+static func is_rhythm_slash_score(bars: Array) -> bool:
+	# On a rhythm staff the pitches encode playable voicings, not head positions.
+	var has_slash := false
+	for bar: Dictionary in bars:
+		for event: Dictionary in bar.get("events", []):
+			for note: Dictionary in event.get("notes", []):
+				match str(note.get("written_notehead", "")):
+					"slash": has_slash = true
+					"diamond": has_slash = has_slash or note.get("written_staff_middle", false)
+					"none", "x": continue
+					_: return false
+	return has_slash
+
+
 # Written octaves take precedence. Fretted tracks default to an octave above sound.
 func spelling(note: Dictionary, fifths: int, staff_octave_offset := 1) -> Vector2i:
 	if note.has("written_octave"):

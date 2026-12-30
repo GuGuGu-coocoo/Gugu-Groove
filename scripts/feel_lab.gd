@@ -444,6 +444,8 @@ func _clear_score_points() -> void:
 	_presence_frames.clear()
 	_presence_award_wall = -1
 	_presence_pick = -1
+	_spent13.clear()
+	u15_pending.clear()
 	_wait_roll_packet = {}
 	if _bend_pair_revision > 0 and probe != null: probe.set_bend_pair([])
 	_bend_pair_target = -1
@@ -1161,6 +1163,8 @@ var _presence_pick := -1
 var _presence_lead := -1
 var _presence_voices: Array[int] = []
 
+var _spent13 := {}
+var u15_pending := {}
 
 func _presence_group(group: Array[Dictionary]) -> bool:
 	if not _target_presence or not follow_active or practice_mode == "calibration" or group.is_empty(): return false
@@ -1198,6 +1202,8 @@ func _observe_presence(pitch: Dictionary, gate_open: bool) -> void:
 		_presence_frames.clear()
 		_presence_award_wall = -1
 		_presence_pick = -1
+		_spent13.clear()
+		u15_pending.clear()
 	if not gate_open or not pitch.get("timestamp_valid", true):
 		_presence_frames.clear()
 		_last_fused_host = -1.0
@@ -1245,6 +1251,7 @@ func _observe_presence(pitch: Dictionary, gate_open: bool) -> void:
 	if adjacent and margin >= 0 and previous.margin >= 0 and level >= -48 and previous.level >= -48:
 		above_gate = previous.above_gate + (host - previous.host)
 	_presence_frames.append({"host": host, "above_gate": above_gate, "model_lead": model_lead, "attack_lead": attack_lead,
+		"integrated": _voice_packet(pitch), "u15": pitch.get("u15", []), "ownership": pitch.get("ownership", {}),
 		"single_attack": attack_lead and pitch.onset_notes.size() == 1, "low_epoch": pitch.get("low_legato_epoch"),
 		"prior_lead": previous.lead if adjacent else -1, "prior_confirmed": previous.confirmed if adjacent else [],
 		"method": pitch.get("onset_method", ""), "provisional": lead,
@@ -1382,7 +1389,7 @@ func _companion_presence(event: Dictionary) -> void:
 			var repeated: bool = frame.provisional < 0 and bool(event.get("wave_repeat", false))
 			if midi >= 0 and (midi == frame.provisional or repeated) and frame.worker.has(midi) and not frame.worker.has(midi - 1) and not frame.worker.has(midi + 1) \
 					and not frame.fast.has(midi - 1) and not frame.fast.has(midi + 1): prediction = midi
-		_query_presence(host, notes, frame, confirmed, prior_worker, witness, -1, -1, prediction)
+		_query_presence(host, notes, frame, confirmed, prior_worker, witness, -1, -1, prediction, _voice_packet(event))
 		return
 
 
@@ -1692,7 +1699,7 @@ func _allow_held_wave(note: Dictionary, frame: Dictionary) -> bool:
 	return tick >= count_in_until and owner.size() == 1 and owner[0].id == note.id and _wait_attack_allowed(owner, tick)
 
 
-func _query_presence(host: float, notes: Array[int], frame: Dictionary, confirmed: Array[int], prior_worker := PackedInt32Array(), witness := -1, partial_pick_wall := -1, partial_group_id := -1, held_wave := -1) -> bool:
+func _query_presence(host: float, notes: Array[int], frame: Dictionary, confirmed: Array[int], prior_worker := PackedInt32Array(), witness := -1, partial_pick_wall := -1, partial_group_id := -1, held_wave := -1, current_evidence: Dictionary = {}) -> bool:
 	var session := str(frame.session)
 	if not follow_active or paused or not capture_active or calibrating or phase == "complete" or probe == null or not probe.clock_ready: return false
 	var wall := probe.host_to_ticks_usec(host)
@@ -1731,10 +1738,13 @@ func _query_presence(host: float, notes: Array[int], frame: Dictionary, confirme
 	if not _wait_attack_allowed(group, tick): return false
 	# A repick outside the early window must not become a new hit just
 	# because its ringing frame outlived the 100 ms attack lookup.
-	if wait_mode and not linked and frame.pick > 0 and frame.pick != _presence_pick \
+	var evidence := current_evidence if not current_evidence.is_empty() else (frame.get("integrated", {}) as Dictionary)
+	var u23_frame := int(evidence.get("integrated_edge", 0))
+	var self_owned := u23_frame > 0
+	if (wait_mode or (self_owned and group.size() == 2)) and not linked and frame.pick > 0 and frame.pick != _presence_pick \
 			and frame.origin > 0 and frame.origin <= host \
 			and (group.size() > 1 or frame.lead == _attack_midi(group[0], notes)) \
-			and not _wait_attack_allowed(group, _recognition_tick(probe.host_to_ticks_usec(frame.origin))):
+			and not _origin42(group, _recognition_tick(probe.host_to_ticks_usec(frame.origin))):
 		if _guard_chord_tail and group.size() > 1:
 			if not _fresh_chord_edge(frame, group, notes, confirmed): return false
 		elif not _presence_repick(frame, frame.lead):
@@ -1743,6 +1753,83 @@ func _query_presence(host: float, notes: Array[int], frame: Dictionary, confirme
 	var timing := float(tick - due) / 1000.0
 	var grade := grade_for(timing, active_timing_scale)
 	if grade == "MISS": return false
+	# Only ordinary, unspent, unlinked attacks can use the short clock.
+	var u23_absent: Dictionary = evidence.get("u23", {})
+	var u42_pairs: Dictionary = evidence.get("u42", {})
+	var u44: Dictionary = evidence.get("u44", {})
+	var u48: Array = evidence.get("u48", [])
+	var step44 := float(evidence.get("integrated_step", 0))
+	var step48 := step44
+	var view: Array = frame.get("u15", [])
+	var plain: bool = self_owned and not linked and view.size() == 5 and frame.margin >= 0
+	for item in group:
+		if not item.get("techniques", []).is_empty() or item.get("score_assist", false):
+			plain = false
+	var independently_attacked := false
+	if plain:
+		var fast_voice: Array = view[1]
+		notes = notes.duplicate()
+		confirmed = confirmed.duplicate()
+		for item in group:
+			var pitch15 := int(item.midi)
+			if _reports_midi(view[4], pitch15) and not prior_worker.has(pitch15):
+				return false
+			if not _reports_midi(fast_voice, pitch15): continue
+			if group.size() >= 3 and not _reports_midi(view[2], pitch15): continue
+			if int(frame.ownership.get(str(pitch15), 0)) <= 0: continue
+			if not notes.has(pitch15): notes.append(pitch15)
+			if not confirmed.has(pitch15): confirmed.append(pitch15)
+			if group.size() == 1 and _presence_pick < 0 and not _spent13.has(pitch15):
+				independently_attacked = true
+	var ready44 := false
+	if plain and group.size() >= 2 and group.size() <= 6 and u44.size() >= group.size() and frame.pick > 0 and frame.pick != _presence_pick and frame.origin > 0 and frame.origin <= host and host - frame.origin <= .095 and step44 > 0:
+		var earlier44 := -1
+		var last44 := 2147483647
+		var arrivals44 := {}
+		for member44 in group:
+			var pitch44 := int(member44.midi)
+			var proof44: Array = u44.get(str(pitch44), [])
+			if proof44.is_empty() or u23_absent.has(str(pitch44)) or _is_tie_extension(member44): break
+			var age44 := int(proof44[0])
+			if age44 < 1 or host - age44 * step44 < frame.origin: break
+			arrivals44[pitch44] = proof44
+			earlier44 = maxi(earlier44, age44)
+			last44 = mini(last44, age44)
+		if arrivals44.size() == group.size() and earlier44 > last44:
+			var extra44 := -1
+			var acceptable44 := true
+			for m44 in arrivals44:
+				var point44: Array = arrivals44[m44]
+				if int(point44[0]) == last44 and not bool(point44[1]): acceptable44 = false
+				if not notes.has(m44):
+					if int(point44[0]) != last44 or extra44 >= 0: acceptable44 = false
+					extra44 = int(m44)
+			if acceptable44:
+				ready44 = true
+				if extra44 >= 0:
+					notes.append(extra44)
+					if not confirmed.has(extra44): confirmed.append(extra44)
+	if not ready44 and plain and group.size() >= 2 and group.size() <= 6 and u48.size() == 2 and step48 > 0 and frame.pick > 0 and frame.pick != _presence_pick and frame.origin > 0 and frame.origin <= host and host - frame.origin <= .095:
+		var tracked48: Dictionary = u48[0]
+		var recent48: Dictionary = u48[1]
+		var known48 := {}
+		var separate48 := {}
+		for member48 in group:
+			var m48 := int(member48.midi)
+			if u23_absent.has(str(m48)) or _is_tie_extension(member48): break
+			var age48 := int(tracked48.get(str(m48), 0))
+			if notes.has(m48) and age48 > 0 and host - age48 * step48 >= frame.origin:
+				known48[m48] = true
+			if recent48.has(str(m48)):
+				separate48[m48] = true
+		for m48 in separate48:
+			var witnesses48 := known48.size() - int(known48.has(m48))
+			if witnesses48 != group.size() - 1: continue
+			var extra48 := int(not notes.has(m48))
+			if extra48 > 0: notes.append(m48)
+			if not confirmed.has(m48): confirmed.append(m48)
+			ready44 = true
+			break
 	var targets: Array[Dictionary] = []
 	for note in group:
 		if note.get("score_assist", false): continue
@@ -1754,8 +1841,8 @@ func _query_presence(host: float, notes: Array[int], frame: Dictionary, confirme
 	var used_wave := false
 	if targets.size() == 1:
 		single = _attack_midi(targets[0], notes)
-		if not _quiet_presence(frame, single): return false
-		if not linked and not _presence_repick(frame, single):
+		if not independently_attacked and not _quiet_presence(frame, single): return false
+		if not independently_attacked and not linked and not _presence_repick(frame, single):
 			if not confirmed.has(single): return false
 			var moving: bool = frame.lead == single and (frame.prior_lead == single or frame.model_lead) and _presence_lead != single
 			if _presence_pick >= 0 and (frame.pick == _presence_pick or frame.pick <= 0):
@@ -1792,6 +1879,57 @@ func _query_presence(host: float, notes: Array[int], frame: Dictionary, confirme
 				transition = true
 				break
 		if not transition: return false
+	var u13_apply := self_owned and not linked and _presence_group(group)
+	var u13_next := {}
+	if u13_apply:
+		var all_old := not targets.is_empty()
+		var recycled := false
+		for note in targets:
+			var required := _attack_midi(note, notes)
+			var identity := int(frame.get("ownership", {}).get(str(required), 0))
+			var prior: Array = _spent13.get(required, [])
+			if identity < 0 and not _presence_repick(frame, required):
+				if prior.size() == 4 and prior[0] == session and prior[1] == frame.epoch and prior[2] < due and prior[3] == -identity:
+					recycled = true
+			else:
+				all_old = false
+			if identity != 0:
+				u13_next[required] = [session, frame.epoch, due, absi(identity)]
+		if recycled:
+			return false
+		if all_old:
+			return false
+	# Forecasts can cross threshold before the last string. During a
+	# fresh stroke require a short track OR another complete observation
+	# on the same unspent action. Never combine two incomplete sets.
+	var pair42 := 0
+	if plain and targets.size() == 2 and not u42_pairs.is_empty():
+		var a42 := int(targets[0].midi)
+		var b42 := int(targets[1].midi)
+		var key42 := str(mini(a42, b42) * 128 + maxi(a42, b42))
+		pair42 = int(u42_pairs.get(key42, 0))
+	if plain and targets.size() == 2 and frame.pick > 0 and frame.origin > 0 and host - frame.origin < .036:
+		var steady: Array = view[3]
+		var transient := false
+		for item in targets:
+			if not _reports_midi(steady, int(item.midi)): transient = true
+		if transient and not ready44:
+			var stamp := [session, frame.epoch, targets[0].id, frame.pick]
+			if u15_pending.get("stamp", []) != stamp or host - float(u15_pending.get("first", host)) > .024:
+				u15_pending = {"stamp": stamp, "first": host, "edge42": u23_frame}
+				return false
+			if host - float(u15_pending.first) < .008:
+				if pair42 <= 0 or u23_frame <= int(u15_pending.edge42) or host <= float(u15_pending.first):
+					return false
+				if u23_absent.has(str(targets[0].midi)) or u23_absent.has(str(targets[1].midi)):
+					return false
+	# Both modes check only the current packet. The old approval path
+	# has succeeded. No pick, feedback or score has been consumed yet.
+	if plain and targets.size() >= 2 and not u23_absent.is_empty():
+		for proposed in targets:
+			var pitch23 := int(proposed.midi)
+			if u23_absent.has(str(pitch23)):
+				return false
 	# Remember a measured pick for a linked hammer/pull, or to keep its
 	# damped tail from receiving credit for the following bend. A score
 	# match or a model-only snapshot cannot establish pick ownership.
@@ -1829,6 +1967,13 @@ func _query_presence(host: float, notes: Array[int], frame: Dictionary, confirme
 		_track_wait_onset(key, partial_group_id)
 		_onset_groups[key] = _attack_group(group[0])
 		_complete_wait_onset(session, frame.pick)
+	if self_owned:
+		_spent13.clear()
+		u15_pending.clear()
+		for note in targets:
+			var credited := _attack_midi(note, notes)
+			if note.status == "hit" and u13_next.has(credited):
+				_spent13[credited] = u13_next[credited]
 	_emit_chord_judgment(chord_feedback_group(targets[0]), grade, timing, "presence/%d" % wall)
 	if waiting_for_input and attack_wall > 0:
 		_wait_evidence[int(targets[0].id)] = {"onset_host_seconds": attack_wall / 1e6 + probe.clock_offset_seconds}
@@ -1845,6 +1990,9 @@ func _query_presence(host: float, notes: Array[int], frame: Dictionary, confirme
 func handle_joint_pitch_set(lane: int, event: Dictionary) -> void:
 	if awaiting_start_backing: return
 	if lane != source or not joint_pitch_sets_enabled or not polyphonic_witness_enabled or not fast_routes_enabled: return
+	if event.get("integrated_pulse", false):
+		_voice_pulse(event)
+		return
 	if event.get("presence_snapshot", false):
 		_companion_presence(event)
 		return
@@ -4097,7 +4245,7 @@ func _process(_delta: float) -> void:
 
 
 func handle_pitch(lane: int, pitch: Dictionary) -> void:
-	if awaiting_start_backing: return
+	if awaiting_start_backing or pitch.get("integrated_blocked", false): return
 	_handle_pitch(lane, pitch)
 	if lane == source and _group_queries_enabled and _group_queries.revision > 0:
 		_group_queries.after_pitch(self)
@@ -8498,3 +8646,54 @@ func _try_wait_voicing_rescue(pitch: Dictionary) -> bool:
 	for edge in witnesses:
 		if heard.has(int(edge.midi)): _public_dyad_route.claim_single(edge)
 	return true
+
+
+func _voice_packet(packet: Dictionary) -> Dictionary:
+	if not packet.has("integrated_edge"): return {}
+	var row := {}
+	for key in ["integrated_edge", "integrated_step", "u23", "u42", "u44", "u48"]:
+		if packet.has(key): row[key] = packet[key]
+	return row
+
+
+
+# A half-hop update reuses the current pick.
+func _voice_pulse(packet: Dictionary) -> void:
+	if probe == null or not probe.clock_ready or not packet.get("gate_open", false): return
+	if packet.get("session_id") != probe.score_point_session() or int(packet.get("discontinuities", -1)) != _pitch_sources.epoch: return
+	var sample := float(packet.get("sample_host_seconds", 0))
+	var pcm := float(packet.get("pcm_available_host_seconds", 0))
+	var decision := float(packet.get("decision_host_seconds", 0))
+	var now := float(clock_usec.call()) / 1e6 + probe.clock_offset_seconds
+	if not (sample > 0 and sample <= pcm and pcm <= decision and decision <= now + .000001 and now - sample <= .090): return
+	if packet.get("u15", []).size() != 5 or not packet.has("ownership"): return
+	if not _target_presence or _presence_frames.is_empty() or _presence_context != _pitch_sources.context: return
+	var previous: Dictionary = _presence_frames.back()
+	var at := sample
+	if previous.margin < 0 or previous.epoch != _pitch_sources.epoch: return
+	if at <= previous.host or at - previous.host > previous.hop: return
+	var frame := previous.duplicate()
+	frame.integrated = _voice_packet(packet)
+	frame.u15 = packet.u15
+	frame.ownership = packet.ownership
+	var observed: Array[int] = []
+	for proposal in packet.u15[1]:
+		var midi := int(proposal)
+		if int(packet.ownership.get(str(midi), 0)) > 0:
+			observed.append(midi)
+	if observed.is_empty(): return
+	var position := _fast_group(_recognition_tick(probe.host_to_ticks_usec(at)))
+	if position.is_empty() or not _presence_group(position): return
+	for note in position:
+		if not note.get("techniques", []).is_empty() or note.get("score_assist",false): return
+		if _is_tie_extension(note) or not observed.has(int(note.midi)): return
+		if position.size() >= 3 and not _reports_midi(packet.u15[2], int(note.midi)): return
+	_query_presence(at, observed, frame, observed.duplicate())
+
+
+func _origin42(group: Array[Dictionary], tick: int) -> bool:
+	if wait_mode: return _wait_attack_allowed(group, tick)
+	if group.size() != 2: return true
+	for member in group:
+		if not member.get("techniques", []).is_empty() or member.get("score_assist", false): return true
+	return tick >= int(group[0].due_usec) - 150000

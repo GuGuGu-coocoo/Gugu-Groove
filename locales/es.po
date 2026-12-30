@@ -1349,6 +1349,46 @@ msgstr "Interfaz de audio conectada: %s"
 msgid "弹一弦空弦，观察音高偏高还是偏低。"
 msgstr "Toca la primera cuerda al aire y comprueba si está alta o baja de afinación."
 
+#. Skip profile creation only. The guide continues in the song library.
+msgid "onboarding.skip_profile"
+msgstr "Omitir"
+
+msgid "onboarding.string_badges"
+msgstr "El número en el círculo indica qué cuerda tocar. Tócala al aire para activar el botón."
+
+msgid "onboarding.guide_shortcuts"
+msgstr "En el tutorial, la 4.ª cuerda retrocede y la 6.ª avanza. Prueba a tocar la más gruesa, la 6.ª."
+
+msgid "onboarding.tune"
+msgstr "Toca las cuerdas al aire desde la más fina. Tensa un poco la cuerda si suena baja o aflójala si suena alta. En el menú, la 4.ª cuerda abre el afinador."
+
+msgid "onboarding.profile_optional"
+msgstr "Un perfil guarda tus sesiones y puntuaciones. Si omites este paso, podrás tocar y ver el resultado sin guardarlo. Puedes crear un perfil más tarde con el + de arriba a la izquierda del menú principal."
+
+msgid "onboarding.library"
+msgstr "En el menú, la 1.ª cuerda abre la biblioteca. Pulsa «Elegir canción» para buscar un título o abrir una colección. La 1.ª cuerda baja, la 2.ª sube y la 3.ª confirma."
+
+msgid "onboarding.next_practice"
+msgstr "Pulsa «Siguiente» para ver el ejercicio de cuerdas al aire."
+
+msgid "onboarding.next_calibration"
+msgstr "Pulsa «Siguiente» para ir a la calibración de latencia."
+
+msgid "onboarding.practice"
+msgstr "Elige la pista y ajusta los BPM. La 2.ª cuerda alterna entre Modo normal, que sigue el pulso, y Nota a nota, que espera a que aciertes. Usa Bucle de compases para repetir un pasaje."
+
+msgid "onboarding.start_playing"
+msgstr "Pulsa «Tocar» o toca la 3.ª cuerda. La cuenta de entrada dura cuatro tiempos. Pulsa Espacio o Esc para pausar."
+
+msgid "onboarding.calibration"
+msgstr "En el menú, la 3.ª cuerda abre la calibración. Aquí la 2.ª cambia el modo y la 3.ª inicia la prueba. Toca la 1.ª al aire siguiendo el pulso y decide si quieres aplicar la compensación."
+
+msgid "onboarding.tools"
+msgstr "En el menú, la 2.ª cuerda abre Herramientas. Activa «Sonido de guitarra» y arrastra un pedal a la cadena para escucharlo. A la izquierda puedes ver digitaciones de acordes o abrir el editor de partituras."
+
+msgid "onboarding.game_settings"
+msgstr "Juego incluye notación, diapasón, espectro, controles con cuerdas y tutorial."
+
 msgid "创建玩家档案"
 msgstr "Crear perfil de jugador"
 

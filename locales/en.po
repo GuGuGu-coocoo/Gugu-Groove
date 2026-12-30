@@ -1351,6 +1351,46 @@ msgstr "Connected: %s"
 msgid "弹一弦空弦，观察音高偏高还是偏低。"
 msgstr "Play open string 1 and check if it is sharp or flat."
 
+#. Skip profile creation only. The guide continues in the song library.
+msgid "onboarding.skip_profile"
+msgstr "Skip"
+
+msgid "onboarding.string_badges"
+msgstr "A circled number tells you which string to play. Pluck that open string to press the button."
+
+msgid "onboarding.guide_shortcuts"
+msgstr "In the guide, string 4 goes back and string 6 goes forward. Try the thickest string, number 6, to continue."
+
+msgid "onboarding.tune"
+msgstr "Start with the thinnest string. Play each open string. Tighten it slightly if it’s flat or loosen it if it’s sharp. On the main menu, string 4 opens the tuner."
+
+msgid "onboarding.profile_optional"
+msgstr "A profile saves your practice history and scores. Skip to play and see your results without saving them. You can create a profile later with the + at the top left of the main menu."
+
+msgid "onboarding.library"
+msgstr "String 1 opens the library from the main menu. Choose Browse songs to search or open a collection. Use strings 1 and 2 to move down and up, and 3 to confirm."
+
+msgid "onboarding.next_practice"
+msgstr "Choose Next to preview the open-string exercise."
+
+msgid "onboarding.next_calibration"
+msgstr "Choose Next to go straight to latency calibration."
+
+msgid "onboarding.practice"
+msgstr "Choose a track and set the BPM. String 2 switches between Normal Play, which keeps the beat, and Note by note, which waits for you. Use Loop bars to repeat a passage."
+
+msgid "onboarding.start_playing"
+msgstr "Select Start playing or pluck string 3 for a four-beat count-in. Press Space or Esc to pause."
+
+msgid "onboarding.calibration"
+msgstr "String 3 opens calibration from the main menu. Here, string 2 changes mode and 3 starts. Play the open first string to the beat, then choose whether to apply the compensation."
+
+msgid "onboarding.tools"
+msgstr "String 2 opens Tools from the main menu. Turn on Guitar sound and drag a pedal into the chain to hear it. Use the tabs on the left to see chord shapes or open the score editor."
+
+msgid "onboarding.game_settings"
+msgstr "Gameplay covers notation, fretboard, spectrum, open strings and this guide."
+
 msgid "创建玩家档案"
 msgstr "Create a player profile"
 

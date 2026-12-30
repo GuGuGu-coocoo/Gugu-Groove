@@ -1350,6 +1350,46 @@ msgstr "Interface connectée : %s"
 msgid "弹一弦空弦，观察音高偏高还是偏低。"
 msgstr "Jouez la corde 1 à vide et regardez si elle est trop aiguë ou trop grave."
 
+#. Skip profile creation only. The guide continues in the song library.
+msgid "onboarding.skip_profile"
+msgstr "Passer"
+
+msgid "onboarding.string_badges"
+msgstr "Le chiffre entouré indique la corde à jouer. Pincez cette corde à vide pour activer le bouton."
+
+msgid "onboarding.guide_shortcuts"
+msgstr "Dans le tutoriel, la 4e corde permet de revenir en arrière. Pour avancer, jouez la 6e, la plus épaisse."
+
+msgid "onboarding.tune"
+msgstr "Jouez chaque corde à vide, de la plus fine à la plus épaisse. Tendez-la un peu si le son est trop grave, détendez-la s’il est trop aigu. Au menu, la 4e corde ouvre l’accordeur."
+
+msgid "onboarding.profile_optional"
+msgstr "Un profil enregistre vos séances et vos scores. Vous pouvez passer cette étape et voir vos résultats sans les garder. Pour créer un profil plus tard, cliquez sur le + en haut à gauche du menu principal."
+
+msgid "onboarding.library"
+msgstr "Au menu, la 1re corde ouvre la bibliothèque. Choisissez « Parcourir les morceaux » pour chercher un titre ou ouvrir un recueil. La 1re corde descend, la 2e remonte et la 3e valide."
+
+msgid "onboarding.next_practice"
+msgstr "Choisissez « Suivant » pour voir l’exercice sur les cordes à vide."
+
+msgid "onboarding.next_calibration"
+msgstr "Choisissez « Suivant » pour passer à l’étalonnage de la latence."
+
+msgid "onboarding.practice"
+msgstr "Choisissez la piste et le tempo. La 2e corde alterne entre Jeu normal, qui suit le tempo, et Note par note, qui attend la bonne note. Utilisez Boucle de mesures pour répéter un passage."
+
+msgid "onboarding.start_playing"
+msgstr "Choisissez « Commencer à jouer » ou jouez la 3e corde. Le jeu démarre après quatre temps. Espace ou Échap met en pause."
+
+msgid "onboarding.calibration"
+msgstr "Au menu, la 3e corde ouvre l’étalonnage. Ici, la 2e change de mode et la 3e démarre. Jouez la 1re corde à vide en rythme, puis choisissez d’appliquer ou non la compensation."
+
+msgid "onboarding.tools"
+msgstr "Au menu, la 2e corde ouvre les outils. Activez « Son de la guitare » et glissez une pédale dans la chaîne pour l’écouter. À gauche, consultez les doigtés d’accords ou ouvrez l’éditeur de partitions."
+
+msgid "onboarding.game_settings"
+msgstr "Jeu regroupe la notation, le manche, le spectre, les commandes par cordes et le tutoriel."
+
 msgid "创建玩家档案"
 msgstr "Créer un profil de joueur"
 

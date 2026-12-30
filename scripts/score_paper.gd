@@ -126,7 +126,7 @@ func set_track(song: Dictionary, track: Dictionary, changed: bool) -> void:
 			_draft_instrument = "drums" if track.get("percussion", false) else "keyboard"
 		var unfretted := _draft_instrument in ["keyboard", "drums"]
 		_staff_octave_offset = 0 if unfretted else 1
-		_rhythm_staff = _is_rhythm_slash_score()
+		_rhythm_staff = Written.is_rhythm_slash_score(bars)
 		var marks: Array = track.get("score_marks", [])
 		_can_show_tab = not unfretted and not _rhythm_staff and not marks.any(func(mark: Dictionary) -> bool:
 			return mark.kind == "rhythm_symbol" and not mark.get("optional_rhythm", false))
@@ -161,21 +161,6 @@ func can_show_tab() -> bool:
 func _apply_notation_visibility() -> void:
 	_show_tab = _can_show_tab and _requested_notation != "staff"
 	_show_staff = not _can_show_tab or _requested_notation != "tab"
-
-
-func _is_rhythm_slash_score() -> bool:
-	# Slash-only accompaniments were written without pitches. The playable
-	# voicings must not appear as an additional staff in the paper preview.
-	var has_slash := false
-	for bar: Dictionary in bars:
-		for event: Dictionary in bar.events:
-			for note: Dictionary in event.notes:
-				match str(note.get("written_notehead", "")):
-					"slash": has_slash = true
-					"diamond": has_slash = has_slash or note.get("written_staff_middle", false)
-					"none", "x": continue
-					_: return false
-	return has_slash
 
 
 func set_zoom(value: float) -> void:

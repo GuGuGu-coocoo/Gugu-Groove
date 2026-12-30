@@ -27,6 +27,7 @@ func _reset() -> void:
 
 func present(commands: Array[Dictionary]) -> void:
 	_commands = commands
+	%Empty.add_theme_color_override("font_color", get_theme_color("font_color", "PopupMenu"))
 	for style in ["panel", "focus"]:
 		_results.add_theme_stylebox_override(style, StyleBoxEmpty.new())
 	for style in ["selected", "selected_focus", "hovered", "hovered_selected", "hovered_selected_focus"]:

@@ -63,6 +63,12 @@ func _ready() -> void:
 	_translate()
 
 
+func apply_theme(ui_theme: Theme) -> void:
+	# This controller is a Node, so its windows have no inherited Control theme.
+	for dialog: ConfirmationDialog in [_destination, _conflict, _save_as]:
+		dialog.theme = ui_theme
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready(): _translate()
 

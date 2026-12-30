@@ -4,6 +4,7 @@
 *.icns binary
 *.wav binary
 *.sf2 binary
+*.gg52 binary
 *.otf binary
 *.mid binary
 *.ogv filter=lfs diff=lfs merge=lfs -text

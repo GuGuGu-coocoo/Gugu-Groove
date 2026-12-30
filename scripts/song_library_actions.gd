@@ -189,8 +189,6 @@ func _show_menu(row: Button, at: Vector2) -> void:
 		surface = surface.duplicate()
 		surface.bg_color.a = 0.99
 	_menu.add_theme_stylebox_override("panel", surface)
-	_rename.add_theme_stylebox_override("panel", surface)
-	_delete.add_theme_stylebox_override("panel", surface)
 	_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
 
 

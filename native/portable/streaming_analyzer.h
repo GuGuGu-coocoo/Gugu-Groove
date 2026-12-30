@@ -10,6 +10,11 @@
 #include "technique_detector.h"
 
 typedef struct StreamingAnalyzer StreamingAnalyzer;
+#ifdef GUGU_INTEGRATED
+#include "../integrated/live.h"
+const IntegratedFrame *streaming_integrated_frame(const StreamingAnalyzer *a);
+void streaming_integrated_listen(StreamingAnalyzer *a, IntegratedCallback cb);
+#endif
 typedef double (*StreamingClock)(void *context);
 typedef void (*StreamingPublicOnsetCallback)(void *context, int discontinuities, int midi, float onset_logit, float presence_logit,
     double estimated_host_seconds, double observed_host_seconds, double available_host_seconds, double decision_host_seconds);

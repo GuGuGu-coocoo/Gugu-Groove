@@ -672,7 +672,11 @@ static cJSON *pitch_json(const StreamingPitch *p, const char *session, bool incl
     cJSON *model = cJSON_AddObjectToObject(o, "causal_model");
     if (!model) { cJSON_Delete(o); return NULL; }
     text(model, "version", causal_pitch_model_version());
+#ifdef GUGU_INTEGRATED
+    num(model, "label_offset_ms", 0.0);
+#else
     num(model, "label_offset_ms", 10.0);
+#endif
     json_bool(model, "available", p->model_available);
     num(model, "rows", (double)p->causal_model.rows);
     num(model, "source_end_frame", p->causal_model.source_end_frame);
@@ -963,6 +967,10 @@ static void poll_polyphonic_witness(Server *s) {
     }
 }
 
+#ifdef GUGU_INTEGRATED
+#include "../integrated/events.inc"
+#endif
+
 static void emit_pitch(void *ctx, const StreamingPitch *pitch) {
     LaneContext *lane = ctx; Server *s = lane->server;
     // The recording writer borrows the serialized UDP body. Preserve that
@@ -970,6 +978,10 @@ static void emit_pitch(void *ctx, const StreamingPitch *pitch) {
     bool include_logits = !s->compact_pitch || (lane->lane == 0 && s->events_path);
     cJSON *msg = cJSON_CreateObject(), *p = pitch_json(pitch, s->session, include_logits);
     if (!msg || !p) { cJSON_Delete(msg); cJSON_Delete(p); s->send_error = 1; return; }
+#ifdef GUGU_INTEGRATED
+    const IntegratedFrame *voices = streaming_integrated_frame(s->lanes[lane->lane]);
+    if (voices) integrated_evidence(p, voices, s->rate, true);
+#endif
     if (!pitch->attack_revision_only && pitch->bend_pair_revision > 0) {
         const BendPairObservation *row = &pitch->bend_pair;
         cJSON *pair = cJSON_AddObjectToObject(p, "bend_pair");
@@ -1400,7 +1412,8 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         bool wants_phase_legato = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "phase_legato_witness"));
         bool low_legato_unavailable = false, phase_legato_unavailable = false;
         s->rate = cJSON_IsNumber(rate) && rate->valuedouble == 48000 ? 48000 : 44100;
-        for (int i = 0; i < 2; ++i) {
+        s->lane_count = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(message, "single_lane")) ? 1 : 2;
+        for (int i = 0; i < s->lane_count; ++i) {
             s->contexts[i].server = s; s->contexts[i].lane = i;
             s->lanes[i] = streaming_analyzer_create(s->rate, 2048, -48, false, 10, false,
                                                     cJSON_IsTrue(tuning), false, clock_now, NULL);
@@ -1410,7 +1423,7 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
             if (wants_low_legato && !streaming_analyzer_set_low_legato_witness(s->lanes[i], true)) low_legato_unavailable = true;
             if (wants_phase_legato && !streaming_analyzer_set_phase_legato_witness(s->lanes[i], true)) phase_legato_unavailable = true;
         }
-        s->lane_count = 2; s->simulation = 1; s->chords = 0; s->tuning = cJSON_IsTrue(tuning); s->extended = 0;
+        s->simulation = 1; s->chords = 0; s->tuning = cJSON_IsTrue(tuning); s->extended = 0;
         s->analysis_window = 2048; s->requested_rate = s->rate; s->requested_buffer = 128;
         make_session(s->session);
         if (!s->session[0]) { stop_demo(s); return fail("Synthetic session creation failed."); }
@@ -1472,7 +1485,11 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
         for (int i = 0; i < s->lane_count; ++i) {
             if (!streaming_analyzer_observe_public_onsets(s->lanes[i], cJSON_IsTrue(enabled) ? emit_public_onset : NULL, &s->contexts[i]))
                 return fail("Public onset model is unavailable.");
+#ifdef GUGU_INTEGRATED
+            streaming_integrated_listen(s->lanes[i], cJSON_IsTrue(enabled) ? emit_integrated : NULL);
+#endif
         }
+#ifndef GUGU_INTEGRATED
         const cJSON *port_value = cJSON_GetObjectItemCaseSensitive(message, "polyphonic_witness_port");
         uint16_t port = 0;
         if (!s->simulation && s->lane_count == 1 && cJSON_IsTrue(enabled) && cJSON_IsNumber(port_value) &&
@@ -1484,6 +1501,7 @@ static cJSON *handler(const char *command, const cJSON *message, void *context) 
             s->polyphonic_witness = port ? polyphonic_witness_create(s->rate, port) : NULL;
             s->polyphonic_witness_port = s->polyphonic_witness ? port : 0;
         }
+#endif
         return reply("public_onsets_updated");
     }
     if (!strcmp(command, "set_analysis_modes")) {
@@ -1569,11 +1587,18 @@ static void feed_demo(Server *s, double now) {
     for (int pass = 0; pass < 4 && s->frames < target; ++pass) {
         unsigned count = (unsigned)(target - s->frames); if (count > DEMO_BLOCK_FRAMES) count = DEMO_BLOCK_FRAMES;
         float samples[DEMO_BLOCK_FRAMES]; double times[DEMO_BLOCK_FRAMES], available[DEMO_BLOCK_FRAMES];
-        for (int lane = 0; lane < 2; ++lane) {
+        for (int lane = 0; lane < s->lane_count; ++lane) {
             for (unsigned i = 0; i < count; ++i) {
                 double t = (s->frames + i) / s->rate, shifted = t - 0.4 - (lane ? 0.025 : 0);
                 double phase = shifted >= 0 ? fmod(shifted, 1.4) : -1, value = 0;
-                if (phase >= 0 && phase < 0.65) {
+                if (s->lane_count == 1 && phase >= 0 && phase < 1.2) {
+                    // Single-input demo: decaying upper partials.
+                    // The original two-lane oscillator below is a calibration signal.
+                    double angle = 2 * M_PI * 82.406889 * phase;
+                    for (int k = 0; k < 12; ++k)
+                        value += sin((k + 1) * angle + .17 * k) * exp(-phase * (2 + .65 * k)) / (k + 1);
+                    value *= .24 * fmin(1, phase / .003) * fmin(1, (1.2 - phase) / .025);
+                } else if (phase >= 0 && phase < 0.65) {
                     double env = fmin(1, phase / 0.001) * exp(-phase * 7);
                     value = env * (0.35 * sin(2 * M_PI * 82.406889 * phase) + 0.16 * sin(2 * M_PI * 164.813778 * phase) + 0.07 * sin(2 * M_PI * 247.220667 * phase));
                     if (lane) value *= 0.75;
@@ -1756,7 +1781,14 @@ int main(int argc, char **argv) {
             s.capture_timing.max_maintenance_ms = fmax(s.capture_timing.max_maintenance_ms,
                 (clock_now(NULL) - maintenance_start) * 1000);
         if (drain_again) continue;
-        if (!s.worker) { Sleep(1); continue; }
+        if (!s.worker) {
+            // Windows may stretch a 1 ms sleep beyond the duration of a
+            // complete demo batch. Drain due samples before sleeping.
+            if (s.simulation && s.lane_count == 1 &&
+                (clock_now(NULL) - s.start) * s.rate >= s.frames + DEMO_BLOCK_FRAMES) continue;
+            Sleep(1);
+            continue;
+        }
         int32_t waited = win_capture_worker_wait(s.worker, 1);
         if (waited < 0) stop_with_input_error(&s, "capture_wait_failed", "吉他输入队列等待失败，请重新启动采集。", waited, NULL);
     }

@@ -130,7 +130,9 @@ func align_fields() -> void:
 		for label in find_children("Heading", "Label"):
 			label.add_theme_color_override("font_color", get_theme_color("heading_ink", "RehearsalSettings"))
 	var rows := %VolumeRows.get_children()
-	_align_captions(rows)
+	for label: Label in [%NotationWidthValue, %NotationHeightValue]:
+		label.custom_minimum_size.x = ceilf(label.get_theme_font("font").get_string_size(
+			Locale.percent(100), HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x)
 	for row in rows:
 		var slider: HSlider = row.get_node("Level")
 		slider.custom_minimum_size.x = 260.0
@@ -158,6 +160,8 @@ func _align_captions(rows: Array[Node]) -> void:
 		caption.custom_minimum_size.x = width
 		if has_theme_color("font_color", "SettingsCaption"):
 			caption.add_theme_color_override("font_color", get_theme_color("font_color", "SettingsCaption"))
+		elif not caption.has_meta("ui_color_role"):
+			caption.remove_theme_color_override("font_color")
 
 
 func refresh_translation() -> void:

@@ -1349,6 +1349,46 @@ msgstr "Yhdistetty: %s"
 msgid "弹一弦空弦，观察音高偏高还是偏低。"
 msgstr "Näppää ohuinta kieltä avoimena. Katso, onko sävel liian korkea vai liian matala."
 
+#. Skip profile creation only. The guide continues in the song library.
+msgid "onboarding.skip_profile"
+msgstr "Ohita"
+
+msgid "onboarding.string_badges"
+msgstr "Ympyrän numero kertoo, mitä kieltä soitat. Näppää kyseistä kieltä vapaana, niin painike aktivoituu."
+
+msgid "onboarding.guide_shortcuts"
+msgstr "Oppaassa kieli 4 vie taaksepäin ja kieli 6 eteenpäin. Jatka näppäämällä paksuinta eli kuudetta kieltä."
+
+msgid "onboarding.tune"
+msgstr "Soita vapaat kielet ohuimmasta alkaen. Kiristä kieltä hieman, jos sävel on liian matala. Löysää, jos se on liian korkea. Päävalikossa kieli 4 avaa viritysmittarin."
+
+msgid "onboarding.profile_optional"
+msgstr "Profiili tallentaa harjoitukset ja pisteet. Voit ohittaa tämän vaiheen, soittaa ja nähdä tuloksen tallentamatta sitä. Voit luoda profiilin myöhemmin päävalikon vasemman yläkulman pluspainikkeella."
+
+msgid "onboarding.library"
+msgstr "Päävalikossa kieli 1 avaa kirjaston. Valitse Selaa kappaleita, kun haluat hakea nimellä tai avata kokoelman. Kieli 1 siirtyy alas, 2 ylös ja 3 vahvistaa valinnan."
+
+msgid "onboarding.next_practice"
+msgstr "Valitse Seuraava, niin näet vapaiden kielten harjoituksen."
+
+msgid "onboarding.next_calibration"
+msgstr "Valitse Seuraava, niin pääset viiveen kalibrointiin."
+
+msgid "onboarding.practice"
+msgstr "Valitse raita ja tempo. Kieli 2 vaihtaa soittotapaa. Tavallinen soitto etenee tahdissa. Nuotti kerrallaan odottaa oikeaa ääntä. Toista tahdit kertaa valitun jakson."
+
+msgid "onboarding.start_playing"
+msgstr "Valitse Aloita soitto tai soita kieli 3. Alkuun lasketaan neljä iskua. Välilyönti tai Esc keskeyttää soiton."
+
+msgid "onboarding.calibration"
+msgstr "Päävalikossa kieli 3 avaa kalibroinnin. Tässä kieli 2 vaihtaa tilaa ja 3 aloittaa. Soita vapaata 1. kieltä tahdissa ja valitse lopuksi, haluatko ottaa viivekorjauksen käyttöön."
+
+msgid "onboarding.tools"
+msgstr "Päävalikossa kieli 2 avaa työkalut. Ota Kitaran ääni käyttöön ja vedä pedaali ketjuun kuullaksesi sen. Vasemmalta löydät sointujen sormitukset ja nuottieditorin."
+
+msgid "onboarding.game_settings"
+msgstr "Peli sisältää nuotit, otelaudan, spektrin, kieliohjauksen ja oppaan."
+
 msgid "创建玩家档案"
 msgstr "Luo pelaajaprofiili"
 

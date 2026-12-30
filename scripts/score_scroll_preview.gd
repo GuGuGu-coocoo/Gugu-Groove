@@ -79,7 +79,7 @@ func configure(backdrop: TextureRect, ui_theme: Theme, names: MusicDisplay, acce
 	_backdrop = backdrop
 	_input.configure(highway, names, accent, opacity, show_name, height_percent, style, placement)
 	if $Canvas/Hud.theme != ui_theme:
-		for item in [$Canvas/Footer, $Canvas/Hud, $Canvas/Progress, highway, _input]:
+		for item in [$Canvas/Footer, $Canvas/Hud, $Canvas/Progress, $Canvas/Transport, highway, _input]:
 			item.theme = ui_theme
 		highway.set_ui_font(ui_theme.default_font)
 	for label in [$Canvas/Hud/Score, $Canvas/Hud/Combo]:
@@ -127,6 +127,9 @@ func _prepare_chart() -> void:
 
 
 func _restart() -> void:
+	# Start with an immediate example. On repeat, demonstrate the moving
+	# opening signature when the board would otherwise hide it.
+	var show_opening: bool = not _notes.is_empty() and highway.show_fretboard and highway.notation_mode != "tab"
 	if _notes.is_empty(): _prepare_chart()
 	_next = 0
 	_score = 0
@@ -134,7 +137,13 @@ func _restart() -> void:
 	_now_usec = 0
 	_timeline.start_chart(_notes, BPM, 2 * BEATS, false, false, [], 4, 0.0, {}, Callable(),
 		{"fast_routes": false, "score_points": false, "public_onset_single": false, "public_onset_dyads": false})
-	_now_usec = _timeline.chart_start_usec
+	if show_opening:
+		_last_midi = -1
+		_input.clear()
+		Messages.apply($Canvas/Hud/Score, "%d 分", 0)
+		Messages.apply($Canvas/Hud/Combo, "%d 连击", 0)
+	else:
+		_now_usec = _timeline.chart_start_usec
 	_timeline._schedule(_timeline.time_at_beat(2 * BEATS))
 
 
@@ -214,7 +223,7 @@ func _process(delta: float) -> void:
 		_play_note(_timeline.target_notes[_next])
 		_next += 1
 	var beat := (_now_usec - _timeline.chart_start_usec) * BPM / 60000000.0
-	$Canvas/Hud/Lamps.set_beat(floori(beat) % 4, 1.0)
+	$Canvas/Hud/Lamps.set_beat(posmod(floori(beat), 4), 1.0)
 	$Canvas/Progress.value = beat / BEATS
 	_show_pluck()
 	_canvas.render_target_update_mode = SubViewport.UPDATE_ONCE

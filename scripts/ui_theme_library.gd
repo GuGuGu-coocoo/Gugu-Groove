@@ -951,10 +951,7 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	result.set_type_variation("FocusedMonitorCheckBox", "MonitorCheckBox")
 	result.set_icon("checked", "FocusedMonitorCheckBox", _make_checkbox(true, p.focus, 2.5))
 	result.set_icon("unchecked", "FocusedMonitorCheckBox", _make_checkbox(false, p.focus, 2.5))
-	result.set_color("font_color", "LineEdit", p.ink)
 	result.set_color("font_uneditable_color", "LineEdit", p.disabled)
-	result.set_color("caret_color", "LineEdit", p.accent)
-	result.set_color("selection_color", "LineEdit", Color(p.accent, 0.35))
 	result.set_stylebox("normal", "LineEdit", _flat(p.panel, p.line))
 	result.set_stylebox("read_only", "LineEdit", _flat(Color(p.panel, 0.6), p.line))
 	result.set_stylebox("focus", "LineEdit", _flat(Color.TRANSPARENT, p.focus))
@@ -1004,13 +1001,17 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	tab_hovered.border_width_top = 2
 	tab_hovered.border_color = p.accent
 	tab_hovered.set_content_margin_all(10.0)
-	result.set_stylebox("tab_selected", "TabBar", tab_selected)
-	result.set_stylebox("tab_unselected", "TabBar", tab_unselected)
-	result.set_stylebox("tab_hovered", "TabBar", tab_hovered)
-	result.set_stylebox("tab_disabled", "TabBar", tab_unselected)
-	result.set_color("font_selected_color", "TabBar", p.accent)
-	result.set_color("font_unselected_color", "TabBar", p.muted)
-	result.set_color("font_hovered_color", "TabBar", p.accent)
+	# TabContainer and the color picker resolve tab faces by container type.
+	for type in ["TabBar", "TabContainer"]:
+		result.set_stylebox("tab_selected", type, tab_selected)
+		result.set_stylebox("tab_unselected", type, tab_unselected)
+		result.set_stylebox("tab_hovered", type, tab_hovered)
+		result.set_stylebox("tab_disabled", type, tab_unselected)
+		result.set_stylebox("tab_focus", type, tab_hovered)
+		result.set_color("font_selected_color", type, p.accent)
+		result.set_color("font_unselected_color", type, p.muted)
+		result.set_color("font_hovered_color", type, p.accent)
+		result.set_color("font_disabled_color", type, p.disabled)
 	result.set_type_variation("PauseButton", "Button")
 	if style_id == "vinyl":
 		# The record motif belongs to the home menu. Pause controls use a
@@ -1061,7 +1062,12 @@ static func build_theme(style_id: String, font: Font = null, overrides: Dictiona
 	_add_preparation_mode_option(result, 42 if style_id == "ticket" else 16)
 	_add_score_preview_track_style(result)
 	_add_score_editor_controls(result, p)
+	_add_windows(result, p)
 	_add_action_icons(result, p)
+	_add_input_states(result, p)
+	_add_switches(result, p)
+	_add_menu_states(result)
+	_add_scroll_controls(result, p)
 	result.set_type_variation("OnboardingPrimary", "SettingsButton")
 	var primary_fill := Color(p.accent, 1.0)
 	var light_fill := primary_fill.srgb_to_linear().get_luminance() >= 0.27
@@ -1118,9 +1124,7 @@ static func _add_action_icons(theme: Theme, p: Dictionary) -> void:
 	theme.set_type_variation("TransportIcon", "Button")
 	var bare := StyleBoxEmpty.new()
 	var ink: Color = p.ink
-	var accent: Color = p.accent
-	if absf(accent.get_luminance() - Color(p.panel).get_luminance()) < 0.24:
-		accent = accent.lerp(ink, 0.72)
+	var accent := _control_accent(p)
 	for state: String in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
 		var pressed := state in ["pressed", "hover_pressed"]
 		var active := pressed or state in ["hover", "focus"]
@@ -1245,12 +1249,139 @@ static func _add_score_editor_controls(theme: Theme, colors: Dictionary) -> void
 	for side in ["up", "down"]:
 		theme.set_stylebox(side + "_background_hovered", "ScoreEditorSpin", hover_ring)
 		theme.set_stylebox(side + "_background_pressed", "ScoreEditorSpin", _flat(Color(colors.accent, 0.26), colors.accent, 0))
+
+
+static func _add_windows(theme: Theme, colors: Dictionary) -> void:
+	# The window decoration and the dialog contents are separate Godot types.
+	# Keep both opaque so the page below cannot show through a second layer.
+	const TITLE_HEIGHT := 36
 	var paper := Color(colors.panel, 1.0)
+	var body := _flat(paper, colors.line, 16.0)
+	theme.set_stylebox("panel", "AcceptDialog", body)
 	theme.set_type_variation("ScoreEditorConfirmation", "ConfirmationDialog")
-	theme.set_stylebox("panel", "ScoreEditorConfirmation", _flat(paper, colors.line, 16.0))
+	theme.set_stylebox("panel", "ScoreEditorConfirmation", body)
+	theme.set_stylebox("panel", "PopupPanel", _flat(paper, colors.line, 8.0))
 	var frame := _flat(paper.lerp(colors.ink, 0.06), colors.line, 1.0)
-	frame.set_expand_margin(SIDE_TOP, 32.0)
-	theme.set_constant("title_height", "ScoreEditorConfirmation", 32)
-	theme.set_color("title_color", "ScoreEditorConfirmation", colors.ink)
+	frame.set_expand_margin(SIDE_TOP, TITLE_HEIGHT)
+	frame.shadow_color = Color(0, 0, 0, 0.22)
+	frame.shadow_size = 8
+	frame.shadow_offset = Vector2(0, 3)
+	theme.set_constant("title_height", "Window", TITLE_HEIGHT)
+	theme.set_constant("close_h_offset", "Window", 28)
+	theme.set_constant("close_v_offset", "Window", 26)
+	theme.set_color("title_color", "Window", colors.ink)
+	theme.set_font_size("title_font_size", "Window", 18)
 	for border: String in ["embedded_border", "embedded_unfocused_border"]:
-		theme.set_stylebox(border, "ScoreEditorConfirmation", frame)
+		theme.set_stylebox(border, "Window", frame)
+	const CROSS := '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M3 3l10 10M13 3L3 13" stroke="#%s" stroke-width="1.8" stroke-linecap="round"/></svg>'
+	theme.set_icon("close", "Window", _icon(CROSS % colors.ink.to_html(false)))
+	theme.set_icon("close_pressed", "Window", _icon(CROSS % colors.accent.to_html(false)))
+
+
+static func _control_accent(p: Dictionary) -> Color:
+	var accent: Color = p.accent
+	if absf(accent.get_luminance() - Color(p.panel).get_luminance()) < 0.24:
+		return accent.lerp(p.ink, 0.72)
+	return accent
+
+
+static func _add_input_states(theme: Theme, p: Dictionary) -> void:
+	# The picker uses transparent tabs directly on the window surface.
+	theme.set_type_variation("PickerControl", "ActionIcon")
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		theme.set_color(state, "PickerControl", p.ink)
+	for state in ["normal", "focus", "read_only"]:
+		var face := ControlFrame.new()
+		face.face = theme.get_stylebox(state, "SettingsLineEdit")
+		face.set_content_margin_all(4.0)
+		theme.set_stylebox(state, "TextEdit", face)
+	for type in ["LineEdit", "TextEdit"]:
+		theme.set_color("font_color", type, p.ink)
+		theme.set_color("font_placeholder_color", type, p.muted)
+		theme.set_color("font_selected_color", type, p.ink)
+		theme.set_color("selection_color", type, Color(p.accent, 0.35))
+		theme.set_color("caret_color", type, p.accent)
+	theme.set_color("font_readonly_color", "TextEdit", p.disabled)
+	theme.set_color("default_color", "RichTextLabel", p.ink)
+	theme.set_color("selection_color", "RichTextLabel", Color(p.accent, 0.35))
+	theme.set_color("font_selected_color", "RichTextLabel", p.ink)
+	theme.set_color("font_color", "LinkButton", p.ink)
+	for state in ["font_hover_color", "font_pressed_color", "font_focus_color"]:
+		theme.set_color(state, "LinkButton", p.accent)
+	theme.set_color("clear_button_color", "LineEdit", p.muted)
+	theme.set_color("clear_button_color_pressed", "LineEdit", p.accent)
+	for side in ["up", "down"]:
+		theme.set_color(side + "_icon_modulate", "SpinBox", p.ink)
+		theme.set_color(side + "_hover_icon_modulate", "SpinBox", p.ink)
+		theme.set_color(side + "_pressed_icon_modulate", "SpinBox", p.ink)
+		theme.set_color(side + "_disabled_icon_modulate", "SpinBox", p.disabled)
+		theme.set_stylebox(side + "_background_hovered", "SpinBox", _flat(Color(p.accent, 0.16), p.line, 4))
+		theme.set_stylebox(side + "_background_pressed", "SpinBox", _flat(Color(p.accent, 0.28), p.accent, 4))
+
+
+static func _add_switches(theme: Theme, p: Dictionary) -> void:
+	# Retain the effects chain's 32 x 16 footprint and knob position when disabled.
+	const SWITCH := '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="16"><rect width="32" height="16" rx="8" fill="#%s"/><circle cx="%d" cy="8" r="6" fill="#%s"/></svg>'
+	var switch_face := StyleBoxEmpty.new()
+	switch_face.set_content_margin_all(4)
+	switch_face.set_content_margin(SIDE_LEFT, 6)
+	switch_face.set_content_margin(SIDE_RIGHT, 6)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		theme.set_stylebox(state, "CheckButton", switch_face)
+	for state in ["checked", "unchecked", "checked_disabled", "unchecked_disabled"]:
+		var checked: bool = state.begins_with("checked")
+		var track: Color = _control_accent(p) if checked else Color(p.panel).lerp(p.ink, 0.42)
+		if state.ends_with("disabled"): track = Color(p.panel).lerp(track, 0.38)
+		var knob := "191919" if track.get_luminance() > 0.52 else "ffffff"
+		theme.set_icon(state, "CheckButton", _icon(SWITCH % [track.to_html(false), 24 if checked else 8, knob]))
+	theme.set_stylebox("focus", "CheckButton", theme.get_stylebox("focus", "CheckBox"))
+	for color in ["font_color", "font_focus_color", "font_pressed_color"]:
+		theme.set_color(color, "CheckButton", p.ink)
+	for color in ["font_hover_color", "font_hover_pressed_color"]:
+		theme.set_color(color, "CheckButton", _control_accent(p))
+	theme.set_color("font_disabled_color", "CheckButton", p.disabled)
+
+
+static func _add_menu_states(theme: Theme) -> void:
+	# Some menus (notably wayfinding) use the opposite contrast to the page.
+	var ink := theme.get_color("font_color", "PopupMenu")
+	theme.set_color("font_accelerator_color", "PopupMenu", Color(ink, 0.8))
+	theme.set_color("font_separator_color", "PopupMenu", Color(ink, 0.8))
+	var rule := StyleBoxLine.new()
+	rule.color = Color(ink, 0.26)
+	for state in ["separator", "labeled_separator_left", "labeled_separator_right"]:
+		theme.set_stylebox(state, "PopupMenu", rule)
+	const CHEVRON := '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="16"><path d="%s" stroke="#%s" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'
+	theme.set_icon("submenu", "PopupMenu", _icon(CHEVRON % ["M4 4l4 4-4 4", ink.to_html(false)]))
+	theme.set_icon("submenu_mirrored", "PopupMenu", _icon(CHEVRON % ["M8 4L4 8l4 4", ink.to_html(false)]))
+	const RADIO := '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6" fill="none" stroke="#%s" stroke-width="1.5"/><circle cx="8" cy="8" r="3.5" fill="%s"/></svg>'
+	for state in ["checked", "unchecked", "checked_disabled", "unchecked_disabled"]:
+		var color := ink if not state.ends_with("disabled") else theme.get_color("font_disabled_color", "PopupMenu")
+		var fill := "#" + color.to_html(false) if state.begins_with("checked") else "none"
+		theme.set_icon("radio_" + state, "PopupMenu", _icon(RADIO % [color.to_html(false), fill]))
+		theme.set_icon(state, "PopupMenu", theme.get_icon(state, "CheckBox"))
+
+
+static func _add_scroll_controls(theme: Theme, p: Dictionary) -> void:
+	# TransientScrollbars controls visibility. Preserve Godot's scroll and hit
+	# dimensions so coloring a bar never changes a list's available width.
+	var handle := _control_accent(p)
+	for type in ["HScrollBar", "VScrollBar"]:
+		var rail := _flat(Color(p.ink, 0.08), Color.TRANSPARENT, 0, 4)
+		var horizontal: bool = type == "HScrollBar"
+		rail.set_content_margin(SIDE_TOP if horizontal else SIDE_LEFT, 4)
+		rail.set_content_margin(SIDE_BOTTOM if horizontal else SIDE_RIGHT, 4)
+		theme.set_stylebox("scroll", type, rail)
+		theme.set_stylebox("scroll_focus", type, rail)
+		theme.set_stylebox("grabber", type, _flat(Color(handle, 0.66), Color.TRANSPARENT, 4, 4))
+		theme.set_stylebox("grabber_highlight", type, _flat(handle, Color.TRANSPARENT, 4, 4))
+		theme.set_stylebox("grabber_pressed", type, _flat(handle.lerp(p.ink, 0.28), Color.TRANSPARENT, 4, 4))
+	for type in ["HSeparator", "VSeparator"]:
+		var rule := StyleBoxLine.new()
+		rule.vertical = type == "VSeparator"
+		rule.color = Color(p.ink, 0.29)
+		theme.set_stylebox("separator", type, rule)
+	const THUMB := '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="7" stroke="#%s" fill="#%s"/></svg>'
+	for state in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		var fill: Color = p.disabled if state == "grabber_disabled" else (p.ink if state == "grabber_highlight" else handle)
+		theme.set_icon(state, "HSlider", _icon(THUMB % [p.panel.to_html(false), fill.to_html(false)]))

@@ -11,9 +11,11 @@ const FIELDS := {
 	"interface": [
 		"language", "style", "background_video", "font_family", "text_scale", "window_mode",
 		"notation_mode", "notation_order", "score_scroll_mode", "judgment_style",
+		"notation_width_tab", "notation_height_tab", "notation_width_staff", "notation_height_staff",
+		"notation_width_both", "notation_height_both",
 		"accept_song_notation", "hide_staff_string_colors", "show_fretboard", "show_spectrum",
 		"show_input_name", "spectrum_style", "spectrum_position", "spectrum_opacity", "spectrum_height", "note_system", "accidentals",
-		"onboarding_seen", "audio_lab_tab", "settings_section",
+		"onboarding_seen", "onboarding_profile_skipped", "audio_lab_tab", "settings_section",
 	],
 	"audio": [
 		"guitar_monitor", "guitar_monitor_volume", "backing_volume", "master_volume",

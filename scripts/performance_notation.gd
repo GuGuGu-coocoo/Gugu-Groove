@@ -38,6 +38,7 @@ func configure(track: Dictionary) -> void:
 	clef = "bass" if int(track.get("program", -1)) in range(32, 40) else "treble"
 	_written = track.get("score_bars", [])
 	source_available = not _written.is_empty()
+	var rhythm_staff := Written.is_rhythm_slash_score(_written)
 	mapping_complete = true
 	var fallback_track := track.duplicate()
 	fallback_track["beats_per_bar"] = int(track.get("beats_per_bar", 4))
@@ -120,6 +121,9 @@ func configure(track: Dictionary) -> void:
 				var index := _mapped_index(source_index, playback) if reliable and source_available else source_index
 				var info: Dictionary = _notes[index].duplicate() if index >= 0 and index < _notes.size() else {}
 				info.merge(head, true)
+				# Older rhythm parts omit the explicit middle-line mark on long strums.
+				if rhythm_staff and head.get("written_notehead", "") == "diamond":
+					info["written_staff_middle"] = true
 				if index >= 0 and index < _notes.size(): info["midi"] = _notes[index].midi
 				var spelling: Vector2i = _written_notation.spelling(info, key)
 				var tie_key := Vector4i(int(event.get("staff", 0)), int(event.get("voice", 0)), int(info.get("string", 0)), int(info.midi))
@@ -141,7 +145,7 @@ func configure(track: Dictionary) -> void:
 				if joins: spelling = Vector2i(int(pending.head.step), int(pending.head.alter))
 				var accidental_key := Vector2i(int(event.get("staff", 0)), spelling.x)
 				var expected := int(accidentals.get(accidental_key, PitchSpelling.key_alter(posmod(spelling.x, 7), key)))
-				var written_pitch: bool = head.get("written_notehead", "") not in ["slash", "none", "x"] and not head.get("written_staff_middle", false)
+				var written_pitch: bool = head.get("written_notehead", "") not in ["slash", "none", "x"] and not info.get("written_staff_middle", false)
 				var show: bool = written_pitch and not head.get("tie_in", false) and info.get("pitch_required", true) \
 					and (spelling.y != expected or head.get("written_accidental", false))
 				if written_pitch and not head.get("tie_in", false): accidentals[accidental_key] = spelling.y

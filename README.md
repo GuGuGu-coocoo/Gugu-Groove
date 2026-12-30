@@ -51,7 +51,7 @@ Gugu Groove 是一款支持真实吉他输入的练琴游戏。通过音频接�
 
 ### 读谱与制谱
 
-演奏时可显示五线谱、六线谱（TAB）或双谱。双谱的上下顺序可以调整，左侧指板可显示或隐藏。六线谱上的数字表示品位，0 表示空弦。
+演奏时可显示五线谱、六线谱（TAB）或双谱。可以调整谱面的横向间距、纵向高度和双谱的上下顺序，也可以隐藏左侧指板。六线谱上的数字表示品位，0 表示空弦。
 
 谱面编辑器支持新建和修改曲谱、编辑音符与时值、添加和弦标记、试听和导出 PDF。
 
@@ -91,7 +91,9 @@ Gugu Groove 是一款支持真实吉他输入的练琴游戏。通过音频接�
 
 ### 玩家存档与练习记录
 
-首次使用时，点击首页左上角的 **+** 创建玩家。每位玩家的头像、成绩和演奏记录保存在各自的本地存档中。之后点击头像进入「玩家生涯」，可切换玩家，查看演奏过的曲目、演奏次数、最长连击和最高评分。
+新手引导中可以选择「创建档案」或「跳过」。跳过后仍可演奏并查看本局结算，这次成绩不会写入练习记录。需要保存成绩时，点击首页左上角的 **+** 创建玩家。
+
+每位玩家的头像、成绩和演奏记录保存在各自的本地存档中。之后点击头像进入「玩家生涯」，可切换玩家，查看演奏过的曲目、演奏次数、最长连击和最高评分。
 
 在「我的歌曲」里选择一首曲子，可按时间回看每次练习的模式、速度、音轨和成绩。下图是同一位示例玩家用模拟输入完成两次空弦练习后的记录。
 
@@ -175,7 +177,15 @@ Gugu Groove 使用 Godot 开发，支持 macOS 和 Windows。界面支持简体�
    powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
-4. 构建识别引擎 1.2.11 使用的复音识别伴随程序。构建脚本会下载固定版本的 SoundShed 源码并在本机编译。
+4. 按平台选择识别引擎。macOS 使用 **1.2.11**。Windows x64 支持两版，先完成上一步，再按需构建下列组件。
+
+   **Windows 1.2.12** 需要支持 AVX2 和 FMA 的处理器。复音识别和模型已集成到音频引擎中，使用这一版可以跳过下方的伴随程序。
+
+   ```powershell
+   python tools/build_integrated.py --zig (Get-Command zig).Source
+   ```
+
+   **macOS 和 Windows 1.2.11** 使用独立的复音识别伴随程序。以下命令下载固定版本的 SoundShed 源码并在本机编译。
 
    ```sh
    # macOS
@@ -187,9 +197,11 @@ Gugu Groove 使用 Godot 开发，支持 macOS 和 Windows。界面支持简体�
    python tools/polyphonic_witness/build.py --compiler (Get-Command zig).Source
    ```
 
+   Windows 上两版都构建后，首次启动默认使用 1.2.12。切换前请关闭游戏，双击 `scripts/Use-1.2.11.cmd` 或 `scripts/Use-1.2.12.cmd`，再启动游戏。可在「设置 → 关于」查看当前版本。
+
    Windows 如需流式播放 WAV 伴奏，可运行 `python tools/build_pcm_stream.py --godot "C:\path\to\Godot.exe" --cxx (Get-Command zig).Source`，将示例路径换成实际的 Godot 路径。
 
-5. 在 Godot 中打开 `project.godot`，等待资源导入完成，再按 **F5** 或点击 **Run**。首次练习前，点击首页左上角的 **+** 创建玩家，在设置中选择吉他输入设备和通道，再从曲库打开一首内置练习。
+5. 在 Godot 中打开 `project.godot`，等待资源导入完成，再按 **F5** 或点击 **Run**。在设置中选择吉他输入设备和通道。可以跟随新手引导，也可以直接从「开始游戏」进入曲库，选择「空弦练习」试弹。
 
 ---
 
@@ -199,12 +211,16 @@ Gugu Groove is a guitar practice game that listens to a real guitar. Choose a sc
 
 ### Features
 
+- **Menu controls:** Circled numbers ① through ⑥ correspond to the strings from thinnest to thickest. Play the indicated open string in standard tuning to activate a button, or use the mouse or keyboard.
 - **Score editing:** View and edit supported MIDI, Guitar Pro, and MusicXML scores from the library, and export sheet music as PDF.
-- **Standard notation and guitar tablature:** Play with standard notation, TAB, or both, and choose their vertical order. You can also preview the score before playing.
+- **Standard notation and guitar tablature:** Play with standard notation, TAB, or both, and adjust note spacing, staff height, and the order of the two staves. You can also preview the score before playing.
 - **Score import:** Supports MIDI (`.mid`, `.midi`), Guitar Pro (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`), and MusicXML (`.xml`, `.musicxml`, `.mxl`). Add your own scores to the library or import them from the game. Results for complex scores depend on the file.
 - **Practice at your own pace:** Change the BPM, loop selected measures, or use note-by-note waiting mode. Choose a practice track and control the volume and enabled state of backing tracks.
 - **Audio Lab:** Inspect detected pitch, chord candidates, and recognition information while monitoring your guitar. Look up chord fingerings and build an effects chain with adjustable order, parameters, and enabled states. Effects include a noise gate, compressor, overdrive, distortion, chorus, delay, and reverb.
 - **Practice tools:** Use the tuner, metronome, and latency calibration, and review your results and practice history. The interface supports Simplified Chinese, Traditional Chinese, English, French, Japanese, Spanish, and Finnish.
+- **Results and player profiles:** Review scores and combos after a regular performance, or check fluency and extra waiting time in note-by-note mode. You can skip profile creation and see results for the current session. To save practice history, create a local player with **+** on the home screen before playing. Each profile keeps its own song history and supports `.ggsave` import and export.
+
+[Code license](LICENSE) · [Assets and third-party licenses](ASSETS.md)
 
 ### Steam and GitHub
 
@@ -262,7 +278,15 @@ You will need [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.
    powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
    ```
 
-4. Build the polyphonic companion used by recognition engine 1.2.11. The build script downloads a pinned revision of the SoundShed source code and compiles it locally.
+4. Choose a recognition engine after completing step 3. macOS uses **1.2.11**. On Windows x64 you can build either version or both.
+
+   **Windows 1.2.12** requires AVX2 and FMA. The engine includes polyphonic recognition and its model. You can skip the companion below if you only use this version.
+
+   ```powershell
+   python tools/build_integrated.py --zig (Get-Command zig).Source
+   ```
+
+   **macOS and Windows 1.2.11** use a separate polyphonic companion. These commands download a pinned revision of SoundShed and compile it locally.
 
    ```sh
    # macOS
@@ -274,6 +298,8 @@ You will need [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.
    python tools/polyphonic_witness/build.py --compiler (Get-Command zig).Source
    ```
 
+   If both versions are installed, Windows uses 1.2.12 on first launch. To switch, close the game, run `scripts/Use-1.2.11.cmd` or `scripts/Use-1.2.12.cmd`, then restart. Check the active version in Settings → About.
+
    On Windows, optionally build streaming WAV playback with `python tools/build_pcm_stream.py --godot "C:\path\to\Godot.exe" --cxx (Get-Command zig).Source`. Use the actual path to your Godot executable.
 
-5. Open `project.godot` in Godot, wait for the resources to import, and press **F5** or click **Run**. Before your first practice, click **+** in the top-left corner of the home screen to create a player. Choose your guitar input device and channel in Settings, then open a built-in exercise from the library.
+5. Open `project.godot` in Godot, wait for the resources to import, and press **F5** or click **Run**. Choose your guitar input device and channel in Settings. Follow the tutorial or go straight to the library and try the open-string exercise.

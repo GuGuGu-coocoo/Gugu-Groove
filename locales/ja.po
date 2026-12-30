@@ -1348,6 +1348,46 @@ msgstr "オーディオインターフェース接続済み：%s"
 msgid "弹一弦空弦，观察音高偏高还是偏低。"
 msgstr "1弦の開放弦を弾いて、音が高いか低いかを確認してください。"
 
+#. Skip profile creation only. The guide continues in the song library.
+msgid "onboarding.skip_profile"
+msgstr "スキップ"
+
+msgid "onboarding.string_badges"
+msgstr "丸数字は弦の番号です。フレットを押さえずにその弦を弾くと、ボタンを押したのと同じ操作ができます。"
+
+msgid "onboarding.guide_shortcuts"
+msgstr "ガイドでは4弦で戻り、6弦で進みます。一番太い6弦を弾いて次へ進んでみましょう。"
+
+msgid "onboarding.tune"
+msgstr "細い1弦から順に開放弦を弾きます。音が低ければ少し張り、高ければ少し緩めましょう。メインメニューでは4弦でチューナーを開けます。"
+
+msgid "onboarding.profile_optional"
+msgstr "プロフィールを作ると練習履歴とスコアが保存されます。スキップしても演奏と結果の確認ができます。後からメインメニュー左上の＋で作成できます。"
+
+msgid "onboarding.library"
+msgstr "メインメニューの1弦で曲一覧を開けます。「好きな曲を選ぶ」で曲名検索や曲集の選択ができます。1弦で次、2弦で前、3弦で決定です。"
+
+msgid "onboarding.next_practice"
+msgstr "「次へ」で開放弦の練習譜を表示します。"
+
+msgid "onboarding.next_calibration"
+msgstr "「次へ」で遅延キャリブレーションに進みます。"
+
+msgid "onboarding.practice"
+msgstr "演奏トラックとBPMを選びます。2弦で、拍に合わせる「通常プレイ」と正しい音を待つ「1音ずつ」を切り替えます。「小節ループ」で繰り返し練習できます。"
+
+msgid "onboarding.start_playing"
+msgstr "「演奏開始」または3弦で4拍のカウントが始まります。スペースかEscで一時停止できます。"
+
+msgid "onboarding.calibration"
+msgstr "メインメニューの3弦で遅延補正を開けます。ここでは2弦でモード切替、3弦で開始します。拍に合わせて1弦を開放で弾き、最後に補正を適用するか選びます。"
+
+msgid "onboarding.tools"
+msgstr "メインメニューの2弦でツールを開けます。「ギターの音」をオンにして、ペダルをチェーンにドラッグすると試聴できます。左のタブでコードの押さえ方や譜面エディターを開けます。"
+
+msgid "onboarding.game_settings"
+msgstr "ゲームで譜面・指板・スペクトル・開放弦操作・ガイドを設定します。"
+
 msgid "创建玩家档案"
 msgstr "プレイヤープロフィール作成"
 

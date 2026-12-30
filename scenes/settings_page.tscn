@@ -85,6 +85,7 @@ metadata/i18n_text = {"source": "音量", "values": null}
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 14
+metadata/settings_aligned_rows = true
 
 [node name="MasterVolume" parent="Pages/general/Content/Body/Volume/VolumeRows" instance=ExtResource("volume")]
 unique_name_in_owner = true
@@ -1038,6 +1039,66 @@ popup/item_0/id = 0
 popup/item_1/text = "自适应缩放"
 popup/item_1/id = 1
 metadata/i18n_items = {0: {"source": "固定速度", "values": null}, 1: {"source": "自适应缩放", "values": null}}
+
+[node name="NotationWidthRow" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/NotationWidthRow"]
+layout_mode = 2
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "performance.notation_width", "values": null}
+
+[node name="NotationWidth" type="HSlider" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/NotationWidthRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(148, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+step = 1.0
+value = 50.0
+metadata/i18n_tooltip_text = {"source": "performance.notation_width", "values": null}
+
+[node name="NotationWidthValue" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/NotationWidthRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 0)
+layout_mode = 2
+horizontal_alignment = 2
+text = "50%"
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
+
+[node name="NotationHeightRow" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Caption" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/NotationHeightRow"]
+layout_mode = 2
+auto_translate_mode = 2
+metadata/font_role = "caption"
+metadata/ui_color_role = "ink"
+metadata/i18n_text = {"source": "performance.notation_height", "values": null}
+
+[node name="NotationHeight" type="HSlider" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/NotationHeightRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(148, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+step = 1.0
+value = 50.0
+metadata/i18n_tooltip_text = {"source": "performance.notation_height", "values": null}
+
+[node name="NotationHeightValue" type="Label" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors/NotationHeightRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 0)
+layout_mode = 2
+horizontal_alignment = 2
+text = "50%"
+metadata/font_role = "caption"
+metadata/ui_color_role = "muted"
 
 [node name="NoteSystemField" type="HBoxContainer" parent="Pages/gameplay/Content/Notation/Body/Controls/Display/NotationSelectors"]
 layout_mode = 2

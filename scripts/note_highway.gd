@@ -5,6 +5,9 @@ const BLUE := Color("bee3fa")
 const MUTED := Color("a2b1bf")
 const DEAD_NOTE_INK := Color("ed7d89")
 const BRICK_HEIGHT := 36.0
+const TAB_MARGIN := 24.0
+const TAB_DEFAULT_INSET := 108.5
+const HEIGHT_RANGE := 0.4
 const BOARD_LEFT := 42.0
 const FEEDBACK_USEC := 500000
 const HIT_FLASH_USEC := 150000
@@ -45,6 +48,7 @@ var controller: GuitarFeelLab
 var progress_anchor: Control
 var notation_mode := "tab"
 var notation_order := "staff_top"
+var notation_scale := Vector2.ONE
 var staff_string_colors_enabled := true:
 	set(value):
 		if staff_string_colors_enabled == value: return
@@ -271,6 +275,17 @@ func set_notation_display(mode: String, order: String = "staff_top") -> void:
 	if is_node_ready(): _process(0.0)
 
 
+func set_notation_size(levels: Vector2i) -> void:
+	# Both slider midpoints mean the original layout. The low end must
+	# still leave room for a readable note and the fret number.
+	var factors := Vector2.ONE + (Vector2(levels) - Vector2(50, 50)) / 50.0 * Vector2(0.5, HEIGHT_RANGE)
+	if notation_scale == factors: return
+	notation_scale = factors
+	_spacing_key = ""
+	_invalidate_paused_frame()
+	if is_node_ready(): _sync_notation_layout()
+
+
 func set_scroll_mode(mode: String) -> void:
 	var selected := "adaptive" if mode == "adaptive" else "fixed"
 	if selected == scroll_mode: return
@@ -284,7 +299,7 @@ func set_scroll_mode(mode: String) -> void:
 func tab_rect() -> Rect2:
 	if notation_mode != "both": return Rect2(Vector2.ZERO, size)
 	var bands := _dual_rule_bands()
-	return Rect2(Vector2(0, bands.tab_top - 24.0), Vector2(size.x, bands.tab_height + 48.0))
+	return Rect2(Vector2(0, bands.tab_top - TAB_MARGIN), Vector2(size.x, bands.tab_height + 2.0 * TAB_MARGIN))
 
 
 func score_vertical_bounds() -> Vector2:
@@ -294,19 +309,40 @@ func score_vertical_bounds() -> Vector2:
 	return Vector2(top, (inverse * get_viewport_rect().end).y)
 
 
+func _scaled_height(base: float, limit: float) -> float:
+	if notation_scale.y <= 1.0: return base * notation_scale.y
+	# Use the full slider travel even when the viewport limits expansion.
+	var maximum := clampf(limit, base, base * (1.0 + HEIGHT_RANGE))
+	return lerpf(base, maximum, (notation_scale.y - 1.0) / HEIGHT_RANGE)
+
+
 func _dual_rule_bands() -> Dictionary:
-	# Center the visible rules, not a song-dependent envelope of pitches.
-	# Leave fixed space for ledger lines/techniques without shifting either pane.
+	# Anchor the two outer rules to the original 50% layout. Both panes
+	# grow into the gap, including when the player swaps their order.
 	var bounds := score_vertical_bounds()
 	var available := maxf(1.0, bounds.y - bounds.x)
-	var line_space := clampf(available / 36.0, 6.0, 26.0)
+	var base := clampf(available / 36.0, 6.0, 26.0)
+	var tab_spaces := maxf(0, _string_count() - 1) * 2.0
+	var span := (4.0 + tab_spaces + 8.0) * base
+	var first := (bounds.x + bounds.y - span) * 0.5
+	var last := first + span
+	var staff_first := notation_order == "staff_top"
+	var line_space := base * notation_scale.y
+	var tab_space := line_space
+	if notation_scale.y > 1.0:
+		# Reserve room for the most distant head in the whole track.
+		# Never move the rules as individual pitches scroll past.
+		var ledger: Vector2 = _staff.ledger_spaces if _staff != null else Vector2.ZERO
+		var inner := maxf(2.0, (ledger.y if staff_first else ledger.x) + 0.6)
+		var outer := maxf(2.0, (ledger.x if staff_first else ledger.y) + 0.6)
+		var limit := (span - TAB_MARGIN) / (4.0 + tab_spaces + inner)
+		tab_space = _scaled_height(base, limit)
+		line_space = _scaled_height(base, minf(limit, (first - bounds.x) / outer))
 	var staff_height := line_space * 4.0
-	var tab_height := maxf(0, _string_count() - 1) * line_space * 2.0
-	var gap := line_space * 8.0
-	var first := (bounds.x + bounds.y - staff_height - tab_height - gap) * 0.5
+	var tab_height := tab_spaces * tab_space
 	return {"space": line_space, "staff_height": staff_height, "tab_height": tab_height,
-		"staff_top": first if notation_order == "staff_top" else first + tab_height + gap,
-		"tab_top": first + staff_height + gap if notation_order == "staff_top" else first}
+		"staff_top": first if staff_first else last - staff_height,
+		"tab_top": last - tab_height if staff_first else first}
 
 
 func staff_rules() -> Vector2:
@@ -314,10 +350,14 @@ func staff_rules() -> Vector2:
 		var bands := _dual_rule_bands()
 		return Vector2(bands.staff_top, bands.space)
 	var bounds := score_vertical_bounds()
-	var line_space := clampf((bounds.y - bounds.x) / 32.0, 6.0, 20.0)
-	if notation_mode == "staff": line_space *= 1.5
+	var available := bounds.y - bounds.x
+	var line_space := clampf(available / 32.0, 6.0, 20.0)
 	# Single staff: fixed rules with 40% of the free space above and 60% below.
-	return Vector2(bounds.x + (bounds.y - bounds.x - line_space * 4.0) * 0.4, line_space)
+	if notation_mode == "staff":
+		var ledger: Vector2 = _staff.ledger_spaces if _staff != null else Vector2.ZERO
+		var margin := maxf((ledger.x + 0.6) / 0.4, (ledger.y + 0.6) / 0.6)
+		line_space = _scaled_height(1.5 * line_space, available / (4.0 + margin))
+	return Vector2(bounds.x + (available - line_space * 4.0) * 0.4, line_space)
 
 
 func staff_rect() -> Rect2:
@@ -328,8 +368,8 @@ func staff_rect() -> Rect2:
 	var bottom := bounds.y
 	if notation_mode == "both":
 		var bands := _dual_rule_bands()
-		if notation_order == "staff_top": bottom = bands.tab_top - 24.0
-		else: top = bands.tab_top + bands.tab_height + 24.0
+		if notation_order == "staff_top": bottom = bands.tab_top - TAB_MARGIN
+		else: top = bands.tab_top + bands.tab_height + TAB_MARGIN
 	return Rect2(Vector2(left, top), Vector2(maxf(1.0, score_end_x() - left), maxf(1.0, bottom - top)))
 
 
@@ -372,28 +412,35 @@ func _sync_spacing() -> void:
 		var four_bars := float(meter.numerator) * 16.0 / float(meter.denominator)
 		base_horizon = maxf(0.1, float(controller.time_at_beat(start + four_bars)
 			- controller.time_at_beat(start)) / 1000000.0)
-	_scroll_speed = width / base_horizon
+	# Tighten the beat grid and padding, never the width of a printed
+	# accidental, flag or dot. Use the same limits for both scroll modes.
+	_scroll_speed = width / base_horizon * notation_scale.x
 	var tab_columns: Array[Dictionary] = []
 	var staff_columns: Array[Dictionary] = []
+	var tab_padding := 8.0 * notation_scale.x
+	var staff_padding := maxf(8.0, line_space * 0.4)
+	if notation_scale.x < 1.0: staff_padding = lerpf(1.0, staff_padding, 2.0 * notation_scale.x - 1.0)
+	else: staff_padding *= notation_scale.x
 	if notation_mode != "staff":
 		tab_columns = _tab_spacing_columns()
 	if notation_mode != "tab":
+		var unit := line_space * maxf(1.0, notation_scale.x)
+		_staff.opening_left_spaces = 0.0
 		for column: Dictionary in _staff.spacing_columns():
 			var beat := float(column.beat)
 			if beat < start or beat >= end: continue
+			if is_equal_approx(beat, start): _staff.opening_left_spaces = float(column.left_spaces)
 			staff_columns.append({"seconds": controller.local_beat_seconds(beat),
-				"left_px": float(column.left_spaces) * line_space,
-				"right_px": float(column.right_spaces) * line_space})
-	var staff_padding := maxf(8.0, line_space * 0.4)
+				"left_px": float(column.left_spaces) * unit,
+				"right_px": float(column.right_spaces) * unit})
 	if scroll_mode == "adaptive":
-		_adaptive_spacing.configure(tab_columns, 8.0, _scroll_speed, staff_columns, staff_padding)
+		_adaptive_spacing.configure(tab_columns, tab_padding, _scroll_speed, staff_columns, staff_padding)
 		_adaptive_reference_usec = -1
 	else:
-		_scroll_speed = maxf(_scroll_speed, Spacing.minimum_speed(tab_columns, 8.0))
+		_scroll_speed = maxf(_scroll_speed, Spacing.minimum_speed(tab_columns, tab_padding))
 		_scroll_speed = maxf(_scroll_speed, Spacing.minimum_speed(staff_columns, staff_padding))
-	# Keep the base scheduler lookahead. Fitting dense passages can make
-	# the visible window shorter, so it never needs fewer scheduled targets.
-	controller.set_visible_horizon(base_horizon)
+	# A narrower score needs more scheduled notes, never an earlier beat.
+	controller.set_visible_horizon(base_horizon / minf(1.0, notation_scale.x))
 	_bend_profiles.clear()
 	_vibrato_profiles.clear()
 
@@ -402,7 +449,9 @@ func _tab_spacing_columns() -> Array[Dictionary]:
 	var columns: Array[Dictionary] = []
 	var groups := {}
 	var previous_beat := -1.0
-	var right := _note_text_width("12", 24) + 12.0
+	var right := (_note_text_width("12", 24) + 12.0) * notation_scale.x
+	if notation_scale.x < 1.0 or notation_scale.y > 1.0:
+		right = maxf(right, _note_text_width("12", maxi(MIN_HEAD_FONT_SIZE, roundi(20.0 * notation_scale.y))) + 4.0)
 	for note: Dictionary in controller.playback_chart:
 		var marks: Array = note.get("techniques", [])
 		if note.get("tie_continuation", false) or note.get("carry_in", false) or int(note.get("grace_type", 0)) > 0 or marks.has("grace"): continue
@@ -587,10 +636,19 @@ func _string_y(index: int) -> float:
 	if notation_mode == "both":
 		var area := tab_rect()
 		if single_string or count == 1: return area.get_center().y
-		return area.position.y + 24.0 + (count - 1 - index) * maxf(1.0, area.size.y - 48.0) / float(count - 1)
+		return area.position.y + TAB_MARGIN + (count - 1 - index) * maxf(1.0, area.size.y - 2.0 * TAB_MARGIN) / float(count - 1)
 	var bounds := score_vertical_bounds()
 	if single_string or count == 1: return (bounds.x + bounds.y) * 0.5
-	return bounds.x + 108.5 + (count - 1 - index) * (bounds.y - bounds.x - 217) / float(count - 1)
+	var span := _tab_span(bounds.y - bounds.x)
+	# The lowest string must clear the recording and monitor controls.
+	var bottom := minf((bounds.x + bounds.y + span) * 0.5, bounds.y - TAB_DEFAULT_INSET)
+	return bottom - index * span / float(count - 1)
+
+
+func _tab_span(available: float) -> float:
+	# Leave enough room for the judgement above the first string.
+	var span := maxf(0.0, available - 2.0 * TAB_DEFAULT_INSET)
+	return _scaled_height(span, available - TAB_DEFAULT_INSET - 68.0)
 
 
 func _string_count() -> int:
@@ -636,9 +694,11 @@ func _tab_left_x(hit_x: float) -> float:
 
 
 func _brick_height() -> float:
-	if single_string or _string_count() == 1: return BRICK_HEIGHT
-	var spacing := (tab_rect().size.y - 48.0 if notation_mode == "both" else size.y - 217) / float(_string_count() - 1)
-	return minf(BRICK_HEIGHT, maxf(12, spacing * 0.78))
+	var height := BRICK_HEIGHT * notation_scale.y
+	if single_string or _string_count() == 1: return height
+	var span := tab_rect().size.y - 2.0 * TAB_MARGIN if notation_mode == "both" else _tab_span(size.y)
+	var spacing := span / float(_string_count() - 1)
+	return minf(height, maxf(12, spacing * 0.78))
 
 
 func _draw() -> void:
@@ -1563,7 +1623,8 @@ static func technique_caption(note: Dictionary) -> String:
 
 func _note_font_size(note: Dictionary, available_width: float = INF) -> int:
 	var text := str(note["fret"]) if bool(note.get("pitch_required", true)) else "×"
-	var font_size := mini(20 if text.length() > 1 else 22, maxi(MIN_HEAD_FONT_SIZE, floori(_brick_height() * 0.7)))
+	var target := roundi((20.0 if text.length() > 1 else 22.0) * notation_scale.y)
+	var font_size := maxi(MIN_HEAD_FONT_SIZE, mini(target, floori(_brick_height() * 0.7)))
 	var width := _note_text_width(text, font_size)
 	if available_width < width + 10:
 		font_size = maxi(MIN_HEAD_FONT_SIZE, mini(font_size, floori(font_size * available_width / maxf(1, width))))

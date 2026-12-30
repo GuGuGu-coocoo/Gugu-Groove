@@ -59,6 +59,9 @@ struct StreamingAnalyzer {
     StreamingScorePointCallback score_callback;
     void *score_context;
     StreamingPublicOnsetCallback public_callback;
+#ifdef GUGU_INTEGRATED
+    IntegratedCallback extra_callback;
+#endif
     void *public_context;
     float ring[RING_SIZE], scratch[RING_SIZE];
     double sample_times[RING_SIZE], available_times[RING_SIZE];
@@ -280,7 +283,16 @@ static void copy_window(StreamingAnalyzer *a, int count) {
     if (zeros > 0) memset(a->scratch, 0, zeros * sizeof(*a->scratch));
     copy_ring(a, (a->cursor - available + RING_SIZE) % RING_SIZE, available, a->scratch + zeros);
 }
-static void feed_model(StreamingAnalyzer *a) {
+#ifdef GUGU_INTEGRATED
+const IntegratedFrame *streaming_integrated_frame(const StreamingAnalyzer *a) {
+    return a ? integrated_frame(a->model) : NULL;
+}
+void streaming_integrated_listen(StreamingAnalyzer *a, IntegratedCallback cb) {
+    a->extra_callback = cb;
+}
+#endif
+
+static void feed_model_audio(StreamingAnalyzer *a) {
     if (!a->model) { a->model_fed_total = a->total; return; }
     uint64_t clean_start = a->model_fed_total;
     for (uint64_t frame = a->model_fed_total; frame < a->total; ++frame)
@@ -291,12 +303,23 @@ static void feed_model(StreamingAnalyzer *a) {
         if (count > RING_SIZE - position) count = RING_SIZE - position;
         causal_pitch_tracker_feed(a->model, a->ring + position, count); a->model_fed_total += count;
     }
+}
+
+static void feed_model(StreamingAnalyzer *a) {
+    feed_model_audio(a);
+    if (!a->model) return;
     const CausalPitchResult *row = causal_pitch_tracker_result(a->model);
     if (!row || row->rows <= a->model_result.rows) return;
     uint64_t end = a->model_epoch + row->source_last_frame + 1;
     if (end <= a->model_epoch || end > a->total || a->total - end >= RING_SIZE) { a->model_source_host = NAN; return; }
     a->model_result = *row; a->model_end_total = end; a->model_source_host = a->sample_times[(end - 1) % RING_SIZE];
     for (int i = 0; i < 88; ++i) {
+#ifdef GUGU_INTEGRATED
+        if (i+21 < 38 || i+21 > 88) {
+            a->model_positive_rows[i] = a->model_negative_rows[i] = a->attack_model_rows[i] = 0;
+            continue;
+        }
+#endif
         bool positive = !row->silent && row->logits[i] >= 0;
         a->model_positive_rows[i] = positive ? (a->model_positive_rows[i] < 100 ? a->model_positive_rows[i] + 1 : 100) : 0;
         a->model_negative_rows[i] = positive ? 0 : (a->model_negative_rows[i] < 100 ? a->model_negative_rows[i] + 1 : 100);
@@ -692,6 +715,9 @@ StreamingAnalyzer *streaming_analyzer_create(double rate, int window, double gat
     for (int i = 0; i < 3; ++i) a->attack_dsp[i] = probe_dsp_create((uint32_t)attack_sizes[i]);
     a->fast_dsp = probe_dsp_create(2048); a->poly_dsp = probe_dsp_create(4096);
     a->model = causal_pitch_tracker_create(rate); // Allocation failure keeps the original DSP path available.
+#ifdef GUGU_INTEGRATED
+    if (!a->model) { streaming_analyzer_destroy(a); return NULL; }
+#endif
     if (tuning) a->tuning_dsp = probe_dsp_create(TUNING_WINDOW);
     if (!a->pitch_dsp || !a->attack_dsp[0] || !a->attack_dsp[1] || !a->attack_dsp[2] ||
         !a->fast_dsp || !a->poly_dsp || (tuning && !a->tuning_dsp)) { streaming_analyzer_destroy(a); return NULL; }
@@ -2060,10 +2086,25 @@ bool streaming_analyzer_feed(StreamingAnalyzer *a, const float *samples, const d
                                                        portable_gate_effective_db(&a->gate), &event)) {
             register_onset(a, &event, onset_callback, context);
         }
+#ifdef GUGU_INTEGRATED
+        // Interleaved 128-sample observations precede the ordinary pitch event.
+        if (a->model && (a->total - a->model_epoch) % 128 == 0 &&
+                !(a->total >= 512 && a->since_pitch >= HOP))
+            feed_model_audio(a);
+#endif
         if (a->total >= 512 && a->since_pitch >= HOP) {
             a->since_pitch = 0;
             if (!analyze_pitch(a, time, available, pitch_callback, onset_callback, context)) return false;
         }
+#ifdef GUGU_INTEGRATED
+        if (a->extra_callback && (a->total - a->model_epoch) % 128 == 0 &&
+            a->latest.timestamp_valid && a->latest.gate.is_open && !a->latest.gate.calibrating &&
+            isfinite(time) && isfinite(available)) {
+            const IntegratedFrame *f = integrated_frame(a->model);
+            if (f && !f->blocked && f->edge > 0 && (uint64_t)f->edge == a->total - a->model_epoch)
+                a->extra_callback(a->public_context, f, a->discontinuities, time, available, now(a), a->rate);
+        }
+#endif
         if (a->score_callback || a->voicing_callback || a->joint_callback) {
             if (!isfinite(samples[i]) || !isfinite(time) || !isfinite(available)) reset_score_history(a);
             else {
