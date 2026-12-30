@@ -6,27 +6,85 @@
 
 Gugu Groove 是一款支持真实吉他输入的练琴游戏。通过音频接口连接吉他后，游戏会实时识别演奏，并根据曲谱显示音符命中、节奏偏差和延音完成情况。
 
+| 首页 · 爵士酒吧 / 黑胶弧幕 | 首页 · 排练棚 / 排练谱夹 |
+| :---: | :---: |
+| [![爵士酒吧背景下的黑胶唱片式主菜单](.github/screenshots/zh-CN/home-vinyl.jpg)](.github/screenshots/zh-CN/home-vinyl.jpg) | [![排练棚背景下的主菜单，六个按钮左侧分别标有①到⑥](.github/screenshots/zh-CN/home-clipboard.jpg)](.github/screenshots/zh-CN/home-clipboard.jpg) |
+
+### 用吉他控制菜单
+
+菜单按钮旁的**带圈数字 ① 到 ⑥ 表示从细到粗的六根琴弦**。① 是最细的一弦，⑥ 是最粗的六弦。使用标准调弦时，左手不按品，拨响对应的空弦即可执行按钮操作。
+
+| 首页按钮 | ① 开始游戏 | ② 工具 | ③ 延迟校准 | ④ 调音器 | ⑤ 设置 | ⑥ 退出游戏 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 空弦音 | E4 | B3 | G3 | D3 | A2 | E2 |
+
+同一根弦在不同页面对应不同操作。例如，在首页拨响一弦进入曲库，进入曲库后再拨一弦会选中下一项。二弦选上一项，三弦确认。也可以用鼠标或键盘操作。
+
+| 曲库中的空弦操作 | 设置 → 游戏 → 空弦控制 |
+| :---: | :---: |
+| [![曲库右下角的①下一个、②上一个、③确定，左上角的④返回上一页、⑥返回主菜单](.github/screenshots/zh-CN/folk-bright.jpg)](.github/screenshots/zh-CN/folk-bright.jpg) | [![可按页面分别开启或关闭空弦控制](.github/screenshots/zh-CN/controls-bright.jpg)](.github/screenshots/zh-CN/controls-bright.jpg) |
+
 ### 演奏与练习
 
 - **普通演奏**　谱面和伴奏按设定速度播放，演奏过程中显示判定结果和连击数。
-- **等待模式**　如果还没弹对当前音符或和弦，谱面和伴奏会暂停，弹对后继续。练习结束后可查看演奏流畅度。
-- **变速与循环**　可调整演奏速度（BPM），指定起止小节反复练习。循环可与等待模式同时使用。
-- **分轨伴奏**　可选择练习声部，单独试听、静音或调整各音轨的音量。
-- **练习记录**　按曲目保存演奏成绩，可查看命中率、延音完成率和最长连击等数据。
+- **等待模式**　在「练习方式」中选择「逐音符」。遇到尚未弹对的音符或和弦，谱面和伴奏会暂停，弹对后继续。结束后可查看演奏流畅度。
+- **变速与循环**　可调整速度（BPM），指定起止小节反复练习。小节循环可与逐音符模式同时使用。
+- **分轨伴奏**　可选择演奏声部，单独试听、静音或调整各音轨的音量。
 
-游戏内置空弦和爬格子练习，提供调音器、节拍器和输入延迟校准。
+[![《茉莉花》演奏界面，左侧是指板，右侧同时显示五线谱和六线谱](.github/screenshots/zh-CN/jasmine-play.jpg)](.github/screenshots/zh-CN/jasmine-play.jpg)
+
+| 逐音符练习 · 循环第 1 至 4 小节 | 音轨混音 · 旋律吉他与伴奏吉他 |
+| :---: | :---: |
+| [![爬格子练习以 60 BPM 循环前四小节，启用轮间四拍预备](.github/screenshots/zh-CN/prep.jpg)](.github/screenshots/zh-CN/prep.jpg) | [![《茉莉花》双吉他声部的试听开关和独立音量滑条](.github/screenshots/zh-CN/duet.jpg)](.github/screenshots/zh-CN/duet.jpg) |
+
+### 曲集与选曲
+
+曲库支持导入 Guitar Pro、MusicXML 和 MIDI 曲谱。选择曲集时，右侧列出所含曲目。进入曲集后，选择一首曲子即可查看速度、时长、调弦和简介。确认后进入曲目准备页，预览乐谱、选择音轨和练习方式。
+
+| 选择曲集 | 进入曲集后选择曲目 |
+| :---: | :---: |
+| [![基本功曲集，包含空弦、按品和节奏练习](.github/screenshots/zh-CN/basic-set.jpg)](.github/screenshots/zh-CN/basic-set.jpg) | [![基本功曲集中的《一拍、两拍与四拍》及练习说明](.github/screenshots/zh-CN/basic.jpg)](.github/screenshots/zh-CN/basic.jpg) |
+| [![经典名曲曲集，包含小步舞曲、前奏曲等](.github/screenshots/zh-CN/collections-bright.jpg)](.github/screenshots/zh-CN/collections-bright.jpg) | [![经典名曲曲集中的《G 大调小步舞曲》及曲目信息](.github/screenshots/zh-CN/classics.jpg)](.github/screenshots/zh-CN/classics.jpg) |
+| [![民谣曲集的曲目列表](.github/screenshots/zh-CN/collections.jpg)](.github/screenshots/zh-CN/collections.jpg) | [![民谣曲集中的《茉莉花》1804 年谱本及曲目信息](.github/screenshots/zh-CN/folk.jpg)](.github/screenshots/zh-CN/folk.jpg) |
+
+仓库随附空弦练习和两组爬格子练习。截图中的其他曲集和曲目用于演示导入后的界面，需自行准备曲谱。
 
 ### 读谱与制谱
 
-支持五线谱、六线谱（TAB）和双谱显示。双谱可调整上下顺序，演奏时可显示指板，对照音符所在的弦和品位。
+演奏时可显示五线谱、六线谱（TAB）或双谱。双谱的上下顺序可以调整，左侧指板可显示或隐藏。六线谱上的数字表示品位，0 表示空弦。
 
-曲库支持导入和预览 Guitar Pro、MusicXML 和 MIDI 曲谱。谱面编辑器可新建或修改曲谱，编辑音符、时值和和弦标记，试听编辑结果，并导出 PDF。
+谱面编辑器支持新建和修改曲谱、编辑音符与时值、添加和弦标记、试听和导出 PDF。
 
-### 音频实验室
+| 谱面显示设置 | 谱面编辑器 |
+| :---: | :---: |
+| [![调整双谱顺序、滚动方式、音名和指板显示](.github/screenshots/zh-CN/settings.jpg)](.github/screenshots/zh-CN/settings.jpg) | [![在编辑器中查看《茉莉花》的五线谱和六线谱](.github/screenshots/zh-CN/duet-editor.jpg)](.github/screenshots/zh-CN/duet-editor.jpg) |
 
-- **输入监听**　监听吉他原声，查看实时音高和可能匹配的和弦。
-- **和弦指法表**　按和弦名称搜索，或选择根音和和弦类型，查看不同把位的指法图。
+### 工具 · 和弦指法表与效果器链
+
+从首页选择 **② 工具**，可以监听吉他原声、查看输入音高和和弦候选。
+
+- **和弦指法表**　输入和弦名称，或选择根音和和弦类型，查看不同把位的指法图。
 - **效果器链**　可组合噪声门、压缩、过载、失真、合唱、延迟和混响等效果器，调整顺序、参数和开关状态，实时试听效果。
+
+| Cmaj7 的不同按法 | 效果器链与参数 |
+| :---: | :---: |
+| [![和弦指法表显示 Cmaj7 在不同把位的按法](.github/screenshots/zh-CN/chart.jpg)](.github/screenshots/zh-CN/chart.jpg) | [![压缩、过载、合唱、延迟和混响串联，右侧为压缩参数](.github/screenshots/zh-CN/pedals.jpg)](.github/screenshots/zh-CN/pedals.jpg) |
+
+### 调音与延迟校准
+
+调音器显示音名、频率和音分偏差。延迟校准使用一弦空弦，按节拍拨弦后可将校准结果应用到演奏中。
+
+| ④ 调音器 · 一弦 E4（模拟输入） | ③ 延迟校准 · 节拍练习 |
+| :---: | :---: |
+| [![调音器显示一弦 E4 的音准示例](.github/screenshots/zh-CN/tuner-jazz.jpg)](.github/screenshots/zh-CN/tuner-jazz.jpg) | [![延迟校准的速度、练习方式和谱面预览](.github/screenshots/zh-CN/calibration.jpg)](.github/screenshots/zh-CN/calibration.jpg) |
+
+### 练习记录与界面设置
+
+从首页左上角进入「玩家生涯」，可按玩家查看曲目、演奏次数、最高评分和练习记录。游戏提供爵士酒吧和排练棚两组视频背景，每组可选择不同的界面风格。
+
+| 玩家生涯 | 主题与界面风格 |
+| :---: | :---: |
+| [![新建示例玩家的生涯统计和练习记录入口](.github/screenshots/zh-CN/career.jpg)](.github/screenshots/zh-CN/career.jpg) | [![设置中的语言、显示模式、主题和界面风格](.github/screenshots/zh-CN/themes.jpg)](.github/screenshots/zh-CN/themes.jpg) |
 
 ## 项目介绍
 
