@@ -66,6 +66,16 @@ def has_current_tool(executable, stamp, signature):
         return False
 
 
+def preferred_tool(executable, stamp, signature):
+    local = (executable, stamp, signature)
+    if has_current_tool(*local):
+        return local
+    runtime = ROOT / 'runtime'
+    platform = 'windows' if os.name == 'nt' else 'macos'
+    shipped = (runtime / platform / executable.name, runtime / stamp.name, signature)
+    return shipped if has_current_tool(*shipped) else local
+
+
 def build_tool(root, spec, source, optimization, description, *, low_priority=False, timeout=None):
     """Compile beside the cache, publishing only a complete executable and stamp."""
     executable, stamp, signature = spec

@@ -28,7 +28,7 @@
 
 ### 曲谱与音频组件
 
-- **alphaTab 1.8.4** 由 npm 安装，使用 [MPL-2.0](tools/guitar_pro/ALPHATAB-LICENSE.txt)。[安装脚本](tools/guitar_pro/prepare_alphatab.cjs)对曲谱解析和反复播放作本地修正。[内含组件声明](tools/guitar_pro/ALPHATAB-LICENSE.header.txt)
+- **[alphaTab 1.8.4](https://github.com/CoderLine/alphaTab/tree/v1.8.4)** 的[曲谱解析模块](runtime/alphatab/)随项目提供，使用 [MPL-2.0](tools/guitar_pro/ALPHATAB-LICENSE.txt)。[修正脚本](tools/guitar_pro/prepare_alphatab.cjs)对曲谱解析和反复播放作本地修正。[内含组件声明](tools/guitar_pro/ALPHATAB-LICENSE.header.txt)
 - **其他随附组件**包括 [cJSON](native/third_party/cjson/LICENSE)、[TinySoundFont](tools/vendor/tiny_soundfont/LICENSE) 和 [TinyMidiLoader](tools/vendor/tiny_soundfont/LICENSE-ZLIB.txt)。
 
 ## English
@@ -57,5 +57,5 @@ The following sources are licensed under [CC BY 4.0](https://creativecommons.org
 
 ### Score and audio components
 
-- **alphaTab 1.8.4** is installed via npm under [MPL-2.0](tools/guitar_pro/ALPHATAB-LICENSE.txt). The [setup script](tools/guitar_pro/prepare_alphatab.cjs) applies local fixes to score parsing and repeat playback. [Integrated library notices](tools/guitar_pro/ALPHATAB-LICENSE.header.txt)
+- The [bundled score parser](runtime/alphatab/) uses **[alphaTab 1.8.4](https://github.com/CoderLine/alphaTab/tree/v1.8.4)** under [MPL-2.0](tools/guitar_pro/ALPHATAB-LICENSE.txt). The [setup script](tools/guitar_pro/prepare_alphatab.cjs) applies local fixes to score parsing and repeat playback. [Integrated library notices](tools/guitar_pro/ALPHATAB-LICENSE.header.txt)
 - **Other bundled components** include [cJSON](native/third_party/cjson/LICENSE), [TinySoundFont](tools/vendor/tiny_soundfont/LICENSE), and [TinyMidiLoader](tools/vendor/tiny_soundfont/LICENSE-ZLIB.txt).

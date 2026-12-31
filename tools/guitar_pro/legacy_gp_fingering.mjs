@@ -1,6 +1,6 @@
 /** Relocate written string positions without losing native note records or their links. */
 
-import { model } from '@coderline/alphatab';
+import { model } from '../../runtime/alphatab/alphaTab.mjs';
 
 export const stringRelations = ['tieOrigin', 'tieDestination', 'hammerPullOrigin', 'hammerPullDestination',
     'slideOrigin', 'slideTarget', 'effectSlurOrigin', 'effectSlurDestination', 'letRingDestination', 'palmMuteDestination'];

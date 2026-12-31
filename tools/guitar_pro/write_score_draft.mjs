@@ -1,6 +1,6 @@
 /** Write the score editor's independently named tracks as a Guitar Pro 7 file. */
 import fs from 'node:fs';
-import * as alphaTab from '@coderline/alphatab';
+import * as alphaTab from '../../runtime/alphatab/alphaTab.mjs';
 
 const { Score, Track, MasterBar, Bar, Voice, Beat, Note, Chord, Automation, Clef, InstrumentArticulation, MusicFontSymbol,
     BendPoint, BrushType, HarmonicType, KeySignatureType, SlideInType, SlideOutType, VibratoType } = alphaTab.model;

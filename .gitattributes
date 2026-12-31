@@ -10,3 +10,7 @@
 *.ogv filter=lfs diff=lfs merge=lfs -text
 
 tools/vendor/tiny_soundfont/*.h -text
+
+runtime/macos/* binary
+runtime/windows/* binary
+runtime/alphatab/*.mjs -text whitespace=-blank-at-eol

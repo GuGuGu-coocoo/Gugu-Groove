@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import * as alphaTab from '../guitar_pro/node_modules/@coderline/alphatab/dist/alphaTab.mjs';
+import * as alphaTab from '../../runtime/alphatab/alphaTab.mjs';
 import { convertScore, PPQN } from '../guitar_pro/import_guitar_pro.mjs';
 import { MusicXmlNotation } from './score_notation.mjs';
 

@@ -1,5 +1,5 @@
 /** Structural splices over byte ranges verified by the pinned GP3–5 decoder. */
-import { model } from '@coderline/alphatab';
+import { model } from '../../runtime/alphatab/alphaTab.mjs';
 const unsupported = () => Error('LEGACY_GP_STRUCTURE');
 
 export function bindLegacyMeasures(reader) {

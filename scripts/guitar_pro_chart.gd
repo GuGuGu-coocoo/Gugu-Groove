@@ -31,7 +31,7 @@ static func _manifest_path(absolute_path: String, cache_root: String) -> String:
 
 
 static func _import_file(absolute_path: String, manifest_path: String) -> Dictionary:
-	var dependency_path := GuguGrooveIdentity.file_path("res://tools/guitar_pro/node_modules/@coderline/alphatab/package.json")
+	var dependency_path := GuguGrooveIdentity.file_path("res://runtime/alphatab/alphaTab.core.mjs")
 	if not FileAccess.file_exists(dependency_path):
 		return ScoreIssue.failure("GP_DEPENDENCY", "尚未安装 Guitar Pro 导入组件，请按项目说明安装本地依赖。")
 	var node := ImportRuntime.find_node()

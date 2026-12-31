@@ -1,5 +1,5 @@
 /** Written notation only. Never changes alphaTab's playback model or game targets. */
-import * as alphaTab from '@coderline/alphatab';
+import * as alphaTab from '../../runtime/alphatab/alphaTab.mjs';
 
 const PPQN = 960;
 const DIRECTIONS = ['Fine', 'Segno', 'Segno Segno', 'Coda', 'Double Coda', 'D.C.',

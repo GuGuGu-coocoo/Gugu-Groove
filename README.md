@@ -189,59 +189,44 @@ Steam 版正在筹备，发售日期未定。按目前的计划，同一版本�
 
 ### 在本地运行
 
-需要 [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.7.2-stable)。当前原生吉他输入支持 macOS 13 或更新版本以及 Windows x64。练习时请通过音频接口连接吉他。
+音频引擎、伴奏工具、WAV 播放插件和曲谱解析器已随项目提供。装好依赖后，直接克隆并在 Godot 中按 **F5** 即可运行，无需编译或运行 npm。
 
-1. 安装依赖。macOS 使用 [Homebrew](https://brew.sh/)：
+#### 1. 安装依赖
 
-   ```sh
-   xcode-select --install
-   brew install git-lfs node python ffmpeg
-   git lfs install
-   ```
+下载 [Godot 4.7.2 标准版](https://github.com/godotengine/godot/releases/tag/4.7.2-stable)。支持 macOS 13 及以上版本和 Windows x64。支持 Apple Silicon，Intel 或 AMD 处理器需支持 AVX2 和 FMA。
 
-   Windows 在 PowerShell 中使用 WinGet：
+如果已经安装 Git、Git LFS、Node.js、Python 3 和 FFmpeg，可以跳到第 2 步。
 
-   ```powershell
-   winget install -e --id Git.Git
-   winget install -e --id GitHub.GitLFS
-   winget install -e --id OpenJS.NodeJS.LTS
-   winget install -e --id Python.Python.3.12
-   winget install -e --id Gyan.FFmpeg
-   winget install -e --id zig.zig --version 0.15.2
-   ```
+**macOS · [Homebrew](https://brew.sh/)**
 
-   安装完成后重新打开终端。Windows 再运行 `git lfs install`。
+```sh
+brew install git git-lfs node python ffmpeg
+git lfs install
+```
 
-2. 克隆仓库并安装曲谱导入依赖：
+**Windows · PowerShell**
 
-   ```sh
-   git clone https://github.com/GuGuGu-coocoo/Gugu-Groove.git
-   cd Gugu-Groove
-   git lfs pull
-   ```
+```powershell
+winget install -e --id Git.Git
+winget install -e --id GitHub.GitLFS
+winget install -e --id OpenJS.NodeJS.LTS
+winget install -e --id Python.Python.3.12
+winget install -e --id Gyan.FFmpeg
+```
 
-   在项目目录安装曲谱导入组件。Windows PowerShell 中用 `npm.cmd` 代替 `npm`。
+Windows 安装后重新打开 PowerShell，执行一次 `git lfs install`。
 
-   ```sh
-   npm ci --prefix tools/guitar_pro --ignore-scripts --no-audit --no-fund
-   node tools/guitar_pro/prepare_alphatab.cjs
-   ```
+#### 2. 克隆项目
 
-3. 在项目目录运行对应平台的构建命令。支持 Apple Silicon 和具备 AVX2、FMA 的 x86-64 处理器。音频接口的采样率请选择 44.1 或 48 kHz。
+```sh
+git clone https://github.com/GuGuGu-coocoo/Gugu-Groove.git
+```
 
-   ```sh
-   # macOS
-   ./scripts/build_native.sh
-   ```
+Git LFS 会随克隆下载背景视频。如果视频缺失，在项目目录执行 `git lfs pull`。
 
-   ```powershell
-   # Windows PowerShell
-   powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
-   ```
+#### 3. 开始练习
 
-   Windows 如需流式播放 WAV 伴奏，可运行 `python tools/build_pcm_stream.py --godot "C:\path\to\Godot.exe" --cxx (Get-Command zig).Source`，将示例路径换成实际的 Godot 路径。
-
-4. 在 Godot 中打开 `project.godot`，等待资源导入完成，再按 **F5** 或点击 **Run**。在设置中选择吉他输入设备和通道。可以跟随新手引导，也可以直接从「开始游戏」进入曲库，选择「空弦练习」试弹。
+在 Godot 项目管理器中导入 `Gugu-Groove/project.godot`，等待资源导入完成，按 **F5**。用音频接口连接吉他，在设置中选择输入设备和通道，采样率设为 44.1 或 48 kHz。跟随新手引导，或从「开始游戏」进入曲库，选择「空弦练习」。
 
 ---
 
@@ -430,56 +415,41 @@ We're preparing a Steam version, but we haven't set a release date. We plan to o
 
 ### Running locally
 
-You will need [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.7.2-stable). Native guitar input supports macOS 13 or later and Windows x64. Connect your guitar through an audio interface to practice.
+The project includes the audio engine, backing tools, WAV streaming plugin and score parser. Once the dependencies are installed, clone the repository and press **F5** in Godot. No compilation or npm commands are needed.
 
-1. Install the dependencies. On macOS, use [Homebrew](https://brew.sh/):
+#### 1. Install dependencies
 
-   ```sh
-   xcode-select --install
-   brew install git-lfs node python ffmpeg
-   git lfs install
-   ```
+Download the standard edition of [Godot 4.7.2](https://github.com/godotengine/godot/releases/tag/4.7.2-stable). The game supports macOS 13 or later and Windows x64. Use Apple Silicon or an Intel or AMD processor with AVX2 and FMA.
 
-   On Windows, use WinGet in PowerShell:
+If you already have Git, Git LFS, Node.js, Python 3 and FFmpeg, skip to step 2.
 
-   ```powershell
-   winget install -e --id Git.Git
-   winget install -e --id GitHub.GitLFS
-   winget install -e --id OpenJS.NodeJS.LTS
-   winget install -e --id Python.Python.3.12
-   winget install -e --id Gyan.FFmpeg
-   winget install -e --id zig.zig --version 0.15.2
-   ```
+**macOS · [Homebrew](https://brew.sh/)**
 
-   Reopen your terminal after installation. On Windows, also run `git lfs install`.
+```sh
+brew install git git-lfs node python ffmpeg
+git lfs install
+```
 
-2. Clone the repository and install the score import dependency:
+**Windows · PowerShell**
 
-   ```sh
-   git clone https://github.com/GuGuGu-coocoo/Gugu-Groove.git
-   cd Gugu-Groove
-   git lfs pull
-   ```
+```powershell
+winget install -e --id Git.Git
+winget install -e --id GitHub.GitLFS
+winget install -e --id OpenJS.NodeJS.LTS
+winget install -e --id Python.Python.3.12
+winget install -e --id Gyan.FFmpeg
+```
 
-   Install the score importer from the project directory. Use `npm.cmd` in place of `npm` in Windows PowerShell.
+On Windows, reopen PowerShell after installation and run `git lfs install` once.
 
-   ```sh
-   npm ci --prefix tools/guitar_pro --ignore-scripts --no-audit --no-fund
-   node tools/guitar_pro/prepare_alphatab.cjs
-   ```
+#### 2. Clone the project
 
-3. From the project directory, run the build command for your platform. Use Apple Silicon or an x86-64 processor with AVX2 and FMA. Set your audio interface to 44.1 or 48 kHz.
+```sh
+git clone https://github.com/GuGuGu-coocoo/Gugu-Groove.git
+```
 
-   ```sh
-   # macOS
-   ./scripts/build_native.sh
-   ```
+Git LFS downloads the background videos during cloning. If the videos are missing, run `git lfs pull` from the project folder.
 
-   ```powershell
-   # Windows PowerShell
-   powershell -ExecutionPolicy Bypass -File scripts/build_native_windows.ps1 -ZigPath (Get-Command zig).Source
-   ```
+#### 3. Start playing
 
-   On Windows, optionally build streaming WAV playback with `python tools/build_pcm_stream.py --godot "C:\path\to\Godot.exe" --cxx (Get-Command zig).Source`. Use the actual path to your Godot executable.
-
-4. Open `project.godot` in Godot, wait for the resources to import, and press **F5** or click **Run**. Choose your guitar input device and channel in Settings. Follow the tutorial or go straight to the library and try the open-string exercise.
+Import `Gugu-Groove/project.godot` in the Godot Project Manager. Wait for the import to finish and press **F5**. Connect your guitar through an audio interface, select the input device and channel in Settings, and use a sample rate of 44.1 or 48 kHz. Follow the tutorial or choose the open-string exercise from the song library.

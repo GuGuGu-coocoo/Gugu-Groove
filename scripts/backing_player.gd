@@ -236,12 +236,14 @@ func request_prepared(manifest: Dictionary) -> void:
 # The local build directory is ignored by Godot. Source-only checkouts and
 # platforms without this optional extension use the original PCM path.
 static func _enable_streaming() -> void:
-	if ClassDB.class_exists(PCM_CLASS) or not FileAccess.file_exists(PCM_EXTENSION): return
-	var config := ConfigFile.new()
-	if config.load(PCM_EXTENSION) != OK: return
-	var filename := str(config.get_value("libraries", OS.get_name().to_lower(), ""))
-	if not filename.is_empty() and FileAccess.file_exists(PCM_EXTENSION.get_base_dir().path_join(filename)):
-		GDExtensionManager.load_extension(PCM_EXTENSION)
+	if ClassDB.class_exists(PCM_CLASS): return
+	for path: String in [PCM_EXTENSION, "res://runtime/pcm.gdextension"]:
+		var config := ConfigFile.new()
+		if not FileAccess.file_exists(path) or config.load(path) != OK: continue
+		var filename := str(config.get_value("libraries", OS.get_name().to_lower(), ""))
+		if filename.is_empty() or not FileAccess.file_exists(path.get_base_dir().path_join(filename)): continue
+		GDExtensionManager.load_extension(path)
+		if ClassDB.class_exists(PCM_CLASS): return
 
 
 func is_loading() -> bool:

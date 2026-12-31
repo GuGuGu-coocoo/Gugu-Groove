@@ -1,0 +1,6 @@
+[configuration]
+entry_symbol = "gugu_pcm_init"
+compatibility_minimum = "4.7"
+[libraries]
+macos = "./macos/pcm.dylib"
+windows = "./windows/pcm.dll"

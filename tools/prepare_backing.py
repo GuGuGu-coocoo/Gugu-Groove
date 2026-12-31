@@ -18,7 +18,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from backing_compiler import compiler_command
 import backing_timeline
-from backing_dependencies import INPUTS, VERSION, build_tool, bundle_fingerprint, digest, has_current_tool, tool_inputs
+from backing_dependencies import preferred_tool, INPUTS, VERSION, build_tool, bundle_fingerprint, digest, has_current_tool, tool_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 FONT = ROOT / INPUTS["soundfont"]
@@ -90,7 +90,7 @@ def publish(path, value):
 def renderer_build():
     directory = ROOT / "build/backing-tools"
     executable = directory / ("backing-render.exe" if os.name == "nt" else "backing-render")
-    return executable, directory / "source.sha256", digest(tool_inputs(ROOT, "renderer"))
+    return preferred_tool(executable, directory / "source.sha256", digest(tool_inputs(ROOT, "renderer")))
 
 
 def build_renderer(*, low_priority=False):

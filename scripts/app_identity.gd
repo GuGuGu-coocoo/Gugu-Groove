@@ -12,7 +12,10 @@ static func file_path(path: String) -> String:
 static func python_executable() -> String:
 	var configured := OS.get_environment("GUGU_GROOVE_PYTHON")
 	if not configured.is_empty(): return configured
-	return "python" if OS.get_name() == "Windows" else "/usr/bin/python3"
+	if OS.get_name() == "Windows": return "python"
+	for path in ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]:
+		if FileAccess.file_exists(path): return path
+	return "/usr/bin/python3"
 
 
 static func mac_recording_runtime() -> String:

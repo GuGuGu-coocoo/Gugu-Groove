@@ -1,5 +1,5 @@
 /** Edit verified GP6 occurrences without rewriting foreign XML records. */
-import { model } from '@coderline/alphatab';
+import { model } from '../../runtime/alphatab/alphaTab.mjs';
 import { measureRests, remapMeasure, validateMeasureOperation, navigationAfterDelete } from './legacy_gp_measures.mjs';
 import { gpxTechniquePlan, gpxTechniqueState } from './gpx_note_techniques.mjs';
 import { ordinaryRhythm, resizeOptions } from './legacy_gp_duration.mjs';

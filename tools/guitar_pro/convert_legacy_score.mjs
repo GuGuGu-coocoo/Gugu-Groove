@@ -1,7 +1,7 @@
 /** Convert a legacy Guitar Pro file into a separate, validated Guitar Pro 7 copy. */
 import fs from 'node:fs';
 import path from 'node:path';
-import * as alphaTab from '@coderline/alphatab';
+import * as alphaTab from '../../runtime/alphatab/alphaTab.mjs';
 
 const maxBytes = 16 * 1024 * 1024;
 const legacyExtensions = new Set(['.gp3', '.gp4', '.gp5', '.gpx']);

@@ -17,7 +17,7 @@ import struct
 import subprocess
 import sys
 import time
-from backing_dependencies import INPUTS, alignment_output_fingerprint, build_tool, digest
+from backing_dependencies import preferred_tool, INPUTS, alignment_output_fingerprint, build_tool, digest
 
 VERSION = 2
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +28,7 @@ MAX_SECONDS = 240
 def feature_build():
     directory = ROOT / 'build/backing-tools'
     binary = directory / ('alignment-features.exe' if os.name == 'nt' else 'alignment-features')
-    return binary, directory / 'alignment.sha256', digest([SOURCE])
+    return preferred_tool(binary, directory / 'alignment.sha256', digest([SOURCE]))
 
 
 def _build_features(*, low_priority=False):

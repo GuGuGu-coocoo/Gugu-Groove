@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { Environment, Settings, importer, io, meta, model } from '@coderline/alphatab';
+import { Environment, Settings, importer, io, meta, model } from '../../runtime/alphatab/alphaTab.mjs';
 import { openGpx, writeGpxScore, writeGpxMember } from './gpx_container.mjs';
 import { readGpxTargets, applyGpxTargets, spliceGpxMeasure, renameGpxTracks, replaceGpxBeatNote,
     spliceGpxTrack, splitGpxRestNote, applyGpxTechnique, gpxTechniqueContext, rawGpxTechnique, gpxDurationTarget,

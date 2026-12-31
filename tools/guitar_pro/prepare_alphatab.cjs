@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const core = path.join(__dirname, 'node_modules/@coderline/alphatab/dist/alphaTab.core.mjs');
+const core = path.join(__dirname, '../../runtime/alphatab/alphaTab.core.mjs');
 const marker = '// Gugu Groove: choose the final ending on the D.C./D.S. return pass.';
 const original = fs.readFileSync(core, 'utf8');
 let patched = original;

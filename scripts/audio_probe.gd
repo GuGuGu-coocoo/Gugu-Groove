@@ -123,9 +123,14 @@ func _ready() -> void:
 
 func _native_engine_path() -> String:
 	if OS.get_name() == "Windows":
-		return GuguGrooveIdentity.file_path("res://bin/guitar-audio-integrated.exe")
+		var local := GuguGrooveIdentity.file_path("res://bin/guitar-audio-integrated.exe")
+		if FileAccess.file_exists(local): return local
+		return GuguGrooveIdentity.file_path("res://runtime/windows/guitar-audio-integrated.exe")
 	var bundled := OS.get_executable_path().get_base_dir().path_join("../Helpers/guitar-audio-integrated").simplify_path()
-	return bundled if FileAccess.file_exists(bundled) else ProjectSettings.globalize_path("res://bin/guitar-audio-integrated")
+	if FileAccess.file_exists(bundled): return bundled
+	var built := ProjectSettings.globalize_path("res://bin/guitar-audio-integrated")
+	if FileAccess.file_exists(built): return built
+	return ProjectSettings.globalize_path("res://runtime/macos/guitar-audio-integrated")
 
 
 func recording_build_identity() -> Dictionary:

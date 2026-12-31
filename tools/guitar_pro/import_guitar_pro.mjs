@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import * as alphaTab from '@coderline/alphatab';
+import * as alphaTab from '../../runtime/alphatab/alphaTab.mjs';
 import { modelNotation, attachNotation, modelLeftHandFingering } from './score_notation.mjs';
 
 export const IMPORT_VERSION = 'gp-1.8.4-v17';

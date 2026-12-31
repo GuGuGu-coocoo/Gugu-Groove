@@ -220,6 +220,7 @@ func prewarm_tools() -> void:
 
 
 static func _warm_pcm_extension(python: String) -> void:
+	if FileAccess.file_exists("res://runtime/pcm.gdextension"): return
 	var builder := "res://tools/build_pcm_stream.py"
 	if not FileAccess.file_exists(builder): return
 	var descriptor := "res://build/pcm_stream/pcm.gdextension"
