@@ -4,6 +4,7 @@ const Reading = preload("res://scripts/lab_input_reading.gd").Reading
 const Fallback = preload("res://scripts/performance_input_fallback.gd")
 const BANDS := Fallback.BANDS
 const STYLES := ["bars", "waveform", "analyzer"]
+const DEFAULT_STYLE := "waveform"
 const POSITIONS := ["bottom", "center", "top"]
 const CHORD_FONT_PATH := "res://assets/notation/MuseJazzText.otf"
 const DEFAULT_OPACITY := 24
@@ -20,7 +21,7 @@ var _single := Reading.new()
 var _harmony := Reading.new()
 var _caption := ""
 var _is_chord := false
-var spectrum_style := "bars"
+var spectrum_style := DEFAULT_STYLE
 var _baseline := 1.0
 var _peaks := PackedFloat32Array()
 var _hold := PackedFloat32Array()
@@ -60,11 +61,11 @@ func _resize_strip() -> void:
 
 
 func configure(board: Control, names: MusicDisplay, accent: Color, opacity: int, show_name: bool,
-		height_percent: int, style := "bars", placement := "bottom") -> void:
+		height_percent: int, style := DEFAULT_STYLE, placement := "bottom") -> void:
 	if style != spectrum_style or opacity == 0:
 		_reset_spectrum()
 		spectrum_style = style
-		_strip.material.set_shader_parameter("style", STYLES.find(style))
+	_strip.material.set_shader_parameter("style", STYLES.find(style))
 	_show_name = show_name
 	highway = board
 	music = names

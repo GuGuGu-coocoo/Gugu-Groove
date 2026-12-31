@@ -103,6 +103,7 @@ const APP_EXERCISES := {
 	"res://songs/热身/爬格子_1234组合_1至12把位/爬格子_1234组合_1至12把位.musicxml": ["爬格子 · 1234组合（1–12把位）", "每根弦依次弹奏 1234、4321、1434、2434，逐把位上移并交替换弦方向，完成 12–15 品后结束。", "exercise.finger_patterns.description"],
 }
 const NOTATION_MODES := ChartLibrary.NOTATION_MODES
+const DEFAULT_SHOW_FRETBOARD := false
 const SCORE_SCROLL_MODES := ["fixed", "adaptive"]
 const BACKGROUND_VIDEOS := ["jazz_bar", "rehearsal_studio"]
 const NOTATION_ORDERS := ["staff_top", "tab_top"]
@@ -169,7 +170,7 @@ var _show_spectrum := true
 var _show_input_name := true
 var _spectrum_opacity := InputVisuals.DEFAULT_OPACITY
 var _spectrum_height := InputVisuals.DEFAULT_HEIGHT
-var _spectrum_style := "bars"
+var _spectrum_style := InputVisuals.DEFAULT_STYLE
 var _spectrum_position := "bottom"
 var notation_mode := "tab"
 var notation_order := "staff_top"
@@ -178,7 +179,7 @@ var score_scroll_select: OptionButton
 var judgment_style := JudgmentText.DEFAULT_STYLE
 var accept_song_notation := true
 var hide_staff_string_colors := false
-var show_fretboard := true
+var show_fretboard := DEFAULT_SHOW_FRETBOARD
 var accept_song_notation_switch: CheckBox
 var notation_mode_select: OptionButton
 var notation_order_select: OptionButton
@@ -365,6 +366,7 @@ var _onboarding_guide: Control
 var _onboarding_library_explained := false
 var _onboarding_step := -1
 var _onboarding_auto_device := false
+var _onboarding_capture_stopped := false
 var _onboarding_scan_due := 0
 var _onboarding_device_name := ""
 var _onboarding_profile_skipped := false
@@ -625,10 +627,10 @@ func _apply_interface_preferences() -> void:
 	judgment_style = JudgmentText.normalize_style(str(_interface_settings.get_value("interface", "judgment_style", JudgmentText.DEFAULT_STYLE)))
 	accept_song_notation = bool(_interface_settings.get_value("interface", "accept_song_notation", true))
 	hide_staff_string_colors = bool(_interface_settings.get_value("interface", "hide_staff_string_colors", false))
-	show_fretboard = bool(_interface_settings.get_value("interface", "show_fretboard", true))
+	show_fretboard = bool(_interface_settings.get_value("interface", "show_fretboard", DEFAULT_SHOW_FRETBOARD))
 	_show_spectrum = bool(_interface_settings.get_value("interface", "show_spectrum", true))
-	_spectrum_style = str(_interface_settings.get_value("interface", "spectrum_style", "bars"))
-	if _spectrum_style not in InputVisuals.STYLES: _spectrum_style = "bars"
+	_spectrum_style = str(_interface_settings.get_value("interface", "spectrum_style", InputVisuals.DEFAULT_STYLE))
+	if _spectrum_style not in InputVisuals.STYLES: _spectrum_style = InputVisuals.DEFAULT_STYLE
 	_spectrum_position = str(_interface_settings.get_value("interface", "spectrum_position", "bottom"))
 	if _spectrum_position not in InputVisuals.POSITIONS: _spectrum_position = "bottom"
 	_show_input_name = bool(_interface_settings.get_value("interface", "show_input_name", true))
@@ -6406,8 +6408,13 @@ func _build_settings(parent: Node) -> void:
 	settings_capture.pressed.connect(func() -> void:
 		if probe.state == "running":
 			note_control_enabled = false
+			_onboarding_capture_stopped = _onboarding_step >= 0
+			if _interface_settings.has_section_key("audio", "guided_menu_input"):
+				_interface_settings.erase_section_key("audio", "guided_menu_input")
+				_save_audio_preferences()
 			probe.stop_capture()
 		else:
+			_onboarding_capture_stopped = false
 			note_control_enabled = true
 			_begin_capture())
 	settings_view.get_node("%RefreshInputs").pressed.connect(_refresh_inputs)
@@ -6755,6 +6762,7 @@ func _start_onboarding_if_needed(fresh_settings: bool) -> void:
 
 func _start_onboarding(automatic := false) -> void:
 	if _onboarding_step >= 0 or not _settings_return_page.is_empty(): return
+	_onboarding_capture_stopped = false
 	_onboarding_auto_device = true
 	_onboarding_scan_due = 0
 	_onboarding_device_name = ""
@@ -6813,7 +6821,7 @@ func _onboarding_input_uid() -> String:
 
 
 func _poll_onboarding_input() -> void:
-	if not _onboarding_device_page() or not _onboarding_auto_device: return
+	if not _onboarding_device_page() or not _onboarding_auto_device or _onboarding_capture_stopped: return
 	if not _reconnect_uid.is_empty(): return
 	if probe.state != "idle" and not probe.can_retry_capture(): return
 	var now := Time.get_ticks_msec()
@@ -6823,13 +6831,24 @@ func _poll_onboarding_input() -> void:
 
 
 func _check_onboarding_input(lane: Dictionary) -> void:
-	if not _onboarding_device_page() or not _onboarding_auto_device or not _onboarding_visible(): return
-	if probe.state != "running" or probe.simulation or int(lane.get("received_frames", 0)) <= 0: return
+	if not _onboarding_auto_device or _onboarding_capture_stopped: return
+	if not _onboarding_device_page() or not _onboarding_visible(): return
+	if probe.state != "running" or probe.simulation or lane.get("simulation", false): return
+	if int(lane.get("received_frames", 0)) <= 0: return
 	var uid := _onboarding_input_uid()
 	if uid.is_empty() or uid != str(lane.get("uid", "")): return
 	var device: OptionButton = input_settings[0]["device"]
 	_onboarding_device_name = device.get_item_text(device.selected)
 	_onboarding_auto_device = false
+	if InputDeviceConfig.is_instrument_candidate(device.get_item_metadata(device.selected)):
+		# Keep the running stream. Switching menu control must not reopen the device.
+		note_control_enabled = true
+		_update_input_access(true)
+		var channel: OptionButton = input_settings[0]["channel"]
+		var selected := {"uid": uid, "channel": channel.selected}
+		if _interface_settings.get_value("audio", "guided_menu_input", {}) != selected:
+			_interface_settings.set_value("audio", "guided_menu_input", selected)
+			_save_audio_preferences()
 	_advance_onboarding_from_device.call_deferred()
 
 
@@ -7165,7 +7184,7 @@ func _show_page(page_key: String, keep_onboarding := false, preferred_lab_tab :=
 	if probe.state == "error" and (pending_start or page_key in ["settings", "calibration_setup"]):
 		_probe_problem(probe.state_detail)
 	elif page_key in ["home", "songs", "song_detail", "calibration_setup", "settings"] and not _is_editor_library():
-		if note_control_enabled or _onboarding_visible():
+		if note_control_enabled or (_onboarding_visible() and not _onboarding_capture_stopped):
 			if probe.state == "idle": _begin_capture()
 		elif page_key != "calibration_setup" and probe.state in ["running", "starting"]: probe.stop_capture()
 	elif pending_start:
@@ -7858,7 +7877,10 @@ func _on_devices(devices: Array) -> void:
 		var previous := ""
 		if option.selected >= 0: previous = str(option.get_item_metadata(option.selected).get("uid", ""))
 		option.clear()
-		var choice := InputDeviceConfig.preferred_index(devices, _manual_input_uid, previous)
+		# A remembered menu input is local to this computer. An explicit selection
+		# or a reconnect in progress always takes priority.
+		var guided := _guided_menu_input()
+		var choice := InputDeviceConfig.preferred_index(devices, guided.get("uid", _manual_input_uid), previous)
 		if not _reconnect_uid.is_empty():
 			choice = -1
 			for i in range(devices.size()):
@@ -7870,6 +7892,13 @@ func _on_devices(devices: Array) -> void:
 		_update_channels(index)
 		if choice >= 0 and not _reconnect_uid.is_empty():
 			channel.select(clampi(_reconnect_channel, 0, channel.item_count - 1))
+		elif not guided.is_empty():
+			var resume_channel: int = guided.channel
+			if note_control_enabled and previous == guided.uid and previous_channel >= 0:
+				resume_channel = previous_channel
+			note_control_enabled = choice >= 0 and devices[choice].get("uid") == guided.uid \
+				and InputDeviceConfig.is_instrument_candidate(devices[choice]) and resume_channel < channel.item_count
+			if note_control_enabled: channel.select(resume_channel)
 		elif choice >= 0 and str(option.get_item_metadata(choice).get("uid", "")) == previous:
 			channel.select(clampi(previous_channel, 0, channel.item_count - 1))
 		_fit_button_width(option)
@@ -7878,7 +7907,17 @@ func _on_devices(devices: Array) -> void:
 	if not _reconnect_uid.is_empty() and input_settings[0]["device"].selected < 0:
 		_problem("原吉他输入设备尚未找到。请重新连接后刷新；若设备标识已改变，请手动选择。")
 		return
-	if recovering or pending_start or note_control_enabled or _onboarding_device_page(): _begin_capture()
+	var guide_needs_input := _onboarding_device_page() and not _onboarding_capture_stopped
+	if recovering or pending_start or note_control_enabled or guide_needs_input: _begin_capture()
+
+
+func _guided_menu_input() -> Dictionary:
+	if not _manual_input_uid.is_empty() or not _reconnect_uid.is_empty(): return {}
+	var saved: Variant = _interface_settings.get_value("audio", "guided_menu_input", {})
+	if saved is Dictionary and saved.get("uid") is String and not saved.uid.is_empty() \
+			and saved.get("channel") is int and saved.channel >= 0:
+		return saved
+	return {}
 
 
 func _update_channels(index: int) -> void:
@@ -8033,14 +8072,7 @@ func _on_state(state: String, detail: String) -> void:
 			notice.hide()
 		_cancel_input_recovery()
 		_sync_analysis_modes()
-	var locked := state in ["running", "starting", "stopping"]
-	for config in input_settings:
-		config["device"].disabled = locked and not note_control_enabled
-		config["channel"].disabled = (locked and not note_control_enabled) or config["channel"].item_count < 2
-	for option in [buffer_select, window_select]: option.disabled = locked and not note_control_enabled
-	var input: OptionButton = input_settings[0]["device"]
-	var metadata: Dictionary = input.get_item_metadata(input.selected) if input.selected >= 0 else {}
-	rate_select.disabled = (locked and not note_control_enabled) or not InputDeviceConfig.rate_adjustable(metadata)
+	_update_input_access(state in ["running", "starting", "stopping"])
 	_set_text(settings_capture, "停止采集" if state == "running" else ("重新连接" if probe.can_retry_capture() else "启动采集"))
 	settings_capture.disabled = state not in ["idle", "running"] and not probe.can_retry_capture()
 	if current_page != "home" and not (state == "starting" and _input_rescan_count > 0):
@@ -8053,8 +8085,20 @@ func _on_state(state: String, detail: String) -> void:
 		_refresh_devices_pending = false
 		probe.refresh_devices.call_deferred()
 		return
-	if state == "idle" and (pending_start or _restart_capture or (_onboarding_visible() and not _onboarding_device_page())):
+	var guide_needs_input := _onboarding_visible() and not _onboarding_device_page() and not _onboarding_capture_stopped
+	if state == "idle" and (pending_start or _restart_capture or guide_needs_input):
 		_begin_capture.call_deferred()
+
+
+func _update_input_access(capture_busy: bool) -> void:
+	var locked := capture_busy and not note_control_enabled
+	for config in input_settings:
+		config["device"].disabled = locked
+		config["channel"].disabled = locked or config["channel"].item_count < 2
+	for option in [buffer_select, window_select]: option.disabled = locked
+	var input: OptionButton = input_settings[0]["device"]
+	var metadata: Dictionary = input.get_item_metadata(input.selected) if input.selected >= 0 else {}
+	rate_select.disabled = locked or not InputDeviceConfig.rate_adjustable(metadata)
 
 
 func _problem(message: String) -> void:

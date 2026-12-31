@@ -75,7 +75,7 @@ func _ready() -> void:
 	_sync_visibility()
 
 
-func configure(backdrop: TextureRect, ui_theme: Theme, names: MusicDisplay, accent: Color, opacity: int, show_name: bool, height_percent: int, style := "bars", placement := "bottom") -> void:
+func configure(backdrop: TextureRect, ui_theme: Theme, names: MusicDisplay, accent: Color, opacity: int, show_name: bool, height_percent: int, style := InputVisuals.DEFAULT_STYLE, placement := "bottom") -> void:
 	_backdrop = backdrop
 	_input.configure(highway, names, accent, opacity, show_name, height_percent, style, placement)
 	if $Canvas/Hud.theme != ui_theme:
