@@ -158,7 +158,7 @@ static func digest(bytes: PackedByteArray) -> String:
 static func valid_id(id: String) -> bool:
 	if id.begins_with("score:"):
 		return RegEx.create_from_string("^score:[0-9a-f]{64}$").search(id) != null
-	return id.begins_with(CollectionCatalog.ID_PREFIX) and not CollectionCatalog.history_entry(id).is_empty()
+	return not id.is_empty() and CollectionCatalog.history_entry(id).get("id") == id
 
 
 static func _integer(value: Variant) -> bool:
