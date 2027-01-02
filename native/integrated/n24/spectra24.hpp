@@ -1,6 +1,6 @@
 #pragma once
 #include "ear.hpp"
-#include "vector8.hpp"
+#include "../lanes.hpp"
 namespace n24 {
 using namespace n17;
 constexpr int orders=6,win=144,nh=P*orders,phase_bytes=4*nh;
@@ -30,7 +30,7 @@ struct Sinusoids {
     }
 };
 inline float reduce(__m256 x){
-#if defined(__aarch64__)
+#if !defined(__AVX2__) || !defined(__FMA__)
     auto u=x.lo+x.hi;
     return (u[0]+u[2])+(u[1]+u[3]);
 #else

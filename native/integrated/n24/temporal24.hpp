@@ -16,14 +16,22 @@ using V=__m256;
 inline V val(float x){return _mm256_set1_ps(x);}
 inline V probability(V x){
     V t=_mm256_min_ps(val(18.f),_mm256_max_ps(val(-18.f),_mm256_sub_ps(val(0),x)));
+#if !defined(__AVX2__) || !defined(__FMA__)
+    V k=__builtin_elementwise_nearbyint(t*1.44269504088896f);
+#else
     V k=_mm256_round_ps(_mm256_mul_ps(t,val(1.44269504088896f)),_MM_FROUND_TO_NEAREST_INT|_MM_FROUND_NO_EXC);
+#endif
     V u=_mm256_fnmadd_ps(k,val(.6931471805599453f),t);
     V y=val(1.f/720);
     y=_mm256_fmadd_ps(y,u,val(1.f/120));y=_mm256_fmadd_ps(y,u,val(1.f/24));
     y=_mm256_fmadd_ps(y,u,val(1.f/6));y=_mm256_fmadd_ps(y,u,val(.5f));
     y=_mm256_fmadd_ps(y,u,val(1));y=_mm256_fmadd_ps(y,u,val(1));
+#if !defined(__AVX2__) || !defined(__FMA__)
+    V scale=__builtin_bit_cast(V,(__builtin_convertvector(k,GGInt8)+127)<<23);
+#else
     V scale=_mm256_castsi256_ps(_mm256_slli_epi32(_mm256_add_epi32(_mm256_cvtps_epi32(k),
                                                    _mm256_set1_epi32(127)),23));
+#endif
     return _mm256_div_ps(val(1),_mm256_fmadd_ps(y,scale,val(1)));
 }
 inline V squash(V x){

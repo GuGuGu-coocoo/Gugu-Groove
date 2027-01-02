@@ -26,6 +26,11 @@
 - [CGEffex](https://freesound.org/people/CGEffex/sounds/123034/)
 - [digifishmusic](https://freesound.org/people/digifishmusic/sounds/41990/).
 
+另有两组 Freesound 吉他录音，预览片段已解码为单声道音频。
+
+- [SpeedY](https://freesound.org/people/SpeedY/) — [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- [svurucu](https://freesound.org/people/svurucu/) — [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
 ### 曲谱与音频组件
 
 - **[alphaTab 1.8.4](https://github.com/CoderLine/alphaTab/tree/v1.8.4)** 的[曲谱解析模块](runtime/alphatab/)随项目提供，使用 [MPL-2.0](tools/guitar_pro/ALPHATAB-LICENSE.txt)。[修正脚本](tools/guitar_pro/prepare_alphatab.cjs)对曲谱解析和反复播放作本地修正。[内含组件声明](tools/guitar_pro/ALPHATAB-LICENSE.header.txt)
@@ -54,6 +59,11 @@ The following sources are licensed under [CC BY 4.0](https://creativecommons.org
 - [Isolated Guitar Chords](https://huggingface.co/datasets/severyn-k/isolated-guitar-chords) (severyn-k)
 - [CGEffex](https://freesound.org/people/CGEffex/sounds/123034/)
 - [digifishmusic](https://freesound.org/people/digifishmusic/sounds/41990/).
+
+Two additional sets of guitar recordings from Freesound were decoded from previews to mono audio.
+
+- [SpeedY](https://freesound.org/people/SpeedY/) — [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- [svurucu](https://freesound.org/people/svurucu/) — [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
 ### Score and audio components
 

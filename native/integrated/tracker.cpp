@@ -1,5 +1,11 @@
-#include <thread>
-#include <semaphore>
+#ifdef _WIN32
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#undef near
+#undef far
+#endif
+#include <atomic>
 #include "live.h"
 #include "n24/route24.hpp"
 #include "arrival.hpp"
@@ -77,18 +83,24 @@ struct CausalPitchTracker {
     CausalOnsetVoiceCallback notify=nullptr;
     void *ctx=nullptr;
     int sr;
-    std::binary_semaphore ready{0}, done{0};
-    int pending=0;
     live::History::Row decoded{};
-    std::thread thread;
-    void decode_pitch(){
-        for (;;) {
-            ready.acquire();
-            if (pending<0) return;
-            mem.pitch[pending%2].step(bank.filters,mem.pcm+4096,pending/2,decoded);
-            done.release();
+#ifdef _WIN32
+    HANDLE ready=nullptr,done=nullptr,thread=nullptr;
+    std::atomic<int> pending{0};
+    static DWORD WINAPI decode_pitch(void* ptr){
+        auto* t=static_cast<CausalPitchTracker*>(ptr);
+        while(WaitForSingleObject(t->ready,INFINITE)==WAIT_OBJECT_0){
+            int id=t->pending.load(std::memory_order_acquire);
+            if(id<0)break;
+            t->mem.pitch[id%2].step(t->bank.filters,t->mem.pcm+4096,id/2,t->decoded);
+            t->pending.store(0,std::memory_order_release);
+            SetEvent(t->done);
         }
+        return 0;
     }
+#else
+    static constexpr bool thread=false;
+#endif
     bool seed=false;
     float block[128];
     explicit CausalPitchTracker(int rate):fft(rate),
@@ -96,12 +108,23 @@ struct CausalPitchTracker {
         worker(experts::create(rate)),context(new unsigned char[gg52_state_size()]),sr(rate) {
         fft.prepare_third();
         net.g=&bank.grid;net.net=&bank.net;net.policy=bank.policy;
-        thread=std::thread(&CausalPitchTracker::decode_pitch,this);
+#ifdef _WIN32
+        ready=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+        done=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+        if(ready&&done)thread=CreateThread(nullptr,0,decode_pitch,this,0,nullptr);
+#endif
     }
     ~CausalPitchTracker(){
-        pending=-1;
-        ready.release();
-        thread.join();
+#ifdef _WIN32
+        if(thread){
+            pending.store(-1,std::memory_order_release);
+            SetEvent(ready);
+            WaitForSingleObject(thread,INFINITE);
+            CloseHandle(thread);
+        }
+        if(ready)CloseHandle(ready);
+        if(done)CloseHandle(done);
+#endif
         experts::destroy(worker);
     }
     void evidence(){
@@ -111,6 +134,7 @@ struct CausalPitchTracker {
         auto& y=h.advance();
         int edge=mem.edge,step=edge/128;
         auto end=mem.pcm+4096;
+        if(!thread)mem.pitch[(step-1)%2].step(bank.filters,end,(step-1)/2,y);
         experts::Prediction rows[54];
         int n=experts::update(worker,sr,edge,block,rows);
         f.edge=edge;
@@ -133,8 +157,13 @@ struct CausalPitchTracker {
         bool tick=state.input.has_tick;
         bool audible=tick&&state.input.last.audible;
         bool alarm=fft.impact(end,sr);
-        done.acquire();
-        for(int i=0;i<P;++i)std::copy_n(decoded[i],3,y[i]);
+#ifdef _WIN32
+        if(thread){
+            WaitForSingleObject(done,INFINITE);
+            (void)pending.load(std::memory_order_acquire);
+            for(int i=0;i<P;++i)std::copy_n(decoded[i],3,y[i]);
+        }
+#endif
         if(mem.alarm&&alarm)mem.contact=edge;
         mem.alarm=alarm;
         bool suspect=mem.contact>0&&edge-mem.contact<.160*sr;
@@ -220,8 +249,12 @@ struct CausalPitchTracker {
         mem.edge+=128;
         std::memmove(mem.pcm,mem.pcm+128,3968*sizeof(float));
         std::copy_n(block,128,mem.pcm+3968);
-        pending=mem.edge/128-1;
-        ready.release();
+#ifdef _WIN32
+        if(thread){
+            pending.store(mem.edge/128-1,std::memory_order_release);
+            SetEvent(ready);
+        }
+#endif
         net.push(block,sink);
         evidence();
         const auto& state=net.state;
@@ -247,7 +280,7 @@ struct CausalPitchTracker {
     }
 };
 extern "C" {
-const char* causal_pitch_model_version(){return "integrated-1.2.12";}
+const char* causal_pitch_model_version(){return "integrated-1.2.13";}
 const IntegratedFrame* integrated_frame(const CausalPitchTracker* t){return t?&t->mem.packet:nullptr;}
 void causal_pitch_tracker_reset(CausalPitchTracker* t){
     if(!t)return;

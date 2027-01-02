@@ -1,4 +1,4 @@
-"""Build the integrated capture engine. Python is a build tool only."""
+"""Pack the shared recognition model and build the Windows capture engine."""
 import argparse
 import hashlib
 import json
@@ -11,10 +11,10 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native/integrated"
-WEIGHTS = "4d7101b8cf178fdf880994edc12afd931841e0d04c58e1c6db65e36f16045f4b"
+WEIGHTS = "91f859b49c90d2115f6b439ee9593dd7b8e354a2f835d4f0ff30e7caa38b847e"
 
 
-def pack(tmp, mac=False):
+def pack(tmp, *, mac=False):
     meta = json.loads((SRC / "layout.json").read_bytes())
     blob = SRC / "frozen.gg52"
     if (meta["version"] != 1 or meta["size"] != blob.stat().st_size or
@@ -28,12 +28,17 @@ def pack(tmp, mac=False):
         n = size if kind != "float" else size//4
         lines.append(f"inline const auto& {name}=*reinterpret_cast<const {kind} (*)[{n}]>(gg_integrated_data+{offset});")
     (tmp / "packed.hpp").write_text("\n".join([*lines, "}",""]), "ascii")
-    section = '.section __TEXT,__const' if mac else '.section .rdata,"dr"'
-    symbol = '_gg_integrated_data' if mac else 'gg_integrated_data'
-    (tmp / "data.S").write_text(
-        f'{section}\n.balign 64\n.globl {symbol}\n{symbol}:\n.incbin "native/integrated/frozen.gg52"\n', 'ascii')
+    symbol = "_gg_integrated_data" if mac else "gg_integrated_data"
+    section = "__TEXT,__const" if mac else '.rdata,"dr"'
+    (tmp / "data.S").write_text(f'.section {section}\n.balign 64\n.globl {symbol}\n{symbol}:\n'
+                                '.incbin "native/integrated/frozen.gg52"\n', "ascii")
 
 
+def verify_binary(path, slices=1):
+    data = path.read_bytes()
+    blob = (SRC / "frozen.gg52").read_bytes()
+    if hashlib.sha256(blob).hexdigest() != WEIGHTS or data.count(blob) != slices:
+        raise ValueError("Unexpected integrated model count or digest")
 def build(zig, tmp):
     pack(tmp)
     flags = ["-target", "x86_64-windows-gnu", "-O3", "-mavx2", "-mfma", "-DNDEBUG",
@@ -51,15 +56,14 @@ def build(zig, tmp):
     run("cc", "-std=c11", *flags, "-ffp-contract=off", "-c", SRC / "context.c", "-o", obj[-1])
     base = (ROOT / "scripts/build_native_windows.ps1").read_text("utf-8-sig")
     sources = re.findall(r"'(native/[^']+\.c)'",base.split("function Write-SourceStamp")[0])
-    if "native/windows/input_server.c" not in sources:
-        raise ValueError("Missing audio engine sources")
+    if "native/windows/input_server.c" not in sources or any("causal_pitch" in f for f in sources):
+        raise ValueError("Unrecognized audio engine sources")
     output = tmp / "guitar-audio-integrated.exe"
     run("cc","-target","x86_64-windows-gnu","-std=c11","-O2","-Wall","-Wextra",
         "-DGUGU_PORTABLE_DSP","-DGUGU_INTEGRATED",f"-ffile-prefix-map={ROOT}=.",*sources,*obj,
         "-lc++","-lws2_32","-lole32","-luuid",
         "-lavrt","-lwinmm","-o",output)
-    if output.read_bytes().count((SRC/"frozen.gg52").read_bytes()) != 1:
-        raise RuntimeError("Missing or duplicate model block")
+    verify_binary(output)
     dest = ROOT / "bin" / output.name
     fd,stage = tempfile.mkstemp(dir=dest.parent, suffix=".exe")
     os.close(fd)

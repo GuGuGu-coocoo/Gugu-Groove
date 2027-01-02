@@ -26,7 +26,7 @@ config/windows_native_icon="res://assets/icon.ico"
 [audio]
 
 driver/output_latency=5
-recognition/engine_version="1.2.12"
+recognition/engine_version="1.2.13"
 recognition/cycle_witness=true
 recognition/current_fusion=true
 recognition/blind_sets=true

@@ -1,81 +1,82 @@
+import Foundation
+
 extension IntegratedFrame {
-    private func notes(_ bits: UInt64) -> [Int] {
-        var result: [Int] = []
-        var mask = bits
-        while mask != 0 {
-            result.append(mask.trailingZeroBitCount + 38)
-            mask &= mask - 1
-        }
-        return result
+    private func notes(_ mask: UInt64) -> [Int] {
+        (0..<51).compactMap { mask & (1 << $0) == 0 ? nil : $0 + 38 }
     }
 
-    func addEvidence(to event: inout [String: Any], rate: Double, pitch: Bool) {
-        event["integrated_edge"] = edge
-        if blocked { event["integrated_blocked"] = true; return }
+    private func keyed(_ mask: UInt64, _ value: (Int) -> Any) -> [String: Any] {
+        var out = [String: Any]()
+        for m in notes(mask) { out[String(m)] = value(m - 38) }
+        return out
+    }
+
+    func attach(to event: inout [String: Any], rate: Double, pitch: Bool) {
+        event["integrated_edge"] = Int(edge)
+        if blocked {
+            event["integrated_blocked"] = true
+            return
+        }
         if pitch {
-            var ownership: [String: Int32] = [:]
+            var ids = [String: Int]()
             withUnsafeBytes(of: owner) { bytes in
-                for (i, value) in bytes.bindMemory(to: Int32.self).enumerated() where value != 0 {
-                    ownership[String(i + 38)] = value
+                for (i, id) in bytes.bindMemory(to: Int32.self).enumerated() where id != 0 {
+                    ids[String(i + 38)] = Int(id)
                 }
             }
-            event["ownership"] = ownership
+            event["ownership"] = ids
             if have_view && (measured || !previous_blocked) {
-                event["u15"] = [view.0,view.1,view.2,view.3,view.4].map(notes)
+                event["u15"] = withUnsafeBytes(of: view) { $0.bindMemory(to: UInt64.self).map(notes) }
             }
         }
-        if absent != 0 {
-            event["u23"] = Dictionary(uniqueKeysWithValues: notes(absent).map { (String($0), true) })
-        }
+        if absent != 0 { event["u23"] = keyed(absent) { _ in true } }
         if pair_count > 0 {
-            var entries: [String: Int] = [:]
+            var keys = [String: Int]()
             withUnsafeBytes(of: pairs) { bytes in
-                for key in bytes.bindMemory(to: Int32.self).prefix(Int(pair_count)) { entries[String(key)] = 1 }
+                for key in bytes.bindMemory(to: Int32.self).prefix(Int(pair_count)) { keys[String(key)] = 1 }
             }
-            event["u42"] = entries
+            event["u42"] = keys
         }
-        guard forecast != 0 || extra != 0 else { return }
-        event["integrated_step"] = 128.0 / rate
+        if forecast == 0 && extra == 0 { return }
+        event["integrated_step"] = 128 / rate
         withUnsafeBytes(of: age) { bytes in
             let ages = bytes.bindMemory(to: Int32.self)
             if forecast != 0 {
-                var history: [String: [Any]] = [:]
-                for m in notes(forecast) {
-                    history[String(m)] = [ages[m-38], (renewed >> (m-38)) & 1 != 0]
-                }
-                event["u44"] = history
+                event["u44"] = keyed(forecast) { [Int(ages[$0]), renewed & (1 << $0) != 0] as [Any] }
             }
             if extra != 0 {
-                let tracked = Dictionary(uniqueKeysWithValues: notes(support).map { (String($0), ages[$0-38]) })
-                let recent = Dictionary(uniqueKeysWithValues: notes(extra).map { (String($0), Int32(1)) })
-                event["u48"] = [tracked, recent]
+                event["u48"] = [keyed(support) { Int(ages[$0]) }, keyed(extra) { _ in 1 }]
             }
         }
     }
 
-    func publish(epoch: Int, time: Double, available: Double, decision: Double, rate: Double,
-                 emit: ([String: Any]) -> Void) {
+    func publish(rate: Double, sample: Double, available: Double, decision: Double,
+                 epoch: Int, send: ([String: Any]) -> Void) {
         let full = edge % 512 == 0
         let pulse = edge % 256 != 0 && measured && view.1 != 0 && !previous_blocked
-        for kind in 0...2 {
-            if kind == 0 && (!full || starts == 0) { continue }
-            if kind == 1 && !pulse { continue }
-            if kind == 2 && !full && (held == 0 || previous_blocked) { continue }
-            var event: [String: Any] = [
-                "discontinuities": epoch, "gate_open": true, "stream_expert": true,
-                "sample_host_seconds": time, "source_host_seconds": time,
-                "onset_host_seconds": time - (kind == 0 ? Double(offset) / rate : 0),
-                "pcm_available_host_seconds": available, "available_host_seconds": available,
-                "decision_host_seconds": decision
-            ]
-            addEvidence(to: &event, rate: rate, pitch: kind == 1)
-            if kind == 0 { event["onset_notes"] = notes(starts) }
-            if kind == 1 { event["integrated_pulse"] = true }
-            if kind == 2 {
-                event["presence_snapshot"] = true
-                event["present_midis"] = notes(held)
-            }
-            emit(event)
+        let snapshot = full || (held != 0 && !previous_blocked)
+        guard (full && starts != 0) || pulse || snapshot else { return }
+        var base: [String: Any] = ["type": "joint_pitch_set", "gate_open": true, "stream_expert": true,
+            "discontinuities": epoch, "sample_host_seconds": sample, "source_host_seconds": sample,
+            "onset_host_seconds": sample, "pcm_available_host_seconds": available,
+            "available_host_seconds": available, "decision_host_seconds": decision]
+        attach(to: &base, rate: rate, pitch: false)
+        if full && starts != 0 {
+            var attack = base
+            attack["onset_host_seconds"] = sample - Double(offset) / rate
+            attack["onset_notes"] = notes(starts)
+            send(attack)
+        }
+        if pulse {
+            var event = base
+            attach(to: &event, rate: rate, pitch: true)
+            event["integrated_pulse"] = true
+            send(event)
+        }
+        if snapshot {
+            base["presence_snapshot"] = true
+            base["present_midis"] = notes(held)
+            send(base)
         }
     }
 }

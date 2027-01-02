@@ -123,7 +123,6 @@ final class SignalAnalyzer {
     var pitchAfterOnset = 0.0
     var validPitchFrames = 0, lastPitchMIDI = -1, gateNoteMIDI = -1
     var onOnset: ((Onset) -> Void)?
-    var onIntegrated: (([String: Any]) -> Void)?
     var onPitch: (([String: Any]) -> Void)?
     var fastPoly: ProbePoly = ProbePoly()
     var fastObservedHost = 0.0, fastSourceEndFrame = 0
@@ -449,13 +448,14 @@ final class SignalAnalyzer {
         return true
     }
 
-    private func sendPitch(_ pitch: [String: Any]) {
-        var result = pitch
-        integrated_frame(causalModel)?.pointee.addEvidence(to: &result, rate: rate, pitch: true)
-        onPitch?(result)
+    private func publishPitch(_ pitch: [String: Any]) {
+        guard let send = onPitch else { return }
+        var event = pitch
+        integrated_frame(causalModel)?.pointee.attach(to: &event, rate: rate, pitch: true)
+        send(event)
     }
 
-    func feedCausalModel() {
+    private func feedModelAudio() {
         guard let tracker = causalModel else { modelFedTotal = total; return }
         var cleanStart = modelFedTotal
         for frame in modelFedTotal..<total {
@@ -467,20 +467,18 @@ final class SignalAnalyzer {
             ring.withUnsafeBufferPointer { _ = causal_pitch_tracker_feed(tracker, $0.baseAddress! + position, count) }
             modelFedTotal += count
         }
-        guard let pointer = causal_pitch_tracker_result(tracker) else { return }
+    }
+
+    func feedCausalModel() {
+        feedModelAudio()
+        guard let tracker = causalModel, let pointer = causal_pitch_tracker_result(tracker) else { return }
         let row = pointer.pointee
         guard row.rows > modelRows else { return }
         let end = modelEpoch + Int(row.source_last_frame) + 1
         guard end > modelEpoch && end <= total && total - end < ring.count else { modelSourceHost = .nan; return }
         modelRows = row.rows; modelGridEndFrame = row.source_end_frame; modelEndTotal = end; modelSourceHost = sampleTimes[(end - 1) % ring.count]; modelSilent = row.silent
         modelLogits = withUnsafeBytes(of: row.logits) { Array($0.bindMemory(to: Float.self)) }
-        for index in 0..<88 {
-            guard (38...88).contains(index + 21) else {
-                modelPositiveRows[index] = 0
-                modelNegativeRows[index] = 0
-                attackModelRows[index] = 0
-                continue
-            }
+        for index in (38-21)...(88-21) {
             let positive = !row.silent && modelLogits[index] >= 0
             modelPositiveRows[index] = positive ? min(100, modelPositiveRows[index] + 1) : 0
             modelNegativeRows[index] = positive ? 0 : min(100, modelNegativeRows[index] + 1)
@@ -1103,15 +1101,16 @@ final class SignalAnalyzer {
             if total >= 512 && sincePitch >= hop {
                 sincePitch = 0; analyzePitch(time: time, availableTime: available)
             } else if (total - modelEpoch) % 128 == 0 {
-                feedCausalModel()
+                feedModelAudio()
             }
-            if let publish = onIntegrated, (total - modelEpoch) % 128 == 0,
-               latest["timestamp_valid"] as? Bool == true, noiseGate.isOpen, !noiseGate.calibrating,
+            if (total - modelEpoch) % 128 == 0, let send = publicOnsetObserver,
                time.isFinite, available.isFinite, available >= time,
+               latest["timestamp_valid"] as? Bool == true,
+               noiseGate.isOpen, !noiseGate.calibrating,
                let frame = integrated_frame(causalModel)?.pointee,
                !frame.blocked, frame.edge > 0, Int(frame.edge) == total - modelEpoch {
-                frame.publish(epoch: discontinuities, time: time, available: available,
-                              decision: decisionClock(), rate: rate, emit: publish)
+                frame.publish(rate: rate, sample: time, available: available, decision: decisionClock(),
+                              epoch: discontinuities, send: send)
             }
             if scoreObserver != nil {
                 if !sampleIsFinite || !time.isFinite || !available.isFinite {
@@ -1394,7 +1393,7 @@ final class SignalAnalyzer {
                 revised["recognition_latency_ms"] = (pending.recognitionHost - pending.available) * 1000
                 revised["sample_to_recognition_ms"] = (pending.recognitionHost - pending.onset) * 1000
                 revised["pitch_after_onset_ms"] = pending.pitchAfterOnset
-                sendPitch(revised)
+                publishPitch(revised)
                 pending.changed = false; pending.emitted = true
             }
             pendingAttacks[slot] = pending
@@ -2071,7 +2070,7 @@ final class SignalAnalyzer {
                                           decision: decisionTime) {
             current["bend_pair"] = pair
         }
-        sendPitch(current)
+        publishPitch(current)
     }
 
     func clearChord() {

@@ -495,20 +495,13 @@ final class AudioServerProcess {
                 let dispatch: ([String: Any]) -> Void = { [weak self] observation in
                     guard let self = self else { return }
                     var event = observation
-                    event["type"] = "public_onset_voice"; event["lane"] = index; event["session_id"] = self.sessionID
-                    self.transport.send(event)
-                    self.recordEvent(event, index: index)
-                }
-                _ = analyzer.observePublicOnsets(enabled ? dispatch : nil)
-                analyzer.onIntegrated = enabled ? { [weak self] observation in
-                    guard let self = self else { return }
-                    var event = observation
-                    event["type"] = "joint_pitch_set"
+                    if event["type"] == nil { event["type"] = "public_onset_voice" }
                     event["lane"] = index
                     event["session_id"] = self.sessionID
                     self.transport.send(event)
                     self.recordEvent(event, index: index)
-                } : nil
+                }
+                _ = analyzer.observePublicOnsets(enabled ? dispatch : nil)
             }
             respond(id, ["type": "public_onsets_updated"])
         case "set_analysis_modes":
