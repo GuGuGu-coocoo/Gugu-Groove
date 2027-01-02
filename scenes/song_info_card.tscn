@@ -185,6 +185,36 @@ layout_mode = 2
 metadata/font_role = "body"
 autowrap_mode = 3
 
+[node name="MemoGroup" type="VBoxContainer" parent="."]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="MemoCaption" type="Label" parent="MemoGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "备注"
+metadata/font_role = "caption"
+metadata/ui_color_role = "accent"
+
+[node name="Memo" type="TextEdit" parent="MemoGroup"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+wrap_mode = 1
+scroll_fit_content_height = true
+metadata/font_role = "body"
+metadata/song_memo = true
+
+[node name="MemoError" type="Label" parent="MemoGroup"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+metadata/font_role = "caption"
+metadata/ui_color_role = "accent"
+
 [node name="ChordDiagrams" type="VBoxContainer" parent="."]
 visible = false
 layout_mode = 2

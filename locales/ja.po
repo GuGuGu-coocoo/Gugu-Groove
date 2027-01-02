@@ -2165,6 +2165,15 @@ msgstr "音符数"
 msgid "简介"
 msgstr "概要"
 
+msgid "备注"
+msgstr "メモ"
+
+msgid "song.memo.edit"
+msgstr "クリックで編集、Enter で保存、Shift + Enter で改行"
+
+msgid "song.memo.save_error"
+msgstr "メモを保存できませんでした。Enter で再試行してください。"
+
 msgid "艺人 · %s"
 msgstr "アーティスト · %s"
 

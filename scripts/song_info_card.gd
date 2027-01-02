@@ -2,16 +2,88 @@ extends VBoxContainer
 
 const Locale = preload("res://scripts/ui_locale.gd")
 const ChordDiagram = preload("res://scripts/chord_diagram.gd")
+const SongMetadata := preload("res://scripts/song_metadata.gd")
 const ChartLibrary = preload("res://scripts/chart_library.gd")
 ## The library and preparation tab present the same unscaled score information.
 
 var _chord_shapes: Array = []
 var _metadata_locale := ""
+var _memo_score := ""
+var _saved_memo := ""
+@onready var memo: TextEdit = %Memo
+
+
+func _ready() -> void:
+	visibility_changed.connect(_reload_memo)
+	memo.gui_input.connect(_memo_input)
+	memo.focus_entered.connect(_refresh_memo_surface)
+	memo.focus_exited.connect(_leave_memo)
+	memo.mouse_entered.connect(_refresh_memo_surface.bind(true))
+	memo.mouse_exited.connect(_refresh_memo_surface)
+	_refresh_memo_surface()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
 		_translate_chord_diagrams()
+		_translate_memo()
+
+
+func _translate_memo() -> void:
+	%MemoCaption.text = tr("备注")
+	memo.tooltip_text = tr("song.memo.edit")
+	%MemoError.text = tr("song.memo.save_error")
+
+
+# Only the preparation tab binds a score. Keep the original path when the
+# active track, tempo or transposed preview changes.
+func bind_memo(score: String) -> void:
+	_memo_score = score
+	$MemoGroup.visible = not score.is_empty()
+	_reload_memo()
+
+
+func _reload_memo() -> void:
+	if _memo_score.is_empty() or not is_visible_in_tree(): return
+	_saved_memo = SongMetadata.read_memo(_memo_score)
+	_translate_memo()
+	_leave_memo()
+
+
+func _refresh_memo_surface(hovered := false) -> void:
+	if memo.has_focus():
+		memo.remove_theme_stylebox_override("normal")
+		return
+	var surface := StyleBoxFlat.new()
+	surface.bg_color = Color(memo.get_theme_color("caret_color"), 0.06 if hovered else 0.0)
+	memo.add_theme_stylebox_override("normal", surface)
+
+
+func _leave_memo() -> void:
+	%MemoError.hide()
+	memo.deselect()
+	if memo.text != _saved_memo: memo.text = _saved_memo
+	memo.clear_undo_history()
+	_refresh_memo_surface()
+
+
+func _memo_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or memo.has_ime_text(): return
+	if event.keycode not in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]: return
+	memo.accept_event()
+	if event.echo: return
+	if event.keycode == KEY_ESCAPE:
+		memo.release_focus()
+		return
+	if event.shift_pressed:
+		memo.insert_text_at_caret("\n")
+		return
+	var value := "" if memo.text.strip_edges().is_empty() else memo.text
+	if value != _saved_memo and SongMetadata.save_memo(_memo_score, value) != OK:
+		%MemoError.show()
+		return
+	_saved_memo = value
+	memo.release_focus()
 
 
 func show_song(track: Dictionary, title: String, info: Dictionary, metadata_locale := "") -> void:

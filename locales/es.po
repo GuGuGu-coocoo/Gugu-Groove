@@ -2166,6 +2166,15 @@ msgstr "Cantidad de notas"
 msgid "简介"
 msgstr "Descripción"
 
+msgid "备注"
+msgstr "Notas"
+
+msgid "song.memo.edit"
+msgstr "Haz clic para editar. Intro para guardar, Mayús + Intro para cambiar de línea."
+
+msgid "song.memo.save_error"
+msgstr "No se pudieron guardar las notas. Pulsa Intro para volver a intentarlo."
+
 msgid "艺人 · %s"
 msgstr "Artista · %s"
 

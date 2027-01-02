@@ -25,6 +25,9 @@ static func _allows_pointer_focus(control: Control) -> bool:
 
 static func _on_pointer_entered(control: Control) -> void:
 	if not _allows_pointer_focus(control) or control.has_focus(): return
+	# A passing pointer must not discard a note waiting for Enter.
+	var focus := control.get_viewport().gui_get_focus_owner()
+	if focus is TextEdit and focus.has_meta("song_memo"): return
 	control.set_meta(POINTER_FOCUS, true)
 	control.grab_focus()
 

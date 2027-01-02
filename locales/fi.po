@@ -2166,6 +2166,15 @@ msgstr "Nuotteja"
 msgid "简介"
 msgstr "Kuvaus"
 
+msgid "备注"
+msgstr "Muistiinpanot"
+
+msgid "song.memo.edit"
+msgstr "Muokkaa napsauttamalla. Enter tallentaa, Vaihto + Enter lisää rivinvaihdon."
+
+msgid "song.memo.save_error"
+msgstr "Muistiinpanoja ei voitu tallentaa. Yritä uudelleen painamalla Enter."
+
 msgid "艺人 · %s"
 msgstr "Artisti · %s"
 

@@ -1092,6 +1092,7 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var entry := get_viewport().gui_get_focus_owner()
+		if entry is TextEdit and entry.has_meta("song_memo"): return
 		if entry is LineEdit and entry.has_meta("mixer_gain_input"): return
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	if is_instance_valid(_recording_analysis_dialog) and _recording_analysis_dialog.visible: return
@@ -4998,6 +4999,7 @@ func _update_library_status() -> void:
 
 func _select_song(song: Dictionary, from_editor_trial := false) -> void:
 	_editor_trial_preparing = from_editor_trial
+	song_info_card.bind_memo("" if from_editor_trial else str(song.get("path", "")))
 	_scale_practice.open({} if from_editor_trial else song, library_import_cache_root)
 	if _scale_practice.position >= 0:
 		_scale_practice.requested = SongPreferences.scale_key(_interface_settings, _scale_player(), song)
@@ -7372,6 +7374,7 @@ func _handle_navigation_pitch(lane: int, pitch: Dictionary) -> void:
 
 
 func _note_navigation_ready() -> bool:
+	if current_page == "song_detail" and is_instance_valid(song_info_card) and song_info_card.memo.has_focus(): return false
 	if is_instance_valid(_library_drag) and (_library_drag.is_dragging() or _library_actions.has_popup()): return false
 	if _fullscreen_score_preview != null or not feel.capture_active or feel.calibrating: return false
 	var page := _open_string_page()

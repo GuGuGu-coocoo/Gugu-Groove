@@ -8,7 +8,6 @@ signal proof_locale_selected(locale: String)
 
 const SongMetadata := preload("res://scripts/song_metadata.gd")
 const ChartLibrary := preload("res://scripts/chart_library.gd")
-const ExternalBacking := preload("res://scripts/external_backing.gd")
 const Locale := preload("res://scripts/ui_locale.gd")
 const UISelection := preload("res://scripts/ui_selection.gd")
 const AuthoredText := preload("res://scripts/score_editor_authored_text.gd")
@@ -69,7 +68,7 @@ func open(song: Dictionary, track := {}, working := {}) -> void:
 	_placeholders = {"title": song.get("title", ""), "author": song.get("composer", ""),
 		"artist": song.get("artist", ""), "album": song.get("album", ""), "subtitle": song.get("subtitle", "")}
 	_score_path = str(song.get("path", ""))
-	_metadata_path = _sidecar_for(_score_path)
+	_metadata_path = SongMetadata.path_for_score(_score_path)
 	_original.clear()
 	_original_bytes = PackedByteArray()
 	_original_exists = false
@@ -332,7 +331,7 @@ func _save() -> void:
 		_set_status("editor.metadata.saved")
 		draft_applied.emit(_original.duplicate(true))
 		return
-	if _sidecar_for(_score_path) != _metadata_path or not _unchanged_on_disk():
+	if SongMetadata.path_for_score(_score_path) != _metadata_path or not _unchanged_on_disk():
 		_set_status("editor.metadata.changed")
 		return
 	var temporary := _metadata_path + ".%d.tmp" % Time.get_ticks_usec()
@@ -392,14 +391,3 @@ static func _set_field(fields: Dictionary, original: Dictionary, field: String, 
 
 static func _normalize_locale(code: String) -> String:
 	return code.to_lower().replace("-", "_")
-
-
-static func _sidecar_for(score_path: String) -> String:
-	if not FileAccess.file_exists(score_path) or not ExternalBacking.is_score(score_path): return ""
-	var existing := ExternalBacking.metadata_path(score_path)
-	if not existing.is_empty(): return existing
-	var folder := score_path.get_base_dir()
-	for filename: String in DirAccess.get_files_at(folder):
-		if filename != score_path.get_file() and ExternalBacking.is_score(folder.path_join(filename)):
-			return score_path + ".json"
-	return folder.path_join("song.json")

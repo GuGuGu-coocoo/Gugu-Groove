@@ -2168,6 +2168,15 @@ msgstr "Notes"
 msgid "简介"
 msgstr "About"
 
+msgid "备注"
+msgstr "Notes"
+
+msgid "song.memo.edit"
+msgstr "Click to edit. Enter saves, Shift + Enter starts a new line."
+
+msgid "song.memo.save_error"
+msgstr "Notes could not be saved. Press Enter to retry."
+
 msgid "艺人 · %s"
 msgstr "Artist · %s"
 

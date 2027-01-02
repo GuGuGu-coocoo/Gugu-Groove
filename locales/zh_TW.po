@@ -2165,6 +2165,15 @@ msgstr "音符數"
 msgid "简介"
 msgstr "簡介"
 
+msgid "备注"
+msgstr "備註"
+
+msgid "song.memo.edit"
+msgstr "點選編輯，按 Enter 儲存，Shift + Enter 換行"
+
+msgid "song.memo.save_error"
+msgstr "備註未儲存，請按 Enter 重試。"
+
 msgid "艺人 · %s"
 msgstr "藝人 · %s"
 
